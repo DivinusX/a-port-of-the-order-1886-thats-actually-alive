@@ -28,8 +28,13 @@ jobs:
         with:
           python-version: '3.13'
       - name: Display recipe tests
+        shell: bash
         run: |
-          python -m unittest discover -s tests -p test_order1886_display.py -v
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m unittest discover -s tests -p test_order1886_prepatched_source.py -v
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          status=0
+          for t in test_order1886_display.py test_order1886_prepatched_source.py; do
+            python -m unittest discover -s tests -p "$t" -v > out.txt 2>&1 || status=1
+            cat out.txt
+            # Failures as annotations, readable without signing in.
+            grep -E "^(FAIL|ERROR):|Error:|assert|^    self.|line [0-9]+" out.txt | head -40 | while IFS= read -r line; do echo "::error title=$t::$line"; done
+          done
+          exit $status
