@@ -1,0 +1,35 @@
+# Test build from a push to a test/** branch: the Windows package only, as a workflow artifact.
+# Nothing is published; the artifact is for trying a runtime change on a tester's machine.
+name: The Order 1886 test build
+
+on:
+  push:
+    branches:
+      - 'test/**'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/order1886-go-package.yml
+    with:
+      package_version: test-${{ github.sha }}
+      fsr4_bundle_url: ''
+
+
+  # PR #78: 16:9 Vert+ field of view in the prepared image.
+  display-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Display recipe tests
+        run: |
+          python -m unittest discover -s tests -p test_order1886_display.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_order1886_prepatched_source.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

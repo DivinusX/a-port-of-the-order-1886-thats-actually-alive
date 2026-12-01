@@ -93,6 +93,62 @@ class DisplayPreparationTests(unittest.TestCase):
             display.apply_prepared(boot, {**profile, 'recipe_sha256': 'stale'})
         self.assertEqual(boot.read_bytes(), before)
 
+    def write_fov_sites(self, boot, start, fov=display.FOV_ORIGINAL, aspect=display.FLOAT_2_4):
+        data = bytearray(boot.read_bytes())
+        for rva in display.FOV_SITES:
+            data[start + rva:start + rva + 8] = fov
+        for rva, prefix in display.ASPECT_FLOAT_SITES:
+            data[start + rva - len(prefix):start + rva] = prefix
+            data[start + rva:start + rva + 4] = aspect
+        boot.write_bytes(data)
+
+    def test_fullscreen_applies_vert_plus_fov_once(self):
+        boot = self.base / 'derived.bin'
+        start = fixture(boot) - SITE
+        self.write_fov_sites(boot, start)
+        profile = display.validate_source(self.source, '16:9', METADATA)
+        result = display.apply_prepared(boot, profile)
+        self.assertEqual(result['fov_fix'], {'version': display.FOV_FIX_VERSION, 'applied': True,
+                                             'changed_sites': 10})
+        data = boot.read_bytes()
+        for rva in display.FOV_SITES:
+            self.assertEqual(data[start + rva:start + rva + 8], display.FOV_16X9)
+        for rva, _ in display.ASPECT_FLOAT_SITES:
+            self.assertEqual(data[start + rva:start + rva + 4], display.FLOAT_16X9)
+        # 0x147f5d0 converts back with 2.4 and stays as it was.
+        self.assertEqual(data[start + 0x147f5d0:start + 0x147f5d8], b'\0' * 8)
+        again = display.apply_prepared(boot, profile)
+        self.assertEqual(again['fov_fix']['changed_sites'], 0)
+        self.assertEqual(boot.read_bytes(), data)
+
+    def test_fov_mismatch_changes_nothing_but_keeps_the_aspect_patch(self):
+        boot = self.base / 'derived.bin'
+        offset = fixture(boot)
+        start = offset - SITE
+        self.write_fov_sites(boot, start)
+        data = bytearray(boot.read_bytes())
+        data[start + display.FOV_SITES[3]] ^= 0xff  # one constant that is neither value
+        boot.write_bytes(data)
+        result = display.apply_prepared(boot, display.validate_source(self.source, '16:9', METADATA))
+        self.assertFalse(result['fov_fix']['applied'])
+        self.assertIn(hex(display.FOV_SITES[3]), result['fov_fix']['reason'])
+        after = boot.read_bytes()
+        self.assertEqual(after[offset + 6:offset + 10], struct.pack('<I', 0x3fe38e39))
+        for rva in display.FOV_SITES:
+            self.assertEqual(after[start + rva:start + rva + 8], bytes(data[start + rva:start + rva + 8]))
+
+    def test_original_framing_has_no_fov_fix(self):
+        boot = self.base / 'derived.bin'
+        start = fixture(boot) - SITE
+        self.write_fov_sites(boot, start)
+        before = boot.read_bytes()
+        result = display.apply_prepared(boot, display.validate_source(self.source, 'original', {}))
+        self.assertNotIn('fov_fix', result)
+        self.assertNotIn('fov_fix_version', display.recipe('original'))
+        after = boot.read_bytes()
+        for rva in display.FOV_SITES:
+            self.assertEqual(after[start + rva:start + rva + 8], before[start + rva:start + rva + 8])
+
     def test_unsupported_source_metadata_and_aspect_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'aspect'):
             display.validate_source(self.source, 'stretch', METADATA)
