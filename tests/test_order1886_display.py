@@ -117,9 +117,12 @@ class DisplayPreparationTests(unittest.TestCase):
             self.assertEqual(data[start + rva:start + rva + 4], display.FLOAT_16X9)
         # 0x147f5d0 converts back with 2.4 and stays as it was.
         self.assertEqual(data[start + 0x147f5d0:start + 0x147f5d8], b'\0' * 8)
-        again = display.apply_prepared(boot, profile)
-        self.assertEqual(again['fov_fix']['changed_sites'], 0)
-        self.assertEqual(boot.read_bytes(), data)
+        # A second pass over an already-patched image (apply_prepared itself refuses to re-run on
+        # a patched aspect instruction) accepts the new values and changes nothing.
+        image = bytearray(data)
+        again = display.apply_fov_fix(image, start, display.FOV_SITES[-1] + 8)
+        self.assertEqual(again, {'version': display.FOV_FIX_VERSION, 'applied': True, 'changed_sites': 0})
+        self.assertEqual(bytes(image), data)
 
     def test_fov_mismatch_changes_nothing_but_keeps_the_aspect_patch(self):
         boot = self.base / 'derived.bin'
