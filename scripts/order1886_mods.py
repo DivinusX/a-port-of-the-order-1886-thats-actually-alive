@@ -8,6 +8,7 @@ Unlike the donor, new mods are disabled, directory links are refused, replacemen
 files are copied, and read-only source attributes are never changed for cleanup.
 """
 from collections import Counter
+import filecmp
 import hashlib
 import json
 import os
@@ -328,12 +329,44 @@ def _remove_generations(root, keep=None):
     (root / 'active.tmp').unlink(missing_ok=True)
 
 
-def _remove_legacy(state, game, log):
+def _legacy_unrecoverable(generation, game, replacements):
+    """Why removing a v1 generation could lose data, or None when every file is regenerable.
+
+    A file may go only when it is a hard link to the current game file at the same path (no data
+    of its own), or a byte-identical copy of that game file or of the current replacement for
+    that path. Anything else (a file the player put there, an asset of a mod no longer selected,
+    a copy that differs from the game) keeps the whole generation. Links were never part of a v1
+    generation, so _tree refuses any link or reparse point before a byte is compared.
+    """
+    sources = {relative.as_posix(): source for relative, source in replacements}  # last one wins
+    for path, info in _tree(generation, tolerate_case=True):
+        if not stat.S_ISREG(info.st_mode):
+            continue
+        relative = path.relative_to(generation).as_posix()
+        original = game / relative
+        try:
+            if os.path.samefile(path, original):
+                continue
+        except OSError:
+            pass
+        for candidate in (original, sources.get(relative)):
+            if (candidate is not None and candidate.is_file() and candidate.stat().st_size == info.st_size
+                    and filecmp.cmp(path, candidate, shallow=False)):
+                break
+        else:
+            return f'{relative} is neither part of the current game folder nor of the selected mods'
+    return None
+
+
+def _remove_legacy(state, game, replacements, log):
     """Remove full-copy overlays of v0.2.66 and earlier (user/order1886/mod-overlays, #76).
 
-    They are generated mirrors of the game folder; only ones that mirror the current, valid
-    game folder are removed, so a player who deleted an older game folder never loses the only
-    copy. Anything unexpected is left in place and named in the log; play continues.
+    Runs under the caller's session lock, after the v2 overlay was published (or when none is
+    needed), so no runtime can be using a v1 generation. Only the launcher-owned folder
+    (_owned_root: marker, generation names, no other entries) is touched, and a generation goes
+    only when every file in it is regenerable (_legacy_unrecoverable). Otherwise it stays, the
+    reason is logged, and play continues. An interrupted removal leaves owned leftovers that the
+    next run checks and removes the same way.
     """
     try:
         owned = _owned_root(state)
@@ -343,23 +376,22 @@ def _remove_legacy(state, game, log):
         if not generations:
             _cleanup(owned)  # a stale active.json or active.tmp only
             return
-        game_files = {path.relative_to(game).as_posix().casefold()
-                      for path, info in _tree(game, tolerate_case=os.name != 'nt') if stat.S_ISREG(info.st_mode)}
+        log(f'Mod overlay: checking {len(generations)} overlay(s) from an earlier version before removing them.')
         copied = 0
         for generation in generations:
-            files = [(path, info) for path, info in _tree(generation, tolerate_case=True) if stat.S_ISREG(info.st_mode)]
-            mirrored = sum(path.relative_to(generation).as_posix().casefold() in game_files for path, _ in files)
-            if game_files and mirrored < 0.9 * len(game_files):
-                log(f'Mod overlay: left {generation} in place: it is not a copy of the current game folder.')
+            reason = _legacy_unrecoverable(generation, game, replacements)
+            if reason:
+                log(f'Mod overlay: left {owned} in place because {reason}. Delete it yourself once you '
+                    'no longer need it; the game folder and saves do not depend on it.')
                 return
-            copied += sum(info.st_size for _, info in files if info.st_nlink == 1)
+            copied += sum(info.st_size for _, info in _tree(generation, tolerate_case=True)
+                          if stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
         _cleanup(owned)
     except (OSError, ValueError) as error:
         log(f'Mod overlay: left {Path(state) / LEGACY_STORE} in place: {error}')
         return
-    if generations:
-        log(f'Mod overlay: removed {len(generations)} overlay(s) from an earlier version '
-            f'({copied / 1e9:.1f} GB of them were copies, not links).')
+    log(f'Mod overlay: removed {len(generations)} overlay(s) from an earlier version '
+        f'({copied / 1e9:.1f} GB of them were copies, not links).')
 
 
 def _key(game, replacements, touched):
@@ -438,7 +470,7 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
         owned = _owned_root(state, name=STORE, owner=OWNER_V2)
         if owned:
             _remove_generations(owned)
-        _remove_legacy(state, game, log)
+        _remove_legacy(state, game, replacements, log)
         return game
     if mod_files_present:
         mod_root = safe_path(root)
@@ -454,7 +486,7 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
     current = owned / record['active'] if record else None
     if current is not None and record.get('key') == key and current.is_dir() and not _is_link(current.lstat()):
         _remove_generations(owned, keep=current)
-        _remove_legacy(state, game, log)
+        _remove_legacy(state, game, replacements, log)
         log('Mod overlay: game folder and mods unchanged; reusing the overlay.')
         return current
     overlay = owned / ('overlay-' + uuid.uuid4().hex)
@@ -464,7 +496,7 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
         if copies:
             needed = sum(size for _, _, size, _ in copies)
             if shutil.disk_usage(overlay).free < needed + FREE_MARGIN:
-                _remove_legacy(state, game, log)  # an earlier full copy may hold the space
+                _remove_legacy(state, game, replacements, log)  # verified regenerable; may hold the space
             free = shutil.disk_usage(overlay).free
             if free < needed + FREE_MARGIN:
                 raise ValueError(f'The mod overlay has to copy {len(copies)} game files ({needed / 1e9:.1f} GB) '
@@ -498,7 +530,7 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
         _remove_generation(owned, overlay)
         raise
     _remove_generations(owned, keep=overlay)
-    _remove_legacy(state, game, log)
+    _remove_legacy(state, game, replacements, log)
     detail = ', '.join(f'{count} {kind}' for kind, count in sorted(shared.items())) or 'nothing'
     copied = f'; {len(copies)} files copied ({sum(c[2] for c in copies) / 1e9:.2f} GB) because {copies[0][3]}' if copies else ''
     log(f'Mod overlay: {len(replacements)} replaced files; shared with the original game: {detail}{copied}.')
