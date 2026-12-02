@@ -8,7 +8,6 @@ Unlike the donor, new mods are disabled, directory links are refused, replacemen
 files are copied, and read-only source attributes are never changed for cleanup.
 """
 from collections import Counter
-import filecmp
 import hashlib
 import json
 import os
@@ -329,6 +328,18 @@ def _remove_generations(root, keep=None):
     (root / 'active.tmp').unlink(missing_ok=True)
 
 
+def _same_bytes(first, second):
+    """Byte-for-byte comparison. Not filecmp: the frozen worker bundles only the standard modules
+    its analysed code imports, and scripts/ are data to PyInstaller (CI smoke, v0.2.67-rc2)."""
+    with open(first, 'rb') as a, open(second, 'rb') as b:
+        while True:
+            block = a.read(1 << 20)
+            if block != b.read(1 << 20):
+                return False
+            if not block:
+                return True
+
+
 def _legacy_unrecoverable(generation, game, replacements):
     """Why removing a v1 generation could lose data, or None when every file is regenerable.
 
@@ -351,7 +362,7 @@ def _legacy_unrecoverable(generation, game, replacements):
             pass
         for candidate in (original, sources.get(relative)):
             if (candidate is not None and candidate.is_file() and candidate.stat().st_size == info.st_size
-                    and filecmp.cmp(path, candidate, shallow=False)):
+                    and _same_bytes(path, candidate)):
                 break
         else:
             return f'{relative} is neither part of the current game folder nor of the selected mods'
