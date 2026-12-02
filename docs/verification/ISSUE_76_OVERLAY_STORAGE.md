@@ -255,3 +255,33 @@ backend with the v0.2.66 runtime, 60 s from start to the quit path:
 | --- | --- | --- | --- |
 | Xbox | 131 bitmaps | 2 replaced files; 12 folder links, 424 hard links | exit 0; 253 opens, 868,838,469 bytes, 0 not found |
 | Keyboard and mouse | 185 bitmaps | 4 replaced files; 12 folder links, 422 hard links | exit 0; 253 opens, 868,838,469 bytes, 0 not found |
+
+## Final candidate rc4 (`fdbaa42`, branch `release/v0.2.67`)
+
+`fdbaa42` changed only message wording after rc3 (`_size`), so rc4 was built and every check
+repeated on it. Windows run `46880473801` (workflow_dispatch, `v0.2.67-rc4`), Linux run
+`46880475988`. Artifacts outside git: `out/i76/candidate/order1886-win-zip/order1886-win-x86_64-v0.2.67-rc4.zip`
+(199,458,493 bytes), `out/i76/candidate/order1886-go-linux-package/order1886-linux-x86_64.tar.gz`
+(186,996,055 bytes).
+
+| Check | Result | Class |
+| --- | --- | --- |
+| Checksums; Windows 669 files, every manifest hash, revision `fdbaa42`, `source_dirty: false`, no path a released updater refuses, no `filecmp`; Linux 445 files, revision `fdbaa42`, profile listed; official smoke on both | pass | PACKAGE-VERIFIED |
+| Native Windows (`windows-latest`, run `46883725840` on `fdbaa42` + the validation script): 34 unit tests; 72 PASS lines, all scenarios of the table above; space error now "has to copy 21 game files (20 MB) ... leaves 268 MB free on the drive, but only 54 MB is free in R:\state" | ALL PASS | native Windows (file system, no game) |
+| Native Windows: v0.2.66's launcher as the helper applies the **rc4** updater package to a v0.2.66 installation with disposable player data; rollback | PASS | native Windows |
+| Linux in-place update v0.2.66 → rc4 with a mod (`out/i76/upgrade-result-rc4.txt`) | ALL PASS (mirror removed, v2 mounted and reused, saves/settings kept, F1 enabled, 298 opens / 0 not found) | RUNTIME-VERIFIED (Linux) |
+| Original dump inventory | unchanged, 0 files modified | RUNTIME-VERIFIED |
+
+## Release status
+
+Not tagged, not published (no `v0.2.67*` tag, no pre-release). Blockers for the stable release:
+
+1. **The game on Windows**: the runtime reading assets through junctions, with mods and with
+   Xbox/keyboard prompts, has not run on Windows (the CI runner has no GPU). PENDING.
+2. **F1 by hand** on the candidate (open/close, live settings, input after closing, persistence,
+   closing with the menu open). PENDING (developer).
+3. **RecompLauncher application** install and play. PENDING (developer); unchanged since v0.2.66.
+
+The in-app update path from v0.2.66 is covered without publishing: the installed launcher's own
+helper applied the candidate's updater package natively on Windows. Release discovery (which
+release the launcher offers) is unchanged code and was verified live for v0.2.66.

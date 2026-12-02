@@ -13,16 +13,16 @@ open; gameplay input resumes after closing.
 
 ## Issue #76: overlay storage (branch `release/v0.2.67` = `fix/issue-76-overlay-storage`)
 
-Status: release candidate rc3 on `278dca1`, built by CI, not tagged or released. Overlays
+Status: release candidate rc4 on `fdbaa42`, built by CI, **not tagged or released**. Overlays
 (`user/order1886/mod-overlays-v2`) hold only replaced files; unchanged folders are folder links
 (junctions on Windows), files beside a replacement are hard/symbolic links, copies only as a
-checked fallback; identical configurations reuse the overlay. v0.2.66 full mirrors
-(`mod-overlays`) are removed only when every file is a hard link to, or a byte-identical copy of,
-the current game file or selected mod at that path; otherwise kept and logged. Linux: measured,
-originals unchanged, in-place update from v0.2.66 with a mod verified on the rc3 package.
-rc2 failed CI smoke (`filecmp` not in the frozen worker), fixed. Open: native Windows (junctions,
-copy fallback, game), in-app update (needs a published `v0.2.67-go-preview.N`), F1 by hand,
-RecompLauncher app. Notes: `docs/releases/v0.2.67.md`. Evidence:
+checked fallback; identical configurations reuse the overlay. v0.2.66 mirrors are removed only
+when every file is a hard link to, or a byte-identical copy of, the current game file or selected
+mod. Verified: Linux (measurements, real game with mods and Xbox/keyboard prompts, in-place update
+from v0.2.66, originals unchanged) and native Windows file system + updater on a CI runner
+(branch-only `ci/issue-76-windows-validation`: junctions, other drive, read-only, exFAT, low
+space, migration, planted junction, v0.2.66 helper applying rc4). Blockers for stable: the game
+on Windows, F1 by hand, RecompLauncher app. Notes: `docs/releases/v0.2.67.md`. Evidence:
 `docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
 
 ## Issue #85: optional RecompLauncher support (released in stable v0.2.66)
