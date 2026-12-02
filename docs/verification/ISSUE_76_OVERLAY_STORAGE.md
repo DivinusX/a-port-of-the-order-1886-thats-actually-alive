@@ -120,3 +120,36 @@ This branch's backend (`order1886.py` from source) with the published v0.2.66 Li
 `tests/test_order1886_mods.py`: 24 tests OK (7 new in `OverlayStorageTests`). Full suite: 667
 tests, the same 2 failures and 7 errors as v0.2.66 on this host (missing boost headers,
 Windows-Python glyph test), no new ones.
+
+## v0.2.67 candidate (`ad8178c`, `productVersion` 0.2.67)
+
+Built by the official workflows on the pushed branch, no tag and no release: Windows run
+`46863711215` (workflow_dispatch, `package_version=v0.2.67-rc1`, FSR 4 bundle input as the release
+uses), Linux run `46863713353` (push). Artifacts kept outside git in `out/i76/candidate/`:
+`order1886-win-zip/order1886-win-x86_64-v0.2.67-rc1.zip`,
+`order1886-go-linux-package/order1886-linux-x86_64.tar.gz` (the release workflow adds the FSR 4
+bundle and the versioned name to the Linux package, and `recomplauncher.json` to the versioned
+Windows zip, at tag time).
+
+| Check | Result | Class |
+| --- | --- | --- |
+| Checksums of both artifacts | match | PACKAGE-VERIFIED |
+| Windows: 669 files, every manifest hash, revision `ad8178c`, `source_dirty: false`; every path passes the released updater's `packagePath` allowlist; the frozen worker carries the v2 `order1886_mods.py` | yes | PACKAGE-VERIFIED |
+| Linux: 445 files, revision `ad8178c`, `recomplauncher.json` listed; worker and `scripts/` carry the v2 code; portable smoke | passed | PACKAGE-VERIFIED |
+| In-place update on Linux (`out/i76/upgrade_check.py`): published v0.2.66 package + disposable save + one-file mod played (full mirror: 16,754 files); candidate extracted over it, played twice | v0.2.66 mirror removed and logged; v2 overlay (8 folder links, 6,259 hard links, 1 copy) mounted, then reused; 298 opens / 1,156,531,627 bytes / 0 not found in all three runs; exit 0; settings kept; every save file kept; first pre-launch backup equals the original saves; F1 enabled | RUNTIME-VERIFIED (Linux) |
+| Same install started as RecompLauncher starts it (`RECOMPLAUNCHER=1`, `--game-dir=`) | exit 0, the same v2 overlay, F1 enabled | RUNTIME-VERIFIED (Linux) |
+| Original dump inventory after all of it | unchanged (`a065…ce5`), 0 files modified | RUNTIME-VERIFIED |
+
+## Not verified
+
+- **Windows**: the junction path, the read-only/other-drive copy fallback and the free-space
+  message have not run on Windows (no Windows host); covered on Windows only by the code path's
+  reasoning and the CI build. An in-app update from an installed v0.2.66 to v0.2.67 can only be
+  tried once a release is published (the updater reads published releases). PENDING.
+- **F1 by hand** on the candidate: not done (runtime and overlay unchanged; the F1 menu was enabled
+  in every run). PENDING.
+- **RecompLauncher application**: not run (as for v0.2.66). PENDING.
+- **Gameplay** past the first 30–75 s with an overlay, and Xbox/keyboard prompts (this dump's
+  update is not merged, so the prompt builder refuses it). PENDING.
+- **Reporter's system**: whether their overlay was hard links or copies is unknown; v0.2.67 removes
+  it either way when it mirrors their game folder, and logs what it did.

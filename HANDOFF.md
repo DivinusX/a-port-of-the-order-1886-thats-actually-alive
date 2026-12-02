@@ -20,8 +20,10 @@ another drive, FAT/exFAT). Now overlays (`user/order1886/mod-overlays-v2`) hold 
 files; unchanged folders are folder links (junctions on Windows), files beside a replacement are
 hard/symbolic links, copies only as a checked fallback; identical configurations reuse the overlay;
 v0.2.66 full mirrors are removed when they mirror the current game. Linux: measured, originals
-unchanged, runtime reads identically through the overlay. Not run: Windows (junction path), the
-v0.2.67 package and the in-app update from v0.2.66, F1 by hand. Evidence:
+unchanged, runtime reads identically through the overlay. v0.2.67 candidate built by CI on the
+pushed branch (`ad8178c`, no tag/release; artifacts in `out/i76/candidate/`), packages checked,
+in-place update from v0.2.66 with a mod verified on Linux. Not run: Windows (junction path,
+copy fallback), in-app update (needs a published release), F1 by hand, RecompLauncher app. Evidence:
 `docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
 
 ## Issue #85: optional RecompLauncher support (released in stable v0.2.66)
