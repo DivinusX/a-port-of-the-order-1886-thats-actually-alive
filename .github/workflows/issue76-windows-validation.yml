@@ -1,0 +1,69 @@
+# Temporary, branch-only: native Windows validation of the #76 overlay change before v0.2.67.
+# Lives only on ci/issue-76-windows-validation; never merged into a release branch.
+name: Issue 76 Windows validation
+
+on:
+  push:
+    branches: [ci/issue-76-windows-validation]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher-go/go.mod
+          cache: false
+      - name: Environment
+        shell: pwsh
+        run: |
+          [System.Environment]::OSVersion.VersionString
+          python --version
+          Get-Volume | Where-Object DriveLetter | Format-Table DriveLetter, FileSystem, Size, SizeRemaining
+      - name: Attach a 64 MB NTFS volume (R:) and a 512 MB exFAT volume (X:)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory D:\i76 -Force | Out-Null
+          @(
+            'create vdisk file="D:\i76\small.vhdx" maximum=64 type=expandable',
+            'select vdisk file="D:\i76\small.vhdx"', 'attach vdisk', 'create partition primary',
+            'format fs=ntfs quick label=SMALL', 'assign letter=R',
+            'create vdisk file="D:\i76\exfat.vhdx" maximum=512 type=expandable',
+            'select vdisk file="D:\i76\exfat.vhdx"', 'attach vdisk', 'create partition primary',
+            'format fs=exfat quick label=EXFAT', 'assign letter=X'
+          ) | Set-Content D:\i76\disks.txt -Encoding ascii
+          diskpart /s D:\i76\disks.txt
+          Get-Volume -DriveLetter R,X | Format-Table DriveLetter, FileSystem, Size, SizeRemaining
+      - name: Overlay and RecompLauncher unit tests (native Python)
+        run: python -m unittest -v tests.test_order1886_mods tests.test_order1886_recomplauncher
+      - name: Overlay filesystem validation (native)
+        run: python .github/issue76/validate_windows.py
+      - name: The v0.2.66 helper applies the rc3 updater package to a v0.2.66 installation
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46873162367 -n order1886-win-zip -D D:\i76\rc3 -R $env:GITHUB_REPOSITORY
+          $zip = (Get-ChildItem D:\i76\rc3\*.zip | Select-Object -First 1).FullName
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.66/order1886-win-x86_64-v0.2.66.zip" -OutFile D:\i76\v0266.zip
+          Expand-Archive D:\i76\v0266.zip D:\i76\old
+          $old = 'D:\i76\old\The Order 1886'
+          python .github/issue76/player_data.py $old
+          $env:ORDER1886_E2E_OLD = $old
+          $env:ORDER1886_E2E_CANDIDATE = $zip
+          $env:ORDER1886_E2E_WORK = 'D:\i76\e2e'
+          $env:ORDER1886_E2E_LAUNCHER = "$old\The Order 1886.exe"
+          Set-Location launcher-go
+          go test -tags e2e ./internal/updatehost -run TestPackagedHelperBinaryApplies -count=1 -v
+          if ($LASTEXITCODE) { throw 'updater e2e failed' }
