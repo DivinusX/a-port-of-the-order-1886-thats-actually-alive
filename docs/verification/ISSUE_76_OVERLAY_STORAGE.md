@@ -217,3 +217,41 @@ Updater compatibility: the Windows package keeps the archive contract (same top-
 updater code is unchanged since v0.2.66. Staging by an installed launcher needs a published
 release (it reads GitHub releases): **not yet tried**. A `v0.2.67-go-preview.N` pre-release would
 reach only Preview-channel launchers and allow it.
+
+## Native Windows validation (GitHub Actions `windows-latest`)
+
+Windows Server 2025 (10.0.26100), NTFS `C:` and `D:`, plus a 64 MB NTFS VHD (`R:`) and a 512 MB
+exFAT VHD (`X:`) attached with `diskpart`; CPython 3.13.17 (the packaging version line). Synthetic
+game folders only (83 files, 80 MB, names with spaces, `ü` and `日本`). The runner account is an
+administrator, so symbolic links work there; the "no symbolic links" cases patch `os.symlink` to
+fail with `ERROR_PRIVILEGE_NOT_HELD` (1314), as on Windows without Developer Mode. Branch-only
+workflow `ci/issue-76-windows-validation` (`.github/issue76/validate_windows.py`), never part of a
+release. Run `46880043657` (code `9933ed5`); the result lines are quoted from its log.
+
+| Case | Result |
+| --- | --- |
+| Unit tests (`test_order1886_mods`, `test_order1886_recomplauncher`) | 34 OK, 1 skipped (planted symlink). The first run failed five tests on fixture paths (`TEMP` = `C:\Users\RUNNER~1`, an 8.3 name; four tests predate #76); fixtures now resolve their roots (`9933ed5`), no product change |
+| Same NTFS volume, writable | 3 folder junctions (`IO_REPARSE_TAG_MOUNT_POINT`), 21 hard links, 1 copy (the replacement); 0.0 MB used; reused on the next build; removed with the originals' bytes, modes and read-only attributes unchanged |
+| Same volume, read-only originals, no symbolic links | 3 junctions; 21 files copied ("because the original files are read-only"), 19.0 MB used; otherwise as above |
+| Game on `C:`, installation on `D:`, no symbolic links | junctions across volumes; 21 files copied ("The system cannot move the file to a different disk drive"), 19.0 MB; otherwise as above |
+| Installation on exFAT, no symbolic links | no junctions possible: every file shared one by one, all copied (82 + the replacement), 79.6 MB, after the free-space check; reads, reuse, removal and originals as above |
+| Reading through junctions | Python (CreateFileW) and `certutil -hashfile` read files through every junction with the original hashes. The first run's `powershell Get-FileHash` call exited 1 without captured output; the second run used `certutil` first, so PowerShell's result there was not recorded |
+| Insufficient space (64 MB volume, copies needed) | stopped with the size and reason, no partial overlay, no space used, originals unchanged. Its message read "21 game files (0.0 GB) ... only 0.1 GB is free"; sizes under 1 GB now print in MB and the 256 MB kept free is named (`fdbaa42`) |
+| Migration of overlays built natively by the v0.2.66 code | hard-link mirror: removed, 0 MB; mirror with copies of read-only originals: removed, 79.0 MB freed; originals unchanged; an old overlay with a file of its own kept, with the reason logged |
+| Planted junction from the overlay into the game | overlay removed, nothing behind the junction touched |
+| Updater: v0.2.66's own launcher as the helper applies the rc3 updater package to a v0.2.66 installation (versioned zip, so `recomplauncher.json` present) with disposable player data and a v0.2.66 overlay folder (`TestPackagedHelperBinaryApplies`, existing e2e test, unchanged) | PASS: phase `applied`, every player file byte-identical, rollback restores the installation |
+
+This is native Windows for the file-system and updater behaviour. It is **not** a run of the
+game: the runner has no GPU, so the runtime reading assets through junctions, F1 and gameplay on
+Windows were not exercised.
+
+## Xbox and keyboard prompts (Linux, real game)
+
+On a disposable btrfs reflink copy of the CUSA00785 dump (0 MB used) with its 1.02 update merged
+by `scripts/order1886_merge_update.py --apply` (the original dump untouched), this branch's
+backend with the v0.2.66 runtime, 60 s from start to the quit path:
+
+| Prompts | Built | Overlay | Runtime |
+| --- | --- | --- | --- |
+| Xbox | 131 bitmaps | 2 replaced files; 12 folder links, 424 hard links | exit 0; 253 opens, 868,838,469 bytes, 0 not found |
+| Keyboard and mouse | 185 bitmaps | 4 replaced files; 12 folder links, 422 hard links | exit 0; 253 opens, 868,838,469 bytes, 0 not found |
