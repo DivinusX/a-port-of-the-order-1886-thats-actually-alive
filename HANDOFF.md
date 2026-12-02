@@ -22,9 +22,12 @@ saves/logs under `user/order1886`. The in-app updater is off under `RECOMPLAUNCH
 adopts F1 changes into `settings.json` when the game ends (A/B: lost on v0.2.65, kept here). The
 profile ships in the Linux tarball and the versioned Windows zip only, never in
 `order1886-go-windows.zip` (released updaters refuse unknown top-level files); verified on the
-published assets. Open before stable v0.2.66: the F1 checklist by hand on this build, an install
-through RecompLauncher itself, a Windows run. Then commit `docs/releases/v0.2.66.md`, tag it
-`v0.2.66`, push the tag; close #85 after the RecompLauncher check. Evidence:
+published assets. Open before stable v0.2.66 (all PENDING, stable tag not created): the F1 checklist
+by hand on this build, an install through RecompLauncher itself (GUI only; no headless path), a
+native Windows run including the v0.2.65 → preview in-app update (no Windows host here). Test kit:
+`~/Projects/order1886-v0.2.66-validation/` (published package, RecompLauncher AppImage,
+`check_v0266.py`). Then commit `docs/releases/v0.2.66.md`, tag it `v0.2.66`, push the tag; close
+#85 after the RecompLauncher check. Evidence:
 `docs/verification/2026-12-02-issue85-recomplauncher.md`,
 `docs/verification/2026-12-02-v0.2.66-go-preview.1-release.md`.
 
