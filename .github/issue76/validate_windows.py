@@ -64,11 +64,21 @@ def is_junction(path):
 
 
 def native_hash(path):
-    """Read through a Windows process that is not Python: PowerShell Get-FileHash."""
-    out = subprocess.run(['powershell', '-NoProfile', '-Command',
-                          f"(Get-FileHash -Algorithm SHA256 -LiteralPath '{path}').Hash"],
-                         capture_output=True, text=True, check=True).stdout.strip().lower()
-    return out
+    """SHA-256 read by Windows programs that are not Python: certutil, then PowerShell.
+    Returns (hash or None, diagnostics)."""
+    notes = []
+    run = subprocess.run(['certutil', '-hashfile', str(path), 'SHA256'], capture_output=True, text=True,
+                         encoding='utf-8', errors='replace')
+    lines = [line.strip().replace(' ', '') for line in run.stdout.splitlines()]
+    found = next((line.lower() for line in lines if len(line) == 64 and all(c in '0123456789abcdefABCDEF' for c in line)), None)
+    notes.append(f'certutil exit {run.returncode}: {run.stdout.strip()[-200:]} {run.stderr.strip()[-200:]}')
+    shell = subprocess.run(['powershell', '-NoProfile', '-Command',
+                            f"(Get-FileHash -Algorithm SHA256 -LiteralPath '{path}').Hash"],
+                           capture_output=True, text=True, encoding='utf-8', errors='replace')
+    notes.append(f'powershell exit {shell.returncode}: {shell.stdout.strip()} {shell.stderr.strip()[-300:]}')
+    if shell.returncode == 0 and not found:
+        found = shell.stdout.strip().lower()
+    return found, notes
 
 
 def free(path):
@@ -105,8 +115,13 @@ def scenario(name, game_root, state_root, readonly=False, symlinks=True, expect_
             check(is_junction(link), f'{name}: {folder} is a directory junction')
         sample = next(p for p in (game / folder).rglob('*') if p.is_file())
         through = overlay / sample.relative_to(game)
-        check(native_hash(through) == before[sample.relative_to(game).as_posix()][0],
-              f'{name}: PowerShell reads {through.relative_to(overlay).as_posix()} through the overlay')
+        check(hashlib.sha256(through.read_bytes()).hexdigest() == before[sample.relative_to(game).as_posix()][0],
+              f'{name}: Python (CreateFileW) reads {through.relative_to(overlay).as_posix()} through the overlay')
+        native, notes = native_hash(through)
+        if native != before[sample.relative_to(game).as_posix()][0]:
+            print('   ' + '\n   '.join(notes))
+        check(native == before[sample.relative_to(game).as_posix()][0],
+              f'{name}: a Windows program (certutil/PowerShell) reads {through.relative_to(overlay).as_posix()} through the overlay')
     sibling = overlay / '_data/ps4/primary/a/v1/0002'
     check(hashlib.sha256(sibling.read_bytes()).hexdigest() == before['_data/ps4/primary/a/v1/0002'][0],
           f'{name}: a file beside the replacement reads the original bytes')
