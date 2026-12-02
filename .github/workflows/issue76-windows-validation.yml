@@ -48,8 +48,10 @@ jobs:
       - name: Overlay and RecompLauncher unit tests (native Python)
         run: python -m unittest -v tests.test_order1886_mods tests.test_order1886_recomplauncher
       - name: Overlay filesystem validation (native)
+        if: always()
         run: python .github/issue76/validate_windows.py
       - name: The v0.2.66 helper applies the rc3 updater package to a v0.2.66 installation
+        if: always()
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
