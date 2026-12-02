@@ -211,7 +211,8 @@ def main() -> None:
         shutil.copy2(project / 'scripts' / name, script_dir / name)
     shutil.copytree(project / 'scripts/button_prompts', script_dir / 'button_prompts')
 
-    for name in ('LICENSE', 'README.md'):
+    # recomplauncher.json (#85): RecompLauncher reads it from the top of the folder it installs.
+    for name in ('LICENSE', 'README.md', 'recomplauncher.json'):
         shutil.copy2(project / name, destination / name)
     # The frozen Python runtime, the PyInstaller bootloader and Pillow are redistributed with the
     # worker, so their licenses travel with it. The generator is platform-neutral; it reads the

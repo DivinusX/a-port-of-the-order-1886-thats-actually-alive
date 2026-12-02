@@ -43,6 +43,14 @@ def main() -> None:
             raise SystemExit('Manifest path escapes the package: ' + entry['path'])
         if hashlib.file_digest(path.open('rb'), 'sha256').hexdigest() != entry['sha256']:
             raise SystemExit('Package hash mismatch: ' + entry['path'])
+    # RecompLauncher (#85) reads recomplauncher.json from the top of the package it installs and
+    # starts the first start.program that exists there.
+    if 'recomplauncher.json' not in {entry['path'] for entry in manifest['files']}:
+        raise SystemExit('recomplauncher.json is missing from the package manifest.')
+    profile = json.loads((package / 'recomplauncher.json').read_text(encoding='utf-8'))
+    if profile.get('format') != 1 or not any((package / name).is_file()
+                                              for name in profile['start']['program']):
+        raise SystemExit('recomplauncher.json names no program this package ships.')
 
     # The pad-check wrapper ships as bin/order1886-runtime with the ELF beside it as
     # order1886-runtime.bin (packaging/linux/order1886-runtime-wrapper.sh); without the wrapper the

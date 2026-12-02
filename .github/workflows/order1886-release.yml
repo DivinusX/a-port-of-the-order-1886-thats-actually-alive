@@ -9,7 +9,8 @@
 #  - release-verification.json comes from packaging/order1886_release_receipt.py, which refuses a
 #    dirty build and mismatched revisions;
 #  - assets as in v0.2.56: order1886-go-windows.zip (the updater's archive), the versioned
-#    Windows zip (same bytes), the versioned Linux tarball, a .sha256 for each, the receipt.
+#    Windows zip (the same files plus recomplauncher.json), the versioned Linux tarball, a .sha256
+#    for each, the receipt.
 name: The Order 1886 release
 
 on:
@@ -118,6 +119,26 @@ jobs:
           test -n "$zip"
           cp "$zip" "assets/order1886-win-x86_64-$TAG.zip"
           cp "$zip" assets/order1886-go-windows.zip
+          # RecompLauncher (#85) installs the versioned zip and reads recomplauncher.json from its
+          # top folder. The updater's archive stays without it: every released in-app updater
+          # (launcher-go/internal/updates/archive.go packagePath) refuses a top-level file it does
+          # not own, so adding it there would stop in-app updates for existing installations.
+          python - "assets/order1886-win-x86_64-$TAG.zip" assets/order1886-go-windows.zip <<'PY'
+          import sys, zipfile
+          versioned, updater = sys.argv[1:]
+          member = 'The Order 1886/recomplauncher.json'
+          with zipfile.ZipFile(versioned, 'a', zipfile.ZIP_DEFLATED) as archive:
+              if member in archive.namelist():
+                  raise SystemExit(f'{versioned} already carries {member}')
+              archive.write('recomplauncher.json', member)
+          with zipfile.ZipFile(versioned) as archive:
+              if archive.testzip() is not None or member not in archive.namelist():
+                  raise SystemExit(f'{versioned} does not read back with {member}')
+          with zipfile.ZipFile(updater) as archive:
+              if any(name.endswith('recomplauncher.json') for name in archive.namelist()):
+                  raise SystemExit('the updater archive must not carry recomplauncher.json')
+          print(f'{versioned}: added {member}')
+          PY
       - name: Receipt and checksums
         run: |
           set -euo pipefail
