@@ -6,6 +6,7 @@ import stat
 import tempfile
 import sys
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import order1886
@@ -40,7 +41,8 @@ class ModOverlayTests(unittest.TestCase):
         self.assertEqual(mods.discover(self.mods), ['First', 'Second'])
         self.assertEqual(self.build(False), self.game)
         self.assertEqual(self.build(True, []), self.game)
-        self.assertFalse((self.state / 'mod-overlays').exists())
+        self.assertFalse((self.state / mods.STORE).exists())
+        self.assertFalse((self.state / mods.LEGACY_STORE).exists())
         overlay = self.build()
         self.assertEqual((overlay / '_data/chapter/asset').read_bytes(), b'first')
         self.assertEqual(self.build(False), self.game)
@@ -63,7 +65,7 @@ class ModOverlayTests(unittest.TestCase):
     def test_selected_game_inside_managed_storage_is_never_cleaned(self):
         active = self.build()
         before = {str(p.relative_to(active)): p.read_bytes() for p in active.rglob('*') if p.is_file()}
-        for game in (active, active / '_data', self.state / 'mod-overlays'):
+        for game in (active, active / '_data', self.state / mods.STORE, self.state / mods.LEGACY_STORE):
             for enabled in (False, True):
                 with self.subTest(game=game, enabled=enabled), self.assertRaises(ValueError):
                     mods.build_overlay(game, self.state, self.mods, enabled, ['First'])
@@ -76,20 +78,23 @@ class ModOverlayTests(unittest.TestCase):
         self.addCleanup(original.chmod, stat.S_IREAD | stat.S_IWRITE)
         before = original.stat().st_mode
         overlay = self.build()
-        self.assertFalse(os.path.samefile(overlay / '_data/other', original))
+        # Windows copies read-only originals (a hard link would share the attribute and need a
+        # chmod to remove); elsewhere removing a link never needs write permission on the file.
+        self.assertEqual(os.path.samefile(overlay / '_data/other', original), os.name != 'nt')
         self.build(False)
+        self.assertFalse(overlay.exists())
         self.assertEqual(original.stat().st_mode, before)
         self.assertEqual(original.read_bytes(), b'untouched')
 
     def test_failed_build_preserves_active_overlay_and_crash_staging_is_recovered(self):
         active = self.build()
-        pointer = (self.state / 'mod-overlays/active.json').read_bytes()
-        with patch.object(mods, 'make_link', side_effect=OSError('disk full')):
+        pointer = (self.state / mods.STORE / 'active.json').read_bytes()
+        with patch.object(mods, '_share_file', side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
                 self.build(order=['Second'])
-        self.assertEqual((self.state / 'mod-overlays/active.json').read_bytes(), pointer)
+        self.assertEqual((self.state / mods.STORE / 'active.json').read_bytes(), pointer)
         self.assertTrue(active.exists())
-        crash = self.state / 'mod-overlays' / ('overlay-' + 'a' * 32)
+        crash = self.state / mods.STORE / ('overlay-' + 'a' * 32)
         crash.mkdir()
         (crash / 'partial').write_bytes(b'partial')
         self.build(order=['Second'])
@@ -155,7 +160,8 @@ class ModOverlayTests(unittest.TestCase):
         self.assertEqual(order1886.main(['--game-dir', str(self.game), '--state-dir', str(state),
                                         '--mods-dir', str(self.mods), '--prepare-only']), 2)
         self.assertFalse(state.exists())
-        with patch.object(mods.os, 'link', side_effect=OSError('different volume')):
+        with patch.object(mods.os, 'link', side_effect=OSError('different volume')), \
+             patch.object(mods.os, 'symlink', side_effect=OSError('no symbolic links here')):
             overlay = self.build()
         self.assertEqual((overlay / '_data/other').read_bytes(), b'untouched')
         self.assertFalse(os.path.samefile(overlay / '_data/other', self.game / '_data/other'))
@@ -188,14 +194,14 @@ class ModOverlayTests(unittest.TestCase):
         report = json.loads((self.state / 'logs/last-run.json').read_text())
         self.assertEqual(report['game'], str(self.game))
         self.assertEqual(report['mounted_game'], str(calls[0]))
-        before = (self.state / 'mod-overlays/active.json').read_bytes()
+        before = (self.state / mods.STORE / 'active.json').read_bytes()
         with patch.object(order1886, 'inspect_game', return_value=metadata), \
              patch.object(order1886, 'find_runtime', return_value=runtime), \
              patch.object(order1886, 'prepare_game', side_effect=ValueError('Unverified original hash')), \
              patch.object(order1886, 'run_process') as run:
             self.assertEqual(order1886.main(args + ['--frame-rate', '60']), 2)
         run.assert_not_called()
-        self.assertEqual((self.state / 'mod-overlays/active.json').read_bytes(), before)
+        self.assertEqual((self.state / mods.STORE / 'active.json').read_bytes(), before)
 
     def test_links_in_mod_assets_and_owned_cleanup_are_not_followed(self):
         target = self.base / 'outside'
@@ -206,16 +212,11 @@ class ModOverlayTests(unittest.TestCase):
         if os.name == 'nt':
             import _winapi
             _winapi.CreateJunction(str(target), str(junction))
-            self.addCleanup(os.rmdir, junction)
         else:
             junction.symlink_to(target, target_is_directory=True)
-            self.addCleanup(junction.unlink)
-        with self.assertRaises(ValueError):
-            self.build(False)
-        pointer = (self.state / 'mod-overlays/active.json').read_bytes()
-        with self.assertRaises(ValueError):
-            self.build(order=['Second'])
-        self.assertEqual((self.state / 'mod-overlays/active.json').read_bytes(), pointer)
+        # Cleanup removes a planted link as a link: its target is never visited.
+        self.assertEqual(self.build(False), self.game)
+        self.assertFalse(active.exists())
         self.assertEqual((target / 'keep').read_bytes(), b'keep')
         source_link = self.mods / 'First/_data/chapter/linked'
         try:
@@ -240,6 +241,130 @@ class ModOverlayTests(unittest.TestCase):
                 mods._entries(self.mods)
         overlay = self.build()
         self.assertTrue(os.path.samefile(overlay / '_data/other', self.game / '_data/other'))
+
+
+class OverlayStorageTests(unittest.TestCase):
+    """#76: an overlay must not become a second copy of the game."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        # Spaces and non-ASCII names, as Windows profiles and Steam libraries have them.
+        self.base = Path(temporary.name) / 'Spiele Bibliothek ü 游戏'
+        self.game, self.state, self.mods = [self.base / name for name in ('The Order', 'state', 'mods')]
+        self.files = {'eboot.bin': b'original executable', 'archivemap.bin': b'index',
+                      'sce_sys/param.sfo': b'sfo', '_data/ps4/primary/a/v1/0001': b'asset one',
+                      '_data/ps4/primary/a/v1/0002': b'asset two', '_data/ps4/primary/b/v1/0003': b'asset three',
+                      '_data/ps4/GPU/c/v1/0004': b'gpu asset'}
+        for name, data in self.files.items():
+            ModOverlayTests.put(self.game / name, data)
+        ModOverlayTests.put(self.mods / 'One/_data/ps4/primary/a/v1/0001', b'modded one')
+        ModOverlayTests.put(self.mods / 'Two/_data/ps4/primary/a/v1/0001', b'second mod')
+        self.state.mkdir()
+        self.logged = []
+
+    def build(self, order=('One',), enabled=True):
+        with order1886.session_lock(self.state):
+            return mods.build_overlay(self.game, self.state, self.mods, enabled, list(order), log=self.logged.append)
+
+    def originals(self):
+        return {name: (self.game / name).read_bytes() for name in self.files}
+
+    def test_unchanged_folders_are_links_and_only_the_replacement_is_a_copy(self):
+        overlay = self.build()
+        self.assertEqual((overlay / '_data/ps4/primary/a/v1/0001').read_bytes(), b'modded one')
+        self.assertFalse(os.path.samefile(overlay / '_data/ps4/primary/a/v1/0001',
+                                          self.game / '_data/ps4/primary/a/v1/0001'))
+        # Folders without a replacement are links to the original folders, never mirrors.
+        for folder in ('_data/ps4/primary/b', '_data/ps4/GPU', 'sce_sys'):
+            path = overlay / folder
+            self.assertTrue(path.is_symlink() or getattr(path, 'is_junction', lambda: False)(), folder)
+            self.assertTrue(os.path.samefile(path, self.game / folder))
+        # Beside the replacement, the other files are links to the original files.
+        self.assertTrue(os.path.samefile(overlay / '_data/ps4/primary/a/v1/0002', self.game / '_data/ps4/primary/a/v1/0002'))
+        self.assertTrue(os.path.samefile(overlay / 'eboot.bin', self.game / 'eboot.bin'))
+        self.assertEqual((overlay / '_data/ps4/GPU/c/v1/0004').read_bytes(), b'gpu asset')
+        copies = [p for p in overlay.rglob('*') if p.is_file() and not p.is_symlink()
+                  and not any(os.path.samefile(p, self.game / q) for q in self.files if (self.game / q).exists())]
+        self.assertEqual([p.relative_to(overlay).as_posix() for p in copies], ['_data/ps4/primary/a/v1/0001'])
+        self.build(enabled=False)
+        self.assertEqual(self.originals(), self.files)
+
+    def test_identical_configuration_reuses_the_overlay_and_any_change_rebuilds(self):
+        first = self.build()
+        self.assertEqual(self.build(), first)
+        self.assertIn('reusing', self.logged[-1])
+        reordered = self.build(order=('One', 'Two'))
+        self.assertNotEqual(reordered, first)
+        self.assertFalse(first.exists())
+        self.assertEqual((reordered / '_data/ps4/primary/a/v1/0001').read_bytes(), b'second mod')
+        ModOverlayTests.put(self.mods / 'Two/_data/ps4/primary/a/v1/0001', b'second mod, edited')
+        edited = self.build(order=('One', 'Two'))
+        self.assertNotEqual(edited, reordered)
+        self.assertEqual((edited / '_data/ps4/primary/a/v1/0001').read_bytes(), b'second mod, edited')
+        self.assertEqual([p.name for p in (self.state / mods.STORE).glob('overlay-*')], [edited.name])
+        self.assertEqual(self.originals(), self.files)
+
+    def legacy(self, files):
+        root = self.state / mods.LEGACY_STORE
+        root.mkdir()
+        (root / '.order1886-owned').write_text(mods.OWNER, encoding='utf-8')
+        generation = root / ('overlay-' + 'b' * 32)
+        for name, data in files.items():
+            ModOverlayTests.put(generation / name, data)
+        (root / 'active.json').write_text(json.dumps({'active': generation.name}), encoding='utf-8')
+        return generation
+
+    def test_full_copies_from_earlier_versions_are_removed_once_they_mirror_the_game(self):
+        generation = self.legacy(self.files)  # v0.2.66 copied what it could not link
+        self.assertEqual(self.build(enabled=False), self.game)
+        self.assertFalse(generation.exists())
+        self.assertFalse((self.state / mods.LEGACY_STORE / 'active.json').exists())
+        self.assertIn('earlier version', self.logged[-1])
+        self.assertEqual(self.originals(), self.files)
+
+    def test_a_copy_of_another_game_folder_is_never_removed(self):
+        # The player may have deleted the folder it was made from: it can be the only copy.
+        generation = self.legacy({'eboot.bin': b'other', '_data/elsewhere/0001': b'only copy'})
+        self.build()
+        self.assertEqual((generation / '_data/elsewhere/0001').read_bytes(), b'only copy')
+        self.assertTrue(any('left' in line for line in self.logged))
+
+    def test_without_links_the_copy_is_checked_against_free_space(self):
+        before = self.build()
+        with patch.object(mods.os, 'link', side_effect=OSError('cross-device link')), \
+             patch.object(mods.os, 'symlink', side_effect=OSError('not supported')):
+            with patch.object(mods.shutil, 'disk_usage', return_value=SimpleNamespace(free=1024)), \
+                 self.assertRaisesRegex(ValueError, 'free'):
+                self.build(order=('Two',))
+            self.assertTrue(before.exists())
+            self.assertEqual([p.name for p in (self.state / mods.STORE).glob('overlay-*')], [before.name])
+            copied = self.build(order=('Two',))
+        self.assertEqual((copied / '_data/ps4/GPU/c/v1/0004').read_bytes(), b'gpu asset')
+        self.assertFalse((copied / '_data/ps4/GPU').is_symlink())
+        self.assertIn('files copied', self.logged[-1])
+        self.assertEqual(self.originals(), self.files)
+
+    def test_without_folder_links_files_are_still_shared_one_by_one(self):
+        with patch.object(mods, '_link_directory', return_value=None):
+            overlay = self.build()
+        self.assertFalse((overlay / '_data/ps4/GPU').is_symlink())
+        self.assertTrue(os.path.samefile(overlay / '_data/ps4/GPU/c/v1/0004', self.game / '_data/ps4/GPU/c/v1/0004'))
+        self.assertNotIn('files copied', self.logged[-1])
+
+    def test_a_replacement_is_never_written_through_a_link(self):
+        if os.name == 'nt':
+            self.skipTest('plants a symbolic link; Windows needs Developer Mode for that')
+        overlay = self.build()
+        with patch.object(mods, '_key', return_value='changed'), \
+             patch.object(mods, '_materialize', side_effect=lambda game, out, repl: (
+                 (out / '_data/ps4/primary').mkdir(parents=True) or
+                 os.symlink(self.game / '_data/ps4/primary/a', out / '_data/ps4/primary/a', target_is_directory=True) or
+                 (mods.Counter(), [], set()))):
+            with self.assertRaisesRegex(ValueError, 'through a link'):
+                self.build(order=('Two',))
+        self.assertEqual(self.originals(), self.files)
+        self.assertTrue(overlay.exists())
 
 
 class LauncherModTests(unittest.TestCase):
