@@ -178,7 +178,8 @@ def main():
         except ValueError as error:
             raised = str(error)
     print('   error:', raised)
-    check(raised and 'free' in raised and 'GB' in raised, 'insufficient space stops the build with a size and a reason')
+    check(raised and 'free' in raised and ('MB' in raised or 'GB' in raised) and 'read-only' in raised,
+          'insufficient space stops the build with a size and a reason')
     leftovers = list((state / mods.STORE).glob('overlay-*')) if (state / mods.STORE).exists() else []
     check(not leftovers, 'no partial overlay left behind')
     check(free('R:/') >= space - MB, 'no space consumed on the small volume')
