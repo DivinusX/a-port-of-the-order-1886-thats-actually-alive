@@ -38,8 +38,8 @@ func TestInstalledIsCurrent(t *testing.T) {
 }
 
 func TestDownloadRefusedWhileBusyOrRunning(t *testing.T) {
-	if !updaterPlatformSupported {
-		t.Skip("the updater flow is guarded off this platform; see TestUpdaterPlatformGuard")
+	if !updaterEnabled() {
+		t.Skip("the updater flow is guarded off here; see TestUpdaterPlatformGuard and TestRecompLauncherTurnsUpdaterOff")
 	}
 	app := &App{root: t.TempDir(), state: t.TempDir()}
 	app.release = updates.Release{Tag: "v9.9.9"}
@@ -61,6 +61,7 @@ func TestDownloadRefusedWhileBusyOrRunning(t *testing.T) {
 }
 
 func TestUpdaterPlatformGuard(t *testing.T) {
+	t.Setenv("RECOMPLAUNCHER", "")
 	app := &App{root: t.TempDir(), state: t.TempDir()}
 	if got := app.updateStatus().Supported; got != updaterPlatformSupported {
 		t.Fatalf("status supported = %v, want %v", got, updaterPlatformSupported)
@@ -79,6 +80,33 @@ func TestUpdaterPlatformGuard(t *testing.T) {
 	}
 	if err := app.UpdateRestore(); err == nil {
 		t.Error("UpdateRestore must refuse on an unsupported platform")
+	}
+	if _, err := os.Stat(filepath.Join(app.state, "updates")); !os.IsNotExist(err) {
+		t.Error("the guarded UpdateDownload created the update stage directory")
+	}
+}
+
+// Under RecompLauncher the launcher installs every release itself; an in-app update would
+// replace files under it (#85). Every entry point must refuse before touching the network or
+// creating the update stage, on every platform.
+func TestRecompLauncherTurnsUpdaterOff(t *testing.T) {
+	t.Setenv("RECOMPLAUNCHER", "1")
+	app := &App{root: t.TempDir(), state: t.TempDir()}
+	if app.updateStatus().Supported {
+		t.Fatal("the update panel must be hidden when RecompLauncher started the launcher")
+	}
+	status := app.UpdateCheck()
+	if status.State != "unsupported" || status.Error == "" {
+		t.Errorf("UpdateCheck must refuse without touching the network: %+v", status)
+	}
+	if updaterPlatformSupported && status.Error != recompLauncherMessage {
+		t.Errorf("UpdateCheck must say RecompLauncher updates the game, got %q", status.Error)
+	}
+	if status := app.UpdateDownload(); status.State != "unsupported" {
+		t.Errorf("UpdateDownload must refuse: %+v", status)
+	}
+	if err := app.UpdateInstall(); err == nil {
+		t.Error("UpdateInstall must refuse under RecompLauncher")
 	}
 	if _, err := os.Stat(filepath.Join(app.state, "updates")); !os.IsNotExist(err) {
 		t.Error("the guarded UpdateDownload created the update stage directory")

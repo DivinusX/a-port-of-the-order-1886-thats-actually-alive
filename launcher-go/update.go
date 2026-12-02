@@ -29,6 +29,24 @@ const updaterPlatformSupported = runtime.GOOS == "windows"
 
 const updaterPlatformMessage = "in-app updates are not available on this platform: download the Linux package from the GitHub releases page and extract it over the installation, keeping the user folder"
 
+const recompLauncherMessage = "in-app updates are off: RecompLauncher installs and updates this game"
+
+// updaterEnabled reports whether this process may check for, download or install an update.
+// RecompLauncher sets RECOMPLAUNCHER=1 for every game it starts and updates the installation
+// from the GitHub releases itself (#85); an in-app update would replace files under it and
+// break its version tracking. Recovery of an interrupted update (UpdateRestore, startup
+// recovery) stays on the platform gate: it only finishes or undoes local work.
+func updaterEnabled() bool {
+	return updaterPlatformSupported && os.Getenv("RECOMPLAUNCHER") != "1"
+}
+
+func updaterDisabledMessage() string {
+	if updaterPlatformSupported {
+		return recompLauncherMessage
+	}
+	return updaterPlatformMessage
+}
+
 // UpdateStatus is what the Home and System pages render.
 type UpdateStatus struct {
 	State           string `json:"state"`
@@ -169,7 +187,7 @@ func (app *App) updateStatus() UpdateStatus {
 	if status.State == "" {
 		status.State = "idle"
 	}
-	status.Supported = updaterPlatformSupported
+	status.Supported = updaterEnabled()
 	status.Automatic = app.autoUpdates
 	pending, blocked, _ := pendingRecovery(app.root)
 	status.RecoveryPending = pending
@@ -202,7 +220,7 @@ func (app *App) UpdateState() UpdateStatus { return app.updateStatus() }
 // startupUpdateCheck honours automatic_updates as a background version check: it
 // never downloads, never installs and never blocks the window.
 func (app *App) startupUpdateCheck() {
-	if !updaterPlatformSupported {
+	if !updaterEnabled() {
 		return
 	}
 	channel := app.updateChannel()
@@ -228,10 +246,10 @@ func (app *App) startupUpdateCheck() {
 
 // UpdateCheck looks for a newer release on the configured channel.
 func (app *App) UpdateCheck() UpdateStatus {
-	if !updaterPlatformSupported {
+	if !updaterEnabled() {
 		app.updateMu.Lock()
 		app.update.State = "unsupported"
-		app.update.Error = updaterPlatformMessage
+		app.update.Error = updaterDisabledMessage()
 		app.updateMu.Unlock()
 		return app.updateStatus()
 	}
@@ -292,10 +310,10 @@ var errDownloadStalled = errors.New("the download stalled: no data for a minute;
 
 // UpdateDownload fetches and verifies the release into a private stage.
 func (app *App) UpdateDownload() UpdateStatus {
-	if !updaterPlatformSupported {
+	if !updaterEnabled() {
 		app.updateMu.Lock()
 		app.update.State = "unsupported"
-		app.update.Error = updaterPlatformMessage
+		app.update.Error = updaterDisabledMessage()
 		app.updateMu.Unlock()
 		return app.updateStatus()
 	}
@@ -385,8 +403,8 @@ func (app *App) UpdateCancel() UpdateStatus {
 // UpdateInstall prepares the replacement, starts the helper copy and closes the
 // launcher. The helper waits for this process, holds the locks and relaunches.
 func (app *App) UpdateInstall() error {
-	if !updaterPlatformSupported {
-		return errors.New(updaterPlatformMessage)
+	if !updaterEnabled() {
+		return errors.New(updaterDisabledMessage())
 	}
 	app.updateMu.Lock()
 	candidate := app.candidate
