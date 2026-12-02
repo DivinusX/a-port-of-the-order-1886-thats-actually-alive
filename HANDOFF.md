@@ -11,19 +11,18 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
-## Issue #76: overlay storage (branch `fix/issue-76-overlay-storage`, target v0.2.67)
+## Issue #76: overlay storage (branch `release/v0.2.67` = `fix/issue-76-overlay-storage`)
 
-Status: implemented and tested on Linux, not released. Root cause: `build_overlay` mirrored the
-whole game for every Play with mods or Xbox/keyboard prompts: hard links (Explorer counts them
-twice: the reported 33.9 → 68.9 GB) or full copies when linking failed (read-only originals,
-another drive, FAT/exFAT). Now overlays (`user/order1886/mod-overlays-v2`) hold only the replaced
-files; unchanged folders are folder links (junctions on Windows), files beside a replacement are
-hard/symbolic links, copies only as a checked fallback; identical configurations reuse the overlay;
-v0.2.66 full mirrors are removed when they mirror the current game. Linux: measured, originals
-unchanged, runtime reads identically through the overlay. v0.2.67 candidate built by CI on the
-pushed branch (`ad8178c`, no tag/release; artifacts in `out/i76/candidate/`), packages checked,
-in-place update from v0.2.66 with a mod verified on Linux. Not run: Windows (junction path,
-copy fallback), in-app update (needs a published release), F1 by hand, RecompLauncher app. Evidence:
+Status: release candidate rc3 on `278dca1`, built by CI, not tagged or released. Overlays
+(`user/order1886/mod-overlays-v2`) hold only replaced files; unchanged folders are folder links
+(junctions on Windows), files beside a replacement are hard/symbolic links, copies only as a
+checked fallback; identical configurations reuse the overlay. v0.2.66 full mirrors
+(`mod-overlays`) are removed only when every file is a hard link to, or a byte-identical copy of,
+the current game file or selected mod at that path; otherwise kept and logged. Linux: measured,
+originals unchanged, in-place update from v0.2.66 with a mod verified on the rc3 package.
+rc2 failed CI smoke (`filecmp` not in the frozen worker), fixed. Open: native Windows (junctions,
+copy fallback, game), in-app update (needs a published `v0.2.67-go-preview.N`), F1 by hand,
+RecompLauncher app. Notes: `docs/releases/v0.2.67.md`. Evidence:
 `docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
 
 ## Issue #85: optional RecompLauncher support (released in stable v0.2.66)

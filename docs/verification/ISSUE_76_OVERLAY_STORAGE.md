@@ -153,3 +153,67 @@ Windows zip, at tag time).
   update is not merged, so the prompt builder refuses it). PENDING.
 - **Reporter's system**: whether their overlay was hard links or copies is unknown; v0.2.67 removes
   it either way when it mirrors their game folder, and logs what it did.
+
+## Final safety gate (`2705186`, tests `27ca7d6`)
+
+Review of `_remove_legacy`, `_unlink_tree`, `_remove_generation(s)`, `_owned_root`:
+
+| Requirement | Result |
+| --- | --- |
+| Only launcher-owned generated overlays | `_owned_root`: marker file with the exact owner text and one link, only generation folders (`overlay-<32 hex>`), `active.json`/`active.tmp`; anything else raises and, for v1, is logged and left alone. Generation folders are checked not to be links before removal. |
+| No user or unrecoverable file deleted | **Changed.** The previous rule (≥ 90 % of the game's paths present) authorised deletion on its own. Now (`_legacy_unrecoverable`) every file must be a hard link to the current game file at that path, or byte-identical to it or to the current replacement for that path; one other file keeps the whole generation and the log says which and that it can be deleted by hand. The new tests "file of its own", "differing copy" and "interrupted removal" fail on the previous code. |
+| Never follows links | v1 generations: `_tree` refuses any symbolic link or reparse point before anything is compared or deleted (planted junction/symlink: generation kept, target intact; tested). v2: `_unlink_tree` uses `lstat` and removes a link as a link (`os.unlink`, `os.rmdir` fallback for Windows directory links); never recurses into one, never chmods. |
+| Active overlays | All removal runs inside `build_overlay`, under the backend's session lock (`order1886.session_lock`, also used by v0.2.66), after the new generation is published or when none is needed. The v2 active generation is kept (`keep=`); v1 generations are never mounted by this version. A second launcher (old or new) on the same state cannot hold an overlay at that time. |
+| Original files | Removal only unlinks names; content and attributes of originals are never written. Checked by file inventory and modes in tests and on the real dump. |
+| Interrupted migration | v1: `rmtree` per generation, then `active.json`; a cut-off run leaves owned remains whose files still qualify, removed by the next run (tested). v2: a failed build removes its own generation and keeps the published one (tested). |
+| Insufficient space | Before a copy fallback, if space is short, verified-regenerable v1 overlays are removed first (same check as above; not separately tested); if still short, the build stops with the size and reason, and the published overlay stays (tested). |
+
+Manual recovery when a v1 overlay is kept: the session log names the reason; with the game not
+running, deleting `user/order1886/mod-overlays` is safe (nothing reads it; the next Play builds a
+v2 overlay).
+
+## Windows
+
+No Windows machine is available. With Windows CPython 3.13.1 (embeddable, the version the Windows
+worker is built with) under Wine 11.22:
+
+- `tests/test_order1886_mods.py`: 29 tests, OK, 1 skipped (the planted-symlink test needs
+  Developer Mode on Windows).
+- A direct probe built an overlay whose unchanged folder was a **junction**
+  (`IO_REPARSE_TAG_MOUNT_POINT`), read through it, and removed it with the original intact.
+- Wine allows symbolic links without privilege; Windows without Developer Mode does not, so the
+  read-only and other-drive fallbacks there end in copies (checked for free space). The read-only
+  test accepts either.
+
+Classification: Wine, **not native Windows**. Still unverified on Windows: junctions on NTFS
+across drives and to network/exFAT locations (`CreateJunction` refuses non-local targets; the
+code then shares files one by one or copies), deletion of junctions by the frozen worker, the
+copy fallback's real cost, and the game reading through junctions.
+
+## Release candidate rc3 (`278dca1`, branch `release/v0.2.67`)
+
+- **rc2 (`788bd57`) failed** the official package smoke on Windows (run `46870752884`) and Linux
+  (run `46870754508`): `ModuleNotFoundError: No module named 'filecmp'` in the frozen worker.
+  PyInstaller bundles only standard modules the analysed worker code imports; `scripts/` ship as
+  data, and the system Python used by the unit tests has every module. Fixed in `278dca1`
+  (`_same_bytes`); every other import of `order1886_mods.py` is already bundled.
+- **rc3** built by the official workflows: Windows run `46873162367` (workflow_dispatch,
+  `package_version=v0.2.67-rc3`), Linux run `46873164260` (push of `release/v0.2.67`). No tag, no
+  release. Artifacts (outside git): `out/i76/candidate/order1886-win-zip/order1886-win-x86_64-v0.2.67-rc3.zip`
+  (199,459,625 bytes), `out/i76/candidate/order1886-go-linux-package/order1886-linux-x86_64.tar.gz`
+  (186,993,436 bytes).
+
+| Check | Result | Class |
+| --- | --- | --- |
+| Checksums | match | PACKAGE-VERIFIED |
+| Windows: 669 files, every manifest hash, revision `278dca1`, `source_dirty: false`; no path a released updater (`packagePath`) refuses; worker carries the final `order1886_mods.py` | yes | PACKAGE-VERIFIED |
+| Linux: 445 files (the release run adds the FSR 4 bundle), revision `278dca1`, `recomplauncher.json` listed, final code; portable smoke (worker protocol included) | passed | PACKAGE-VERIFIED |
+| In-place update on Linux: v0.2.66 package (the `-go-preview.1` tarball, same code as stable v0.2.66) + disposable save + one-file mod, then rc3 extracted over it, two plays | v0.2.66 mirror (16,754 files) checked and removed; v2 overlay mounted, then reused; 298 opens / 1,156,531,627 bytes / 0 not found in all runs; exit 0; settings and every save file kept; F1 enabled | RUNTIME-VERIFIED (Linux) |
+| Same install started as RecompLauncher does | exit 0, same v2 overlay, F1 enabled | RUNTIME-VERIFIED (Linux) |
+| Original dump inventory | unchanged (`a065…ce5`), 0 files modified | RUNTIME-VERIFIED |
+
+Updater compatibility: the Windows package keeps the archive contract (same top-level files, no
+`recomplauncher.json`; the tag workflow adds that only to the versioned zip) and the launcher-go
+updater code is unchanged since v0.2.66. Staging by an installed launcher needs a published
+release (it reads GitHub releases): **not yet tried**. A `v0.2.67-go-preview.N` pre-release would
+reach only Preview-channel launchers and allow it.
