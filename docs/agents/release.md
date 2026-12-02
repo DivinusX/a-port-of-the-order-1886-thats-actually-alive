@@ -70,3 +70,14 @@ Write a `<asset>.sha256` file next to each package.
    `go test -tags live ./internal/updates -run TestPublishedPreviewStages -count=1 -v` in
    `launcher-go` (it stages the newest published package exactly as the launcher does).
 3. Update the README's download section and screenshots in the release pull request.
+
+## RecompLauncher profile (#85)
+
+`recomplauncher.json` (repository root) must reach players in the packages RecompLauncher installs:
+the versioned Windows zip `order1886-win-x86_64-<tag>.zip` and the Linux tarball (it picks those
+names over `order1886-go-windows.zip`). The Linux packager copies it and the smoke requires it. The
+tag workflow (`order1886-release.yml`, "Windows assets") adds it to the versioned Windows zip only:
+`order1886-go-windows.zip`, the in-app updater's archive, must stay without it, because every
+released updater refuses a top-level file it does not own (`internal/updates/archive.go`
+`packagePath`). A manual release has to do the same. Keep the profile's settings in step with
+`launcher/order1886_options.py`; `tests/test_order1886_recomplauncher.py` fails when they drift.

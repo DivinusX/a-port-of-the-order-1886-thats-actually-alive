@@ -11,6 +11,20 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #85: optional RecompLauncher support (branch `feat/issue-85-recomplauncher`)
+
+Status: implemented on top of `release/v0.2.65`, not merged, not released. `recomplauncher.json`
+(repo root) starts the existing direct play (`Play The Order 1886 --game-dir={input:game}`), maps 19
+existing `settings.json` keys, and names saves/logs under `user/order1886`. The in-app updater is
+off under `RECOMPLAUNCHER=1`. Direct play now adopts F1 changes into `settings.json` when the game
+ends; before, a RecompLauncher settings edit between sessions dropped them (A/B: lost on v0.2.65,
+kept here). The profile ships in the Linux tarball and the versioned Windows zip only, never in
+`order1886-go-windows.zip` (released updaters refuse unknown top-level files). The standalone
+launcher and the F1 menu are unchanged. Not run: RecompLauncher itself, Windows, a real F1 menu
+change (simulated in `runtime.ini`). Next: install a test build through RecompLauncher's developer
+tools ("Add a build") on Windows and Linux, and do the F1 checklist in one real session. Evidence:
+`docs/verification/2026-12-02-issue85-recomplauncher.md`.
+
 ## Issue #83: crash after 9 minutes, exit 3 (branch `fix/issue-83-crash`)
 
 Status: allocator identified, crash not reproduced, no fix. The main thread faults writing to null

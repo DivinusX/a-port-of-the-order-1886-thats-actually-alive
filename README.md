@@ -190,6 +190,8 @@ Extract the `tar.gz` and run `The Order 1886`. You need a Vulkan GPU driver and 
 
 Original game files stay unchanged. Prepared images, settings, caches, logs, saves and backups live under the installation's `user/order1886` folder.
 
+**RecompLauncher (optional).** From the release after v0.2.65, the versioned Windows zip and the Linux tarball carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can install the package, check your extracted game folder, show the main settings and back up your saves (`user/order1886/savedata`). It starts `Play The Order 1886 --game-dir=<your folder>`, the same direct play as above; the standalone launcher and the F1 menu stay as they are. Under RecompLauncher the in-app updater is off, because RecompLauncher installs the updates itself.
+
 For a source checkout, open `Launch The Order 1886.cmd` or run the Go launcher you built:
 
 ```powershell
