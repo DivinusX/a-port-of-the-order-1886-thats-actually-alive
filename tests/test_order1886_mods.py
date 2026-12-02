@@ -78,9 +78,13 @@ class ModOverlayTests(unittest.TestCase):
         self.addCleanup(original.chmod, stat.S_IREAD | stat.S_IWRITE)
         before = original.stat().st_mode
         overlay = self.build()
-        # Windows copies read-only originals (a hard link would share the attribute and need a
-        # chmod to remove); elsewhere removing a link never needs write permission on the file.
-        self.assertEqual(os.path.samefile(overlay / '_data/other', original), os.name != 'nt')
+        # Windows never hard-links a read-only original (the link would share the attribute and
+        # need a chmod to remove): it is copied, or a symbolic link where Developer Mode allows.
+        shared = overlay / '_data/other'
+        if os.name == 'nt':
+            self.assertTrue(shared.is_symlink() or not os.path.samefile(shared, original))
+        else:
+            self.assertTrue(os.path.samefile(shared, original))
         self.build(False)
         self.assertFalse(overlay.exists())
         self.assertEqual(original.stat().st_mode, before)
@@ -329,6 +333,61 @@ class OverlayStorageTests(unittest.TestCase):
         self.build()
         self.assertEqual((generation / '_data/elsewhere/0001').read_bytes(), b'only copy')
         self.assertTrue(any('left' in line for line in self.logged))
+
+    def test_a_full_copy_with_one_file_of_its_own_is_kept_whole(self):
+        # Matching the game almost everywhere is not enough: one file that cannot be regenerated
+        # (put there by the player, or an asset of a mod no longer selected) keeps everything.
+        generation = self.legacy({**self.files, 'notes.txt': b'mine'})
+        self.build(enabled=False)
+        self.assertEqual((generation / 'notes.txt').read_bytes(), b'mine')
+        self.assertEqual(len([p for p in generation.rglob('*') if p.is_file()]), len(self.files) + 1)
+        self.assertTrue(any('notes.txt' in line for line in self.logged))
+
+    def test_a_copy_that_differs_from_the_game_is_kept(self):
+        changed = dict(self.files, **{'_data/ps4/primary/b/v1/0003': b'asset THREE'})  # same size
+        generation = self.legacy(changed)
+        self.build(enabled=False)
+        self.assertEqual((generation / '_data/ps4/primary/b/v1/0003').read_bytes(), b'asset THREE')
+        self.assertEqual(self.originals(), self.files)
+
+    def test_hard_links_and_the_current_mod_copy_are_removed_without_touching_originals(self):
+        generation = self.legacy({})
+        for name in self.files:
+            (generation / name).parent.mkdir(parents=True, exist_ok=True)
+            if name != '_data/ps4/primary/a/v1/0001':
+                os.link(self.game / name, generation / name)
+        (generation / '_data/ps4/primary/a/v1/0001').write_bytes(b'modded one')  # the selected mod's file
+        modes = {name: (self.game / name).stat().st_mode for name in self.files}
+        overlay = self.build()
+        self.assertFalse(generation.exists())
+        self.assertEqual((overlay / '_data/ps4/primary/a/v1/0001').read_bytes(), b'modded one')
+        self.assertEqual(self.originals(), self.files)
+        self.assertEqual({name: (self.game / name).stat().st_mode for name in self.files}, modes)
+
+    def test_a_link_inside_a_legacy_overlay_keeps_it_and_its_target(self):
+        outside = self.base / 'outside'
+        ModOverlayTests.put(outside / 'keep', b'keep')
+        generation = self.legacy(self.files)
+        planted = generation / '_data/redirected'
+        if os.name == 'nt':
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(planted))
+            self.addCleanup(os.rmdir, planted)
+        else:
+            planted.symlink_to(outside, target_is_directory=True)
+        self.build(enabled=False)
+        self.assertTrue(generation.exists())
+        self.assertEqual((outside / 'keep').read_bytes(), b'keep')
+        self.assertTrue(any('left' in line for line in self.logged))
+
+    def test_an_interrupted_removal_is_finished_by_the_next_run(self):
+        generation = self.legacy(self.files)
+        (generation / 'eboot.bin').unlink()  # cut off half-way: some files already gone
+        (generation / '_data/ps4/GPU/c/v1/0004').unlink()
+        self.build(enabled=False)
+        self.assertFalse(generation.exists())
+        self.assertFalse((self.state / mods.LEGACY_STORE / 'active.json').exists())
+        self.assertEqual(self.originals(), self.files)
 
     def test_without_links_the_copy_is_checked_against_free_space(self):
         before = self.build()
