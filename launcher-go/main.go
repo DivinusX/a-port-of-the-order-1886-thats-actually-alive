@@ -398,6 +398,14 @@ func (app *App) playDirect(gameDir string) (int, error) {
 	}
 	select {
 	case code := <-app.directDone:
+		// The in-game menu (F1) saves its changes into runtime.ini, and the worker adopts them
+		// into settings.json only when the settings are read (menu_settings_import, newest file
+		// wins). Read them once now, so settings.json is current as soon as the game ends: a
+		// tool that edits settings.json between sessions (RecompLauncher, #85) would otherwise
+		// make the menu's changes look older than its own edit and lose them at the next Play.
+		importCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		_, _ = app.Request(importCtx, "state.get", nil)
+		cancel()
 		app.worker.Close()
 		<-app.worker.done
 		return code, nil
