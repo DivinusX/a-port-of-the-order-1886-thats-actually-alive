@@ -328,6 +328,10 @@ def _remove_generations(root, keep=None):
     (root / 'active.tmp').unlink(missing_ok=True)
 
 
+def _size(count):
+    return f'{count / 1e9:.1f} GB' if count >= 1e9 else f'{max(1, round(count / 1e6)) if count else 0} MB'
+
+
 def _same_bytes(first, second):
     """Byte-for-byte comparison. Not filecmp: the frozen worker bundles only the standard modules
     its analysed code imports, and scripts/ are data to PyInstaller (CI smoke, v0.2.67-rc2)."""
@@ -402,7 +406,7 @@ def _remove_legacy(state, game, replacements, log):
         log(f'Mod overlay: left {Path(state) / LEGACY_STORE} in place: {error}')
         return
     log(f'Mod overlay: removed {len(generations)} overlay(s) from an earlier version '
-        f'({copied / 1e9:.1f} GB of them were copies, not links).')
+        f'({_size(copied)} of them were copies, not links).')
 
 
 def _key(game, replacements, touched):
@@ -510,8 +514,9 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
                 _remove_legacy(state, game, replacements, log)  # verified regenerable; may hold the space
             free = shutil.disk_usage(overlay).free
             if free < needed + FREE_MARGIN:
-                raise ValueError(f'The mod overlay has to copy {len(copies)} game files ({needed / 1e9:.1f} GB) '
-                                 f'because {copies[0][3]}, but only {free / 1e9:.1f} GB is free in {state}. '
+                raise ValueError(f'The mod overlay has to copy {len(copies)} game files ({_size(needed)}) '
+                                 f'because {copies[0][3]}, and leaves {_size(FREE_MARGIN)} free on the drive, '
+                                 f'but only {_size(free)} is free in {state}. '
                                  'Free some space, or keep the game folder and this installation on the same drive.')
             for target, source, _, _ in copies:
                 shutil.copyfile(source, target)
@@ -543,6 +548,6 @@ def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log
     _remove_generations(owned, keep=overlay)
     _remove_legacy(state, game, replacements, log)
     detail = ', '.join(f'{count} {kind}' for kind, count in sorted(shared.items())) or 'nothing'
-    copied = f'; {len(copies)} files copied ({sum(c[2] for c in copies) / 1e9:.2f} GB) because {copies[0][3]}' if copies else ''
+    copied = f'; {len(copies)} files copied ({_size(sum(c[2] for c in copies))}) because {copies[0][3]}' if copies else ''
     log(f'Mod overlay: {len(replacements)} replaced files; shared with the original game: {detail}{copied}.')
     return overlay
