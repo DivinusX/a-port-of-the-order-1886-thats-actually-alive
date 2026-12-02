@@ -17,7 +17,9 @@ class ModOverlayTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.base = Path(temporary.name)
+        # Resolved: a Windows TEMP can be an 8.3 short path (RUNNER~1), and the overlay code
+        # returns resolved paths.
+        self.base = Path(temporary.name).resolve()
         self.game, self.state, self.mods = [self.base / name for name in ('game', 'state', 'mods')]
         for path in (self.game, self.state, self.mods):
             path.mkdir()
@@ -254,7 +256,7 @@ class OverlayStorageTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         # Spaces and non-ASCII names, as Windows profiles and Steam libraries have them.
-        self.base = Path(temporary.name) / 'Spiele Bibliothek ü 游戏'
+        self.base = Path(temporary.name).resolve() / 'Spiele Bibliothek ü 游戏'
         self.game, self.state, self.mods = [self.base / name for name in ('The Order', 'state', 'mods')]
         self.files = {'eboot.bin': b'original executable', 'archivemap.bin': b'index',
                       'sce_sys/param.sfo': b'sfo', '_data/ps4/primary/a/v1/0001': b'asset one',
@@ -430,7 +432,7 @@ class LauncherModTests(unittest.TestCase):
     def test_relative_mod_root_uses_installation_in_every_working_directory(self):
         from launcher import order1886_common as launcher
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             installation, other = base / 'installation', base / 'other'
             for root, content in ((installation, b'expected'), (other, b'wrong')):
                 folder = root / 'mods/First/_data'
