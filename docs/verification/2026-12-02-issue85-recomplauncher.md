@@ -91,3 +91,8 @@ All four sessions ran with `ORDER1886_SETTINGS_MENU=1` (F1 enabled by default).
   values.
 - PKG files are not accepted (the port takes an extracted folder; RecompLauncher's Recomp Standards
   list fake-signed PKG for PS4).
+
+## Release
+
+Published 2 December 2026 as the pre-release `v0.2.66-go-preview.1` (`release/v0.2.66`, tag on
+`fcf014d`). Checks on the published assets: `2026-12-02-v0.2.66-go-preview.1-release.md`.
