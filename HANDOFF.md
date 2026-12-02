@@ -11,19 +11,18 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
-## Issue #76: overlay storage (branch `release/v0.2.67` = `fix/issue-76-overlay-storage`)
+## Issue #76: overlay storage (released in stable v0.2.67)
 
-Status: release candidate rc4 on `fdbaa42`, built by CI, **not tagged or released**. Overlays
+Status: published 2 December 2026 as the stable, Latest release `v0.2.67` (tag on `0324783`,
+branch `release/v0.2.67`; code = rc4 `fdbaa42`), on the owner's authorization. Overlays
 (`user/order1886/mod-overlays-v2`) hold only replaced files; unchanged folders are folder links
 (junctions on Windows), files beside a replacement are hard/symbolic links, copies only as a
 checked fallback; identical configurations reuse the overlay. v0.2.66 mirrors are removed only
 when every file is a hard link to, or a byte-identical copy of, the current game file or selected
-mod. Verified: Linux (measurements, real game with mods and Xbox/keyboard prompts, in-place update
-from v0.2.66, originals unchanged) and native Windows file system + updater on a CI runner
-(branch-only `ci/issue-76-windows-validation`: junctions, other drive, read-only, exFAT, low
-space, migration, planted junction, v0.2.66 helper applying rc4). Blockers for stable: the game
-on Windows, F1 by hand, RecompLauncher app. Notes: `docs/releases/v0.2.67.md`. Evidence:
-`docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
+mod. Verified: Linux (real game with mods and prompts, in-place update) and native Windows file
+system + updater on a CI runner (branch-only `ci/issue-76-windows-validation`). Installed
+launchers find and stage v0.2.67 on both channels. Not verified: the game on Windows, F1 by hand,
+the RecompLauncher app. Evidence: `docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
 
 ## Issue #85: optional RecompLauncher support (released in stable v0.2.66)
 

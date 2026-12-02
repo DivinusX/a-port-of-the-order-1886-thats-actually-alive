@@ -285,3 +285,33 @@ Not tagged, not published (no `v0.2.67*` tag, no pre-release). Blockers for the 
 The in-app update path from v0.2.66 is covered without publishing: the installed launcher's own
 helper applied the candidate's updater package natively on Windows. Release discovery (which
 release the launcher offers) is unchanged code and was verified live for v0.2.66.
+
+## Published: v0.2.67 (2 December 2026)
+
+Published on the owner's explicit authorization, with the blockers above accepted and listed in
+the release notes.
+
+- Release: https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.67
+  (Stable, Latest). Tag `v0.2.67` (annotated, DivinusX) on `0324783`; code identical to `fdbaa42`
+  (rc4), only documentation after it. Release workflow run `46884995402`: windows/build,
+  linux/package, publish succeeded.
+
+| Asset | Size | SHA-256 |
+| --- | --- | --- |
+| `order1886-win-x86_64-v0.2.67.zip` | 199,462,349 | `e8f7e43fe481c56be5b95c4f3e25bac4fb6aad1d36ecc771ff291d55af2764fc` |
+| `order1886-go-windows.zip` | 199,459,535 | `97006852c9294d93a0c174fd261921c7ef4870e9070dd4588d939c172d868d4c` |
+| `order1886-linux-x86_64-v0.2.67.tar.gz` | 201,318,917 | `0206bed38bb0aa709b8ee71cdc892162b3c8f3255cdee73ec015a91527629346` |
+| `release-verification.json` | 2,784 | `6f8f4e76dd46b384db86a5f7a6a8738c8b9b0dc08c594c6fe3004b5a2fe27417` |
+
+| Check on the published files | Result |
+| --- | --- |
+| Each asset against its `.sha256` and GitHub's digest | match |
+| Versioned Windows zip = updater zip + `recomplauncher.json`, other files byte-identical; updater zip has no path a released updater refuses | yes |
+| Windows: 669 files, every manifest hash, revision `0324783`, `source_dirty: false`, runtime + FSR 3.1/4 + DLSS; worker carries the #76 code | yes |
+| Linux: profile listed, executables, FSR 4 bundle, same revision; portable smoke | passed (`source_dirty: true` as in every Linux package since v0.2.65) |
+| Co-op strings in `libps4gpu.so` and both runtimes | none |
+| Installed-launcher updater code (unchanged since v0.2.66), Windows build under Wine, live: Stable and Preview channels | both select `v0.2.67`, download and stage 669 files, revision `0324783` |
+| GitHub `releases/latest` | `v0.2.67` |
+
+Still not verified (accepted for publication): the game on Windows reading through junctions,
+F1 by hand on this build, the RecompLauncher application.
