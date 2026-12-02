@@ -50,13 +50,13 @@ jobs:
       - name: Overlay filesystem validation (native)
         if: always()
         run: python .github/issue76/validate_windows.py
-      - name: The v0.2.66 helper applies the rc3 updater package to a v0.2.66 installation
+      - name: The v0.2.66 helper applies the rc4 updater package to a v0.2.66 installation
         if: always()
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 46873162367 -n order1886-win-zip -D D:\i76\rc3 -R $env:GITHUB_REPOSITORY
+          gh run download 46880473801 -n order1886-win-zip -D D:\i76\rc3 -R $env:GITHUB_REPOSITORY
           $zip = (Get-ChildItem D:\i76\rc3\*.zip | Select-Object -First 1).FullName
           Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.66/order1886-win-x86_64-v0.2.66.zip" -OutFile D:\i76\v0266.zip
           Expand-Archive D:\i76\v0266.zip D:\i76\old
