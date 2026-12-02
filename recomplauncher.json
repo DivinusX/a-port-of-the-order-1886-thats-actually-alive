@@ -1,0 +1,232 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "The Order: 1886 Actually Alive",
+  "repo": "DivinusX/a-port-of-the-order-1886-thats-actually-alive",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your extracted The Order: 1886 game folder (the one with eboot.bin): any edition, with or without update 1.02.",
+      "help": "Extract your PKG first. The folder is only read, never changed, and has to stay where it is: the game plays from it.",
+      "formats": [{ "type": "folder" }],
+      "check": {
+        "file": "eboot.bin",
+        "ids": ["CUSA00076", "CUSA00035", "CUSA00070", "CUSA00100", "CUSA00670", "CUSA00785"]
+      }
+    }
+  ],
+  "start": {
+    "program": ["Play The Order 1886.exe", "Play The Order 1886"],
+    "args": ["--game-dir={input:game}"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
+    "linux": { "glibc": "2.39", "graphics": { "vulkan": "1.3" } }
+  },
+  "saves": ["{install}/user/order1886/savedata"],
+  "folders": {
+    "saves": [{ "path": "{install}/user/order1886/savedata" }],
+    "logs": [{ "path": "{install}/user/order1886/logs" }]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "json",
+      "file": [{ "path": "{install}/user/order1886/settings.json" }]
+    }
+  ],
+  "groups": [{ "id": "HDR", "advanced": true }],
+  "settings": [
+    {
+      "id": "display_mode", "label": "Window", "group": "Display",
+      "help": "Borderless fills the screen without changing the display mode.",
+      "choices": [
+        { "label": "Borderless", "set": { "display_mode": "\"borderless\"" } },
+        { "label": "Fullscreen", "set": { "display_mode": "\"fullscreen\"" } },
+        { "label": "Windowed", "set": { "display_mode": "\"windowed\"" } }
+      ],
+      "defaults": { "display_mode": "\"borderless\"" }
+    },
+    {
+      "id": "output_resolution", "label": "Output resolution", "group": "Display",
+      "help": "The size of the presented image. A larger output is upscaled, not rendered at that size.",
+      "choices": [
+        { "label": "Match the window", "set": { "output_resolution": "\"automatic\"" } },
+        { "label": "1280 x 720", "set": { "output_resolution": "\"1280x720\"" } },
+        { "label": "1920 x 1080", "set": { "output_resolution": "\"1920x1080\"" } },
+        { "label": "2560 x 1440", "set": { "output_resolution": "\"2560x1440\"" } },
+        { "label": "3840 x 2160", "set": { "output_resolution": "\"3840x2160\"" } }
+      ],
+      "defaults": { "output_resolution": "\"automatic\"" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Display",
+      "help": "Synchronizes presentation with the display.",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "hdr", "label": "HDR10", "group": "Display",
+      "help": "HDR10 output on an HDR display. Applies on the next start.",
+      "choices": [
+        { "label": "Off", "set": { "hdr": "false" } },
+        { "label": "On", "set": { "hdr": "true" } }
+      ],
+      "defaults": { "hdr": "false" }
+    },
+    {
+      "id": "hdr_paper_white", "label": "HDR paper white (nits)", "group": "HDR",
+      "help": "Brightness of SDR white: HUD, menus and the normal scene.",
+      "slider": { "key": "hdr_paper_white", "min": 80, "max": 500, "step": 10, "format": "%.0f" },
+      "defaults": { "hdr_paper_white": "200" },
+      "when": { "hdr": "true" }
+    },
+    {
+      "id": "hdr_peak", "label": "HDR peak brightness (nits)", "group": "HDR",
+      "help": "Set it to your display's peak brightness.",
+      "slider": { "key": "hdr_peak", "min": 400, "max": 4000, "step": 100, "format": "%.0f" },
+      "defaults": { "hdr_peak": "1000" },
+      "when": { "hdr": "true" }
+    },
+    {
+      "id": "render_width", "label": "Render resolution", "group": "Graphics",
+      "help": "The size the game itself renders at. Every size but the original is experimental and needs more GPU memory.",
+      "choices": [
+        { "label": "Original (1920 wide)", "set": { "render_width": "1920" } },
+        { "label": "1280 wide (experimental)", "set": { "render_width": "1280" } },
+        { "label": "2560 wide (experimental)", "set": { "render_width": "2560" } },
+        { "label": "3840 wide (experimental)", "set": { "render_width": "3840" } }
+      ],
+      "defaults": { "render_width": "1920" }
+    },
+    {
+      "id": "aspect_ratio", "label": "Framing", "group": "Graphics",
+      "help": "Original keeps the game's cinematic bars. 16:9 fills the screen and is experimental.",
+      "choices": [
+        { "label": "Original", "set": { "aspect_ratio": "\"original\"" } },
+        { "label": "16:9 (experimental)", "set": { "aspect_ratio": "\"16:9\"" } }
+      ],
+      "defaults": { "aspect_ratio": "\"original\"" }
+    },
+    {
+      "id": "presentation_filter", "label": "Upscaling", "group": "Graphics",
+      "help": "FSR 3.1 and FSR 4 replace the game's own anti-aliasing at its render size; FSR 1 then scales the image to the output.",
+      "choices": [
+        { "label": "FSR 1", "set": { "presentation_filter": "\"fsr1\"" } },
+        { "label": "Linear (no FSR)", "set": { "presentation_filter": "\"linear\"" } },
+        { "label": "AMD FSR 3.1 + FSR 1", "set": { "presentation_filter": "\"fsr3\"" } },
+        { "label": "AMD FSR 4", "set": { "presentation_filter": "\"fsr4\"" } }
+      ],
+      "defaults": { "presentation_filter": "\"fsr1\"" }
+    },
+    {
+      "id": "sharpness", "label": "Sharpening", "group": "Graphics",
+      "help": "RCAS sharpening in percent. 0 turns it off.",
+      "slider": { "key": "sharpness", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "sharpness": "0" }
+    },
+    {
+      "id": "anisotropy", "label": "Anisotropic filtering", "group": "Graphics",
+      "help": "Sharper textures at an angle.",
+      "choices": [
+        { "label": "Game default", "set": { "anisotropy": "1" } },
+        { "label": "2x", "set": { "anisotropy": "2" } },
+        { "label": "4x", "set": { "anisotropy": "4" } },
+        { "label": "8x", "set": { "anisotropy": "8" } },
+        { "label": "16x", "set": { "anisotropy": "16" } }
+      ],
+      "defaults": { "anisotropy": "1" }
+    },
+    {
+      "id": "frame_rate", "label": "Game frame rate", "group": "Performance",
+      "help": "30 FPS is the game's own rate. Higher rates are experimental: some quick-time events are not yet checked at them.",
+      "choices": [
+        { "label": "30 FPS", "set": { "frame_rate": "30" } },
+        { "label": "60 FPS (experimental)", "set": { "frame_rate": "60" } },
+        { "label": "90 FPS (experimental)", "set": { "frame_rate": "90" } },
+        { "label": "Unlocked (experimental)", "set": { "frame_rate": "0" } }
+      ],
+      "defaults": { "frame_rate": "30" }
+    },
+    {
+      "id": "fps_cap", "label": "Presentation frame cap", "group": "Performance",
+      "help": "Limits how often frames are shown. With Unlocked, this is the frame rate.",
+      "slider": { "key": "fps_cap", "min": 30, "max": 240, "step": 1, "format": "%.0f" },
+      "defaults": { "fps_cap": "120" }
+    },
+    {
+      "id": "show_fps", "label": "Performance overlay", "group": "Performance",
+      "help": "Frame rate and frame time in a corner of the screen.",
+      "choices": [
+        { "label": "On", "set": { "show_fps": "true" } },
+        { "label": "Off", "set": { "show_fps": "false" } }
+      ],
+      "defaults": { "show_fps": "true" }
+    },
+    {
+      "id": "button_prompts", "label": "Button prompts", "group": "Controls",
+      "help": "Xbox and keyboard prompts are built from your game files on their first start, which takes up to a minute.",
+      "choices": [
+        { "label": "PlayStation", "set": { "button_prompts": "\"playstation\"" } },
+        { "label": "Xbox", "set": { "button_prompts": "\"xbox\"" } },
+        { "label": "Keyboard and mouse", "set": { "button_prompts": "\"keyboard\"" } }
+      ],
+      "defaults": { "button_prompts": "\"playstation\"" }
+    },
+    {
+      "id": "mouse_look", "label": "Mouse camera", "group": "Controls",
+      "help": "Moves the camera with the mouse.",
+      "choices": [
+        { "label": "On", "set": { "mouse_look": "true" } },
+        { "label": "Off", "set": { "mouse_look": "false" } }
+      ],
+      "defaults": { "mouse_look": "true" }
+    },
+    {
+      "id": "mouse_sensitivity", "label": "Mouse sensitivity", "group": "Controls",
+      "help": "Camera sensitivity in percent.",
+      "slider": { "key": "mouse_sensitivity", "min": 10, "max": 500, "step": 5, "format": "%.0f" },
+      "defaults": { "mouse_sensitivity": "100" }
+    },
+    {
+      "id": "mouse_invert_y", "label": "Invert vertical camera", "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "mouse_invert_y": "false" } },
+        { "label": "On", "set": { "mouse_invert_y": "true" } }
+      ],
+      "defaults": { "mouse_invert_y": "false" }
+    },
+    {
+      "id": "game_language", "label": "Game language", "group": "Game",
+      "help": "Text and voices. Your copy needs that language's files; otherwise the game shows English.",
+      "choices": [
+        { "label": "Port launcher's language (English by default)", "set": { "game_language": "\"follow\"" } },
+        { "label": "English (US)", "set": { "game_language": "\"en\"" } },
+        { "label": "English (UK)", "set": { "game_language": "\"en-GB\"" } },
+        { "label": "Español (España)", "set": { "game_language": "\"es\"" } },
+        { "label": "Español (Latinoamérica)", "set": { "game_language": "\"es-419\"" } },
+        { "label": "Français", "set": { "game_language": "\"fr\"" } },
+        { "label": "Italiano", "set": { "game_language": "\"it\"" } },
+        { "label": "Deutsch", "set": { "game_language": "\"de\"" } },
+        { "label": "Nederlands", "set": { "game_language": "\"nl\"" } },
+        { "label": "Português (Portugal)", "set": { "game_language": "\"pt-PT\"" } },
+        { "label": "Português (Brasil)", "set": { "game_language": "\"pt-BR\"" } },
+        { "label": "Русский", "set": { "game_language": "\"ru\"" } },
+        { "label": "Polski", "set": { "game_language": "\"pl\"" } },
+        { "label": "Svenska", "set": { "game_language": "\"sv\"" } },
+        { "label": "Norsk", "set": { "game_language": "\"no\"" } },
+        { "label": "Suomi", "set": { "game_language": "\"fi\"" } },
+        { "label": "Dansk", "set": { "game_language": "\"da\"" } },
+        { "label": "Türkçe", "set": { "game_language": "\"tr\"" } },
+        { "label": "日本語", "set": { "game_language": "\"ja\"" } },
+        { "label": "한국어", "set": { "game_language": "\"ko\"" } },
+        { "label": "简体中文", "set": { "game_language": "\"zh-Hans\"" } },
+        { "label": "繁體中文", "set": { "game_language": "\"zh-Hant\"" } }
+      ],
+      "defaults": { "game_language": "\"follow\"" }
+    }
+  ]
+}
