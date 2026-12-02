@@ -11,25 +11,25 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
-## Issue #85: optional RecompLauncher support (released as pre-release v0.2.66-go-preview.1)
+## Issue #85: optional RecompLauncher support (released in stable v0.2.66)
 
-Status: published 2 December 2026 as the GitHub pre-release `v0.2.66-go-preview.1` from
-`release/v0.2.66` (tag on `fcf014d`; feature commits `66086c1`..`3dba218` from
-`feat/issue-85-recomplauncher`). GitHub "Latest" stays v0.2.65; the Stable updater channel skips
-the preview tag. `recomplauncher.json` (repo root) starts the existing direct play
-(`Play The Order 1886 --game-dir={input:game}`), maps 19 existing `settings.json` keys, and names
-saves/logs under `user/order1886`. The in-app updater is off under `RECOMPLAUNCHER=1`. Direct play
-adopts F1 changes into `settings.json` when the game ends (A/B: lost on v0.2.65, kept here). The
-profile ships in the Linux tarball and the versioned Windows zip only, never in
-`order1886-go-windows.zip` (released updaters refuse unknown top-level files); verified on the
-published assets. Open before stable v0.2.66 (all PENDING, stable tag not created): the F1 checklist
-by hand on this build, an install through RecompLauncher itself (GUI only; no headless path), a
-native Windows run including the v0.2.65 → preview in-app update (no Windows host here). Test kit:
-`~/Projects/order1886-v0.2.66-validation/` (published package, RecompLauncher AppImage,
-`check_v0266.py`). Then commit `docs/releases/v0.2.66.md`, tag it `v0.2.66`, push the tag; close
-#85 after the RecompLauncher check. Evidence:
+Status: published 2 December 2026 as the stable, Latest release `v0.2.66` (tag on `4e53af8`,
+branch `release/v0.2.66`; code identical to the pre-release `v0.2.66-go-preview.1` on `fcf014d`;
+feature commits `66086c1`..`3dba218`). Published on the owner's authorization with the manual
+gates open and listed in the release notes. `recomplauncher.json` (repo root) starts the existing
+direct play (`Play The Order 1886 --game-dir={input:game}`), maps 19 existing `settings.json` keys,
+and names saves/logs under `user/order1886`. The in-app updater is off under `RECOMPLAUNCHER=1`.
+Direct play adopts F1 changes into `settings.json` when the game ends. The profile ships in the
+Linux tarball and the versioned Windows zip only, never in `order1886-go-windows.zip` (released
+updaters refuse unknown top-level files). The installed-launcher updater code finds and stages
+v0.2.66 on both channels (Wine run). Still PENDING: the F1 checklist by hand on this build, an
+install through the RecompLauncher application (GUI only), the game and an in-app update from
+v0.2.65 on native Windows. Test kit: `~/Projects/order1886-v0.2.66-validation/`. #85 stays open
+until the RecompLauncher check. #76 (overlay storage) is not in this release; its worktree
+`~/Projects/order1886-issue76` (`fix/issue-76-overlay-storage`) has no changes yet. Evidence:
 `docs/verification/2026-12-02-issue85-recomplauncher.md`,
-`docs/verification/2026-12-02-v0.2.66-go-preview.1-release.md`.
+`docs/verification/2026-12-02-v0.2.66-go-preview.1-release.md`,
+`docs/verification/2026-12-02-v0.2.66-release.md`.
 
 ## Issue #83: crash after 9 minutes, exit 3 (branch `fix/issue-83-crash`)
 
