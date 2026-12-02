@@ -54,3 +54,69 @@ The xbox prompts could not be built from this dump: its 1.02 update is extracted
 game without merging (the prompt builder refuses it), so a byte-identical one-file asset mod
 (`_data/1408209885/ps4/primary/3bf280d756aa4f4e/v1411677946/000000000003f1c5`) stood in for it;
 both reach `build_overlay` as replacements.
+
+## Change (`ebbf1e4`, tests `56d7a6b`)
+
+`scripts/order1886_mods.py` (`build_overlay`, new `_materialize`, `_share_file`,
+`_link_directory`, `_key`, `_unlink_tree`, `_remove_generation(s)`, `_remove_legacy`,
+`_active_record`; `make_link` removed) and `order1886.py` (`main` passes the status log).
+
+| | v0.2.66 | this branch |
+| --- | --- | --- |
+| Overlay contents | every game file: hard link, else copy | real folders only on the path to a replaced file; unchanged folders are folder links (junction on Windows, symbolic link elsewhere); other files of a touched folder: hard link, else symbolic link, else copy |
+| Copy fallback | silent, whole game, every Play | only files beside a replacement that cannot be linked; free-space check first; reason in the log |
+| Identical configuration | new generation every Play | reused (key: touched game folders' listings + replacement sources) |
+| Store | `user/order1886/mod-overlays` | `user/order1886/mod-overlays-v2` (an older launcher after an update rollback never meets a link) |
+| Old full mirrors | — | removed after a successful build or when no overlay is needed, only if they mirror the current valid game folder (≥ 90 % of its files by path); otherwise left in place and logged |
+| Removal | `rmtree` after refusing any link | never follows a link: links are unlinked as links |
+| Writes | replacement copies only | same, plus a check that no folder on the way is a link |
+
+Unchanged: when an overlay exists (mods or non-PlayStation prompts), mod validation and
+precedence, the runtime (it already refuses every write below `/app0`: `runtime_file.c`
+`game_path` guards open, rename, truncate, utimes, chmod, mkdir/unlink), packaging, launcher-go.
+
+## Measurements after the change
+
+`out/i76/measure.py` (throwaway); "logical" without following links is what a folder-size tool
+that skips links reports; following links, the original folder is counted again.
+
+| Case | Real folders | Folder links | Hard links | Symbolic links | Copies | Logical (no follow / follow) | Free-space change | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Real dump CUSA00785, one-file mod, btrfs, run 1 (replaces the v0.2.66 overlay) | 6 | 8 | 6,259 | 0 | 1 | 1.944 / 33.351 GB | 0.0 GB | 1.32 s |
+| same, run 2 | reused | | | | | | 0.0 GB | 0.32 s |
+| Fixture, writable | 6 | 4 | 51 | 0 | 1 | 0.051 / 0.156 GB | 0.0 GB | 0.01 s |
+| Fixture, originals read-only (Linux) | 6 | 4 | 51 | 0 | 1 | 0.051 / 0.156 GB | 0.0 GB | 0.01 s |
+| Fixture, installation on tmpfs (another file system) | 6 | 4 | 0 | 51 | 1 | 0.000 / 0.156 GB | **−0.156 GB** (v0.2.66 copies removed) | 0.02 s |
+| same, run 2 | reused | | | | | | 0.0 GB | 0.00 s |
+
+Legacy migration: in each case the v0.2.66 overlay was built first with the v0.2.66 code
+(`out/i76/build_legacy.py`); the next build removed it (real dump: 32 GB logical, hard links;
+fixtures: 150 MB, of which read-only and tmpfs were copies) and logged it.
+
+Remaining copies by design: Windows only, files in a folder that has a replacement when the
+original is read-only or on another drive and symbolic links are not allowed (no Developer Mode).
+In the CUSA00785 dump the largest such folder holds 9,106 files / 7.5 GB; the fallback copies at
+most that folder, after the free-space check, never the game.
+
+## Original game integrity
+
+Inventory of the dump (size, inode, path) before the measurements and after all builds,
+cleanups and the runtime runs: identical (`a065065092182d0f4d4ddbac73b461212a4604a78063e538fcf5963de03b4ce5`
+with link counts normalised; the only difference is link counts while an overlay exists).
+Files modified since 2026-12-01: 0.
+
+## Runtime
+
+This branch's backend (`order1886.py` from source) with the published v0.2.66 Linux runtime
+(RX 9070 XT, RADV), CUSA00785, 75 s from start to the quit path, twice (`out/i76/runtime_smoke.py`):
+
+| Mount | Exit | Files opened | Reads | Bytes read | Not found |
+| --- | --- | --- | --- | --- | --- |
+| original folder | 0 | 253 | 4,868 | 869,160,771 | 0 |
+| v2 overlay (8 folder links, 6,259 hard links, 1 replacement) | 0 | 253 | 4,868 | 869,160,771 | 0 |
+
+## Tests
+
+`tests/test_order1886_mods.py`: 24 tests OK (7 new in `OverlayStorageTests`). Full suite: 667
+tests, the same 2 failures and 7 errors as v0.2.66 on this host (missing boost headers,
+Windows-Python glyph test), no new ones.

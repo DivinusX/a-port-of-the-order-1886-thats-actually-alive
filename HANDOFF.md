@@ -11,6 +11,19 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #76: overlay storage (branch `fix/issue-76-overlay-storage`, target v0.2.67)
+
+Status: implemented and tested on Linux, not released. Root cause: `build_overlay` mirrored the
+whole game for every Play with mods or Xbox/keyboard prompts: hard links (Explorer counts them
+twice: the reported 33.9 → 68.9 GB) or full copies when linking failed (read-only originals,
+another drive, FAT/exFAT). Now overlays (`user/order1886/mod-overlays-v2`) hold only the replaced
+files; unchanged folders are folder links (junctions on Windows), files beside a replacement are
+hard/symbolic links, copies only as a checked fallback; identical configurations reuse the overlay;
+v0.2.66 full mirrors are removed when they mirror the current game. Linux: measured, originals
+unchanged, runtime reads identically through the overlay. Not run: Windows (junction path), the
+v0.2.67 package and the in-app update from v0.2.66, F1 by hand. Evidence:
+`docs/verification/ISSUE_76_OVERLAY_STORAGE.md`.
+
 ## Issue #85: optional RecompLauncher support (released in stable v0.2.66)
 
 Status: published 2 December 2026 as the stable, Latest release `v0.2.66` (tag on `4e53af8`,
