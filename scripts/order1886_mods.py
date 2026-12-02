@@ -7,6 +7,8 @@ approach. Order permits only _data and its required archivemap.bin asset index.
 Unlike the donor, new mods are disabled, directory links are refused, replacement
 files are copied, and read-only source attributes are never changed for cleanup.
 """
+from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +18,13 @@ import stat
 import uuid
 
 OWNER = 'The Order: 1886 asset overlays v1\n'
+# v2 (#76): overlays hold the replaced files and links to the original folders and files. They
+# live in their own folder, so an older launcher (an update rollback) never meets a link it would
+# refuse; v1 full mirrors in mod-overlays are removed by this version once the game is valid.
+OWNER_V2 = 'The Order: 1886 asset overlays v2\n'
+LEGACY_STORE = 'mod-overlays'
+STORE = 'mod-overlays-v2'
+FREE_MARGIN = 256 << 20  # what a copy fallback leaves free on the drive
 GENERATION = re.compile(r'overlay-[0-9a-f]{32}\Z')
 EXECUTABLE_SUFFIXES = {'.exe', '.dll', '.prx', '.sprx', '.elf', '.self', '.so', '.bat', '.cmd', '.ps1'}
 
@@ -188,43 +197,85 @@ def plan(game, root, enabled, order):
     return replacements, conflicts
 
 
-def make_link(link, target):
-    """Donor hard-link/copy strategy; read-only inputs must be independent copies."""
-    info = _stat(target)
-    if info.st_mode & stat.S_IWRITE:
+def _is_link(info):
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _share_file(link, target, info):
+    """Make link read target without a copy: (kind, None), or (None, why a copy is needed).
+
+    Safe because nothing writes through the overlay: the runtime refuses every write below
+    /app0 (runtime_file.c game_path), and a replacement only ever lands in a real directory as a
+    new file. Windows keeps the donor rule for read-only originals: a hard link shares the
+    read-only attribute, so removing the link later would need a chmod of the original.
+    """
+    if os.name != 'nt' or info.st_mode & stat.S_IWRITE:
         try:
             os.link(target, link)
-            return
-        except OSError:
+            return 'hard links', None
+        except OSError as error:
+            reason = f'hard links are not possible here ({error.strerror or error})'
+    else:
+        reason = 'the original files are read-only'
+    try:
+        os.symlink(target, link)  # Windows: only with Developer Mode or as administrator
+        return 'symbolic links', None
+    except (OSError, NotImplementedError):
+        return None, reason
+
+
+def _link_directory(link, target):
+    """A link to an unchanged original folder, or None. Junctions need no privilege on Windows."""
+    if os.name == 'nt':
+        try:
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+            return 'folder junctions'
+        except (ImportError, AttributeError, OSError):
             pass
-    shutil.copyfile(target, link)
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return 'folder links'
+    except (OSError, NotImplementedError):
+        return None
 
 
-def _owned_root(state, create=False):
-    root = safe_path(Path(state) / 'mod-overlays')
+def _owned_root(state, create=False, name=LEGACY_STORE, owner=OWNER):
+    root = safe_path(Path(state) / name)
     if not root.exists():
         if not create:
             return None
         root.mkdir()
     marker = root / '.order1886-owned'
     if not any(root.iterdir()) and create:
-        marker.write_text(OWNER, encoding='utf-8')
-    if not marker.is_file() or _stat(marker).st_nlink != 1 or marker.read_text(encoding='utf-8') != OWNER:
+        marker.write_text(owner, encoding='utf-8')
+    if not marker.is_file() or _stat(marker).st_nlink != 1 or marker.read_text(encoding='utf-8') != owner:
         raise ValueError(f'Not an owned Order mod overlay folder: {root}')
     for path, info in _entries(root):
         if GENERATION.fullmatch(path.name) and stat.S_ISDIR(info.st_mode):
             continue
         if path.name not in ('.order1886-owned', 'active.json', 'active.tmp') or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError(f'Unexpected overlay entry: {path}')
-    active = root / 'active.json'
-    if active.exists():
-        value = json.loads(active.read_text(encoding='utf-8'))
-        if not isinstance(value, dict) or set(value) != {'active'} or not isinstance(value['active'], str) or not GENERATION.fullmatch(value['active']):
-            raise ValueError('Malformed active mod overlay record.')
+    _active_record(root)
     return root
 
 
+def _active_record(root):
+    """{'active': generation} (v1), plus 'key' (v2: what the generation was built from)."""
+    active = root / 'active.json'
+    if not active.exists():
+        return {}
+    value = json.loads(active.read_text(encoding='utf-8'))
+    allowed = {'active'} if root.name == LEGACY_STORE else {'active', 'key'}
+    if (not isinstance(value, dict) or 'active' not in value or not set(value) <= allowed
+            or not isinstance(value['active'], str) or not GENERATION.fullmatch(value['active'])
+            or not isinstance(value.get('key', ''), str)):
+        raise ValueError('Malformed active mod overlay record.')
+    return value
+
+
 def _remove(root, directory):
+    """Legacy (v1) generations: real files and folders only, so a redirect means tampering."""
     if directory.parent != root or not GENERATION.fullmatch(directory.name) or safe_path(directory) != directory:
         raise ValueError(f'Refusing overlay cleanup outside owned storage: {directory}')
     # Case collisions are allowed here: this generation is ours to delete, and it was built
@@ -244,58 +295,211 @@ def _cleanup(root, keep=None):
     (root / 'active.tmp').unlink(missing_ok=True)
 
 
-def build_overlay(game, state, root='', enabled=False, order=None, extra=()):
+def _unlink_tree(path):
+    """Delete a v2 generation without following anything: a link (symbolic, junction, or one
+    planted later) is removed as a link, so its target is never visited, never chmod'ed."""
+    info = path.lstat()
+    if _is_link(info):
+        try:
+            os.unlink(path)
+        except OSError:
+            if os.name != 'nt':
+                raise
+            os.rmdir(path)  # a directory junction or symbolic link: removes only the link
+    elif stat.S_ISDIR(info.st_mode):
+        for child in list(path.iterdir()):
+            _unlink_tree(child)
+        os.rmdir(path)
+    else:
+        os.unlink(path)
+
+
+def _remove_generation(root, directory):
+    if directory.parent != root or not GENERATION.fullmatch(directory.name) or safe_path(directory) != directory:
+        raise ValueError(f'Refusing overlay cleanup outside owned storage: {directory}')
+    _unlink_tree(directory)
+
+
+def _remove_generations(root, keep=None):
+    for directory in [path for path in root.iterdir() if GENERATION.fullmatch(path.name) and path != keep]:
+        _remove_generation(root, directory)
+    if keep is None:
+        (root / 'active.json').unlink(missing_ok=True)
+    (root / 'active.tmp').unlink(missing_ok=True)
+
+
+def _remove_legacy(state, game, log):
+    """Remove full-copy overlays of v0.2.66 and earlier (user/order1886/mod-overlays, #76).
+
+    They are generated mirrors of the game folder; only ones that mirror the current, valid
+    game folder are removed, so a player who deleted an older game folder never loses the only
+    copy. Anything unexpected is left in place and named in the log; play continues.
+    """
+    try:
+        owned = _owned_root(state)
+        if owned is None:
+            return
+        generations = [path for path in owned.iterdir() if GENERATION.fullmatch(path.name)]
+        if not generations:
+            _cleanup(owned)  # a stale active.json or active.tmp only
+            return
+        game_files = {path.relative_to(game).as_posix().casefold()
+                      for path, info in _tree(game, tolerate_case=os.name != 'nt') if stat.S_ISREG(info.st_mode)}
+        copied = 0
+        for generation in generations:
+            files = [(path, info) for path, info in _tree(generation, tolerate_case=True) if stat.S_ISREG(info.st_mode)]
+            mirrored = sum(path.relative_to(generation).as_posix().casefold() in game_files for path, _ in files)
+            if game_files and mirrored < 0.9 * len(game_files):
+                log(f'Mod overlay: left {generation} in place: it is not a copy of the current game folder.')
+                return
+            copied += sum(info.st_size for _, info in files if info.st_nlink == 1)
+        _cleanup(owned)
+    except (OSError, ValueError) as error:
+        log(f'Mod overlay: left {Path(state) / LEGACY_STORE} in place: {error}')
+        return
+    if generations:
+        log(f'Mod overlay: removed {len(generations)} overlay(s) from an earlier version '
+            f'({copied / 1e9:.1f} GB of them were copies, not links).')
+
+
+def _key(game, replacements, touched):
+    """What a generation depends on: the game folders it reads beside replaced files, and the
+    replacement sources. Unchanged folders are links, so their content cannot go stale."""
+    def fact(path):
+        info = path.stat()
+        return [info.st_size, info.st_mtime_ns, info.st_ino]
+    listings = {}
+    for relative in sorted(touched, key=lambda path: path.as_posix()):
+        folder = game / relative
+        if folder.is_dir():
+            listings[relative.as_posix()] = sorted([entry.name, entry.is_dir(), *fact(entry)] for entry in folder.iterdir())
+    record = {'layout': 2, 'game': str(game), 'folders': listings,
+              'replacements': [[relative.as_posix(), str(source), *fact(source)] for relative, source in replacements]}
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode('utf-8')).hexdigest()
+
+
+def _materialize(game, overlay, replacements):
+    """Real folders only where a file is replaced; everything else points at the original."""
+    replaced = {relative for relative, _ in replacements}
+    touched = {parent for relative in replaced for parent in relative.parents}
+    shared, copies = Counter(), []
+
+    def walk(relative, whole):
+        (overlay / relative).mkdir(exist_ok=True)
+        folder = game / relative
+        if not folder.is_dir():
+            return  # a folder a mod adds
+        for source, info in _entries(folder, tolerate_case=os.name != 'nt'):
+            child = relative / source.name
+            target = overlay / child
+            if stat.S_ISDIR(info.st_mode):
+                if whole or child in touched:
+                    walk(child, whole)
+                elif kind := _link_directory(target, source):
+                    shared[kind] += 1
+                else:
+                    walk(child, True)  # no folder links here: share the files one by one
+            elif child not in replaced:
+                kind, reason = _share_file(target, source, info)
+                if kind:
+                    shared[kind] += 1
+                else:
+                    copies.append((target, source, info.st_size, reason))
+
+    walk(Path('.'), False)
+    return shared, copies, touched
+
+
+def build_overlay(game, state, root='', enabled=False, order=None, extra=(), log=None):
     """Build under the caller's Order session_lock; publish only a complete generation.
 
     The backend owns the lock through preparation, this call, and runtime exit.
     Read-only UI discovery/planning never creates or removes an overlay. extra holds
     (path relative to the game, generated file) pairs the backend owns, such as the selected
     button prompts; they are applied after the enabled mods and so take priority.
+
+    The overlay holds copies of the replaced files only. Unchanged folders are links to the
+    original folders and the other files of a folder with a replacement are hard or symbolic
+    links; a file is copied only where no link is possible, after a free-space check (#76).
+    An identical game folder and mod list reuses the published generation.
     """
+    log = log or (lambda line: None)
     game, state = safe_path(game), safe_path(state)
     if state == game or game in state.parents:
         raise ValueError('Mod overlay state must be outside the original game folder.')
-    destination = state / 'mod-overlays'
-    if game == destination or game in destination.parents or destination in game.parents:
-        raise ValueError('The game folder must not overlap managed mod overlay storage.')
+    for name in (STORE, LEGACY_STORE):
+        destination = state / name
+        if game == destination or game in destination.parents or destination in game.parents:
+            raise ValueError('The game folder must not overlap managed mod overlay storage.')
     replacements, _ = plan(game, root, enabled, [] if order is None else order)
     mod_files_present = bool(replacements)
     replacements = replacements + [(Path(relative), safe_path(source)) for relative, source in extra]
     if not replacements:
-        owned = _owned_root(state)
+        owned = _owned_root(state, name=STORE, owner=OWNER_V2)
         if owned:
-            _cleanup(owned)
+            _remove_generations(owned)
+        _remove_legacy(state, game, log)
         return game
     if mod_files_present:
         mod_root = safe_path(root)
-        if (destination == mod_root or destination in mod_root.parents or mod_root in destination.parents
-                or mod_root == game or game in mod_root.parents or mod_root in game.parents):
-            raise ValueError('Game, mods, and overlay folders must not contain one another.')
-    owned = _owned_root(state, create=True)
-    for previous in owned.iterdir():
-        if GENERATION.fullmatch(previous.name):
-            list(_tree(previous, tolerate_case=True))
+        for name in (STORE, LEGACY_STORE):
+            destination = state / name
+            if (destination == mod_root or destination in mod_root.parents or mod_root in destination.parents
+                    or mod_root == game or game in mod_root.parents or mod_root in game.parents):
+                raise ValueError('Game, mods, and overlay folders must not contain one another.')
+    owned = _owned_root(state, create=True, name=STORE, owner=OWNER_V2)
+    touched = {parent for relative, _ in replacements for parent in relative.parents}
+    key = _key(game, replacements, touched)
+    record = _active_record(owned)
+    current = owned / record['active'] if record else None
+    if current is not None and record.get('key') == key and current.is_dir() and not _is_link(current.lstat()):
+        _remove_generations(owned, keep=current)
+        _remove_legacy(state, game, log)
+        log('Mod overlay: game folder and mods unchanged; reusing the overlay.')
+        return current
     overlay = owned / ('overlay-' + uuid.uuid4().hex)
     overlay.mkdir()
     try:
-        for source, info in _tree(game, tolerate_case=os.name != 'nt'):
-            target = overlay / source.relative_to(game)
-            if stat.S_ISDIR(info.st_mode):
-                target.mkdir()
-            else:
-                make_link(target, source)
+        shared, copies, _ = _materialize(game, overlay, replacements)
+        if copies:
+            needed = sum(size for _, _, size, _ in copies)
+            if shutil.disk_usage(overlay).free < needed + FREE_MARGIN:
+                _remove_legacy(state, game, log)  # an earlier full copy may hold the space
+            free = shutil.disk_usage(overlay).free
+            if free < needed + FREE_MARGIN:
+                raise ValueError(f'The mod overlay has to copy {len(copies)} game files ({needed / 1e9:.1f} GB) '
+                                 f'because {copies[0][3]}, but only {free / 1e9:.1f} GB is free in {state}. '
+                                 'Free some space, or keep the game folder and this installation on the same drive.')
+            for target, source, _, _ in copies:
+                shutil.copyfile(source, target)
         for relative, source in replacements:
             target = overlay / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.unlink(missing_ok=True)
+            # Never write through a link: every folder down to the replacement is our own.
+            folder = overlay
+            for part in relative.parts[:-1]:
+                folder = folder / part
+                if folder.is_symlink() or folder.exists():
+                    info = folder.lstat()
+                    if _is_link(info) or not stat.S_ISDIR(info.st_mode):
+                        raise ValueError(f'Refusing to write a replacement through a link: {relative}')
+                else:
+                    folder.mkdir()
+            if target.exists() or target.is_symlink():
+                if _is_link(target.lstat()):
+                    raise ValueError(f'Refusing to replace a link: {relative}')
+                target.unlink()
             safe_path(source)
             _stat(source)
             shutil.copyfile(source, target)
         temporary = owned / 'active.tmp'
-        temporary.write_text(json.dumps({'active': overlay.name}), encoding='utf-8')
+        temporary.write_text(json.dumps({'active': overlay.name, 'key': key}), encoding='utf-8')
         temporary.replace(owned / 'active.json')
     except BaseException:
-        _remove(owned, overlay)
+        _remove_generation(owned, overlay)
         raise
-    _cleanup(owned, keep=overlay)
+    _remove_generations(owned, keep=overlay)
+    _remove_legacy(state, game, log)
+    detail = ', '.join(f'{count} {kind}' for kind, count in sorted(shared.items())) or 'nothing'
+    copied = f'; {len(copies)} files copied ({sum(c[2] for c in copies) / 1e9:.2f} GB) because {copies[0][3]}' if copies else ''
+    log(f'Mod overlay: {len(replacements)} replaced files; shared with the original game: {detail}{copied}.')
     return overlay

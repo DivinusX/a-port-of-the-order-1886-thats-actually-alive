@@ -1085,7 +1085,8 @@ def main(argv=None):
                 game, user, args.button_prompts, log=lambda line: emit_status(line, fallback=diagnostic_log))
             mounted_game = mods.build_overlay(game, user, args.mods_dir,
                                              bool(args.mods_enabled) and not args.check_imports, mod_order,
-                                             extra=prompt_files)
+                                             extra=prompt_files,
+                                             log=lambda line: emit_status(line, fallback=diagnostic_log))
             dlc = dlc_folders(args.dlc_dir) if args.dlc_dir else []
             if args.dlc_dir and not dlc:
                 emit_status(f'DLC folder {args.dlc_dir} holds no extracted add-on content (sce_sys/param.sfo); '
