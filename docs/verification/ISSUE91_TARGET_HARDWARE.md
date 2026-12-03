@@ -52,7 +52,8 @@ about the counts or performance on these machines. Report actual counts, refusal
   verify the log says whether FSR 4 actually started or fell back. Capture the rifle/Triangle
   pickup prompt, lycan Cross, subtitles, and Prologue Turning Point glyphs. A world-anchored
   pickup Triangle is not the reported persistent centre-screen Triangle defect.
-- F1: open/close in gameplay, Graphics and Mods tabs, FPS counter, input restoration, persist a
+- F1: use `--setting in_game_menu=1` for a probe session (the normal launcher enables the menu).
+  Open/close in gameplay, Graphics and Mods tabs, FPS counter, input restoration, persist a
   harmless setting, restart, and confirm the launcher agrees. Also exit once with F1 open.
 - Log GPU timeout/device-lost separately from guest faults. Exit 23 is not exit 3. On a new hang,
   retain the original log and OS event/driver-reset details; reproduce with the committed
