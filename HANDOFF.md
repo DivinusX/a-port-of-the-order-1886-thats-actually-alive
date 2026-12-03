@@ -11,6 +11,49 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #91: policy-A production preparation (`release/v0.2.68`)
+
+**Local only; do not publish until authorized.** Based on the latest published stable checked,
+v0.2.67 (`0324783`, release bookkeeping `1c553d3`). Integration `4c02a43`, product version/build
+source `dc07172`, release gates `2f4b9d7`. SRT-fallback replay retains its public opt-in default:
+unset / `=0` refuses fallback stages; `ORDER1886_REPLAY_SRT_FALLBACK=1` enables the optimization.
+Breadcrumbs remain off by default. No ad-hoc traces, GPU idle waits or new global serialization.
+
+Both draw-pipe handoff directions publish their local Ps4Copy batch before transferring
+ownership (`Commit` before `published`, `Run` before `consumed`). The mirror case is reachable:
+non-pipelined commands bind/copy on stage A, followed by a packet that can submit on stage B.
+The original diagnostic's lack of overlap was not a guarantee. Development correction/review:
+`2e2af5a`, `539650c`; mirror test fails 50/50 on the old header, both directions pass 200/200
+after correction. Original regression evidence and all policy-B history remain intact.
+
+Exact clean policy-A binary: source `dc071722ee99313c70c495194ae01c9a13b8417c`,
+runtime SHA256 `66928af6…`, libps4gpu SHA256 `88f605d2…`; local GCC 16, LTO on, PGO off,
+RX 9070 XT / RADV 26.3.1. Bounded Prologue: 10 default-off + 5 explicit-on + 2 explicit-off,
+all exit 0, no device loss. Evidence: 2 runs each; default-off 338 translations, 325/631
+pipelines, 425.8-426.5 ms maximum and 5 >100 ms frames; on 0 translations, 631/631,
+32.3-34.3 ms maximum and 0 >100 ms frames. This is not Windows/RDNA2/NVIDIA/campaign-wide proof.
+Arson gameplay with FSR 4 off and actually running also exits 0 without observed corruption.
+F1 on this binary: complete Graphics/Mods, opening/closing, overlay/F9, input capture and
+restoration; changing FPS counter to Off then exiting with F1 still open saved `show_fps=0`.
+Developer-assisted launcher import persisted it and generated the same next-launch setting.
+The direct restart reused the actual saved config and showed FPS counter Off in F1, exit 0.
+
+Tests: ten relevant native targets pass; 73 relevant Python tests, four packaging tests and 12
+focused updater tests pass. Windows updater tests cross-compile only. GCC 16 selective-readbacks
+and the same seven Python baseline failures remain; no unrelated header/test was changed.
+Stable metadata/notes are prepared, but matching Windows/Linux release archives, package smoke,
+installed-updater staging, checksums and the genuine two-platform receipt are still required.
+No PR, candidate, preview, tag or release was created. #77 is not released in the baseline and
+was not merged; experimental co-op was not touched.
+
+Policy B stays on `fix/issue-91-rendering-performance`, replay default-on, with raw measurements
+preserved; `fix/issue-91-host-copy-only` retains its original recovery commits. Keep issue #91
+open for persistent Triangle, exit 3, RX6600/Adrenalin performance, NVIDIA replay and campaign
+stutter. Native Windows procedure: `docs/verification/ISSUE91_TARGET_HARDWARE.md`.
+Report: `docs/verification/2026-12-02-issue91-rendering-performance.md`.
+Raw evidence/provenance/scripts: `~/Projects/order1886-issue91-evidence/policy-a/`,
+`series-policy-a.sh`, `f1-policy-a.sh`; reporter draft retained.
+
 ## Issue #76: overlay storage (released in stable v0.2.67)
 
 Status: published 2 December 2026 as the stable, Latest release `v0.2.67` (tag on `0324783`,
