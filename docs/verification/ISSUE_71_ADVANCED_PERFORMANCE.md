@@ -64,3 +64,76 @@ No further renderer optimization is supported by these measurements (per 4.4: do
 one). The shipped work is the user-facing fix: launcher **Precompile cached shaders** using
 the existing warm-up, and the persisted **Enhanced replay (experimental)** setting that
 propagates the existing `ORDER1886_REPLAY_SRT_FALLBACK` policy, both built on v0.2.68 code.
+
+## Implemented (v0.2.69 candidates, branch `fix/issue-71-advanced-performance`)
+
+Commits: baseline+diagnosis `38a9c75`, backend/worker `b0ba3a6`, launcher UI `0b51d2d`.
+
+1. **Precompile cached shaders** (`RUNTIME-VERIFIED`): a `precompile` session mode on the
+   existing plumbing. `order1886.py --precompile` boots the game with background warm-up
+   forced on, a watchdog follows the runtime's real `Warm-up progress` /
+   `Pipeline warm-up: X of Y pipelines in Z s` stdout lines, forwards honest
+   `Shader warm-up: N/M pipelines built` events to the launcher, touches the stop file on
+   the summary line, and the runtime closes through its normal window-close path (graceful,
+   cache saved). The result is recorded to `logs/shader-warmup.json` and shown in the
+   launcher. No second cache architecture, no driver-specific pipeline binaries, no
+   fabricated progress: the numbers are the engine's own.
+   - Empty cache: refuses honestly ("play first"), exits 0 without booting a session.
+   - Cancellation: `session.stop` touches the same stop file → graceful close.
+   - Verified on this machine: default policy 367/581 in 0.58 s (refusals `SRT fallback
+     175`), enhanced replay 579/581 (refusals none; the 2 unreplayed are motion-vertex
+     pipelines by policy), exit 0, snapshot reports 581 pipelines / 627 stages / 627
+     binaries from the real store.
+2. **Enhanced replay (experimental)** (`RUNTIME-VERIFIED`): persisted setting
+   `replay_srt_fallback` → `ORDER1886_REPLAY_SRT_FALLBACK` through the real Go→worker→
+   backend environment. Default off (Policy A unchanged). An explicit
+   `ORDER1886_REPLAY_SRT_FALLBACK` in the launcher's environment wins over the persisted
+   setting (diagnostic override precedence, tested). Motion-vertex refusal and all cache
+   compatibility checks are untouched; Policy B stays on `fix/issue-91-rendering-performance`.
+3. **Launcher UI** (`STATIC-VERIFIED` + worker-level runtime checks): compact Shader cache
+   section on the System page — cached pipeline count, last warm-up result, the precompile
+   action, live progress in Session output, honest empty-cache note, archive-mode note.
+   EN catalogued for all locales; ES/12-locale translated subset extended for the two
+   policy-eligible short labels (`Cached pipelines`, `Enhanced replay (experimental)`);
+   technical strings stay English per `docs/order1886-localization-policy.md`. tsc clean,
+   frontend 39/39.
+
+## Tests
+
+`tests/test_order1886_precompile.py` (16): replay env default/setting/override precedence,
+`--precompile` flag plumbing and mutual exclusion, watchdog completion/blocking-summary/
+negative-control/rebuild paths, worker mode validation, cache-state blob counting with
+negative controls. Full Python suite: 690 tests, the seven documented pre-existing
+baseline failures only (unchanged names, none in touched modules). Frontend: 39/39,
+`tsc --noEmit` clean.
+
+## Secondary symptoms (kept separate, not investigated here)
+
+- Black dots on character faces (NVIDIA report, maou42): tracked separately; the
+  target-hardware procedure asks only whether replay changes correlate.
+- Repeated-update problem and showing game version in the update UI: older reports,
+  unrelated to these measurements.
+- Incomplete Spanish localization: governed by the localization policy doc and its
+  untranslated ledger; this change follows it.
+- Persistent Triangle prompt and reporter-specific exit 3: still open, not addressed here.
+
+## Classification and readiness
+
+- PROPOSED → IMPLEMENTED → STATIC-VERIFIED → BUILD-VERIFIED → RUNTIME-VERIFIED:
+  precompile session, replay propagation, cache snapshot (this machine, Linux/RADV/RDNA4).
+- PENDING TARGET-HARDWARE VALIDATION: RX 6600/Adrenalin, RTX 4080 SUPER, 4 GB cards,
+  campaign-wide coverage; Windows packaging of the new launcher strings.
+- Not claimed: all campaign shaders compiled before play; RX 6600 verification; visual
+  parity of replayed glyphs on every GPU.
+- Readiness for v0.2.69 integration: code complete on this branch; merge owner decision
+  after target-hardware reports. No release, tag, preview or PR created.
+
+## F1 regression (protected feature gate) — RUNTIME-VERIFIED
+
+Full scripted menu session on this branch's runtime (`runs/f71A`, headless gamescope,
+composited screenshots): F1 opens the complete Graphics tab (render resolution, upscaling,
+sharpening, cinematic framing, HDR block, overlay toggles) and the Mods tab with cheats;
+FPS counter toggles live from the menu and with F9 (overlay visibly appears/disappears);
+Options pauses the game while F1 is open, Escape restores input capture and gameplay
+resumes; exiting with the menu open saved `show_fps=0` to `runtime.ini`; session exit 0,
+no device loss. Screenshots: `~/Projects/order1886-issue71-evidence/runs/f71A-work/`.

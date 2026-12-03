@@ -11,6 +11,25 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #71: advanced performance and shader precompilation (`fix/issue-71-advanced-performance`)
+
+Status 2026-12-03: Chapter VI baseline reproduced the reporter's drops on RDNA4 (cold 569
+translations; warm 260 translations every session, 1.0-1.45 s hitches; 1% low 14.8-20.4).
+Diagnosis: the 212 refused SRT-fallback variants retranslate every session; memory pressure
+and GPU-bound rendering ruled out (budget and half-res runs unchanged). Enhanced replay:
+260 -> 6 translations, max 1231 -> 210 ms, 1% low 28.7. Implemented: launcher **Precompile
+cached shaders** session mode (existing warm-up, honest stdout watchdog, graceful close,
+recorded result, cache snapshot with real counts) and persisted **Enhanced replay
+(experimental)** setting with diagnostic-override precedence; System-page Shader cache
+section, EN catalogued everywhere, ES/12-locale subset extended per policy. RUNTIME-VERIFIED
+on this machine (367/581 default, 579/581 replay-on, exit 0); F1 gate passed with
+screenshots; 16 new tests, full suite = the seven documented baseline failures only.
+PENDING: RX 6600/Adrenalin and RTX 4080 SUPER validation (`docs/verification/
+ISSUE71_TARGET_HARDWARE.md`); no v0.2.69 release, tag or PR. Raw evidence and harness:
+`~/Projects/order1886-issue71-evidence/` (series-ch6.sh, precompile_check.py, runs/*).
+Recovery note: the crashed session's staged frame-dump diagnostic is preserved on branch
+`recovery/v63-frame-dump` (`af7843e`) in `~/Projects/order1886-hist-v63`.
+
 ## Issue #91: policy-A stable v0.2.68 (`release/v0.2.68`)
 
 **Published 3 December 2026, Stable and Latest:** [v0.2.68](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.68).
