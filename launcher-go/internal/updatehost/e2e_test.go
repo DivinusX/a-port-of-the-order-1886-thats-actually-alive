@@ -229,9 +229,14 @@ func TestPackagedHelperBinaryApplies(t *testing.T) {
 		t.Fatalf("wrong helper result: %+v", result)
 	}
 	after := Snapshot(t, installation)
+	for name, want := range Snapshot(t, stage) {
+		if after[name] != want {
+			t.Fatalf("shipped helper did not install candidate bytes: %s", name)
+		}
+	}
 	for name, want := range before {
-		if strings.HasPrefix(name, "user/") && after[name] != want {
-			t.Fatalf("shipped helper changed a player file: %s", name)
+		if (strings.HasPrefix(name, "user/") || strings.HasPrefix(name, "mods/")) && after[name] != want {
+			t.Fatalf("shipped helper changed a player or mod file: %s", name)
 		}
 	}
 	if _, err = Run(context.Background(), Options{Installation: installation, Action: ActionRollback, NoRelaunch: true, Timeout: 2 * time.Minute}); err != nil {

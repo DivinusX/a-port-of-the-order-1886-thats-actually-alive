@@ -164,6 +164,38 @@ jobs:
           'Host/package smoke only. Gameplay, stability and performance remain unverified.' |
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
         id: package
+      - name: Gate publication on the v0.2.67 packaged helper and native updater contracts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidate = @(Get-ChildItem -LiteralPath '${{ steps.package.outputs.package }}' -Filter 'order1886-win-x86_64*.zip' -File)
+          if ($candidate.Count -ne 1) { throw 'Expected exactly one newly built candidate zip.' }
+          $gate = Join-Path $env:RUNNER_TEMP 'issue91-windows-update'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'out/issue91-update-validation'
+          New-Item -ItemType Directory -Path $gate, $evidence | Out-Null
+          $asset = 'order1886-win-x86_64-v0.2.67.zip'
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.67/$asset"
+          $oldZip = Join-Path $gate $asset
+          Invoke-WebRequest $url -OutFile $oldZip
+          Invoke-WebRequest "$url.sha256" -OutFile (Join-Path $evidence "$asset.sha256")
+          $checksum = (Get-Content -LiteralPath (Join-Path $evidence "$asset.sha256") -Raw).Trim()
+          if ($checksum -notmatch "^([0-9a-fA-F]{64})  $([regex]::Escape($asset))$") {
+            throw 'Published v0.2.67 checksum has an unexpected format.'
+          }
+          $expected = $Matches[1].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $oldZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Published v0.2.67 zip checksum mismatch.' }
+          "$actual  $asset" | Set-Content -LiteralPath (Join-Path $evidence 'downloaded-old-sha256.txt') -Encoding ascii
+          Expand-Archive -LiteralPath $oldZip -DestinationPath (Join-Path $gate 'old')
+          & '${{ steps.python.outputs.python-path }}' .github/issue91/validate_windows_update.py `
+            --old (Join-Path $gate 'old/The Order 1886') `
+            --candidate $candidate[0].FullName `
+            --work (Join-Path $gate 'e2e') `
+            --evidence $evidence `
+            --source-revision '${{ github.sha }}'
+          if ($LASTEXITCODE) { throw 'Windows packaged updater publication gate failed.' }
+          Get-Content -LiteralPath (Join-Path $evidence 'validation.txt') |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
           name: order1886-go-package
@@ -195,4 +227,5 @@ jobs:
             out/runtime-build.json
             out/ci-msys2-packages.txt
             out/dlss-bridge/provenance.json
+            out/issue91-update-validation/**
           if-no-files-found: warn

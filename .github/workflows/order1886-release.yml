@@ -156,16 +156,51 @@ jobs:
           done
           ls -l
           cat release-verification.json
-      - name: Publish the release
+      - name: Stage the complete release as a draft
         run: |
           set -euo pipefail
           title=$(head -n 1 "docs/releases/$TAG.md" | sed 's/^# *//')
           flags=()
           case "$TAG" in *-go-preview.*) flags+=(--prerelease) ;; esac
           tail -n +2 "docs/releases/$TAG.md" > work/notes.md
-          gh release create "$TAG" --verify-tag --title "$title" --notes-file work/notes.md "${flags[@]}" \
+          gh release create "$TAG" --verify-tag --draft --title "$title" --notes-file work/notes.md "${flags[@]}" \
             assets/order1886-go-windows.zip assets/order1886-go-windows.zip.sha256 \
             "assets/order1886-win-x86_64-$TAG.zip" "assets/order1886-win-x86_64-$TAG.zip.sha256" \
             "assets/order1886-linux-x86_64-$TAG.tar.gz" "assets/order1886-linux-x86_64-$TAG.tar.gz.sha256" \
             assets/release-verification.json
+      - name: Verify uploaded draft assets before publication
+        run: |
+          set -euo pipefail
+          mkdir -p work/remote-assets
+          gh release download "$TAG" --dir work/remote-assets
+          (
+            cd work/remote-assets
+            sha256sum -c order1886-go-windows.zip.sha256
+            sha256sum -c "order1886-win-x86_64-$TAG.zip.sha256"
+            sha256sum -c "order1886-linux-x86_64-$TAG.tar.gz.sha256"
+          )
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          local, remote = Path('assets'), Path('work/remote-assets')
+          expected = {p.name for p in local.iterdir() if p.is_file()}
+          actual = {p.name for p in remote.iterdir() if p.is_file()}
+          if actual != expected:
+              raise SystemExit(f'Uploaded asset set mismatch: expected {sorted(expected)}, got {sorted(actual)}')
+          for name in sorted(expected):
+              with (local / name).open('rb') as f:
+                  before = hashlib.file_digest(f, 'sha256').hexdigest()
+              with (remote / name).open('rb') as f:
+                  after = hashlib.file_digest(f, 'sha256').hexdigest()
+              if before != after:
+                  raise SystemExit(f'Uploaded asset digest mismatch: {name}')
+              print(f'{name}: uploaded bytes verified ({after})')
+          PY
+      - name: Publish the verified release
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-go-preview.*) gh release edit "$TAG" --draft=false --prerelease ;;
+            *) gh release edit "$TAG" --draft=false --prerelease=false --latest ;;
+          esac
           echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
