@@ -1,3 +1,8 @@
+> [!WARNING]
+> **Intel GPUs, integrated GPUs (iGPUs) and NVIDIA Pascal (GeForce GTX 10 series) are not 100%
+> supported yet.** The game may not run or look right on them. If you play on one, please
+> [report what you see](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues).
+
 <p align="center"><img src="docs/images/hero-london-plaza.jpg" width="100%" alt="Galahad in a sunlit London plaza beside a stone fountain, with real sun shadows and wet-stone specular"></p>
 
 <h1 align="center">The Order: 1886 — Actually Alive</h1>
@@ -19,11 +24,6 @@
   <a href="QUICKSTART.txt">Quick start</a> ·
   <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues">Report a problem</a>
 </p>
-
-> [!WARNING]
-> **Intel GPUs, integrated GPUs (iGPUs) and NVIDIA Pascal (GeForce GTX 10 series) are not 100%
-> supported yet.** The game may not run or look right on them. If you play on one, please
-> [report what you see](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues).
 
 ---
 
