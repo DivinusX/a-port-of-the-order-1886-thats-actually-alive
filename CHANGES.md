@@ -1,5 +1,81 @@
 # Changes Made - November 18, 2026
 
+## v0.2.68 — December 3, 2026 (Windows and Linux)
+
+- **Vulkan stability & synchronization fix** ([#91](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/91)).
+  A race in the two-stage draw pipeline: guest-to-staging uploads queued on one rendering thread
+  stayed in that thread's local copy batch, which the submitting thread's host-copy wait never
+  covered, so a submission could copy stale staging bytes — at a Prologue scene load this
+  corrupted a compute allocator's page counts, looped for seconds and reset the GPU ring
+  (device lost, exit 23). `DrawPipe::Commit` and `DrawPipe::Run` now publish the batch before
+  command-buffer ownership passes, covering both directions and nested submissions; no global
+  serialization, GPU idle waits or sleeps were added. A deterministic regression test
+  (`draw-pipe-copies-test`) fails 50/50 on the pre-fix code and passes 200/200 after.
+- SRT-fallback shader replay stays **opt-in** (`ORDER1886_REPLAY_SRT_FALLBACK=1`); the
+  default-on variant remains on the development branch pending cross-driver validation.
+- Verified: 25 focused sessions on an RX 9070 XT / Linux (replay on and off) with no GPU hang;
+  official CI packages, native v0.2.67-updater compatibility and draft-asset integrity gates
+  before publication. Not run: Windows, RX 6600/Adrenalin, RDNA 2 or NVIDIA gameplay.
+
+## v0.2.67 — December 2, 2026 (Windows and Linux)
+
+- **Mod overlays no longer copy the game** ([#76](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/76)).
+  The overlay under `user/order1886/mod-overlays-v2` now holds only replaced files: unchanged
+  game folders are folder links (junctions on Windows), files beside a replacement are hard or
+  symbolic links, and a copy happens only where no link is possible, after a free-space check,
+  with the reason logged. Identical configurations reuse the overlay; old v0.2.66 full mirrors
+  are removed only when every file is a hard link to, or byte-identical copy of, the current
+  game file or selected mod. Original game files are never written through a link.
+- Verified: real dump with mods and prompts, in-place update from v0.2.66, and native Windows
+  file-system + updater checks on a CI runner. Not verified: the game itself on Windows, F1 by
+  hand, the RecompLauncher application.
+
+## v0.2.66 — December 2, 2026 (Windows and Linux)
+
+- **Optional RecompLauncher support** ([#85](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/85)).
+  The versioned Windows zip and the Linux tarball carry `recomplauncher.json` (never the
+  updater's archive, which released updaters refuse extra top-level files for), so
+  RecompLauncher installs from the player's own extracted folder and starts the same direct
+  play as `Play The Order 1886 --game-dir=…` — same preparation, settings, logs and saves.
+  Direct play adopts F1 menu changes into `settings.json` when the game ends; the in-app
+  updater is off under `RECOMPLAUNCHER=1`.
+- Same code as pre-release v0.2.66-go-preview.1; gameplay and rendering unchanged.
+
+## v0.2.65 — December 1, 2026 (Windows and Linux)
+
+- **More detail in crash logs** ([#83](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/83)).
+  The Windows crash report now records all CPU registers and the top of the stack, where the
+  size of the failed memory request lives, so the next log distinguishes exhaustion from
+  corruption. Analysis identified the game's fixed 350 MB physics heap (Elephant) as the
+  source; the crash could not be reproduced and is not fixed yet.
+- Gameplay and rendering unchanged.
+
+## v0.2.64 — December 1, 2026 (Windows and Linux)
+
+- **Shader cache diagnostics** ([#79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/79)).
+  The boot warm-up now logs `Pipeline warm-up refusals: …` with each refused cached pipeline
+  and its reason; nothing is refused silently. Shaders whose SRT flattening fell back (a
+  v0.2.26 safety check) are 45-65% of real stores and are why stutter returns every session.
+  The opt-in `ORDER1886_REPLAY_SRT_FALLBACK=1` replays them for A/B testing; default
+  behaviour is unchanged.
+
+## v0.2.63 — November 28, 2026 (Windows and Linux)
+
+- **Smoother FPS on 8 GB GPUs** ([#71](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/71)).
+  On 8 GB discrete cards the texture-cache GC started at 0 MB and treated ~2.52 GB as memory
+  pressure, so normal gameplay unloaded and reloaded live textures. Discrete GPUs up to 10 GB
+  now use 70% / 82% / 90% thresholds, GC runs are frame-paced and staging-cache limits were
+  fixed; the v0.2.62 4 GB headroom fix is preserved.
+
+## v0.2.62 — November 28, 2026 (Windows and Linux)
+
+- **4 GB GPU VRAM crash fix** ([#73](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/73)).
+  `Failed to create graphics pipeline: ErrorOutOfDeviceMemory` on 4 GB cards (RX 580 4GB):
+  live VMA budget tracking (`VK_EXT_memory_budget`) is enabled, discrete-GPU GC thresholds
+  clamp to the driver's live budget and tighten eviction under pressure, buffers gained the
+  over-budget fallback images already had, and pipeline creation reclaims texture VRAM and
+  retries before failing.
+
 ## v0.2.61 — November 27, 2026 (Windows and Linux)
 
 - **Surround sound** ([#69](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/69)).
