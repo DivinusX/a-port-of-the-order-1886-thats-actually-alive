@@ -64,16 +64,17 @@ else stays English until a person who speaks the language owns the wording.
 - **Ambiguous one-word labels** (`Framing`, `Native`). Both could be read as composition
   or as a resolution claim, and a wrong guess is worse than English.
 
-90 of the 335 UI keys are translated: 75 from the UI table plus 15 shared with the base
-Tk catalogue. The remaining 245 are English in all twelve non-English languages on
+94 of the 367 UI keys are translated: 77 from the UI table plus 17 shared with the base
+Tk catalogue. The remaining 273 are English in all twelve non-English languages on
 purpose, and their reasons are the classes above.
 
 ## The translated keys
 
 `Achievements`, `Additional modes`, `Balanced`, `Cancel`, `Cancel download`,
-`Checking for updates…`, `Choose your extracted game folder`, `Chromatic aberration`,
+`Cached pipelines`, `Checking for updates…`, `Choose your extracted game folder`, `Chromatic aberration`,
 `Completed`, `Configure graphics`, `Controller buttons`, `Controller vibration`,
-`Default`, `Depth of field`, `Download update`, `Downloading`, `Film grain`,
+`Default`, `Depth of field`, `Download update`, `Downloading`,
+`Enhanced replay (experimental)`, `Film grain`,
 `Game & Content`, `Game frame rate`, `Game installation`, `Install and restart`,
 `Install and restart?`, `Installation tools`, `Invert vertical camera`,
 `Keyboard buttons`, `Launch configuration`, `Main navigation`, `Manage game and saves`,

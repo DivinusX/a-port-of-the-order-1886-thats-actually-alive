@@ -201,6 +201,8 @@ field("frames_queued", "Queued frames", "performance", "select", 1,
       [(1, "1 — baseline", ""), (2, "2 (unqualified)", ""), (0, "Unbounded (unqualified)", "")])
 field("async_shaders", "Asynchronous shaders", "performance", "boolean", True,
       "Compile new shaders and pipelines off the GPU thread. A draw whose pipeline is still compiling is skipped for that frame, so a first-time effect can be missing for a moment instead of the game stopping. Compute dispatches and tessellated draws still compile in place. Turn it off to wait for every compile.")
+field("replay_srt_fallback", "Enhanced replay (experimental)", "performance", "boolean", False,
+      "Off by default. Replays the cached shader variants the conservative policy refuses (SRT-offset fallback, #79), which cuts shader compilation during play on caches that recorded them. Prompt glyphs drawn by replayed variants are not re-checked on every GPU; turn it on to help validate your hardware. An ORDER1886_REPLAY_SRT_FALLBACK value set for the launcher environment overrides this setting.")
 UNQUALIFIED = "Off by default: the correctness baseline. Turning it on is unqualified for stability and visuals; use it to help measure the path."
 for key, label, detail in (
         ("background_warmup", "Background pipeline warmup (unqualified)",
@@ -322,6 +324,7 @@ LAYOUT = {
     "async_shaders": ("system", "Advanced", "Compile shaders off the GPU thread.", {"advanced": True}),
     "background_warmup": ("system", "Advanced", "Load cached pipelines while the game runs.", {"advanced": True}),
     "parallel_warmup": ("system", "Advanced", "Build cached pipelines on several threads.", {"advanced": True}),
+    "replay_srt_fallback": ("system", "Advanced", "Replay refused cached shader variants.", {"advanced": True}),
     "speculative_readbacks": ("system", "Advanced", "Copy GPU images back to memory in batches.", {"advanced": True}),
 }
 for _item in FIELDS:
