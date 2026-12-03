@@ -101,6 +101,23 @@ int main(int argc,char **argv) {
     Addon mount=GET(Addon,"VANhIWcqYak#libSceAppContent"), key=GET(Addon,"XTWR0UXvcgs#libSceAppContent");
     assert(load && loaded && unload && init && param && list && mount && key);
     assert(!runtime_content_resolve("g8cM39EUZ6o#libkernel"));
+    if (argc==4 && !strcmp(argv[1],"--addcont")) {
+        assert(runtime_content_configure_sfo(argv[2]));
+        runtime_content_scan(argv[3]);
+        uint32_t hits=0;
+        struct { char label[17]; char padding[3]; uint32_t status; } info;
+        memset(&info,0,sizeof(info));
+        assert(list(0,&info,1,&hits)==0 && hits==1 && info.status==4);
+        assert(!strcmp(info.label,"TO1886GAMEDLC200"));
+        char point[16]={0}; unsigned char entitlement[16];
+        assert(mount(0,info.label,point)==0 && !strcmp(point,"/addcont0"));
+        assert(mount_calls==1 && !strcmp(mounted_host[0],argv[3]));
+        memset(entitlement,0xff,sizeof(entitlement));
+        assert(key(0,info.label,entitlement)==0);
+        for (unsigned i=0;i<sizeof(entitlement);++i) assert(entitlement[i]==0);
+        puts("PASS: independent cross-edition DLC listed, mounted and keyed");
+        return 0;
+    }
     if (argc>2 && !strcmp(argv[1],"--sfo")) {
         if (!runtime_content_configure_sfo(argv[2])) { fputs("Rejected SFO metadata\n",stderr); return 2; }
         unsigned char text[9]; memset(text,0xa5,sizeof(text));

@@ -53,6 +53,26 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(r.returncode,0,r.stdout+r.stderr)
         for index in range(1,5): self.assertIn(f'parameter {index} = 0',r.stdout)
 
+    def test_native_cross_edition_dlc_and_missing_category_compatibility_remain_unchanged(self):
+        with tempfile.TemporaryDirectory(prefix='order-issue92-native-') as tmp:
+            root=Path(tmp)
+            base=root/'base-param.sfo'
+            base.write_bytes(sfo_fixture({'TITLE_ID':'CUSA00785','TITLE':'Synthetic base','CATEGORY':'gd'}))
+            dlc=root/'separate CUSA00035 DLC'
+            (dlc/'sce_sys').mkdir(parents=True)
+            for category in ('ac',None):
+                with self.subTest(category=category):
+                    metadata={'TITLE_ID':'CUSA00035','TITLE':"The Knight's Endurance DLC",
+                              'CONTENT_ID':'UP9000-CUSA00035_00-TO1886GAMEDLC200'}
+                    if category is not None:
+                        metadata['CATEGORY']=category
+                    (dlc/'sce_sys/param.sfo').write_bytes(sfo_fixture(metadata))
+                    result=subprocess.run([str(EXE.resolve()),'--addcont',str(base),str(dlc)],
+                                          capture_output=True,text=True,timeout=5,cwd=root,
+                                          env=native_environment())
+                    self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                    self.assertIn('independent cross-edition DLC listed, mounted and keyed',result.stdout)
+
     def test_native_sfo_bounds_reject_corrupt_tables_and_strings(self):
         good=sfo_fixture({'TITLE_ID':'CUSA00076','USER_DEFINED_PARAM_1':13})
         cases=[good[:19],good+b'\0'*65536]
