@@ -221,6 +221,11 @@ public:
         return provoking_vertex;
     }
 
+    /// Returns true when VK_AMD_buffer_marker is enabled (ORDER1886_GPU_BREADCRUMBS only).
+    bool IsBufferMarkerSupported() const {
+        return buffer_marker;
+    }
+
     /// Returns true when VK_AMD_shader_image_load_store_lod is supported.
     bool IsImageLoadStoreLodSupported() const {
         return image_load_store_lod;
@@ -595,6 +600,7 @@ private:
     bool list_restart{};
     bool provoking_vertex{};
     bool shader_stencil_export{};
+    bool buffer_marker{};
     bool image_load_store_lod{};
     bool amd_gcn_shader{};
     bool amd_shader_trinary_minmax{};

@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstdlib>
+#include "ps4_copy.h"
 #include "ps4_threads.h"
 
 #include <array>
@@ -79,6 +80,10 @@ public:
     /// Stage A: hands the packet from Begin() to stage B.
     void Commit(u32 payload_size) {
         reinterpret_cast<Header*>(ring.get() + head % Capacity)->payload = payload_size;
+        // Stage B can submit while handling this packet (cache pressure/readback). Publish
+        // stage A's earlier uploads before transferring command-buffer ownership, so that
+        // stage B's existing WaitHostCopies covers them too. This only enqueues, never waits.
+        Ps4Copy::FlushBatch();
         head += pending_size;
         published.store(head, std::memory_order_seq_cst);
         ++packets;
@@ -200,6 +205,13 @@ private:
             }
             const u64 start = __rdtsc();
             handler(context, reinterpret_cast<const u8*>(header + 1), header->payload);
+            // Guest-to-staging copies the packet queued (Ps4Copy::QueueCopy while the scheduler
+            // records directly) sit in this thread's batch. A submission drains the pipe, then
+            // waits only for its own thread's batch and the copy pool (Scheduler::WaitHostCopies):
+            // hand ours to the pool before the packet counts as run. Left here, a submission
+            // copied stale staging bytes into the buffer (issue #91: an allocator's page counts
+            // became floats, its compute loop ran for seconds and the GPU was reset).
+            Ps4Copy::FlushBatch();
             busy_cycles.fetch_add(__rdtsc() - start, std::memory_order_relaxed);
             at += header->size;
             consumed.store(at, std::memory_order_release);

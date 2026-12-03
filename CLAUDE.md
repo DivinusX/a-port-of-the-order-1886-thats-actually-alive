@@ -97,6 +97,11 @@ wrong, then the draw, then the state or data that differs.
   `docs/verification/2026-10-22-redraw-depth-bias.md`), CPU readbacks of GPU-written buffers
   (`ORDER1886_READBACKS`, `ORDER1886_READBACK_LOG=1`), and SRT walker failures in `native.log`
   (`SRT offset failure`).
+- GPU hangs (amdgpu "ring gfx timeout", `Device lost`, exit 23): run the scene with
+  `ORDER1886_GPU_BREADCRUMBS=1`; on the lost device `native.log` names the draws and dispatches
+  that started but never completed. `ORDER1886_GPU_BREADCRUMBS_CAPTURE=<cs hash>` adds the first
+  256 bytes of every buffer those dispatches bound, as the GPU and as guest memory held them
+  (`docs/verification/2026-12-02-issue91-rendering-performance.md`).
 
 ## Shell pitfalls
 

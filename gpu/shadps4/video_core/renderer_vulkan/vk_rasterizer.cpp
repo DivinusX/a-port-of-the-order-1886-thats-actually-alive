@@ -42,6 +42,7 @@
 #include "video_core/host_shaders/indirect_index_clamp_comp.h"
 #include "video_core/renderer_vulkan/vk_order_hdr.h"
 #include "video_core/renderer_vulkan/vk_order_resolve.h"
+#include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_temporal_probe.h"
 #include "video_core/texture_cache/image_rejection.h"
 #include "video_core/texture_cache/index_buffer_request.h"
@@ -51,6 +52,12 @@
 namespace Vulkan {
 
 static std::atomic<u64> next_mapped_ranges_identity{1};
+
+/// The fragment program of a graphics pipeline, 0 without one (ORDER1886_GPU_BREADCRUMBS).
+static u64 FragmentHash(const GraphicsPipeline& pipeline) {
+    const auto* ps = pipeline.GetStages()[u32(Shader::SwStage::Fragment)];
+    return ps ? ps->pgm_hash : 0;
+}
 
 static Shader::PushData MakeUserData(const AmdGpu::Regs& regs) {
     // TODO(roamic): Add support for multiple viewports and geometry shaders when ViewportIndex
@@ -99,6 +106,7 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     memory->SetRasterizer(this);
 
     GpuProfiler::Init(instance, scheduler);
+    Breadcrumbs::Init(instance);
     if (DrawPipeWanted()) {
         constant_ring = std::make_unique<ConstantRing>(instance, scheduler);
         draw_pipe = std::make_unique<DrawPipe>(&RunDrawPacket, this);
@@ -1129,7 +1137,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     const u32 num_instances = regs.num_instances.NumInstances();
     const u32 first_vertex = vertex_offset;
     const u32 first_instance = instance_offset;
+    auto* const crumbs = Breadcrumbs::Get();
+    const u32 crumb = crumbs ? crumbs->Note("draw", vs_info.pgm_hash, FragmentHash(*pipeline),
+                                            num_indices, num_instances, is_indexed)
+                             : 0;
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        if (crumbs) crumbs->Started(cmdbuf, crumb);
         const auto draw = [&] {
             if (is_indexed) {
                 cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
@@ -1144,6 +1157,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
             draw();
         }
+        if (crumbs) crumbs->Completed(cmdbuf, crumb);
     });
     // HDR (#66): the gain map after the tonemap draw, the scene snapshot after the letterbox.
     if (OrderHdr::Active()) {
@@ -1285,7 +1299,14 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     const vk::Pipeline square = SquarePass(*pipeline);
     const vk::Buffer counts = count_address != 0 ? count_buffer->Handle() : vk::Buffer{};
     const u64 counts_offset = count_address != 0 ? count_offset : 0;
+    auto* const crumbs = Breadcrumbs::Get();
+    const u32 crumb =
+        crumbs ? crumbs->Note("draw-indirect",
+                              pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash,
+                              FragmentHash(*pipeline), max_count, stride, is_indexed)
+               : 0;
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        if (crumbs) crumbs->Started(cmdbuf, crumb);
         for (const vk::Pipeline bound : {handle, square}) {
             if (!bound) {
                 break;
@@ -1304,6 +1325,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
                 cmdbuf.drawIndirect(args, args_offset, max_count, stride);
             }
         }
+        if (crumbs) crumbs->Completed(cmdbuf, crumb);
     });
     DebugState.IncDrawCall();
 
@@ -1527,12 +1549,36 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
                                RecordCleanResolve(*this, std::span{bound_images.data(), bound_images.size()},
                                                   cs.FlatUserData());
     if (!clean_resolve) {
-        scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        auto* const crumbs = Breadcrumbs::Get();
+        const u32 crumb =
+            crumbs ? crumbs->Note("dispatch", cs.pgm_hash, 0, dim_x, dim_y, dim_z) : 0;
+        std::vector<vk::DescriptorBufferInfo> captured;
+        if (crumbs && crumbs->Captures(cs.pgm_hash)) {
+            captured.assign(buffer_infos.begin(), buffer_infos.end());
+            // What guest memory held for each binding while it was bound (buffer_infos follows
+            // stage.buffers), to compare with what the GPU copy held when the dispatch ran.
+            for (u32 i = 0; i < cs.buffers.size(); ++i) {
+                const auto& desc = cs.buffers[i];
+                const VAddr address = desc.IsSpecial() ? 0 : desc.GetSharp(cs).base_address;
+                std::array<u8, 256> bytes{};
+                const bool readable = address && memory->ClampRangeSize(address, 256) == 256;
+                if (readable) {
+                    memory->CopySparseMemory(address, bytes.data(), bytes.size());
+                }
+                crumbs->CaptureGuest(crumb, i, address,
+                                     readable && buffer_cache.IsRegionGpuModified(address, 256),
+                                     readable ? bytes.data() : nullptr);
+            }
+        }
+        scheduler.Record([=, captured = std::move(captured)](vk::CommandBuffer cmdbuf) {
+            if (crumbs && !captured.empty()) crumbs->Capture(cmdbuf, crumb, captured);
+            if (crumbs) crumbs->Started(cmdbuf, crumb);
             if (Scheduler::FullBarriers()) {
                 Scheduler::RecordFullBarrier(cmdbuf);
             }
             cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, handle);
             cmdbuf.dispatch(dim_x, dim_y, dim_z);
+            if (crumbs) crumbs->Completed(cmdbuf, crumb);
             if (Scheduler::FullBarriers()) {
                 Scheduler::RecordFullBarrier(cmdbuf);
             }
@@ -1615,12 +1661,19 @@ void Rasterizer::DispatchIndirectRecord(const ComputePipeline* pipeline, VAddr a
     const vk::Pipeline handle = pipeline->Handle();
     const vk::Buffer args = buffer->Handle();
     const u64 args_offset = base;
+    auto* const crumbs = Breadcrumbs::Get();
+    const u32 crumb = crumbs ? crumbs->Note("dispatch-indirect",
+                                            pipeline->GetStage(Shader::SwStage::Compute).pgm_hash,
+                                            0, 0, 0, 0)
+                             : 0;
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        if (crumbs) crumbs->Started(cmdbuf, crumb);
         if (Scheduler::FullBarriers()) {
             Scheduler::RecordFullBarrier(cmdbuf);
         }
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, handle);
         cmdbuf.dispatchIndirect(args, args_offset);
+        if (crumbs) crumbs->Completed(cmdbuf, crumb);
         if (Scheduler::FullBarriers()) {
             Scheduler::RecordFullBarrier(cmdbuf);
         }
