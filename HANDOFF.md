@@ -11,12 +11,14 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
-## Issue #91: policy-A production preparation (`release/v0.2.68`)
+## Issue #91: policy-A stable v0.2.68 (`release/v0.2.68`)
 
-**Local only; do not publish until authorized.** Based on the latest published stable checked,
-v0.2.67 (`0324783`, release bookkeeping `1c553d3`). Integration `4c02a43`, product version/build
-source `dc07172`, release gates `2f4b9d7`. SRT-fallback replay retains its public opt-in default:
-unset / `=0` refuses fallback stages; `ORDER1886_REPLAY_SRT_FALLBACK=1` enables the optimization.
+**Published 3 December 2026, Stable and Latest:** [v0.2.68](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.68).
+Release tag/source `4ed5fadf880d5ac919fd88f2ccb1143be790213f`; the production baseline remains
+v0.2.67 (`0324783`, bookkeeping `1c553d3`), integration `4c02a43`, original local build `dc07172`.
+Official release workflow `47196594935` passed both platforms, native old-updater compatibility,
+and uploaded-draft integrity checks before publication. All seven public assets and three checksum
+sidecars were independently verified. Replay stays opt-in: unset / `=0` off, `=1` experimental on.
 Breadcrumbs remain off by default. No ad-hoc traces, GPU idle waits or new global serialization.
 
 Both draw-pipe handoff directions publish their local Ps4Copy batch before transferring
@@ -26,7 +28,7 @@ The original diagnostic's lack of overlap was not a guarantee. Development corre
 `2e2af5a`, `539650c`; mirror test fails 50/50 on the old header, both directions pass 200/200
 after correction. Original regression evidence and all policy-B history remain intact.
 
-Exact clean policy-A binary: source `dc071722ee99313c70c495194ae01c9a13b8417c`,
+Earlier clean locally tested policy-A binary: source `dc071722ee99313c70c495194ae01c9a13b8417c`,
 runtime SHA256 `66928af6…`, libps4gpu SHA256 `88f605d2…`; local GCC 16, LTO on, PGO off,
 RX 9070 XT / RADV 26.3.1. Bounded Prologue: 10 default-off + 5 explicit-on + 2 explicit-off,
 all exit 0, no device loss. Evidence: 2 runs each; default-off 338 translations, 325/631
@@ -38,19 +40,23 @@ restoration; changing FPS counter to Off then exiting with F1 still open saved `
 Developer-assisted launcher import persisted it and generated the same next-launch setting.
 The direct restart reused the actual saved config and showed FPS counter Off in F1, exit 0.
 
-Tests: ten relevant native targets pass; 73 relevant Python tests, four packaging tests and 12
-focused updater tests pass. Windows updater tests cross-compile only. GCC 16 selective-readbacks
-and the same seven Python baseline failures remain; no unrelated header/test was changed.
-Stable metadata/notes are prepared, but matching Windows/Linux release archives, package smoke,
-installed-updater staging, checksums and the genuine two-platform receipt are still required.
-No PR, candidate, preview, tag or release was created. #77 is not released in the baseline and
-was not merged; experimental co-op was not touched.
+Original local tests: ten relevant native targets, 73 Python, four packaging and 12 focused updater
+tests pass; GCC 16 selective-readbacks and the same seven Python baseline failures remain.
+The final official Windows gate now executes the actual shipped v0.2.67 helper against the exact
+published legacy archive: candidate bytes, settings/saves/mods/game-directory preservation and
+rollback pass, plus 14 native updater contracts (60 tests/subtests), no skips. Unmodified v0.2.67
+source also discovered and downloaded the real stable update after publication on Linux; this is
+not a full Windows GUI online-update or gameplay claim. The final Linux package passed portable
+smoke and actual F1/Prologue smoke, exit 0. Its binary hashes match the preflight F1/restart checks.
+No PR, preview or candidate was created. #77 is not included; independent worktrees were untouched.
 
 Policy B stays on `fix/issue-91-rendering-performance`, replay default-on, with raw measurements
 preserved; `fix/issue-91-host-copy-only` retains its original recovery commits. Keep issue #91
 open for persistent Triangle, exit 3, RX6600/Adrenalin performance, NVIDIA replay and campaign
 stutter. Native Windows procedure: `docs/verification/ISSUE91_TARGET_HARDWARE.md`.
 Report: `docs/verification/2026-12-02-issue91-rendering-performance.md`.
+Publication, exact official binary/package hashes, workflow provenance, ten issue-comment URLs
+and justified skips: `docs/verification/2026-12-03-v0.2.68-release.md`.
 Raw evidence/provenance/scripts: `~/Projects/order1886-issue91-evidence/policy-a/`,
 `series-policy-a.sh`, `f1-policy-a.sh`; reporter draft retained.
 

@@ -1,16 +1,20 @@
 # Issue #91: stutter and frame drops (shader-cache replay of SRT-fallback variants)
 
-## Production integration: policy A, local v0.2.68 preparation
+## Production integration: policy A, released v0.2.68
 
 This section supersedes the historical release-choice discussion below. The owner selected
-policy A: ship the host-copy correction with SRT-fallback replay still opt-in. Nothing has been
-pushed, tagged, published, or submitted as a PR; issue #91 remains open.
+policy A: ship the host-copy correction with SRT-fallback replay still opt-in. Stable/Latest
+[v0.2.68](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.68)
+was published on 3 December 2026 from `4ed5fadf880d5ac919fd88f2ccb1143be790213f` after the official
+two-platform packaging, native updater and uploaded-draft integrity gates passed. No PR, preview
+or candidate was opened. Issue #91 remains open. Exact publication evidence and reporter follow-up
+are in the [release verification record](2026-12-03-v0.2.68-release.md).
 
 ### Baseline and recovery
 
-Git identifiers in the handoff were verified. The latest published stable release checked via
-GitHub was v0.2.67, tag `0324783`, with release bookkeeping at `1c553d3` on
-`origin/release/v0.2.67`. Production preparation is isolated on `release/v0.2.68`, based on
+Git identifiers in the handoff were verified. Before this integration, the latest published stable
+checked via GitHub was v0.2.67, tag `0324783`, with release bookkeeping at `1c553d3` on
+`origin/release/v0.2.67`. Production source is isolated on `release/v0.2.68`, based on
 `1c553d3`, not on the repository's divergent main-page/documentation branch.
 
 The original histories remain: `fix/issue-91-rendering-performance` (policy B), including
@@ -130,10 +134,12 @@ absolute reliability guarantee. Screenshots, configs, raw logs and metadata:
 
 ### Integration tests and release gates
 
-Ten relevant native targets pass, including both copy-regression directions and replay policy.
-73 relevant Python tests pass (menu/settings/RecompLauncher/prompts/environment, safe overlays,
-merged-update handling). Four existing receipt/Linux-package tests and 12 focused Go updater
-tests pass. The Windows updater test binary cross-compiles but was not executed on Windows.
+The original local production checks passed ten relevant native targets, including both
+copy-regression directions and replay policy; 73 relevant Python tests; four receipt/Linux-package
+tests; and 12 focused Go updater tests. The Windows updater test binary only cross-compiled at
+that stage. Official v0.2.68 CI subsequently executed the shipped v0.2.67 helper and 14 native
+Windows updater contracts (60 tests/subtests), without skips, against the actual candidate that
+became the published legacy archive. Candidate bytes, player-state preservation and rollback passed.
 
 The known GCC 16 `selective-readbacks-test` error persists. The 55-test scoped Python comparison
 reproduces the same seven failures on this production code and the unmodified public baseline;
@@ -141,12 +147,18 @@ the baseline has one additional build-artifact-dependent error. No new failure i
 The earlier full-suite evidence is retained below; no unrelated header/test was changed.
 Logs: `policy-a/` in `~/Projects/order1886-issue91-evidence/`.
 
-Release metadata and notes are prepared, not the distributable archives. The unchanged release
-workflow must still produce matching clean Windows/Linux packages, package smoke, installed
-updater staging, all checksum sidecars, and the real two-platform `release-verification.json`.
-No receipt is fabricated from the Linux development binary. Native Windows/Adrenalin, RDNA 2,
-and NVIDIA gameplay remain untested. See [target-hardware procedure](ISSUE91_TARGET_HARDWARE.md)
-and [release notes](../releases/v0.2.68.md).
+Official workflow [47196594935](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/47196594935)
+built matching clean Windows/Linux packages, ran their portable smoke checks and native Windows
+old-helper gate, and generated the genuine two-platform `release-verification.json`. All seven
+uploaded assets were checked in a draft before stable publication, then independently downloaded
+and verified publicly. The unchanged v0.2.67 updater source discovered and downloaded the real
+stable release after publication on Linux. This is not a complete Windows GUI update cycle.
+The published Linux runtime/GPU/provider hashes match the CI-preflight binaries that passed
+actual F1 and direct-restart checks; the final downloaded package also passed F1/Prologue and
+portable smoke, exit 0. Official binaries are not claimed identical to the earlier GCC build.
+Native Windows/Adrenalin, RDNA 2 and NVIDIA gameplay remain untested. See the
+[publication record](2026-12-03-v0.2.68-release.md),
+[target-hardware procedure](ISSUE91_TARGET_HARDWARE.md) and [release notes](../releases/v0.2.68.md).
 
 The persistent centre-screen Triangle, reporter-specific exit 3, RX 6600/Adrenalin performance,
 NVIDIA replay compatibility, and campaign-wide stutter remain open. Exit 3 is not exit 23.
