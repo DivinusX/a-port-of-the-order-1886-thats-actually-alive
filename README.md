@@ -20,6 +20,11 @@
   <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues">Report a problem</a>
 </p>
 
+> [!WARNING]
+> **Intel GPUs, integrated GPUs (iGPUs) and NVIDIA Pascal (GeForce GTX 10 series) are not 100%
+> supported yet.** The game may not run or look right on them. If you play on one, please
+> [report what you see](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues).
+
 ---
 
 ## Why this exists
