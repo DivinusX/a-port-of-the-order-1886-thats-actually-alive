@@ -93,6 +93,17 @@ engine/co-op and #77 worktrees untouched. Report:
 `docs/verification/ISSUE_92_CONTENT_VALIDATION.md`; raw evidence:
 `~/Projects/order1886-issue92-evidence/`.
 
+Next release: this branch is the **verified candidate for the next stable release,
+provisionally v0.2.69**. Integration when authorized: branch `release/v0.2.69` from
+`release/v0.2.68` (tag `4ed5fad`), merge or cherry-pick `21a3ead` + `6a15773` (fix + tests;
+`fd34796`/`879e2bc`/`682e336` are documentation), bump `launcher-go/wails.json` productVersion
+to 0.2.69, re-run the focused suites and the standard release gates, follow
+`docs/agents/release.md`. No push, tag, PR or publication without explicit authorization;
+v0.2.68 and its synchronization corrections stay untouched. Outstanding reporter evidence:
+the matching `20261203T044120.417202Z-boot.log` and `last-run.json`; until they arrive, the
+exit-3 cause stays unknown and **Issue #92 stays open** — the ready-to-post follow-up is
+`docs/verification/ISSUE_92_GITHUB_RESPONSE.md`.
+
 ## Issue #76: overlay storage (released in stable v0.2.67)
 
 Status: published 2 December 2026 as the stable, Latest release `v0.2.67` (tag on `0324783`,
