@@ -62,14 +62,20 @@ Write a `<asset>.sha256` file next to each package.
 
 ## 6. Publish
 
-1. `gh release create <tag> --target <release commit> --title ... --notes-file ...` with
+1. **Documentation gate (mandatory).** Every new stable release must update the README.md
+   Release history table, CHANGES.md, and relevant release documentation. A release must not be
+   considered complete until its public documentation accurately reflects the published version:
+   newest release first in the table, actual publication date, concise summary, issue numbers,
+   a working link to the release notes, and supported platforms. Verify every release link
+   resolves. Never advertise unreleased work.
+2. `gh release create <tag> --target <release commit> --title ... --notes-file ...` with
    `order1886-go-windows.zip`, `order1886-linux-x86_64.tar.gz`, both `.sha256` files,
    `release-verification.json`, `QUICKSTART.txt` and `README-Order1886.txt`. Add `--prerelease`
    only for preview tags.
-2. Confirm the updater accepts it:
+3. Confirm the updater accepts it:
    `go test -tags live ./internal/updates -run TestPublishedPreviewStages -count=1 -v` in
    `launcher-go` (it stages the newest published package exactly as the launcher does).
-3. Update the README's download section and screenshots in the release pull request.
+4. Update the README's download section and screenshots in the release pull request.
 
 ## RecompLauncher profile (#85)
 

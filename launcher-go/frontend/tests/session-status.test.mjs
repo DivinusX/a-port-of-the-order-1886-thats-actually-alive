@@ -22,3 +22,9 @@ test('malformed completion is reported as a failure',()=>{
   for(const value of [null,[],['0','play',false]]) assert.equal(completionNotice(value,'log').failed,true);
 });
 
+test('precompile closes with its own result and a player stop stays a stop',()=>{
+  assert.equal(completionNotice([130,'precompile',false],'log').message,'Shader precompilation completed. See the warm-up result.');
+  assert.equal(completionNotice([130,'precompile',false],'log').failed,false);
+  assert.equal(completionNotice([130,'precompile',true],'log').message,'Session stopped.');
+  assert.equal(completionNotice([0,'precompile',false],'log').message,'Shader precompilation completed. See the warm-up result.');
+});

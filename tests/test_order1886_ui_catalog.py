@@ -60,8 +60,8 @@ class UiCatalogTests(unittest.TestCase):
                     self.assertTrue(lang.table(locale).get(key, '').strip())
 
     def test_untranslated_keys_are_counted_and_can_only_shrink(self):
-        # 90 UI keys resolve to a translation: 75 from order1886_lang_ui_translations.py plus
-        # 15 shared with the base Tk catalogue (KEYS/TRANSLATIONS); one of those shared values
+        # 94 of the 367 UI keys resolve to a translation: 77 from order1886_lang_ui_translations.py
+        # plus 17 shared with the base Tk catalogue (KEYS/TRANSLATIONS); one of those shared values
         # (`Performance`) equals English in pt/fr/it, so the resolved count is per locale.
         # Everything else is English on purpose, which docs/order1886-localization-policy.md
         # enumerates. The count is derived, so a translator shrinking it never breaks this
@@ -78,7 +78,7 @@ class UiCatalogTests(unittest.TestCase):
             if locale == 'en':
                 continue
             with self.subTest(locale=locale):
-                self.assertEqual(len(UI_TRANSLATIONS[locale]), 75,
+                self.assertEqual(len(UI_TRANSLATIONS[locale]), 77,
                                  'the translated subset is pinned; add keys to the policy doc first')
 
     def test_english_is_the_source_text(self):

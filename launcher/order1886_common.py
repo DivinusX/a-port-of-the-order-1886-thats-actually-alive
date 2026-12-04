@@ -143,6 +143,8 @@ def backend_command(values: dict, mode: str = "play", state: Path = STATE,
             command += ["--dlc-dir", dlc]
     if mode == "verify":
         command += ["--check-imports"]
+    if mode == "precompile":
+        command += ["--precompile"]
     if stop_file is not None:
         command += ["--stop-file", str(stop_file)]
     return command

@@ -114,3 +114,7 @@ wrong, then the draw, then the state or data that differs.
 Follow `docs/agents/release.md`. Build the Windows package from an LF checkout
 (`core.autocrlf=false`); in a CRLF checkout the manifest says `source_dirty: true` and the
 launcher's updater refuses the package.
+
+Documentation is a release gate: every new stable release must update the README.md Release
+history table, CHANGES.md, and relevant release documentation. A release is not complete until
+its public documentation accurately reflects the published version.

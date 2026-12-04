@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
@@ -522,6 +523,11 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         'ORDER1886_SETTINGS_MENU': '1' if in_game_menu else '0',
         'ORDER1886_STREAM_MEMORY': 'cached', 'PYTHONIOENCODING': 'utf-8',
     })
+    # Issue #71: the Enhanced replay setting reaches the runtime through the existing policy
+    # switch. A value the player set in the launcher's own environment wins, so a deliberate
+    # diagnostic override is never silently replaced by the persisted setting.
+    if 'ORDER1886_REPLAY_SRT_FALLBACK' not in (os.environ if inherited is None else inherited):
+        env['ORDER1886_REPLAY_SRT_FALLBACK'] = '1' if settings.get('replay_srt_fallback', False) else '0'
     # A build with different renderer code must never replay another build's
     # persistent shader data. Keep older build caches available for rollback.
     cache_abi = SHADER_CACHE_ABI
@@ -682,6 +688,7 @@ GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotro
                      'overlay_frametime': True, 'overlay_gpu': False, 'overlay_cpu': False,
                      'overlay_memory': False, 'async_shaders': True, 'background_warmup': False,
                      'parallel_warmup': False, 'speculative_readbacks': False,
+                     'replay_srt_fallback': False,
                      'sun_sync': 1, 'htile_expand': True,
                      # HDR10 output (#66): on/off applies at the next launch; paper white and peak
                      # (nits) and the highlight start (percent of SDR white) the runtime reads live.
@@ -867,6 +874,58 @@ def run_process(command, env, log, timeout=0, stop_file=None, stop_grace_seconds
             'elapsed_seconds': round(time.monotonic() - started, 3)}
 
 
+WARMUP_DONE = re.compile(r'Pipeline warm-up: (\d+) of (\d+) pipelines in ([\d.]+) s')
+WARMUP_PROGRESS = re.compile(r'Warm-up progress: [\d.]+ s, read \d+, submitted \d+, completed \d+, '
+                             r'done (\d+)/(\d+)')
+WARMUP_REFUSALS = re.compile(r'Pipeline warm-up refusals: (.+) \(SRT fallback replay (on|off)\)')
+CACHE_REBUILD = "Pipeline cache isn't compatible with current system: rebuilding it"
+
+
+def warmup_watchdog(log_path, stop_file, result, deadline_seconds):
+    """Close a precompile session when the runtime reports its warm-up finished (#71).
+
+    The runtime prints real pipeline counts to stdout and run_process writes that stream to
+    log_path while polling stop_file. This thread follows the growing log, forwards the honest
+    progress numbers to the launcher, and touches stop_file on the summary line so the normal
+    window-close path lets the runtime save its cache instead of being killed.
+    """
+    started = time.monotonic()
+    seen = 0
+    finished_at = None
+    while time.monotonic() - started < deadline_seconds:
+        try:
+            size = log_path.stat().st_size
+        except OSError:
+            time.sleep(0.2)
+            continue
+        new = ''
+        if size != seen:
+            with log_path.open('r', encoding='utf-8', errors='replace') as stream:
+                stream.seek(seen)
+                new = stream.read()
+            seen = size
+        for line in new.splitlines():
+            match = WARMUP_PROGRESS.search(line)
+            if match:
+                emit_status(f'Shader warm-up: {match.group(1)}/{match.group(2)} pipelines built')
+            match = WARMUP_DONE.search(line)
+            if match and finished_at is None:
+                result.update(status='complete', done=int(match.group(1)), total=int(match.group(2)),
+                              seconds=float(match.group(3)))
+                finished_at = time.monotonic()
+                stop_file.touch()
+            elif CACHE_REBUILD in line:
+                result.update(status='rebuilding')
+                finished_at = time.monotonic()
+                stop_file.touch()
+            match = WARMUP_REFUSALS.search(line)
+            if match:
+                result.update(refusals=match.group(1), replay=match.group(2))
+        if finished_at is not None and time.monotonic() - finished_at > 2:
+            break
+        time.sleep(0.25)
+
+
 @contextlib.contextmanager
 def session_lock(user):
     """OS-owned lock releases after a crash; prevent concurrent preparation and save writes."""
@@ -901,6 +960,9 @@ def argument_parser():
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--prepare-only', action='store_true')
     action.add_argument('--check-imports', action='store_true')
+    action.add_argument('--precompile', action='store_true',
+                        help='boot the game, replay and build every cached pipeline, then close '
+                             'without playing (issue #71 launcher warm-up)')
     parser.add_argument('--timeout', type=float, default=0, help='Host watchdog in seconds; 0 waits until exit')
     parser.add_argument('--display-mode', choices=['windowed', 'borderless', 'fullscreen'], default='windowed')
     parser.add_argument('--presentation-filter', choices=list(PRESENTATION_FILTERS), default='fsr1',
@@ -932,7 +994,7 @@ def argument_parser():
     for name, default in (('overlay-frametime', 1), ('overlay-gpu', 0), ('overlay-cpu', 0),
                           ('overlay-memory', 0), ('async-shaders', 1), ('background-warmup', 0),
                           ('parallel-warmup', 0), ('speculative-readbacks', 0), ('htile-expand', 1),
-                          ('hdr', 0)):
+                          ('replay-srt-fallback', 0), ('hdr', 0)):
         parser.add_argument('--' + name, type=int, choices=[0, 1], default=default)
     # HDR10 (#66): ranges are checked with the other graphics settings (HDR_RANGES).
     parser.add_argument('--hdr-paper-white', type=int, default=200,
@@ -1076,7 +1138,17 @@ def main(argv=None):
             if not args.check_imports:
                 save_backup.backup(user)
             env = runtime_environment(runtime, user, vars(args))
-            mode = 'imports' if args.check_imports else 'boot'
+            mode = 'imports' if args.check_imports else 'precompile' if args.precompile else 'boot'
+            if args.precompile:
+                # Nothing to replay is not a warm-up: say so instead of booting a game to idle.
+                cache_dir = Path(env['ORDER1886_GPU_USER_DIR']) / 'cache' / metadata['TITLE_ID']
+                cached = len(list(cache_dir.glob('*.key'))) if cache_dir.is_dir() else 0
+                if cached == 0:
+                    emit_status('Shader cache is empty: play first so the game records pipelines '
+                                'to precompile.', fallback=diagnostic_log)
+                    return 0
+                # Background mode is the one that prints real progress numbers.
+                env['ORDER1886_BACKGROUND_WARMUP'] = '1'
             stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
             logs = user / 'logs'
             logs.mkdir(exist_ok=True)
@@ -1137,7 +1209,26 @@ def main(argv=None):
             emit_status(f'Runtime: {report["runtime"]} | SHA256 {report["runtime_sha256"]}', fallback=diagnostic_log)
             emit_status('Experimental compatibility run. Gameplay and performance are not yet verified.', fallback=diagnostic_log)
             try:
+                if args.precompile:
+                    args.stop_file = args.stop_file or (logs / f'precompile-stop-{stamp}')
+                    precompile_result = {'status': 'partial', 'done': 0, 'total': 0,
+                                         'seconds': None, 'refusals': '', 'replay': 'off'}
+                    watch = threading.Thread(target=warmup_watchdog,
+                                             args=(log, args.stop_file, precompile_result,
+                                                   args.timeout or 600), daemon=True)
+                    watch.start()
                 report.update(run_process(command, env, log, args.timeout or (60 if args.check_imports else 0), args.stop_file))
+                if args.precompile:
+                    watch.join(timeout=10)
+                    if report.get('timed_out'):
+                        precompile_result['status'] = 'failed'
+                    precompile_result.update(
+                        exit_code=report.get('runtime_exit_code', report['exit_code']),
+                        utc=dt.datetime.now(dt.timezone.utc).isoformat())
+                    write_json(logs / 'shader-warmup.json', precompile_result)
+                    emit_status(f'Shader warm-up {precompile_result["status"]}: '
+                                f'{precompile_result["done"]}/{precompile_result["total"]} pipelines',
+                                fallback=diagnostic_log)
             except (OSError, KeyboardInterrupt) as error:
                 report.update(status='interrupted' if isinstance(error, KeyboardInterrupt) else 'launch_failed',
                               exit_code=130 if isinstance(error, KeyboardInterrupt) else 2,

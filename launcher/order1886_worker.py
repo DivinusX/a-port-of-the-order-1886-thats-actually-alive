@@ -244,6 +244,7 @@ class Worker:
                 "trophy_catalog": trophy_catalog, "trophy_catalog_error": trophy_catalog_error,
                 "languages": LANGUAGES, "translations": table(values.get("ui_language", "en")),
                 "game": readiness, "state_dir": str(self.state), "installation": str(self.installation),
+                "shader_cache": self.shader_cache_state(values, readiness["metadata"] if readiness["ready"] else None),
                 "busy": self.busy, "logfile": str(self.logfile) if self.logfile else "",
                 "last_exit": self.last_exit, "logs": self.log_tail[-100:],
                 "timing": self.timing(values),
@@ -279,6 +280,37 @@ class Worker:
             return order1886.timing_profile(values)
         except ValueError as exc:
             return {"error": str(exc)}
+
+    def shader_cache_state(self, values, metadata):
+        """What the launcher can honestly say about the replay cache (issue #71).
+
+        Counts are the store's own PipelineKey blobs; the engine's Shader::Profile check
+        still decides at load whether they replay on this GPU, so no compatibility promise
+        is made here. The last result is what a precompile session recorded.
+        """
+        from scripts import order1886_cache as cache
+        out = {"dir": "", "pipelines": 0, "stages": 0, "binaries": 0, "archived": False, "last": None}
+        title = (metadata or {}).get("TITLE_ID") or order1886.TITLE_ID
+        try:
+            runtime = order1886.find_runtime(values.get("runtime") or None)
+            abi = order1886._shader_cache_abi(runtime) if runtime else order1886.SHADER_CACHE_ABI
+        except (OSError, ValueError):
+            abi = order1886.SHADER_CACHE_ABI
+        directory = cache.title_cache_dir(self.state, title, abi=abi)
+        out["dir"] = str(directory)
+        if directory.is_dir():
+            out["pipelines"] = sum(1 for _ in directory.glob("*.key"))
+            out["stages"] = sum(1 for _ in directory.glob("*.meta"))
+            out["binaries"] = sum(1 for _ in directory.glob("*.spv"))
+        archived = directory.with_suffix(".zip")
+        if archived.is_file():
+            out["archived"] = True
+        last = self.state / "logs" / "shader-warmup.json"
+        try:
+            out["last"] = json.loads(last.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        return out
 
     def game_folder(self):
         """The selected game folder, resolved the way every other worker path is."""
@@ -361,7 +393,7 @@ class Worker:
     def start(self, params):
         self.require_idle()
         mode = params.get("mode", "play")
-        if mode not in ("play", "verify", "prepare"):
+        if mode not in ("play", "verify", "prepare", "precompile"):
             raise ValueError("Unsupported session mode.")
         backup = params.get("backup", "")
         if backup:

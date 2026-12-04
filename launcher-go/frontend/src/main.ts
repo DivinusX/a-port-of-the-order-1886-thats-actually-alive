@@ -17,7 +17,9 @@ type Snapshot = {trophies:{id:number;unlocked_at:number}[];trophy_error:string;s
   trophy_catalog?:TrophyArtwork[];trophy_catalog_error?:string;
   languages:Record<string,string>;translations:Record<string,string>;game:{ready:boolean;message:string;metadata:Record<string,unknown>;experimental?:boolean};
   busy:boolean;backups:string[];saves_dir:string;logs:string[];logfile:string;state_dir:string;last_exit:number|null;acceptance:string;
-  timing?:Timing;patches?:CatalogueRow[]};
+  timing?:Timing;patches?:CatalogueRow[];
+  shader_cache?:{dir:string;pipelines:number;stages:number;binaries:number;archived:boolean;
+    last:null|{utc:string;status:string;done:number;total:number;seconds:number|null;exit_code:number|null;replay:string}}};
 type AppBridge = {Call:(method:string,params:Record<string,unknown>)=>Promise<string>;
   Browse:(kind:string)=>Promise<string>;OpenLink:(name:string)=>Promise<void>;
   StartupError:()=>Promise<string>;ConfirmClose:()=>Promise<void>;OpenLocation:(kind:string)=>Promise<void>;
@@ -135,8 +137,29 @@ function gameActions() {
  <p id="backup-detail">${escape(selectedBackup?t('Play will ask to restore the selected backup first.'):t('Play uses the current save data.'))}</p>
  <div class="actions">${actionButton('saves.backup','Back up saves now')}${actionButton('saves.restore','Restore selected backup',true)}</div></section>`;
 }
+function warmupLine() {
+ const last=snapshot.shader_cache?.last;
+ if(!last) return t('No warm-up session yet.');
+ const seconds=last.seconds===null?'':` · ${last.seconds} s`;
+ const exit=last.exit_code===null?'':` · exit ${last.exit_code}`;
+ return `${last.status} · ${last.done}/${last.total} pipelines${seconds}${exit} · ${last.utc}`;
+}
+function shaderCacheSection() {
+ const cache=snapshot.shader_cache;
+ const pipelines=cache?.pipelines ?? 0;
+ const note=cache?.archived?t('The cache is stored as a single archive; its contents are counted by the game at load.'):
+  pipelines===0?t('The cache is empty: play first so the game records pipelines to precompile.'):'';
+ return `<section class="utility-section"><h2>${escape(t('Shader cache'))}</h2>
+ <p class="quiet-copy">${escape(t('Cached pipelines'))}: ${pipelines}</p>
+ <p class="quiet-copy">${escape(t('Last warm-up'))}: ${escape(warmupLine())}</p>
+ <p>${escape(t('Replays the pipelines a previous session already recorded, before you play. Progress appears in Session output.'))}</p>
+ ${note?`<p class="availability">${escape(note)}</p>`:''}
+ <div class="actions">${actionButton('precompile','Precompile cached shaders')}</div>
+ <p class="quiet-copy" id="warmup-status"></p></section>`;
+}
 function systemActions() {
- return `<section class="utility-section"><h2>${escape(t('Installation tools'))}</h2>
+ return `${shaderCacheSection()}
+ <section class="utility-section"><h2>${escape(t('Installation tools'))}</h2>
  <div class="actions">${actionButton('verify','Verify files')}${actionButton('prepare','Prepare game')}${actionButton('cache.clear','Clear shader cache',true)}
  ${actionButton('shortcut.create','Create desktop shortcut')}${actionButton('steam.add','Add to Steam')}</div>
  <h2>${escape(t('Updates and support'))}</h2>
@@ -295,7 +318,7 @@ async function action(name:string) {
  try {
   if(saving){flash(t('Wait for settings to finish saving.'));return;}
   if(name==='play'&&snapshot.busy){await call('session.stop');flash(t('Stopping session…'));return;}
-  if(['play','verify','prepare'].includes(name)) {
+  if(['play','verify','prepare','precompile'].includes(name)) {
    if(starting||disconnected||saving) return;
    setStarting(true);
    try {
@@ -393,8 +416,11 @@ async function start() {
   });
   window.runtime?.EventsOn('worker',(event:{event:string;data:unknown})=>{
    if(event.event==='line') {
-    snapshot.logs.push(String(event.data));snapshot.logs=snapshot.logs.slice(-100);
+    const text=String(event.data);
+    snapshot.logs.push(text);snapshot.logs=snapshot.logs.slice(-100);
     const output=document.querySelector('#session-output');if(output) output.textContent=snapshot.logs.join('');
+    const warm=document.querySelector('#warmup-status');
+    if(warm) {const m=text.match(/Shader warm-up: (\d+)\/(\d+) pipelines/);if(m) warm.textContent=`${m[1]} / ${m[2]} pipelines`;}
    }
    if(event.event==='done') {snapshot.busy=false;showCompletion(event.data);void refresh().catch(error=>flash(String(error),true));}
    if(event.event==='disconnected') {
