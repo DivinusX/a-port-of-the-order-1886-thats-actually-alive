@@ -37,8 +37,11 @@ Based on published v0.2.69 (`4870a29`). Merges: shadow correction `115df1e`
 notes `5b61c8e`. Runtime `85974ea1…`, dirty false. Native 9/9 incl. draw-pipe-copies;
 Python = seven documented baseline failures; worker checks confirm v0.2.69 features and
 #92 refusal intact; F1 gate passed (`runs/f70A`). Correction = SunUploadPieces single-
-player port; guard override and trace preserved; no coop symbols. NOT published: no tag,
-no CI run, no push. Details: `docs/verification/2026-12-04-v0.2.70-integration.md`.
+player port; guard override and trace preserved; no coop symbols. **PUBLISHED 2026-12-04 04:05:53 UTC — Stable & Latest**
+(https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.70);
+tag `v0.2.70` on `69bc506`, official run 47262283509 green incl. the v0.2.69-helper
+updater gate, all assets verified post-publication, #64/#71 notified, docs on main
+`f6110fe`. Details: `docs/verification/2026-12-04-v0.2.70-integration.md`.
 Hotfix branch preserved untouched; #77, Policy B, co-op untouched.
 
 ## v0.2.69 production integration (`release/v0.2.69`)
