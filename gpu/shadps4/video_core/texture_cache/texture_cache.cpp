@@ -949,19 +949,6 @@ static void ClampViewRange(TextureCache::ImageDesc& desc, const Image& image) {
     }
 }
 
-bool TextureCache::ImageStillMatches(ImageId image_id, const ImageDesc& desc) {
-    if (!image_id) {
-        return false;
-    }
-    std::scoped_lock lock{mutex};
-    const Image& image = slot_images[image_id]; // ids come from FindImage: always in-range
-    const auto& info = desc.info;
-    return True(image.flags & ImageFlagBits::Registered) &&
-           image.info.guest_address == info.guest_address &&
-           image.info.guest_size == info.guest_size && image.info.size == info.size &&
-           image.info.pixel_format == info.pixel_format;
-}
-
 ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
     const auto& info = desc.info;
     ASSERT(info.guest_address != 0);

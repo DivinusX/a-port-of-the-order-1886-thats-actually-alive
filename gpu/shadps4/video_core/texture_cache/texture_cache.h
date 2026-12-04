@@ -104,11 +104,6 @@ public:
         return registry_generation.load(std::memory_order_acquire);
     }
 
-    /// True while `image_id` still denotes a registered image with this base description:
-    /// the same escape hatch FindImage's own cache uses (still_exact), letting per-T# memos
-    /// survive registrations of unrelated images. The caller re-validates binding state.
-    [[nodiscard]] bool ImageStillMatches(ImageId image_id, const ImageDesc& desc);
-
     /// FindImage's access tick for an image found by a memoized lookup. The LRU touch
     /// FindImage also does happens in UpdateImage (FindTexture), which every binding reaches.
     void MarkFound(ImageId image_id) {

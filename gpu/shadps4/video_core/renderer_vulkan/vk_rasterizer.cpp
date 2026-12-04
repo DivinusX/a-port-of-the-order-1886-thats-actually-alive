@@ -2867,18 +2867,9 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
         };
         for (auto i = 0; i < num_bindings; i++) {
             // a plain binding (no mip override) of the same T# resolves to the same image
-            // while no image was registered or unregistered; when the registry did change,
-            // the same still_exact validation FindImage itself uses lets the memo survive
-            // registrations of unrelated images (streaming churns the generation every
-            // frame; measured bind cost 1.73 us/draw was paying full FindImage per texture).
-            // ORDER1886_TEX_MEMO=0 restores the generation-only gate for A/B diagnostics.
-            static const bool tex_memo = [] {
-                const char* e = std::getenv("ORDER1886_TEX_MEMO");
-                return !(e && e[0] == '0');
-            }();
+            // while no image was registered or unregistered.
             if (mip_fallback_mode == Shader::MipStorageFallbackMode::None &&
-                (desc_entry.found_generation == texture_cache.RegistryGeneration() ||
-                 (tex_memo && texture_cache.ImageStillMatches(desc_entry.found_id, desc_entry.found_desc))) &&
+                desc_entry.found_generation == texture_cache.RegistryGeneration() &&
                 !Ps4Toggle::Disabled(Ps4Toggle::TextureBindingMemo)) {
                 desc_entry.pinned = bind_epoch;
                 auto& [image_id, _] =
