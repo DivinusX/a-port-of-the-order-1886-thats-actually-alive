@@ -53,7 +53,17 @@ F1 and attribution results: `docs/verification/ISSUE_71_ADVANCED_PERFORMANCE.md`
 Packaging: inputs verified (productVersion 0.2.69, frontend dist built, recomplauncher.json
 present, receipt/updater contracts green). The Windows zip and Linux tarball build on CI
 (no local Go/PyInstaller): `order1886-go-linux-package.yml` / `order1886-go-package.yml`;
-receipt needs a workflow run id. NOT published: no tag, release, PR or push.
+receipt needs a workflow run id.
+
+**Publication state (authorized 2026-12-04, blocked on credentials):** this machine has no
+GitHub push/API authentication (no token, no ssh key, no gh, no browser session — verified
+exhaustively), so the branch and tag are staged, not pushed. Tag `v0.2.69` exists locally
+on `4870a29` (docs-only on top of verified `02b588c`); pushing it starts the official
+`order1886-release.yml`, which packages both platforms, builds the receipt, verifies draft
+assets and publishes Stable & Latest. README/CHANGES are prepared on
+`docs/v0.2.69-release-history` @ `b306312` in the alive worktree. Nine personalized issue
+comments (#71, #92, #79, #89, #91, #61, #36, #56, #86) are saved ready-to-post, and the
+whole sequence is scripted: `~/Projects/order1886-issue71-evidence/release-v0.2.69/publish-v0.2.69.sh`.
 
 ## Issue #91: policy-A stable v0.2.68 (`release/v0.2.68`)
 
