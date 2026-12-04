@@ -109,18 +109,35 @@ public:
 
     /// Stage A: waits until stage B has run every committed packet.
     void Drain(u32 reason = ReasonRasterizer) {
-        if (consumed.load(std::memory_order_acquire) == head) {
+        if (consumed.load(std::memory_order_acquire) == head &&
+            (!defer_flush || flushed.load(std::memory_order_acquire) >= head)) {
             return;
         }
         ++drains;
         const u32 slot = reason < NumReasons ? reason : ReasonRasterizer;
         ++drains_by_reason[slot];
         const u64 start = __rdtsc();
+        // Ask stage B to hand its copy batch over by the next packet boundary (or before it
+        // sleeps): a submission that drains then waits only for its own batch and the pool
+        // would otherwise miss copies stage B queued (issue #91). Position handshake only:
+        // no cross-thread calls, no new lock order.
+        if (defer_flush) {
+            flush_target.store(head, std::memory_order_release);
+        }
         for (u32 spins = 0; consumed.load(std::memory_order_acquire) != head; ++spins) {
             if (spins < 4096) {
                 __builtin_ia32_pause();
             } else {
                 std::this_thread::yield();
+            }
+        }
+        if (defer_flush) {
+            for (u32 spins = 0; flushed.load(std::memory_order_acquire) < head; ++spins) {
+                if (spins < 4096) {
+                    __builtin_ia32_pause();
+                } else {
+                    std::this_thread::yield();
+                }
             }
         }
         const u64 waited = __rdtsc() - start;
@@ -167,6 +184,7 @@ private:
         on_stage_b = true;
         stage_b_tid.store(static_cast<u32>(gettid()), std::memory_order_release);
         u64 at = 0;
+        u64 flushed_to = 0; ///< stage B's copy of the flushed position (batch handoff point)
         while (true) {
             // Packets follow each other within microseconds while a frame is decoded: spin,
             // and sleep only after a longer pause (between frames).
@@ -187,6 +205,13 @@ private:
                     }
                     __builtin_ia32_pause();
                     if (!(spins & 255) && std::chrono::steady_clock::now() >= spin_until) {
+                        if (defer_flush) {
+                            // Idle point: hand the batch over so a drain can complete while
+                            // this thread sleeps (flushed == consumed == published here).
+                            Ps4Copy::FlushBatch();
+                            flushed_to = at;
+                            flushed.store(at, std::memory_order_release);
+                        }
                         const u32 seen = wake.load(std::memory_order_seq_cst);
                         sleeping.store(true, std::memory_order_seq_cst);
                         if (published.load(std::memory_order_seq_cst) == at &&
@@ -202,23 +227,42 @@ private:
             if (header->size == 0) {
                 at += Capacity - at % Capacity;
                 consumed.store(at, std::memory_order_release);
+                if (!defer_flush || !Ps4Copy::BatchPending()) {
+                    flushed_to = at;
+                    flushed.store(at, std::memory_order_release);
+                }
                 continue;
             }
             const u64 start = __rdtsc();
             handler(context, reinterpret_cast<const u8*>(header + 1), header->payload);
-            {
-                Ps4Stats::Timer flush_time{Ps4Stats::t_b_flush};
-                Ps4Copy::FlushBatch();
-            }
             // Guest-to-staging copies the packet queued (Ps4Copy::QueueCopy while the scheduler
             // records directly) sit in this thread's batch. A submission drains the pipe, then
             // waits only for its own thread's batch and the copy pool (Scheduler::WaitHostCopies):
             // hand ours to the pool before the packet counts as run. Left here, a submission
             // copied stale staging bytes into the buffer (issue #91: an allocator's page counts
             // became floats, its compute loop ran for seconds and the GPU was reset).
-            Ps4Copy::FlushBatch();
+            // Deferring the handoff to the drain's flush_target (or the batch threshold in
+            // QueueCopy) keeps that guarantee while batching the ~66k single-item wakeups per
+            // second the per-packet flush caused; ORDER1886_FLUSH_DEFER=0 restores it.
+            const u64 next_at = at + header->size;
+            if (!defer_flush) {
+                Ps4Stats::Timer flush_time{Ps4Stats::t_b_flush};
+                Ps4Copy::FlushBatch();
+                flushed.store(next_at, std::memory_order_release);
+            } else if (!Ps4Copy::BatchPending()) {
+                flushed_to = next_at;
+                flushed.store(next_at, std::memory_order_release); // nothing left behind
+            } else {
+                const u64 want = flush_target.load(std::memory_order_acquire);
+                if (want > flushed_to && next_at >= want) {
+                    Ps4Stats::Timer flush_time{Ps4Stats::t_b_flush};
+                    Ps4Copy::FlushBatch();
+                    flushed_to = next_at;
+                    flushed.store(next_at, std::memory_order_release);
+                }
+            }
             busy_cycles.fetch_add(__rdtsc() - start, std::memory_order_relaxed);
-            at += header->size;
+            at = next_at;
             consumed.store(at, std::memory_order_release);
         }
     }
@@ -231,6 +275,14 @@ private:
     u32 pending_size = 0;
     alignas(64) std::atomic<u64> published{0};
     alignas(64) std::atomic<u64> consumed{0};
+    /// Ring position up to which stage B handed its copy batch to the pool (deferred flush).
+    alignas(64) std::atomic<u64> flushed{0};
+    std::atomic<u64> flush_target{0}; ///< stage A: hand the batch over by this position
+    /// ORDER1886_FLUSH_DEFER=0 restores the per-packet FlushBatch handoff.
+    static inline const bool defer_flush = [] {
+        const char* e = std::getenv("ORDER1886_FLUSH_DEFER");
+        return !(e && e[0] == '0');
+    }();
     alignas(64) std::atomic<u32> wake{0};
     std::atomic<bool> sleeping{false};
     std::atomic<u32> stage_b_tid{0};

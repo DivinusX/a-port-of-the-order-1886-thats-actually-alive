@@ -287,6 +287,10 @@ void AfterCopies(std::function<void()> callback) {
     GetPool().AfterCopies(std::move(callback));
 }
 
+bool BatchPending() {
+    return !batch.items.empty();
+}
+
 void WaitAsync() {
     // The caller's own batch runs here: handing it over only to wait for it costs a wakeup.
     if (!batch.items.empty()) {
