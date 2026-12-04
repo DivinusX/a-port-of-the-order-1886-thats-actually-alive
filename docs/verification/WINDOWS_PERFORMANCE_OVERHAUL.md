@@ -330,6 +330,33 @@ The aggregates are the signature of a SINGLE-THREAD saturation, measured directl
 - WM_CLOSE with the menu open is the exit-persistence test; the probe outlives the
   runtime until its own timeout, so wait generously and read run.json.
 
+## Exit-3 boot fault — 4th occurrence (f1gate-defer2 run2), pattern tightening
+
+Signature identical: `Fault: execute access to 0000632e6b636f6c` ("lock.c" ASCII PC, host
+return addresses), same ~138 s mark of the run. Occurrences: head-guard1-cold.void1,
+head60-guard1-cold, head60-pair3-guard1, f1gate-defer2-run2 — ALL FOUR had the route's
+menu-region capture read BLACK (mean 14-15.3, PrintWindow returning dark frames during a
+stuck/slow boot) and ALL FOUR were launches within ~2 min of a previous runtime instance
+being force-killed by its probe timeout. Three same-pattern launches survived, so
+correlation, not cause. No fault.dmp for occurrence 4 (the gate script lacked
+--fatal-dump; v3 adds it). Evidence kept: head60-pair3-guard1/probe/fault.dmp (occurrence
+3, all-thread stacks). This is the Issue #83 family; handed to the owner as a stability
+item, tracked separately from the performance work. Benchmark hygiene added: gate/probe
+scripts always pass --fatal-dump.
+
+## F1 gate harness lessons v3 (attempts 1-2 both invalid, kept as f1gate-defer[.menu-disabled-attempt]/defer2)
+
+- `runtime_window()` compares against the LOWERCASED process-owner path: callers outside
+  scene_driver.main must pass `str(Path(exe).resolve()).lower()` (main lowercases argv[0]
+  itself — that's why bench routes worked while my direct calls silently no-oped).
+- Menu settings persist in `runtime.ini` (written on menu close / exit; the launcher
+  imports them). `runtime-menu.ini` is the launcher-side name; the runtime code has no
+  such file. The gate asserts runtime.ini presence + cross-run stability.
+- Black menu-region captures during the route = dark loading frames, not PrintWindow
+  failure; the route still reached the scene (0s mean≈38).
+- Overlay activation aliases per its log line: `Overlay: menu ready (Insert or R3+L2)`;
+  gate presses F1 x3 and Insert once and reports each panel's region luminance.
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).
