@@ -30,6 +30,17 @@ ISSUE71_TARGET_HARDWARE.md`); no v0.2.69 release, tag or PR. Raw evidence and ha
 Recovery note: the crashed session's staged frame-dump diagnostic is preserved on branch
 `recovery/v63-frame-dump` (`af7843e`) in `~/Projects/order1886-hist-v63`.
 
+## v0.2.70 production integration (`release/v0.2.70`)
+
+Based on published v0.2.69 (`4870a29`). Merges: shadow correction `115df1e`
+(from developer-validated `hotfix/v0.2.69-single-player-shadows` @ `c13a1f1`), version +
+notes `5b61c8e`. Runtime `85974ea1…`, dirty false. Native 9/9 incl. draw-pipe-copies;
+Python = seven documented baseline failures; worker checks confirm v0.2.69 features and
+#92 refusal intact; F1 gate passed (`runs/f70A`). Correction = SunUploadPieces single-
+player port; guard override and trace preserved; no coop symbols. NOT published: no tag,
+no CI run, no push. Details: `docs/verification/2026-12-04-v0.2.70-integration.md`.
+Hotfix branch preserved untouched; #77, Policy B, co-op untouched.
+
 ## v0.2.69 production integration (`release/v0.2.69`)
 
 Branch based on the published v0.2.68 production source (`4ed5fad`), merging
