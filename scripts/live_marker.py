@@ -17,6 +17,9 @@ from ctypes import wintypes
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
 gdi32 = ctypes.windll.gdi32
+user32.DefWindowProcW.restype = ctypes.c_ssize_t
+user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT,
+                                  wintypes.WPARAM, wintypes.LPARAM]
 
 out = open(sys.argv[1], 'a', buffering=1)
 
@@ -37,12 +40,12 @@ state = {'run_t0': None, 'last_f7': 0.0, 'marks': 0, 'done_s': None}
 class WNDCLASS(ctypes.Structure):
     _fields_ = [('style', wintypes.UINT), ('lpfnWndProc', ctypes.c_void_p),
                 ('cbClsExtra', ctypes.c_int), ('cbWndExtra', ctypes.c_int),
-                ('hInstance', wintypes.HINSTANCE), ('hIcon', wintypes.HICON),
-                ('hCursor', wintypes.HCURSOR), ('hbrBackground', wintypes.HBRUSH),
+                ('hInstance', wintypes.HINSTANCE), ('hIcon', ctypes.c_void_p),
+                ('hCursor', ctypes.c_void_p), ('hbrBackground', ctypes.c_void_p),
                 ('lpszMenuName', wintypes.LPCWSTR), ('lpszClassName', wintypes.LPCWSTR)]
 
 
-WNDPROC = ctypes.WINFUNCTYPE(wintypes.LPARAM, wintypes.HWND, wintypes.UINT,
+WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
                              wintypes.WPARAM, wintypes.LPARAM)
 
 
@@ -121,7 +124,7 @@ WS_POPUP = 0x80000000
 wnd = user32.CreateWindowExW(
     WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
     'OrderLiveStatus', 'live', WS_POPUP, 18, 64, SW, SH, None, None, hinst, None)
-gdi32.SetLayeredWindowAttributes(wnd, 0, 232, 0x2)  # LWA_ALPHA
+user32.SetLayeredWindowAttributes(wnd, 0, 232, 0x2)  # LWA_ALPHA
 user32.ShowWindow(wnd, 4)  # SW_SHOWNOACTIVATE
 user32.SetTimer(wnd, 1, 400, None)
 
