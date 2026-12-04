@@ -2,6 +2,23 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
+Round 15 complete (2026-12-04h): final engine optimization found by evidence, not rewrite —
+ORDER1886_RECORDER_TRACE callers symbolized (MinGW module-offset fix, 70a24cb): 83% of recorder
+drains were ONE function (BlitHelper::CopyBetweenMsImages grabbing the raw cmdbuf ~5/frame).
+Recorded through the scheduler with RecordData-staged writes (29bc48b): recorder syncs
+1002->164/s, recorder-block 0.8->0.1%, and the storefront is now STEADY: three true-rate runs
+51.9/53.5/53.6 (median 53.5, spread 1.7 vs 14 previously), p50 18.5-19.2, p99 22.9-23.4,
+1% low 42.8-43.7, ZERO frames >100 ms in all three, F1 gate PASS (f1gate-blit1), forensics
+clean (white_frac 0, same-route runs mean_abs 2.9-8.4). Candidate chain: deferred flush ->
+recorder thread (VK_RECORD_THREAD=0 control) -> pooled small copies (RECORDER_COPIES=1 control)
+-> blit deferral. vs v0.2.71 measured 45.3 on this machine: +18% median, 60 FPS reached in
+lighter phases of the same route. Stage-B remaining is bind (buf 1.0 + tex 1.7, both CLOSED,
+no safe win) and driver-side desc calls; no further single-op lever short of a rewrite that the
+data does NOT support. Live 5-min developer gameplay session: harness committed (4eb8428,
+scripts/live_session.py + live_report.py, F8 window / F7 stutter markers, nvidia-smi + typeperf
++ frame-trace, HTML+JSON report); LAUNCHED pending developer participation. High performance
+plan active for the session; restore Balanced (381b4222) after. Nothing pushed.
+
 Round 8-14 complete (2026-12-04g): buffer path settled (Round 8/8b: ObtainBuffer is 70% of it,
 internally flat, no safe memo) and descriptor path settled (Round 9: driver calls; the
 built/audited recorder thread was never enabled). Candidate #4: **recorder thread ON +
