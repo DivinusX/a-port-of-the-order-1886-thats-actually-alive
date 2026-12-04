@@ -33,8 +33,12 @@ PACING_RE = re.compile(
 
 def ops(out, route='chapters', start=40.0):
     """Phase 1 in ONE driver process (foreground stays with it; cross-process taps re-dance
-    Alt+Esc and Esc means BACK in the main menu — observed oscillating title<->menu)."""
-    o = ['wait', str(start), 'shot', str(out / 'a-title.png'), 'menu', 'shot', str(out / 'b-menu.png')]
+    Alt+Esc and Esc means BACK in the main menu — observed oscillating title<->menu).
+
+    The screen must leave the dark-boot luminance before the first tap: all five exit-3
+    boot faults followed blind Space taps landing on the loading screen (mean 14-15.3)."""
+    o = ['wait', '10', 'until', '120', '18', 'shot', str(out / 'a-title.png'), 'menu',
+         'shot', str(out / 'b-menu.png')]
     if route == 'continue':
         o += ['wait', '2', 'key', 'space', '0.5', 'shot', str(out / 'c-continue.png'),
               'wait', '45']  # CONTINUE is row 1 and highlighted; 45 s covers the load

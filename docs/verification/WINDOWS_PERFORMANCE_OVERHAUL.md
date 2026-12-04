@@ -368,6 +368,22 @@ ini still carries overlay_fps=1/overlay_frametime=1 from run1 (probe re-writes i
 requested settings each launch, which resets fps_limit — harness behavior, not a
 persistence failure). Launcher-to-runtime import path remains CI/packaging scope.
 
+## Exit-3 crash model refined (4 controlled probes after occurrence 5)
+
+All five occurrences share: an abnormally DARK boot (route captures mean 14-15.3 for 40+ s,
+zero guest flips yet) + blind Space taps landing in that state + fault right after
+`system module 0xa9 loaded`, exit 3 at the same wall mark. Controlled probes:
+attract-head-idle (current build, NO input, 170 s): survived — idle is not the trigger.
+testb-v70-taps (UNinstrumented v0.2.70, its own tools, taps, bright boot): survived,
+entered the storefront at 42 FPS — taps on a normal boot are safe, and the instrumented
+builds are not implicated. attract-v70-idle died with 0xC0000135 (STATUS_DLL_NOT_FOUND):
+running another tree's exe without that tree's tools — CLAUDE.md's rule re-confirmed.
+Conclusion: pre-existing guest-side fault in the "input during dark/stuck boot" state
+(Issue #83 family), not caused by any commit on this branch; fault.dmp kept for
+attrib6-bindsplit/probe and head60-pair3-guard1/probe. Route hardened: the driver now
+waits for luminance >= 18 (dark boot reads 14-15, title/menu 21+) before its first tap,
+which both avoids the crash state and removes the 5 invalid benchmark runs' failure mode.
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).
