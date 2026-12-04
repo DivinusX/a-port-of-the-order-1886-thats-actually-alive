@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 #include <magic_enum/magic_enum.hpp>
 #include "ps4_copy.h"
 #include "ps4_toggles.h"
@@ -182,6 +184,16 @@ void BufferCache::ExtendWriteFault(VAddr device_addr) {
     memory_tracker->ExtendWriteFault(Common::AlignDown(device_addr, window), window);
 }
 
+namespace {
+// Sun-sync trace (ORDER1886_SHADOW_DUMP): producer binds, snapshot records, guest faults,
+// deliveries and frame markers share one sequence so their order can be reconstructed.
+bool SunTraceEnabled() {
+    static const bool on = std::getenv("ORDER1886_SHADOW_DUMP") != nullptr;
+    return on;
+}
+std::atomic<u64> sun_trace_seq{0};
+} // namespace
+
 void BufferCache::ReadMemory(VAddr device_addr, u64 size, bool is_write, bool assume_locks) {
     // A CPU read of a watched output under the relaxed policy (the aim focus, see
     // ReadbackWatchedShader) returns at once with the value of the previous read; the bytes read
@@ -253,6 +265,14 @@ void BufferCache::ReadMemory(VAddr device_addr, u64 size, bool is_write, bool as
             SynchronizedPage(device_addr, size)) {
             const bool delivered = sun_sync == 1 && DeliverSunCopies();
             trace_at(delivered ? "sun-delivered" : "sun-nobatch");
+            if (SunTraceEnabled()) {
+                std::printf("SunFault seq=%llu tick=%llu addr=%#llx size=%llu w=%d delivered=%d\n",
+                            static_cast<unsigned long long>(sun_trace_seq++),
+                            static_cast<unsigned long long>(scheduler.CurrentTick()),
+                            static_cast<unsigned long long>(device_addr),
+                            static_cast<unsigned long long>(size), int(is_write), int(delivered));
+                std::fflush(stdout);
+            }
             if (delivered || is_write) {
                 if (is_write) {
                     // The batch (or the stale backing) stands in for the download the drain
@@ -350,6 +370,15 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
     memory_tracker->UnmarkRegionAsGpuModified(device_addr, size);
 }
 
+void BufferCache::TraceSunFrame() {
+    if (SunTraceEnabled()) {
+        std::printf("SunFrame seq=%llu tick=%llu\n",
+                    static_cast<unsigned long long>(sun_trace_seq++),
+                    static_cast<unsigned long long>(scheduler.CurrentTick()));
+        std::fflush(stdout);
+    }
+}
+
 void BufferCache::KeepPageSynchronized(VAddr device_addr, u64 size, u64 pgm_hash) {
     // Mode from runtime.ini / ORDER1886_SUN_SYNC: 0 off, 1 staging (default), 2 legacy drain.
     if (Ps4Settings::Get().sun_sync == 0) {
@@ -368,6 +397,16 @@ void BufferCache::KeepPageSynchronized(VAddr device_addr, u64 size, u64 pgm_hash
                     static_cast<unsigned long long>(device_addr),
                     static_cast<unsigned long long>(size),
                     static_cast<unsigned long long>(pgm_hash));
+        std::fflush(stdout);
+    }
+    // Producer bind (recorded right before the producer's dispatch in this command stream).
+    if (SunTraceEnabled()) {
+        std::printf("SunWrite seq=%llu tick=%llu cs=%08llx addr=%#llx size=%llu\n",
+                    static_cast<unsigned long long>(sun_trace_seq++),
+                    static_cast<unsigned long long>(scheduler.CurrentTick()),
+                    static_cast<unsigned long long>(pgm_hash & 0xffffffffull),
+                    static_cast<unsigned long long>(device_addr),
+                    static_cast<unsigned long long>(size));
         std::fflush(stdout);
     }
 }
@@ -418,6 +457,13 @@ void BufferCache::RecordSunCopies() {
     {
         std::scoped_lock lock{synchronized_mutex};
         if (sun_batches.size() >= 4) {
+            if (SunTraceEnabled()) {
+                std::printf("SunRecord seq=%llu tick=%llu skipped queue=%zu\n",
+                            static_cast<unsigned long long>(sun_trace_seq++),
+                            static_cast<unsigned long long>(scheduler.CurrentTick()),
+                            sun_batches.size());
+                std::fflush(stdout);
+            }
             return;
         }
     }
@@ -440,6 +486,23 @@ void BufferCache::RecordSunCopies() {
         offset += Common::AlignUp(size, 16);
     }
     batch.tick = scheduler.CurrentTick();
+    if (SunTraceEnabled()) {
+        std::string items;
+        for (const auto& item : batch.items) {
+            char w[80];
+            std::snprintf(w, sizeof(w), " [%#llx+%llu @%llu]",
+                          static_cast<unsigned long long>(item.addr),
+                          static_cast<unsigned long long>(item.size),
+                          static_cast<unsigned long long>(item.staging_offset));
+            items += w;
+        }
+        std::printf("SunRecord seq=%llu tick=%llu staging=%p+%llu items:%s\n",
+                    static_cast<unsigned long long>(sun_trace_seq++),
+                    static_cast<unsigned long long>(batch.tick),
+                    static_cast<const void*>(batch.staging.buffer),
+                    static_cast<unsigned long long>(batch.staging.offset), items.c_str());
+        std::fflush(stdout);
+    }
     std::scoped_lock lock{synchronized_mutex};
     sun_batches.push_back(std::move(batch));
     // Completed batches older than the newest completed one are no longer needed.
@@ -466,9 +529,38 @@ bool BufferCache::DeliverSunCopies() {
         return false;
     }
     newest->staging.buffer->Invalidate(newest->staging.offset, newest->staging.size);
+    sun_delivered.resize(newest->items.size());
+    for (size_t i = 0; i < newest->items.size(); ++i) {
+        const auto& item = newest->items[i];
+        const u8* src = newest->staging.mapped + item.staging_offset;
+        sun_delivered[i].addr = item.addr;
+        sun_delivered[i].bytes.assign(src, src + item.size);
+    }
     for (const auto& item : newest->items) {
         memory->TryWriteBacking(reinterpret_cast<void*>(item.addr),
                                 newest->staging.mapped + item.staging_offset, item.size);
+    }
+    if (SunTraceEnabled()) {
+        std::string words;
+        for (const auto& item : newest->items) {
+            const u8* src = newest->staging.mapped + item.staging_offset;
+            char w[96];
+            std::snprintf(w, sizeof(w), " [%#llx", static_cast<unsigned long long>(item.addr));
+            words += w;
+            for (u64 o = 0; o + 4 <= item.size && o < 16; o += 4) {
+                u32 v;
+                std::memcpy(&v, src + o, 4);
+                std::snprintf(w + 5, sizeof(w) - 5, " %08x", v);
+                words += w + 5;
+            }
+            words += "]";
+        }
+        std::printf("SunDeliver seq=%llu tick=%llu age=%llu queue=%zu items=%zu%s\n",
+                    static_cast<unsigned long long>(sun_trace_seq++),
+                    static_cast<unsigned long long>(newest->tick),
+                    static_cast<unsigned long long>(scheduler.CurrentTick() - newest->tick),
+                    sun_batches.size(), newest->items.size(), words.c_str());
+        std::fflush(stdout);
     }
     return true;
 }
@@ -976,20 +1068,31 @@ bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 
     memory_tracker->ForEachUploadRange(
         device_addr, size, is_written,
         [&](u64 addr, u64 size) {
-            // The guest's copy of deferred readback bytes is stale until it arrives; the arena
-            // keeps them.
-            if (!has_pending_readbacks.load(std::memory_order_relaxed)) {
-                add_copy(addr, size);
+            const auto upload = [&](u64 addr, u64 size) {
+                // The guest's copy of deferred readback bytes is stale until it arrives; the
+                // arena keeps them.
+                if (!has_pending_readbacks.load(std::memory_order_relaxed)) {
+                    add_copy(addr, size);
+                    return;
+                }
+                std::scoped_lock lock{deferred_mutex};
+                pending_readbacks.ForEachNotInRange(addr, size, add_copy);
+                // Pending bytes the guest wrote after the fault are newer than the arena's GPU
+                // data (ApplyDeferredReadbacks keeps these bytes in guest memory).
+                ForEachRewrittenPending(
+                    deferred_readbacks, addr, size,
+                    [&](VAddr src, u8* dst, u64 n) { memory->CopySparseMemory(src, dst, n); },
+                    add_copy);
+            };
+            // Likewise the guest's copy of delivered sun-sync bytes: it is older than the arena.
+            std::vector<std::pair<VAddr, u64>> pieces;
+            if (!SunUploadPieces(addr, size, pieces)) {
+                upload(addr, size);
                 return;
             }
-            std::scoped_lock lock{deferred_mutex};
-            pending_readbacks.ForEachNotInRange(addr, size, add_copy);
-            // Pending bytes the guest wrote after the fault are newer than the arena's GPU
-            // data (ApplyDeferredReadbacks keeps these bytes in guest memory).
-            ForEachRewrittenPending(
-                deferred_readbacks, addr, size,
-                [&](VAddr src, u8* dst, u64 n) { memory->CopySparseMemory(src, dst, n); },
-                add_copy);
+            for (const auto& [piece_addr, piece_size] : pieces) {
+                upload(piece_addr, piece_size);
+            }
         },
         [&] { src_buffer = UploadCopies(arena, copies, total_size_bytes); });
 
@@ -1000,6 +1103,74 @@ bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 
         return SynchronizeMemoryFromImage(arena, device_addr, size);
     }
     return false;
+}
+
+bool BufferCache::SunUploadPieces(VAddr addr, u64 size,
+                                  std::vector<std::pair<VAddr, u64>>& pieces) {
+    static const bool guard = [] {
+        const char* e = std::getenv("ORDER1886_SUN_UPLOAD_GUARD");
+        return !(e && e[0] == '0');
+    }();
+    if (!guard) {
+        return false;
+    }
+    const VAddr end = addr + size;
+    VAddr cursor = addr;
+    u64 kept = 0;
+    bool hit = false;
+    std::vector<u8> guest;
+    std::scoped_lock lock{synchronized_mutex}; // DeliverSunCopies writes guest + copy under it
+    for (const auto& item : sun_delivered) {
+        const VAddr lo = std::max(addr, item.addr);
+        const VAddr hi = std::min<VAddr>(end, item.addr + item.bytes.size());
+        if (lo >= hi) {
+            continue;
+        }
+        hit = true;
+        if (cursor < lo) {
+            pieces.emplace_back(cursor, lo - cursor);
+        }
+        guest.resize(hi - lo);
+        memory->CopySparseMemory(lo, guest.data(), guest.size());
+        const u8* delivered = item.bytes.data() + (lo - item.addr);
+        // Upload the runs of words the CPU changed since the delivery; keep the rest.
+        VAddr run = 0;
+        bool in_run = false;
+        for (u64 o = 0; o < guest.size(); o += 4) {
+            const u64 n = std::min<u64>(4, guest.size() - o);
+            if (std::memcmp(guest.data() + o, delivered + o, n) != 0) {
+                if (!in_run) {
+                    run = lo + o;
+                    in_run = true;
+                }
+                continue;
+            }
+            if (in_run) {
+                pieces.emplace_back(run, lo + o - run);
+                in_run = false;
+            }
+            kept += n;
+        }
+        if (in_run) {
+            pieces.emplace_back(run, hi - run);
+        }
+        cursor = hi;
+    }
+    if (!hit) {
+        return false;
+    }
+    if (cursor < end) {
+        pieces.emplace_back(cursor, end - cursor);
+    }
+    if (SunTraceEnabled()) {
+        std::printf("SunUpload seq=%llu tick=%llu range=%#llx+%llu kept=%llu pieces=%zu\n",
+                    static_cast<unsigned long long>(sun_trace_seq++),
+                    static_cast<unsigned long long>(scheduler.CurrentTick()),
+                    static_cast<unsigned long long>(addr), static_cast<unsigned long long>(size),
+                    static_cast<unsigned long long>(kept), pieces.size());
+        std::fflush(stdout);
+    }
+    return true;
 }
 
 const Buffer* BufferCache::UploadCopies(const Buffer* arena, std::span<vk::BufferCopy> copies,

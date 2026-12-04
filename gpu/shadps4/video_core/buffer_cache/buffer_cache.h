@@ -107,11 +107,14 @@ public:
     void KeepPageSynchronized(VAddr device_addr, u64 size, u64 pgm_hash);
     bool SynchronizedPage(VAddr addr, u64 size);
     /// Sun-sync staging (mateussmeneses 7cf7979): copy the registered ranges to host-visible
-    /// staging at the sun EVSM dispatch; a CPU read fault then takes the newest completed
-    /// batch without a queue drain. RecordSunCopies records into the current command stream.
+    /// staging before dispatch 0x7b1b18c9 (the cascade-fit slot producer); a CPU fault on their
+    /// pages (in steady state the game's 8-byte write beside the slots) then takes the newest
+    /// completed batch without a queue drain. Records into the current command stream.
     void RecordSunCopies();
     /// Returns true when a completed batch was written into guest backing memory.
     bool DeliverSunCopies();
+    /// ORDER1886_SHADOW_DUMP diagnostic: frame marker in the sun-sync trace.
+    void TraceSunFrame();
 
     /// ORDER1886_READBACK_LOG=1: which dispatch wrote the small buffers the CPU reads back.
     static bool ReadbackLog();
@@ -210,6 +213,18 @@ private:
     struct SunItem { VAddr addr; u64 size; u64 staging_offset; };
     struct SunBatch { Vulkan::StagingBufferRef staging; std::vector<SunItem> items; u64 tick; };
     std::deque<SunBatch> sun_batches;
+    /// The bytes DeliverSunCopies last wrote into guest memory, per item, ascending by address
+    /// (guarded by synchronized_mutex). A CPU write elsewhere on the page dirties the whole 4K
+    /// page, and its upload would push these stale copies back over newer GPU writes
+    /// (measured 2026-12-01: the 0x7b1b18c9 ping-pong slot not rewritten that frame rolled back
+    /// to the batch delivered a frame earlier). SunUploadPieces keeps them on the GPU.
+    struct SunDelivered { VAddr addr; std::vector<u8> bytes; };
+    std::vector<SunDelivered> sun_delivered;
+    /// Splits a CPU->GPU upload range around delivered sun items: words still equal to the
+    /// delivered copy are left out (the arena holds the newer GPU value), words the CPU changed
+    /// are uploaded. Returns false when the range touches no delivered item (upload it whole).
+    /// ORDER1886_SUN_UPLOAD_GUARD=0 disables it.
+    bool SunUploadPieces(VAddr addr, u64 size, std::vector<std::pair<VAddr, u64>>& pieces);
 
     /// Deferred readbacks (from TOport 32efe96, GPL-2.0). A guest write beside (not on)
     /// GPU-written bytes of a page goes on at once; those bytes are copied to host memory in the

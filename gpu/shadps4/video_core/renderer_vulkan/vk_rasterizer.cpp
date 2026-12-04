@@ -1515,9 +1515,14 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
 
     buffer_cache.WatchWrittenBuffers(ReadbackWatchedShader(cs.pgm_hash));
     buffer_cache.SetCurrentDispatch(cs.pgm_hash);
-    // Sun EVSM copy dispatch (mateussmeneses 7cf7979, theorder1886-port#26): snapshot the
-    // registered sun ranges into host staging at this point, so a CPU read fault can be
-    // served with the newest completed copy without draining the queue (v0.2.10 flicker).
+    if (IsOrderTemporalResolve(cs.pgm_hash)) {
+        buffer_cache.TraceSunFrame(); // once per flip
+    }
+    // Sun-sync snapshot (mateussmeneses 7cf7979, theorder1886-port#26): copy the registered sun
+    // ranges into host staging here, so a CPU fault is served from the newest completed copy
+    // without draining the queue (v0.2.10 flicker). 0x7b1b18c9 is not a copy pass: it is the
+    // producer of the two 192-byte cascade-fit slots (ping-pong, one per frame), and the
+    // snapshot is recorded before its dispatch, so a batch never holds that frame's write.
     if (cs.pgm_hash == 0x7b1b18c9) {
         buffer_cache.RecordSunCopies();
     }
