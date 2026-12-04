@@ -55,15 +55,17 @@ present, receipt/updater contracts green). The Windows zip and Linux tarball bui
 (no local Go/PyInstaller): `order1886-go-linux-package.yml` / `order1886-go-package.yml`;
 receipt needs a workflow run id.
 
-**Publication state (authorized 2026-12-04, blocked on credentials):** this machine has no
-GitHub push/API authentication (no token, no ssh key, no gh, no browser session — verified
-exhaustively), so the branch and tag are staged, not pushed. Tag `v0.2.69` exists locally
-on `4870a29` (docs-only on top of verified `02b588c`); pushing it starts the official
-`order1886-release.yml`, which packages both platforms, builds the receipt, verifies draft
-assets and publishes Stable & Latest. README/CHANGES are prepared on
-`docs/v0.2.69-release-history` @ `b306312` in the alive worktree. Nine personalized issue
-comments (#71, #92, #79, #89, #91, #61, #36, #56, #86) are saved ready-to-post, and the
-whole sequence is scripted: `~/Projects/order1886-issue71-evidence/release-v0.2.69/publish-v0.2.69.sh`.
+**PUBLISHED 2026-12-04 02:43:53 UTC — Stable and Latest**
+(https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.69).
+Tag `v0.2.69` on `4870a29`; official release run 47251282537 fully green (Linux package,
+Windows package + updater-contract gate, receipt, draft-asset byte verification, publish).
+Post-publication: all three asset checksums verified from the live release; packaged
+Linux worker runs Precompile cached shaders (complete 367/581 default, 580/581 with
+Enhanced replay on, graceful, no orphans) and refuses DLC-in-base metadata before any
+runtime; updater code identical v0.2.67→v0.2.69 so the CI helper gate is the v0.2.68
+compatibility proof; nine release comments posted (URLs in
+`docs/verification/2026-12-04-v0.2.69-release.md`); README/CHANGES landed on main at
+`b306312`. No issues closed; #77, Policy B and co-op untouched.
 
 ## Issue #91: policy-A stable v0.2.68 (`release/v0.2.68`)
 
