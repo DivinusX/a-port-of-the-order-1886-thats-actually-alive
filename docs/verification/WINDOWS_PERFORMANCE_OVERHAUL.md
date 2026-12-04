@@ -419,7 +419,6 @@ white_frac 0.003) at 50.2 FPS. Lesson recorded: a memo correctness bug is invisi
 tails — every accepted candidate now requires the screenshot forensics, not just parity deltas.
 
 ## Wave 13 / Round 8: BindBuffers decomposition — the buffer path IS ObtainBuffer
-
 Instrumentation commit `56ebd9b` (rebuild verified: `build.sh --test` 61/61 native checks, runtime
 SHA256 `b6c0c741…` byte-identical to the binary that ran the measurement). Run
 `attrib8-buffersplit` (HEAD build, warm, continue route, 60 profile, FG off, 1080p, stats ON):
@@ -447,6 +446,56 @@ Timer self-cost (~40 ns/region, Wave 5 rule) accounts for the inflation: 4 in-lo
 
 Next: Round 8b splits `obtain` inside ObtainBuffer (resolve/htile, stream vs arena,
 SynchronizeMemory) plus BindBuffers' InvalidateMemoryFromGPU and IsBufferAccessed, one run.
+
+## Round 8b (commit bfc8975): obtain is flat — no safe buffer-side win (RECORDS: attrib8b-obtainsplit)
+
+Steady windows (4, ±2%): `Obtain us/buffer: pre 0.060 unaligned 0.003 call 0.298 inval 0.029
+hazard 0.031 | call us: prelude 0.057 stream 0.016 arena 0.124 (19% stream, 81% arena,
+~420k calls/s)`. Subtracting the in-region timer self-cost (~35 ns/region): ObtainBuffer call
+~0.19-0.24 us/buffer of obtain ~0.19 real — the call body IS obtain; inside it the ARENA path
+(81% of calls) costs ~0.09 us and the stream path ~0 (its copies run on the copy threads, 1.4%
+busy); the unaligned-dedupe path is ~0.003 (rare). `prelude` = ResolveReadbacks (early-out:
+deferred readbacks off on this build) + HtileReadValue (mutex + map probe) ~0.02.
+`inval`/`hazard` are at the timer floor.
+
+Verdict: the buffer path is many tracker-guarded small steps (GetArena + page-walk + sun-guard),
+no single call to fix; memoizing past them is the Wave-11 failure family (generation gates are
+load-bearing). **No focused buffer optimization is safe-and-measurable — proceed to descriptor
+processing per plan.**
+
+## Round 9 (commit 370fc9d): desc = driver calls, plus the discovery that the recorder thread is dead
+
+`BindResources us: push-stage 0.000 update 0.445 inline 0.219 | 95.7k/s, 15.2 writes each`
+(desc aggregate 0.80). Reading: every `scheduler.Record()` closure runs INLINE (direct mode) —
+`ORDER1886_RECORDER_TRACE=1` produced zero "Recorder sync caller" lines (rectrace-1) and
+push-stage never fires. Cause: the Presenter constructs `draw_scheduler{instance}` and the
+`Scheduler(instance, threaded_recording=false)` default never starts the recorder thread —
+the built, issue-#91-audited deferred-recording mode (chunks, `RecordData` staging,
+`RecordHostCopy`, `blocked: recorder %`) has been dead code in production.
+Heavy guest pipelines exceed `MaxPushDescriptors` and pay `vkUpdateDescriptorSets`
+(~15-60 descriptors/draw, ~0.44 us/draw average); light ones push inline. The update cost is
+driver-side and cannot be batched across draws safely (bind closures may already have run).
+
+## Wave 14 / Round 10: recorder thread ON (8e2dca3) — works, but RecordHostCopy blocks stage B
+
+Same-build attribution A/B, warm, storefront, 60 profile, stats ON:
+
+| | VK_RECORD_THREAD=0 (control) | recorder on | recorder on + pooled copies (bf520a0) |
+|---|---|---|---|
+| GPU thread us/draw | 10.68-10.82 | 11.7 (light route window) | **9.28-9.64** |
+| DrawRecord total us/draw | 8.84 | 8.15 | **7.37-7.43** |
+| bind / desc / enq | 6.16 / 0.78 / 0.58 | 6.10 / 0.58 / 0.04 | 5.59-5.63 / 0.57-0.58 / 0.03-0.04 |
+| blocked: host copies | 0.0% | **13.3-14.2% (21/frame)** | 2.7-2.8% (0/frame) |
+| blocked: recorder | — | 1.1% | 0.8% |
+| push-stage vs inline (BindResources) | 0.000 / 0.216 | 0.137 / 0.001 | 0.115-0.118 / 0.001 |
+
+First attempt (8e2dca3 alone): deferral removes ~0.7 us/draw from stage B's sections but the
+submission `WaitHostCopies` then waits on recorder-thread copies: 21 waits/frame, 14% blocked,
+throughput-normalized WORSE than the control. Correction (bf520a0): `SmallGuestCopy` keeps
+routing to the copy pool (the regime the accepted deferred-flush batch was tuned against),
+`ORDER1886_RECORDER_COPIES=1` restores the original routing. Steady result: stage-B thread
+work **10.75 -> 9.45 us/draw (-12%)** at ~equal workloads, new blocking sources bounded
+(recorder 0.8%, host copies 2.7%, copy threads 3.2%).
 
 ## Wave 12: 720p internal + Enhanced Replay at 60 FPS (accepted build, warm, true rate)
 
