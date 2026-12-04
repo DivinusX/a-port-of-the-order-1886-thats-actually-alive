@@ -906,9 +906,10 @@ def run_process(command, env, log, timeout=0, stop_file=None, stop_grace_seconds
                 elif data == b'':
                     pipe_eof = True
                 if child.poll() is not None:
-                    # Drain the direct child's final bytes, but do not wait for
-                    # EOF from a descendant that inherited the write handle.
-                    if data:
+                    # Observe an empty pipe only after confirming child exit:
+                    # it may have written between an earlier empty read and poll.
+                    # Do not wait for EOF from a descendant holding the write end.
+                    if running or data:
                         continue
                     break
                 now = time.monotonic()

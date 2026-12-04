@@ -5,6 +5,7 @@ import io
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -251,6 +252,46 @@ raise SystemExit(23)
                 if child.poll() is None:
                     child.kill()
                 child.wait()
+
+    def test_exit_after_empty_read_still_drains_final_guest_error(self):
+        processes = []
+        popen = subprocess.Popen
+        read_pipe = order1886.guest_log.read_pipe
+        first = True
+
+        def capture(*args, **kwargs):
+            child = popen(*args, **kwargs)
+            processes.append(child)
+            return child
+
+        with socket.socket() as gate:
+            gate.bind(('127.0.0.1', 0))
+            gate.listen(1)
+            gate.settimeout(5)
+
+            def exit_during_empty_read(pipe, timeout):
+                nonlocal first
+                if first:
+                    first = False
+                    # Deterministically model an empty PeekNamedPipe result
+                    # followed by the child writing/exiting before our poll.
+                    with gate.accept()[0] as connection:
+                        connection.sendall(b'x')
+                    processes[0].wait(timeout=5)
+                    return None
+                return read_pipe(pipe, timeout=timeout)
+
+            source = (
+                'import os,socket; '
+                f'gate=socket.create_connection({gate.getsockname()!r}, timeout=5); '
+                "assert gate.recv(1) == b'x'; "
+                "os.write(1, b'final guest error\\n'); raise SystemExit(23)")
+            with patch.object(order1886.subprocess, 'Popen', side_effect=capture), \
+                    patch.object(order1886.guest_log, 'read_pipe',
+                                 side_effect=exit_during_empty_read):
+                result = self.run_child(source)
+            self.assertEqual(result['exit_code'], 23)
+            self.assertIn(b'final guest error\n', self.log.read_bytes())
 
 
 if __name__ == '__main__':

@@ -74,13 +74,40 @@ Windows built its package and passed the native C fixtures, but the new diagnost
 environment fixture received no child JSON. The publication job was skipped and
 no GitHub v0.2.71 release was created.
 
-The environment fixture now uses `sys._base_executable`, matching the existing
-Windows direct-child lifecycle fixtures instead of the venv Python redirector.
-It still requires actual child output and checks every propagated/filtered value;
-missing output now includes the captured log in the assertion. Runtime draining
-and all production behavior are unchanged. The focused local fixture passes.
+The environment fixture also uses `sys._base_executable`, matching the existing
+Windows direct-child lifecycle fixtures. That alignment alone does not establish
+the first failure's cause. It still requires actual child output and checks every
+propagated/filtered value; missing output includes the captured log in the assertion.
 All official gates must pass on the corrected source; no gate is waived.
 
 The failed, unpublished tag object is retained locally under
 `recovery/v0.2.71-ci-attempt-1`; any correction of the release tag is restricted to
 that exact old remote object with a push lease, after checking no release exists.
+
+## Confirmed final-output drain race
+
+Run 47273131260 (`a2d14046f3`) was cancelled before publication after finding a
+production race: a nonblocking read may see no data while the child is alive;
+the child then writes/exits before the second poll. The previous loop broke
+without checking the now-readable pipe. The worker now makes an additional
+post-exit observation before accepting an empty pipe. It adds no reader thread,
+arbitrary delay, guest change or wait for inherited-pipe EOF.
+
+A loopback socket coordinates a real child: it cannot emit its final error and
+exit 23 until the first empty-read observation is deliberately held/released.
+The test then requires the final error in the actual worker log. The negative
+control uses the original production function, not an independent mirror.
+Local proof after the correction: 22 focused tests pass (13 log-stream/process,
+one environment fixture, five direct backend consumers and three probe tests).
+The same controlled race fails against the original `a2d14046f3` function because
+the final error is absent; it passes with the corrected production function.
+Private logs: `exit-race-negative-control.log`, `exit-race-corrected.log`,
+`exit-race-callers.log`. Native CI must repeat the focused gates before publication.
+The cancelled attempt's tag is preserved locally as `recovery/v0.2.71-ci-attempt-2`.
+
+The first CI Linux candidate (`cf3e2676d2`) also passed an actual Go direct-play
+entry/frozen-worker/runtime smoke using copied state: F1 Graphics and Mods,
+close/input restoration, F9, exit with F1 open, restart and persisted FPS On.
+Both exits were zero; copied checkpoint hashes remained unchanged. Screenshots
+and identities are private in `order1886-release-v0.2.71-evidence/packaged-*`.
+This candidate smoke is not yet evidence for the final uploaded package.

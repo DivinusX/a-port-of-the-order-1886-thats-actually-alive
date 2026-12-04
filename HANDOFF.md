@@ -21,6 +21,11 @@ and recovery branches remain untouched. Runtime corrections do not establish a f
 chapter loading; #40 stays open. Packaging adds the missing guest-log module, forwards explicit
 `ORDER1886_DIAG_SAVE`, runs focused regressions on both CI platforms and verifies the v0.2.70
 packaged updater before publication. Final evidence: `docs/verification/V0_2_71_RELEASE.md`.
+The first official CI attempt blocked publication at the real-child Windows
+environment test. Follow-up review confirmed/fixed a final pipe-drain race:
+the child could write/exit after an empty read but before the exit poll.
+A controlled real-child regression preserves final errors/exit 23; no gate is
+waived. Earlier failed/cancelled unpublished tags have local recovery refs.
 
 ## Issue #40: chapter-loading investigation
 
