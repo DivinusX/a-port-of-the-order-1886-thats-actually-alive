@@ -11,6 +11,17 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## v0.2.71 production integration
+
+Owner-authorized Stable & Latest publication: Runtime Stability & Diagnostics Update.
+Dedicated `release/v0.2.71` starts at published v0.2.70 `69bc506`; clean merge `07b5062`
+preserves Issue #40 checkpoint `257f9b6e` and its independent history. Issue #77 is excluded:
+its separate-update gameplay/native-package verification is incomplete. Policy B, multiplayer
+and recovery branches remain untouched. Runtime corrections do not establish a fix for infinite
+chapter loading; #40 stays open. Packaging adds the missing guest-log module, forwards explicit
+`ORDER1886_DIAG_SAVE`, runs focused regressions on both CI platforms and verifies the v0.2.70
+packaged updater before publication. Final evidence: `docs/verification/V0_2_71_RELEASE.md`.
+
 ## Issue #40: chapter-loading investigation
 
 Dedicated branch `fix/issue-40-infinite-chapter-loading` starts at the published v0.2.70
