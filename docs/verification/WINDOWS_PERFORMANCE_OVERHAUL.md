@@ -163,7 +163,7 @@ The same binary+config spans **7.95–12.34 µs/draw (±25%)** between runs — 
 under study. Causes found on this machine: user apps running during waves (Firefox, CefSharp,
 OpenCode itself), **Balanced power plan** (core parking), thermal drift over back-to-back runs.
 Owner-approved mitigation: **High Performance plan only during measurement waves, restored to
-Balanced (`381b4222-f694-41f0-9685-5bb260df2e`… GUID 381b4222) afterwards**; 90 s cooldowns;
+Balanced (`381b4222-f694-41f0-9685-ff5bb260df2e`… GUID 381b4222) afterwards**; 90 s cooldowns;
 alternating A/B/A/B; medians over ≥2 runs per config; report `steady_us_per_draw` +
 `steady_draws_per_s` (scene-normalized, per docs/parallel_gpu.md).
 
@@ -418,18 +418,38 @@ revert-sanity run re-confirmed the real storefront (mean 38.4/std 50.9 vs refere
 white_frac 0.003) at 50.2 FPS. Lesson recorded: a memo correctness bug is invisible in FPS and
 tails — every accepted candidate now requires the screenshot forensics, not just parity deltas.
 
-## Remaining work (waves 1-3 complete)
+## Wave 12: 720p internal + Enhanced Replay at 60 FPS (accepted build, warm, true rate)
 
-- Wave 4: LTO A/B (above).
-- Wave 5 (mandatory scenarios @60): Chapter II "Evidence", VI "To Humanity", IX "A Case of
-  Arson" via chapter select; camera-rotation/traversal/indoor-outdoor phases in Lady in
-  Waiting; warm/cold, 720p/1080p internal, Enhanced Replay off/on; 40 FPS pacing probe.
-- Stage-B attribution on NVIDIA: split µs/draw between cache work and driver calls
-  (vkCmd* timing behind FRAME_STATS) to pick the next optimization with evidence.
-- F1 gate (mandatory before accepting any candidate): scripted open/close ×N in gameplay,
-  tabs, live FPS change, F9, exit-with-menu-open persistence, restart check — on the final
-  candidate.
-- Restore the Balanced power plan when measurement waves finish (currently High performance).
+| arm | FPS | p50 | p99 | 1% low | 0.1% low | >100 ms | forensics |
+|---|---|---|---|---|---|---|---|
+| 1080p (revert-sanity) | 50.2 | 20.04 | 24.39 | 41.0 | 36.6 | 0 | real storefront |
+| 720p internal | 53.8 | 18.29 | 22.68 | 44.1 | 40.0 | 0 | mean 39.2, white 0.003 |
+| 1080p + replay on | 46.1 | 21.51 | 25.55 | 39.1 | 36.1 | 0 | mean 38.1 |
+| 720p + replay on | 52.1 | 19.08 | 22.99 | 43.5 | 39.6 | 0 | mean 39.5 |
+
+- 720p internal gains ~4 FPS over the 1080p band — stage-B CPU work is resolution-independent
+  (same ~3000 draws), so the residual gain is the raster/post share; still not 60.
+- Enhanced Shader Replay (ORDER1886_REPLAY_SRT_FALLBACK=1): refusals 297 -> 0 (all variants
+  replay), translations 371 -> 668 on a replay-off-seeded cache (expected retranslation of the
+  fallback variants), no steady-state regression, no hitches; stays experimental/off by default
+  per #71 policy.
+- All arms: FG off, vblank 60 / limit 60 effective, save mounted, zero >100 ms frames, no
+  device lost, screenshots = real scene.
+
+## Remaining work (updated after Wave 12)
+
+- Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a
+  later save or an unlock route (both player slots are Chapter I; no chapter-unlock cheat;
+  Ch VI/IX carry the launcher's own QTE-softlock warning at 60). Owner input requested.
+- Wave 12 (done): 720p internal + Enhanced Replay on/off at 60 FPS — see table above.
+- Candidate #3 shortlist from the ledger (each measured, needs screenshot forensics + F1 gate):
+  descriptor-write batching (desc 0.85), record-chunk enqueue (enq 0.75), BindBuffers
+  ObtainBuffer stream path (buf 1.0). None individually closes the storefront gap; the
+  honest current statement is 45-50 FPS native in this draw-heavy scene, 60 FPS native in
+  lighter scenes, up from 37.4 (all at the 60 profile, FG off, identical settings).
+- Restore the Balanced power plan (381b4222) when measurement ends — pending.
+- F1 gate must re-run for any future accepted candidate (scripts/f1_gate_defer.py, with
+  `--setting in_game_menu=true` and lowercase window paths), plus screenshot forensics.
 
 ## Wave 1 attempt 1 — route bug, numbers void (diagnosed)
 

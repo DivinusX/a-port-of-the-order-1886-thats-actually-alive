@@ -2,21 +2,22 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
-Milestone 2026-12-04d (Wave 11): candidate #2 (per-T# bind memo surviving registry churn)
-REJECTED and reverted (c20249b): screenshot forensics caught frozen-white (68.9% white px)
-and frozen-black arms and a stuck-loading "60 FPS" that never entered the game — streaming
-recreates images at the same address/size/format, so base-info equality is NOT the identity
-the memo assumed; the generation gate was load-bearing. Battery re-green after revert;
-revert-sanity run re-confirmed the real storefront (50.2 FPS, mean/std matching reference).
-Process change recorded: every accepted candidate now requires screenshot forensics, not
-just FPS/tails/parity deltas — a memo bug is invisible in timings.
-Standing results unchanged: Priority 1 closed (no hotfix regression); candidate #1 deferred
-flush ACCEPTED (+20-30% true rate at 60 FPS profile: 37.4 -> 44.4-50.2 FPS storefront band,
-F1 gate passed, tails clean); 60 FPS native is reached in lighter scenes and the menu, the
-draw-heavy storefront still runs ~45-50 (stage-B bound; remaining blocks tex 1.7/buf 1.0/
-desc 0.85/enq 0.75 us/draw). Mandatory Ch II/VI/IX waves BLOCKED on a later save (player
-slots are both Chapter I; no chapter-unlock cheat exists) - owner input requested. Power plan
-still High performance (restore Balanced 381b4222 when waves end). Nothing pushed.
+Milestone 2026-12-04e (measurement phase closed): Wave 12 finished the 60 FPS matrix on the
+accepted build — 1080p internal 44.4-50.2 FPS, 720p internal 52.1-53.8 (p50 18.3, 1% low 44.1),
+Enhanced Replay on: refusals 297->0, no steady-state regression, stays experimental/off; every
+arm forensically verified as the real storefront (mean ~39, white_frac 0.003), FG off, zero
+>100 ms frames. Power plan RESTORED to Balanced (381b4222-f694-41f0-9685-ff5bb260df2e).
+Standing: Priority 1 closed (no shadow-hotfix regression; guard ~1.5 ms per 5 s window);
+candidate #1 deferred copy-batch flush ACCEPTED (37.4 -> 44-50 FPS storefront, F1 gate passed,
+battery green, ORDER1886_FLUSH_DEFER=0 switch retained); LTO tie and texture-bind helper worse
+(rejected); candidate #2 texture-memo escape hatch REJECTED by screenshot forensics and
+reverted (c20249b) — streaming recreates images at identical address/size/format, so base-info
+equality is not identity; rule adopted: every candidate needs frame forensics, timings cannot
+see binding bugs. 60 FPS native: reached in lighter scenes and menus; the draw-heavy
+storefront sits 45-54 (stage-B bound: tex 1.7, buf 1.0, desc 0.85, enq 0.75 us/draw remain).
+Blocked on owner: Ch II/VI/IX waves need a later save (both slots are Chapter I; no unlock
+cheat). Exit-3 dark-boot+tap fault: Issue #83 family, owner item; route hardened; fault.dmp
+kept. Nothing pushed; evidence under C:/Projects/order1886-perf-evidence.
 
 ## Permanent invariant: the F1 in-game menu
 
