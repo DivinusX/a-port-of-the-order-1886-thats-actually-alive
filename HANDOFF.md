@@ -11,6 +11,26 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #40: chapter-loading investigation
+
+Dedicated branch `fix/issue-40-infinite-chapter-loading` starts at the published v0.2.70
+source `69bc506`, not main. Reporter evidence reviewed; affected checkpoint unavailable.
+Guest empty-error emitter statically located in the original local ELF at `0x7f61f0`;
+actual failing caller and loading root cause are not established. Independent TH_PRIO
+ordering bug corrected and deterministically regression-verified (exact public source
+fails); repeated-Set consumption was already correct. Save/dialog progress is not forced.
+Bounded log and opt-in callsite diagnostics implemented; focused native build/checks pass.
+Code checkpoints: `6a84941690` priority, `ff3e1c4b08` caption trace, `8c329eeae5` log
+aggregation, `b07aade8d0` bounded callsite/report tools. Public baseline naturally reached
+Chapter II from selected Perceval ending and saved; baseline/candidate Continue succeeded.
+Warm/cold candidate and actual F1/F9/input/persistence smoke passed, original saves intact.
+No reporter checkpoint or local hang: Issue #40 is NOT declared fixed. Reporter draft:
+`docs/verification/ISSUE_40_REPORTER_RESPONSE.md`. Native Windows/NVIDIA validation pending;
+Wine event tests and MinGW compile are not native gameplay. No push/release/tag/PR.
+No shader/dialog cause assumed. Investigation and private-evidence locations:
+`docs/verification/ISSUE_40_INFINITE_CHAPTER_LOADING.md`,
+`~/Projects/order1886-issue40-evidence/`. Existing developer work and multiplayer isolated.
+
 ## Issue #71: advanced performance and shader precompilation (`fix/issue-71-advanced-performance`)
 
 Status 2026-12-03: Chapter VI baseline reproduced the reporter's drops on RDNA4 (cold 569

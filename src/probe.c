@@ -6,6 +6,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include "runtime.h"
+#include "runtime_loading_diagnostics.h"
 #include "cpu_check.h"
 #include "isa_rewrite.h"
 #include "gpu/ps4gpu.h"
@@ -54,6 +55,7 @@ static unsigned cpu_missing_sets; /* CPU_SET_* the host lacks; the guest code ne
 static IsaTable *isa_table; /* rewritten sites (--isa-rewrite); the fault handlers and the report read it */
 static void isa_report_hook(void) { isa_rewrite_report(isa_table, stdout); }
 int vulkan_smoke(void);
+
 
 static void fail(const char *message) { fprintf(stderr, "ERROR: %s\n", message); exit(1); }
 static uint64_t read64(FILE *f) {
@@ -747,6 +749,10 @@ int main(int argc, char **argv) {
     if (isa_table && isa_table_matches(isa_table, image, size)) {
         printf("STOP: this CPU lacks %s and no rewrite table matches the image\n", missing);
         return 20;
+    }
+    if (runtime_save_trace_enabled()) {
+        loading_image_base=(uintptr_t)image; loading_image_size=guest_image_size;
+        runtime_file_set_loading_hook(loading_output);
     }
     const char *game_profile=getenv("ORDER1886_GAME_PROFILE");
     int order_profile=game_profile && !strcmp(game_profile,"order1886");

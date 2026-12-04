@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include <stdatomic.h>
 #include "runtime.h"
+#include "runtime_loading_trace.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +59,16 @@ static Mount mounts[MAX_MOUNTS];
 static size_t mount_count, opens, reads, writes, missing;
 static uint64_t bytes_read;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+static RuntimeLoadingOutputHook loading_hook;
+static _Thread_local RuntimeLoadingFileHistory loading_history;
+void runtime_file_set_loading_hook(RuntimeLoadingOutputHook hook) { loading_hook=hook; }
+static void loading_record(const char *api,int64_t result,uintptr_t caller) {
+    if (!loading_hook) return;
+    RuntimeLoadingFileHistory *h=&loading_history;
+    h->calls[h->next]=(RuntimeLoadingFileCall){api,result,caller};
+    h->next=(h->next+1)%RUNTIME_LOADING_FILE_HISTORY;
+    if (h->count<RUNTIME_LOADING_FILE_HISTORY) ++h->count;
+}
 
 int runtime_file_mount(const char *guest,const char *host) {
     pthread_mutex_lock(&lock);
@@ -692,13 +703,27 @@ static int64_t do_select(int32_t nfds,void *readfds,void *writefds,void *exceptf
 static int64_t sce(int64_t r) { return r<0 ? ERR(runtime_guest_errno((int)-r)) : r; }
 static int64_t posix(int64_t r) { if (r<0) { *runtime_errno()=runtime_guest_errno((int)-r); return -1; } return r; }
 #define PAIR(name,params,args) \
-    static ABI int64_t sce_##name params { return sce(do_##name args); } \
-    static ABI int64_t posix_##name params { return posix(do_##name args); }
+    static ABI int64_t sce_##name params { \
+        int64_t r=do_##name args; loading_record("sce_" #name,r,(uintptr_t)__builtin_return_address(0)); return sce(r); } \
+    static ABI int64_t posix_##name params { \
+        int64_t r=do_##name args; loading_record("posix_" #name,r,(uintptr_t)__builtin_return_address(0)); return posix(r); }
 PAIR(open,(const char *p,int f,int m),(p,f,m))
 PAIR(close,(int fd),(fd))
 PAIR(read,(int fd,void *b,uint64_t n),(fd,b,n))
 PAIR(pread,(int fd,void *b,uint64_t n,int64_t o),(fd,b,n,o))
-PAIR(write,(int fd,const void *b,uint64_t n),(fd,b,n))
+/* Observe only successfully written bytes, after the real host syscall. Diagnostic
+ * code cannot replace a write, its partial count, errno or error-code adaptation. */
+#define WRITE_ADAPTER(tag,adapt) \
+    static ABI int64_t tag(int fd,const void *b,uint64_t n) { \
+        int64_t r=do_write(fd,b,n); \
+        if (loading_hook && (fd==1 || fd==2) && r>0) \
+            loading_hook(fd,b,(size_t)r,(uintptr_t)__builtin_return_address(0), \
+                         (uintptr_t)__builtin_frame_address(0),&loading_history); \
+        else loading_record(#tag,r,(uintptr_t)__builtin_return_address(0)); \
+        return adapt(r); \
+    }
+WRITE_ADAPTER(sce_write,sce)
+WRITE_ADAPTER(posix_write,posix)
 PAIR(pwrite,(int fd,const void *b,uint64_t n,int64_t o),(fd,b,n,o))
 PAIR(lseek,(int fd,int64_t o,int w),(fd,o,w))
 PAIR(fstat,(int fd,GuestStat *s),(fd,s))

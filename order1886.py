@@ -41,6 +41,7 @@ import order1886_input as inputs
 import order1886_patches as patch_catalogue
 import order1886_editions as editions
 import order1886_prompts as prompts
+import order1886_guest_log as guest_log
 
 TITLE_ID = editions.VERIFIED_TITLE_ID  # the default folder name; every edition is accepted
 RUNTIME_ABI = 'order1886-native-1'
@@ -887,36 +888,54 @@ def run_process(command, env, log, timeout=0, stop_file=None, stop_grace_seconds
             return {'exit_code': 130, 'timed_out': False, 'stop_requested': True,
                     'forced_stop': False, 'elapsed_seconds': 0}
         child = subprocess.Popen(command, cwd=str(Path(env['ORDER1886_USER_DIR'])), env=env,
-                                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
-                                 creationflags=flags)
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 bufsize=0, creationflags=flags)
         try:
+            aggregate = guest_log.GuestLogAggregator(output.buffer)
             emit_status(f'Runtime started (PID {child.pid})', fallback=output)
-            while child.poll() is None:
-                if stop_file and stop_file.exists():
+            pipe_eof = False
+            stop_deadline = None
+            while True:
+                running = child.poll() is None
+                data = (guest_log.read_pipe(child.stdout, timeout=0.01 if running else 0)
+                        if not pipe_eof else None)
+                if data:
+                    aggregate.write(data)
+                elif data == b'':
+                    pipe_eof = True
+                if child.poll() is not None:
+                    # Drain the direct child's final bytes, but do not wait for
+                    # EOF from a descendant that inherited the write handle.
+                    if data:
+                        continue
+                    break
+                now = time.monotonic()
+                if not stop_requested and stop_file and stop_file.exists():
                     stop_requested = True
                     request_runtime_close(child.pid)
-                    try:
-                        child.wait(timeout=stop_grace_seconds)
-                    except subprocess.TimeoutExpired:
+                    stop_deadline = now + stop_grace_seconds
+                if stop_requested:
+                    if now >= stop_deadline:
                         forced_stop = True
                         child.kill()
                         child.wait()
-                    emit_status('Shutdown: forced' if forced_stop else 'Shutdown: graceful', fallback=output)
-                    break
-                if timeout and time.monotonic() - started >= timeout:
+                elif timeout and now - started >= timeout:
                     timed_out = forced_stop = True
                     child.kill()
                     child.wait()
-                    break
-                try:
-                    child.wait(timeout=0.1)
-                except subprocess.TimeoutExpired:
-                    pass
+                if pipe_eof:
+                    time.sleep(0.01)
+            aggregate.finish()
+            if stop_requested:
+                emit_status('Shutdown: forced' if forced_stop else 'Shutdown: graceful', fallback=output)
             code = 124 if timed_out else 130 if stop_requested else child.returncode
         except BaseException:
-            child.kill()
+            if child.poll() is None:
+                child.kill()
             child.wait()
             raise
+        finally:
+            child.stdout.close()
     return {'exit_code': code, 'runtime_exit_code': child.returncode, 'timed_out': timed_out,
             'stop_requested': stop_requested, 'forced_stop': forced_stop,
             'elapsed_seconds': round(time.monotonic() - started, 3)}

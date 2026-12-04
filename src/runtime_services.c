@@ -390,7 +390,7 @@ TRACE_DIALOG(msg_progress,"sceMsgDialogProgressBarSetValue",1,1,(uint32_t target
              (target,value),"target=%u value=%u",target,value)
 TRACE_DIALOG(msg_result,"sceMsgDialogGetResult",1,0,(unsigned char *out),(out),"result_ptr=%p",(void *)out)
 TRACE_DIALOG(msg_progress_text,"sceMsgDialogProgressBarSetMsg",1,1,(uint32_t target,const char *text),
-             (target,text),"target=%u text=%s",target,text ? text : "(null)")
+             (target,text),"target=%u text_ptr=%p",target,(const void *)text)
 TRACE_DIALOG(save_init,"sceSaveDataDialogInitialize",2,0,(void),(),"%s","")
 TRACE_DIALOG(save_open,"sceSaveDataDialogOpen",2,0,(const unsigned char *p),(p),
              "param=%p mode=%u",(const void *)p,trace_dialog_mode(2,p,52))
