@@ -64,7 +64,7 @@ else stays English until a person who speaks the language owns the wording.
 - **Ambiguous one-word labels** (`Framing`, `Native`). Both could be read as composition
   or as a resolution claim, and a wrong guess is worse than English.
 
-94 of the 367 UI keys are translated: 77 from the UI table plus 17 shared with the base
+95 of the 368 UI keys are translated: 78 from the UI table plus 17 shared with the base
 Tk catalogue. The remaining 273 are English in all twelve non-English languages on
 purpose, and their reasons are the classes above.
 
@@ -77,7 +77,7 @@ purpose, and their reasons are the classes above.
 `Enhanced replay (experimental)`, `Film grain`,
 `Game & Content`, `Game frame rate`, `Game installation`, `Install and restart`,
 `Install and restart?`, `Installation tools`, `Invert vertical camera`,
-`Keyboard buttons`, `Launch configuration`, `Main navigation`, `Manage game and saves`,
+`Keyboard buttons`, `Last warm-up`, `Launch configuration`, `Main navigation`, `Manage game and saves`,
 `Motion blur`, `Mouse camera`, `Mouse sensitivity`, `No session yet`,
 `No update checked yet`, `Off`, `On`, `Open installation`, `Open logs`,
 `Open player data`, `Open updates`, `Player data`, `Quality`, `Ready to install`,

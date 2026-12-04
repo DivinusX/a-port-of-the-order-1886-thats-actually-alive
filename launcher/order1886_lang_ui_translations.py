@@ -106,6 +106,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Использовать текущие сохранения",
         "View releases": "Смотреть выпуски",
         "uncapped": "без ограничения",
+        'Last warm-up': 'Последний разогрев',
     },
     "ar": {
         "Achievements": "الإنجازات",
@@ -185,6 +186,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "استخدام بيانات الحفظ الحالية",
         "View releases": "عرض الإصدارات",
         "uncapped": "بلا حد",
+        'Last warm-up': 'آخر عملية تجهيز مسبق',
     },
     "es": {
         "Achievements": "Logros",
@@ -264,6 +266,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Usar partidas actuales",
         "View releases": "Ver versiones",
         "uncapped": "sin límite",
+        'Last warm-up': 'Última precarga',
     },
     "pt": {
         "Achievements": "Conquistas",
@@ -343,6 +346,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Usar dados salvos atuais",
         "View releases": "Ver versões",
         "uncapped": "sem limite",
+        'Last warm-up': 'Último pré-aquecimento',
     },
     "fr": {
         "Achievements": "Succès",
@@ -422,6 +426,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Utiliser les sauvegardes actuelles",
         "View releases": "Voir les versions",
         "uncapped": "sans limite",
+        'Last warm-up': 'Dernière précharge',
     },
     "de": {
         "Achievements": "Erfolge",
@@ -501,6 +506,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Aktuelle Spielstände verwenden",
         "View releases": "Releases ansehen",
         "uncapped": "ohne Begrenzung",
+        'Last warm-up': 'Letztes Warm-up',
     },
     "it": {
         "Achievements": "Obiettivi",
@@ -580,6 +586,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Usa salvataggi attuali",
         "View releases": "Vedi release",
         "uncapped": "senza limite",
+        'Last warm-up': 'Ultimo preriscaldamento',
     },
     "pl": {
         "Achievements": "Osiągnięcia",
@@ -659,6 +666,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Użyj bieżących zapisów",
         "View releases": "Zobacz wydania",
         "uncapped": "bez limitu",
+        'Last warm-up': 'Ostatnie rozgrzanie',
     },
     "tr": {
         "Achievements": "Başarımlar",
@@ -738,6 +746,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "Geçerli kayıtları kullan",
         "View releases": "Sürümleri görüntüle",
         "uncapped": "sınırsız",
+        'Last warm-up': 'Son ısındırma',
     },
     "zh": {
         "Achievements": "成就",
@@ -817,6 +826,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "使用当前存档",
         "View releases": "查看版本",
         "uncapped": "无上限",
+        'Last warm-up': '上次预热',
     },
     "ja": {
         "Achievements": "実績",
@@ -896,6 +906,7 @@ UI_TRANSLATIONS = {
         "Use current saves": "現在のセーブデータを使用",
         "View releases": "リリースを見る",
         "uncapped": "上限なし",
+        'Last warm-up': '最終ウォームアップ',
     },
     "ko": {
         "Achievements": "업적",
@@ -975,5 +986,6 @@ UI_TRANSLATIONS = {
         "Use current saves": "현재 저장 사용",
         "View releases": "릴리스 보기",
         "uncapped": "제한 없음",
+        'Last warm-up': '마지막 워밍업',
     },
 }
