@@ -43,7 +43,7 @@ class OrderBackendTests(unittest.TestCase):
             target.write_bytes(b'fixture-' + name.encode())
         (self.game / '_data').mkdir()
         (self.game / 'archivemap.bin').write_bytes(b'archive')
-        self.metadata = {'TITLE_ID': 'CUSA00076', 'TITLE': 'The Order: 1886', 'APP_VER': '01.00'}
+        self.metadata = {'TITLE_ID': 'CUSA00076', 'TITLE': 'The Order: 1886', 'CATEGORY': 'gd', 'APP_VER': '01.00'}
         self.sfo = patch.object(order1886.prepare, 'load_sfo', return_value=self.metadata)
         self.sfo.start()
         self.addCleanup(self.sfo.stop)

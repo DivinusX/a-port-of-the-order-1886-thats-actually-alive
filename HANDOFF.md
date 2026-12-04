@@ -79,6 +79,50 @@ and justified skips: `docs/verification/2026-12-03-v0.2.68-release.md`.
 Raw evidence/provenance/scripts: `~/Projects/order1886-issue91-evidence/policy-a/`,
 `series-policy-a.sh`, `f1-policy-a.sh`; reporter draft retained.
 
+## Issue #92: content identity validation (`fix/issue-92-content-validation`, from release/v0.2.68)
+
+Status: **correction implemented and locally verified; not released; Issue #92 stays open.**
+The reporter's launcher log shows a root folder named CUSA00785 whose root `param.sfo` reports
+"The Knight's Endurance DLC", TITLE_ID CUSA00035, APP_VER absent. Confirmed defect:
+`order1886.inspect_game` classified content by TITLE_ID membership only, so add-on metadata with
+a supported title ID passed as a base game whenever executables/data were present. The reporter's
+exit code 3 cause is NOT established (their runtime hash matches the official v0.2.67 Windows
+runtime EXE only); the matching boot log and `last-run.json` are still required and requested in
+the ready-to-post response draft (`docs/verification/ISSUE_92_GITHUB_RESPONSE.md`; posting was
+blocked locally — no authenticated GitHub session available in this environment).
+
+Correction (`21a3ead`, tests `6a15773`): the shared inspector now reads only the selected root
+SFO and requires structured identity before any preparation/cache use — `ac` is rejected as DLC
+with an actionable message; `gd`/`gp` accepted; `gp` requires APP_VER; optional APP_VER/VERSION
+must be NN.NN text when present; optional CONTENT_ID must embed the same TITLE_ID; TITLE must be
+nonempty text; required files/`_data`/`archivemap.bin` checks preserved and ordered after
+metadata; automatic discovery skips invalid candidates; the obsolete "only CUSA00076" wording is
+replaced with a limited-validation warning. All callers (worker readiness/start, common direct
+play, backend, prepare_game) share it. No parser/editions/cache-fingerprint changes; complete
+merged gp installs, all six regional editions, renamed folders and independent cross-edition DLC
+(`--addcont`, missing-CATEGORY tolerance) are unchanged.
+
+Verified: focused suites 142 tests, 0 failures/0 errors, 2 environment skips; genuine negative
+control on the isolated original code fails 4 subtests ("ValueError not raised"); actual CLI
+rejects an ac root before preparation; the real merged CUSA00785 installation launches with the
+published v0.2.68 runtime (reused prepared image, exit 0), full F1 smoke passed including
+exit-with-F1-open persistence and direct restart; original-file hashes unchanged; RecompLauncher
+and 12 updater contracts pass. Branch diff touches only `order1886.py`, four test files and docs;
+engine/co-op and #77 worktrees untouched. Report:
+`docs/verification/ISSUE_92_CONTENT_VALIDATION.md`; raw evidence:
+`~/Projects/order1886-issue92-evidence/`.
+
+Next release: this branch is the **verified candidate for the next stable release,
+provisionally v0.2.69**. Integration when authorized: branch `release/v0.2.69` from
+`release/v0.2.68` (tag `4ed5fad`), merge or cherry-pick `21a3ead` + `6a15773` (fix + tests;
+`fd34796`/`879e2bc`/`682e336` are documentation), bump `launcher-go/wails.json` productVersion
+to 0.2.69, re-run the focused suites and the standard release gates, follow
+`docs/agents/release.md`. No push, tag, PR or publication without explicit authorization;
+v0.2.68 and its synchronization corrections stay untouched. Outstanding reporter evidence:
+the matching `20261203T044120.417202Z-boot.log` and `last-run.json`; until they arrive, the
+exit-3 cause stays unknown and **Issue #92 stays open** — the ready-to-post follow-up is
+`docs/verification/ISSUE_92_GITHUB_RESPONSE.md`.
+
 ## Issue #76: overlay storage (released in stable v0.2.67)
 
 Status: published 2 December 2026 as the stable, Latest release `v0.2.67` (tag on `0324783`,

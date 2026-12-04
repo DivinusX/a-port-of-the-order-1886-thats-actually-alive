@@ -91,8 +91,12 @@ def default_game_dir():
     relative = Path('ShadPs4Plus-PkgExtractor-1.1-windows') / TITLE_ID
     bases = (INSTALL_ROOT, INSTALL_ROOT.parent, INSTALL_ROOT.parent.parent)
     for base in bases:
-        if (base / relative / 'eboot.bin').is_file():
-            return base / relative
+        candidate = base / relative
+        try:
+            inspect_game(candidate)
+        except (OSError, ValueError):
+            continue
+        return candidate
     # Without the launcher window (Linux without WebKitGTK, #114) nothing picks a folder, so a
     # game folder of any edition and any name in or beside the installation is used.
     for base in bases[:2]:
@@ -107,23 +111,67 @@ def default_game_dir():
                 found = (folder / 'eboot.bin').is_file()
             except OSError:  # a folder this user may not read
                 continue
-            if found and editions.supported((prepare.read_sfo(folder / 'sce_sys/param.sfo') or {}).get('TITLE_ID')):
+            if found:
+                try:
+                    inspect_game(folder)
+                except (OSError, ValueError):
+                    continue
                 return folder
     return INSTALL_ROOT / relative
 
 
 def inspect_game(game):
     game = Path(game).expanduser().resolve()
-    for name in REQUIRED_FILES:
-        file = game / name
-        if not file.is_file() or file.stat().st_size == 0:
-            raise ValueError(f'Missing or empty game file: {file}')
-    metadata = prepare.load_sfo(game / 'sce_sys/param.sfo')
+    selection = f'Selected game directory "{game}"'
+    recovery = 'Select your extracted base game or a complete, compatible merged base-game/update installation.'
+    sfo = game / 'sce_sys/param.sfo'
+    if not sfo.is_file() or not sfo.stat().st_size:
+        raise ValueError(f'Missing or empty game file: {sfo}. {recovery}')
+    try:
+        metadata = prepare.load_sfo(sfo)
+    except (OSError, ValueError) as error:
+        raise ValueError(f'{selection}: unreadable or malformed sce_sys/param.sfo: {error}. {recovery}') from error
+    category = metadata.get('CATEGORY')
+    if category == 'ac':
+        raise ValueError(f'{selection} contains DLC metadata (CATEGORY ac, TITLE {metadata.get("TITLE")!r}, '
+                         f'TITLE_ID {metadata.get("TITLE_ID", "missing")}) instead of valid base-game metadata. '
+                         'Select your extracted base game directory and configure DLC separately. '
+                         'Do not overwrite param.sfo to change its identity.')
     if not editions.supported(metadata.get('TITLE_ID')):
-        raise ValueError(f'Expected The Order: 1886 ({", ".join(editions.TITLE_IDS)}), '
-                         f'found {metadata.get("TITLE_ID", "unknown title")}')
+        raise ValueError(f'{selection}: Expected The Order: 1886 ({", ".join(editions.TITLE_IDS)}), '
+                         f'found {metadata.get("TITLE_ID", "unknown title")} (TITLE_ID). {recovery}')
+    if category not in ('gd', 'gp'):
+        raise ValueError(f'{selection}: cannot establish base-game content identity: '
+                         f'CATEGORY is {category!r}, expected application gd or update gp metadata. '
+                         f'{recovery} Do not replace or edit the original metadata.')
+    if not isinstance(metadata.get('TITLE'), str) or not metadata['TITLE'].strip():
+        raise ValueError(f'{selection}: missing or invalid TITLE in sce_sys/param.sfo. {recovery}')
+    for field in ('APP_VER', 'VERSION'):
+        if field in metadata and (not isinstance(metadata[field], str)
+                                  or not re.fullmatch(r'[0-9]{2}\.[0-9]{2}', metadata[field])):
+            raise ValueError(f'{selection}: inconsistent {field} {metadata[field]!r} in '
+                             f'sce_sys/param.sfo; expected a version such as 01.00. {recovery}')
+    if category == 'gp' and 'APP_VER' not in metadata:
+        raise ValueError(f'{selection}: update metadata (CATEGORY gp) has no APP_VER; '
+                         f'the merged installation identity is ambiguous. {recovery}')
+    if 'CONTENT_ID' in metadata:
+        content = metadata['CONTENT_ID']
+        identity = (re.fullmatch(r'[A-Z]{2}[0-9]{4}-(CUSA[0-9]{5})_[0-9]{2}-[A-Z0-9_]{16}', content)
+                    if isinstance(content, str) else None)
+        if identity is None or identity[1] != metadata['TITLE_ID']:
+            raise ValueError(f'{selection}: inconsistent CONTENT_ID {content!r} and '
+                             f'TITLE_ID {metadata["TITLE_ID"]!r} in sce_sys/param.sfo. {recovery}')
+    missing = [name for name in REQUIRED_FILES if name != 'sce_sys/param.sfo'
+               and (not (game / name).is_file() or not (game / name).stat().st_size)]
     if not (game / '_data').is_dir() or not (game / 'archivemap.bin').is_file():
-        raise ValueError('The Order game content is incomplete: _data and archivemap.bin are required.')
+        missing.append('_data and archivemap.bin')
+    elif not (game / 'archivemap.bin').stat().st_size:
+        missing.append('archivemap.bin')
+    if missing:
+        kind = 'update-only or incomplete merged installation' if category == 'gp' else 'incomplete base game'
+        raise ValueError(f'Missing or empty game file: {game / missing[0]}. '
+                         f'{selection}: game content is incomplete ({kind}, CATEGORY {category}); required: {", ".join(missing)}. '
+                         f'{recovery}')
     return metadata
 
 
@@ -1081,9 +1129,9 @@ def main(argv=None):
                 return 130
             emit_status(f'{metadata["TITLE"]} | {metadata["TITLE_ID"]} | APP_VER {metadata.get("APP_VER")} | VERSION {metadata.get("VERSION")}', fallback=diagnostic_log)
             if editions.experimental(metadata['TITLE_ID']):
-                emit_status(f'{metadata["TITLE_ID"]} is an experimental edition: only '
-                            f'{editions.VERIFIED_TITLE_ID} has been run with a real dump. If it fails, '
-                            'report it with logs/last-run.json and the newest log.', fallback=diagnostic_log)
+                emit_status(f'{metadata["TITLE_ID"]} is an experimental edition with limited '
+                            'edition-specific validation. If it fails, report it with '
+                            'logs/last-run.json and the matching boot log.', fallback=diagnostic_log)
             language = editions.system_language(metadata['TITLE_ID'], args.system_language)
             if language != args.system_language:
                 emit_status(f'{metadata["TITLE_ID"]} has no assets for system language {args.system_language}; '
