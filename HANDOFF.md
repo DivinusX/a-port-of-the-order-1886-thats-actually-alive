@@ -2,21 +2,30 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
-Milestone 2026-12-04: environment verified on RTX 5050 Laptop / Windows 11 26300 (MSYS2 clang64
-build works; NVIDIA chosen by device-memory ranking). v0.2.69/v0.2.70 built from tags in
-`C:\Projects\order1886-v69/v70`; HEAD is tag v0.2.71. Player save copied to the evidence state
-(never written at source) and snapshot-restored per run — CONTINUE lands deterministically on
-the Chapter I storefront (the developer's flicker scene). Added FRAME_STATS-gated Sun-guard
-telemetry (counters + one print line; zero cost when stats are off; no behavior change).
-30 FPS secondary baseline complete: guard ON vs OFF differ by ~1.3 ms/5 s window of
-SunUploadPieces CPU (~0.03% of a core) with identical pacing (p99 33.91 vs 33.92 ms, 0 spikes,
-30.0 FPS); the pre-hotfix record/deliver path costs the same in both. 60 FPS primary waves
-(HEAD A/B + v69/v70 tags) running; tooling: `scripts/bench_ch1.py`, `scripts/bench_report.py`.
-Full protocol, findings, the 60 FPS mandate (native target, FG off, scene timing protections
-recorded not removed, Ch VI/IX QTE softlock hazard) and evidence layout:
-`docs/verification/WINDOWS_PERFORMANCE_OVERHAUL.md`. Stability note: one unreproduced exit-3
-guest execute fault at boot (ASCII "lock.c" PC, host return addresses — Issue #83 family);
-`--fatal-dump` enabled going forward. Nothing pushed.
+Milestone 2026-12-04b (Round 5, checkpoint): environment verified on RTX 5050 Laptop /
+Windows 11 26300 (MSYS2 clang64 build works; NVIDIA chosen by device-memory ranking).
+v0.2.69/v0.2.70 built from tags in `C:\Projects\order1886-v69/v70`; HEAD is tag v0.2.71. Player
+save copied to the evidence state (never written at source) and snapshot-restored per run —
+CONTINUE lands deterministically on the Chapter I storefront (the developer's flicker scene).
+FRAME_STATS-gated telemetry added (Sun-guard counters, stage-B section timers, flush-frequency
+counters; zero cost when stats are off; no behavior change). Priority 1 CLOSED — the v0.2.70
+shadow hotfix shows no measurable regression (telemetry 1.4-1.7 ms/5 s window; A/B pacing
+identical at 30 and 60 FPS; version deltas track camera route, not code). LTO tie, texture-bind
+helper worse on this CPU — both not adopted. 60 FPS storefront is stage-B bound (~3005
+draws/frame; BindResources 2.5-3.2 us is the largest section). Round-5 counters (d175a91)
+measured the per-packet Ps4Copy::FlushBatch handoff: ~66k flushes/s at 1.01 items each
+(2.09 us/draw) — the loop flush defeats QueueCopy's own 256-item batching. Next: design the
+deferred-flush fix around Scheduler::WaitHostCopies/submission boundaries, preserving the #91
+ordering invariant and the draw-pipe-copies test; then A/B at 60 FPS, F1 gate before any
+acceptance. Interrupted runs are recovered from their native.log
+(attrib5-flushfreq/metrics-recovered.json), not restarted. Tooling: `scripts/bench_ch1.py`,
+`scripts/bench_report.py`. Full protocol, findings, the 60 FPS mandate (native target, FG off,
+scene timing protections recorded not removed, Ch VI/IX QTE softlock hazard) and evidence
+layout: `docs/verification/WINDOWS_PERFORMANCE_OVERHAUL.md`. Stability note: exit-3 guest
+execute fault at boot seen 3 times (ASCII "lock.c" PC, host return addresses — Issue #83
+family), fault.dmp captured in `head60-pair3-guard1/probe/`; `--fatal-dump` enabled on all
+runs. Power plan High performance during waves (restore Balanced 381b4222 when done). Nothing
+pushed.
 
 ## Permanent invariant: the F1 in-game menu
 
