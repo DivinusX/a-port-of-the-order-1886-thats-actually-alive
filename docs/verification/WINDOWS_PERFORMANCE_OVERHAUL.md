@@ -418,6 +418,36 @@ revert-sanity run re-confirmed the real storefront (mean 38.4/std 50.9 vs refere
 white_frac 0.003) at 50.2 FPS. Lesson recorded: a memo correctness bug is invisible in FPS and
 tails — every accepted candidate now requires the screenshot forensics, not just parity deltas.
 
+## Wave 13 / Round 8: BindBuffers decomposition — the buffer path IS ObtainBuffer
+
+Instrumentation commit `56ebd9b` (rebuild verified: `build.sh --test` 61/61 native checks, runtime
+SHA256 `b6c0c741…` byte-identical to the binary that ran the measurement). Run
+`attrib8-buffersplit` (HEAD build, warm, continue route, 60 profile, FG off, 1080p, stats ON):
+steady windows 42.3→35.6 FPS-equivalent band with the per-iteration timers on; five consecutive
+windows agree to ±4% on every region.
+
+```
+Buffer us/buffer: sharp 0.040 check 0.031 obtain 0.236 emit 0.067 | ~385k buf/s (3.7 buf/draw)
+Texture us/image: sharp 0.070 contract 0.029 entry 0.058 find 0.003 pass2 0.110 descw 0.010
+                  samp 0.017 | ~680k img/s memo 97%
+Bind split us/draw: buf 2.25 tex 3.34 ud 0.14   (inflated; real buf 1.00 / tex 1.72 from attrib6b)
+```
+
+Timer self-cost (~40 ns/region, Wave 5 rule) accounts for the inflation: 4 in-loop timer regions x
+3.7 buffers add ~0.5-1.3 us/draw to `buf` when stats are ON. Reading the REGIONS, not the aggregate:
+
+- `obtain` ~0.19 us/buffer real (~0.7 us/draw) = ~70% of the entire buffer path — the shortlist
+  entry "BindBuffers ObtainBuffer stream path" is CONFIRMED as the buffer target.
+- `sharp`/`check`/`emit` are at or near the timer floor — the descriptor emit loop and the
+  per-buffer checks are not costs.
+- Round 7b settled the texture side: the ImageDesc contract build is 0.029 us/image, FindImage
+  0.003 — the un-measured loop scaffolding, not any single call, holds the rest of tex 1.72;
+  combined with 97% memo hits there is no texture-side optimization left worth a round.
+- Scene-load windows (32 draws/f) show obtain 8.7 us/buffer — first-touch arena work, not steady.
+
+Next: Round 8b splits `obtain` inside ObtainBuffer (resolve/htile, stream vs arena,
+SynchronizeMemory) plus BindBuffers' InvalidateMemoryFromGPU and IsBufferAccessed, one run.
+
 ## Wave 12: 720p internal + Enhanced Replay at 60 FPS (accepted build, warm, true rate)
 
 | arm | FPS | p50 | p99 | 1% low | 0.1% low | >100 ms | forensics |

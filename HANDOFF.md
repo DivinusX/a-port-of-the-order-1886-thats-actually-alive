@@ -2,6 +2,12 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
+Round 8 complete (2026-12-04f): BindBuffers instrumentation from `56ebd9b` built and verified
+(rebuild byte-identical `b6c0c741…`), `attrib8-buffersplit` measured: the buffer path is
+ObtainBuffer (~0.19 us/buffer real, ~70% of buf 1.0); sharp/check/emit are at the timer floor;
+texture contract 0.029 us/image settles the 7b question. In progress: Round 8b sub-split of
+obtain, then one focused optimization. See Wave 13 section in the report doc.
+
 Milestone 2026-12-04e (measurement phase closed): Wave 12 finished the 60 FPS matrix on the
 accepted build — 1080p internal 44.4-50.2 FPS, 720p internal 52.1-53.8 (p50 18.3, 1% low 44.1),
 Enhanced Replay on: refusals 297->0, no steady-state regression, stays experimental/off; every
