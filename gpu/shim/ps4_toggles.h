@@ -183,4 +183,23 @@ inline std::atomic<std::uint64_t> t_x_contract{0};
 /// clamp, motion hooks), ObtainBuffer/stream path, descriptor emit. x_buffers counts.
 inline std::atomic<std::uint64_t> t_xb_sharp{0}, t_xb_check{0}, t_xb_obtain{0}, t_xb_emit{0},
     x_buffers{0};
+/// Round 8b: split `obtain` — clamp/size math, the ObtainBuffer call, the unaligned-stream
+/// dedupe, the write-side InvalidateMemoryFromGPU and the barrier hazard probe; inside
+/// ObtainBuffer: resolve+htile prelude, the stream path and the arena path, with per-path counts.
+inline std::atomic<std::uint64_t> t_xb_pre{0}, t_xb_call{0}, t_xb_unal{0}, t_xb_inval{0},
+    t_xb_hazard{0}, t_o_pre{0}, t_o_stream{0}, t_o_arena{0}, x_o_stream{0}, x_o_arena{0},
+    x_ob_calls{0};
+/// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
+/// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
+inline auto StatNow() {
+    return enabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+}
+inline void StatAdd(std::atomic<std::uint64_t>& total,
+                    const std::chrono::steady_clock::time_point& since) {
+    if (enabled) {
+        total.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                            std::chrono::steady_clock::now() - since).count(),
+                        std::memory_order_relaxed);
+    }
+}
 } // namespace Ps4Stats

@@ -141,20 +141,8 @@ inline AmdGpu::CbDbExtent Rasterizer::DbExtent() const {
 }
 
 namespace {
-/// Manual elapsed timing for regions a scoped Timer cannot close cleanly (check results
-/// are used later). Zero cost unless ORDER1886_FRAME_STATS=1.
-inline auto StatNow() {
-    return Ps4Stats::enabled ? std::chrono::steady_clock::now()
-                             : std::chrono::steady_clock::time_point{};
-}
-inline void StatAdd(std::atomic<std::uint64_t>& total,
-                    const std::chrono::steady_clock::time_point& since) {
-    if (Ps4Stats::enabled) {
-        total.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                            std::chrono::steady_clock::now() - since).count(),
-                        std::memory_order_relaxed);
-    }
-}
+using Ps4Stats::StatAdd;
+using Ps4Stats::StatNow;
 
 /// magic_enum::enum_contains, from a table: it scans every enumerator (per texture per draw).
 bool IsKnownFormat(AmdGpu::DataFormat data_fmt, AmdGpu::NumberFormat num_fmt) {
@@ -2622,6 +2610,7 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 buffer_infos.emplace_back(VK_NULL_HANDLE, 0, VK_WHOLE_SIZE);
             } else {
                 Ps4Stats::Timer obtain_time{Ps4Stats::t_xb_obtain};
+                const auto pre_t = StatNow();
                 const u64 mapped_size = desc.buffer_type == Shader::BufferType::ReadConst
                                             ? readconst_mapped_size
                                             : memory->ClampRangeSize(vsharp.base_address, vsharp.GetSize());
@@ -2632,6 +2621,7 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     LOG_ERROR(Render, "Clamped size from {} to {} for stage {:#x}",
                               vsharp.GetSize(), size, stage.pgm_hash);
                 }
+                StatAdd(Ps4Stats::t_xb_pre, pre_t);
                 // The recompiled shaders read buffers in dwords, so a binding that starts two
                 // bytes into a dword is read two bytes early. The Order double-buffers 66990-byte
                 // vertex records: every other frame the second copy starts at +2 and the objects
@@ -2642,6 +2632,7 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 if (!desc.is_written && desc.buffer_type != Shader::BufferType::ReadConst &&
                     (vsharp.base_address & 3) != 0 && size >= 4096 &&
                     !buffer_cache.IsRegionGpuModified(vsharp.base_address, size)) {
+                    Ps4Stats::Timer unal_time{Ps4Stats::t_xb_unal};
                     if (unaligned_copies_tick != scheduler.CurrentTick()) {
                         unaligned_copies.clear();
                         unaligned_copies_tick = scheduler.CurrentTick();
@@ -2656,8 +2647,10 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     push_data.AddOffset(binding.buffer, 0);
                     buffer_infos.emplace_back(stream.Handle(), copy->second, size);
                 } else {
+                    const auto call_t = StatNow();
                     const auto [buffer, offset] = buffer_cache.ObtainBuffer(
                         vsharp.base_address, size, desc.is_written, desc.is_formatted);
+                    StatAdd(Ps4Stats::t_xb_call, call_t);
                     const u64 offset_aligned = Common::AlignDown(offset, alignment);
                     const u64 adjust = offset - offset_aligned;
                     if (desc.buffer_type == Shader::BufferType::ReadConst) {
@@ -2674,11 +2667,15 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     push_data.AddOffset(binding.buffer, adjust);
                     buffer_infos.emplace_back(buffer->Handle(), offset_aligned, size + adjust);
                     bound_buffers.emplace_back(buffer, offset, size, desc.is_written);
+                    const auto inv_t = StatNow();
                     if (desc.is_written) {
                         // Raw storage-buffer writes can also make an aliased cached image stale.
                         texture_cache.InvalidateMemoryFromGPU(vsharp.base_address, size);
                     }
+                    StatAdd(Ps4Stats::t_xb_inval, inv_t);
+                    const auto haz_t = StatNow();
                     needs_barrier |= runtime.IsBufferAccessed(buffer, offset, size, desc.is_written);
+                    StatAdd(Ps4Stats::t_xb_hazard, haz_t);
                 }
             }
         }

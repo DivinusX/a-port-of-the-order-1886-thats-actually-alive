@@ -843,6 +843,8 @@ bool BufferCache::MaterializeHtile(const Buffer* arena, VAddr device_addr, u32 s
 
 std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 size,
                                                         bool is_written, bool is_texel_buffer) {
+    const auto pre_t = Ps4Stats::StatNow();
+    Ps4Stats::x_ob_calls.fetch_add(1, std::memory_order_relaxed);
     texture_cache.ResolveReadbacks(device_addr, size, true, ReadbackSource::BufferObtain);
     if (!is_written) {
         if (texture_cache.HtileReadValue(device_addr, size)) {
@@ -850,10 +852,13 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
             const u64 last_block = (device_addr + size - 1) >> block_shift;
             const auto* arena = GetArena(first_block, last_block);
             EnsureResident(arena, first_block, last_block);
-            if (MaterializeHtile(arena, device_addr, size))
+            if (MaterializeHtile(arena, device_addr, size)) {
+                Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
                 return {arena, arena->Offset(device_addr)};
+            }
         }
     }
+    Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
     const bool stats = BufferStatsEnabled();
     if (stats) {
         PrintBufferStats();
@@ -861,6 +866,8 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
     }
     // For read-only buffers use device local stream buffer to reduce renderpass breaks.
     if (!is_written && size <= STREAM_THRESHOLD && !IsRegionGpuModified(device_addr, size)) {
+        Ps4Stats::Timer stream_time{Ps4Stats::t_o_stream};
+        Ps4Stats::x_o_stream.fetch_add(1, std::memory_order_relaxed);
         if (stats) {
             auto& region = Stats().regions[RegionKey(device_addr)];
             ++region.stream_count;
@@ -887,6 +894,8 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         stream_buffer.Commit();
         return {&stream_buffer, offset};
     }
+    const auto arena_t = Ps4Stats::StatNow();
+    Ps4Stats::x_o_arena.fetch_add(1, std::memory_order_relaxed);
     const u64 first_block = device_addr >> block_shift;
     const u64 last_block = (device_addr + size - 1) >> block_shift;
     const auto* arena = GetArena(first_block, last_block);
@@ -915,6 +924,7 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         std::scoped_lock lock{gpu_ranges_mutex};
         gpu_modified_ranges.Add(device_addr, size);
     }
+    Ps4Stats::StatAdd(Ps4Stats::t_o_arena, arena_t);
     return {arena, arena->Offset(device_addr)};
 }
 
