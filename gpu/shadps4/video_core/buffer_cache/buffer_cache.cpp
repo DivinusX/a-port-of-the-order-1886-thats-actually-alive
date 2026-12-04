@@ -162,10 +162,17 @@ void BufferCache::RunGuestCopy(const Ps4Copy::Item& item) {
     buffer->Flush(dst - buffer->mapped_data.data(), item.size);
 }
 
-// Small guest copies run on the recording thread (it spins for work: no wakeup, and it is
-// idle most of the time); PoolSmallCopies (toggle 524288) batches them for the copy threads.
+// Small guest copies run on the copy threads when the recorder thread is active: routing
+// them through the recorder (RecordHostCopy) made the submission's WaitHostCopies block
+// stage B ~14% of the frame (21 waits/frame, attrib10-recorder-on) while the copy pool sat
+// at 1.4% busy. ORDER1886_RECORDER_COPIES=1 restores the recorder-thread routing.
 void BufferCache::SmallGuestCopy(const Ps4Copy::Item& item) {
-    if (scheduler.IsRecordingDeferred() && !Ps4Toggle::Disabled(Ps4Toggle::PoolSmallCopies)) {
+    static const bool recorder_copies = [] {
+        const char* e = std::getenv("ORDER1886_RECORDER_COPIES");
+        return e && e[0] == '1';
+    }();
+    if (recorder_copies && scheduler.IsRecordingDeferred() &&
+        !Ps4Toggle::Disabled(Ps4Toggle::PoolSmallCopies)) {
         scheduler.RecordHostCopy([item] { item.run(item); });
         return;
     }
