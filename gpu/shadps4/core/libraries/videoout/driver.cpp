@@ -657,7 +657,17 @@ void VideoOutDriver::Flip(const Request& req) {
                                             per_call(Ps4Stats::t_o_arena), 100.0 * streams / calls,
                                             100.0 * arenas / calls, calls / window);
                             }
-                        }
+                    const u64 br = Ps4Stats::br_calls.exchange(0, std::memory_order_relaxed);
+                    const u64 br_w = Ps4Stats::br_writes.exchange(0, std::memory_order_relaxed);
+                    if (br > 0) {
+                        const auto per_br = [br](std::atomic<std::uint64_t>& tot) {
+                            return tot.exchange(0, std::memory_order_relaxed) / double(br * 1000);
+                        };
+                        std::printf("       BindResources us: push-stage %.3f update %.3f inline %.3f"
+                                    " | %.0f/s, %.1f writes each\n",
+                                    per_br(Ps4Stats::t_br_push), per_br(Ps4Stats::t_br_update),
+                                    per_br(Ps4Stats::t_br_inline), br / window, double(br_w) / br);
+                    }                        }
                     }
                 }
             }

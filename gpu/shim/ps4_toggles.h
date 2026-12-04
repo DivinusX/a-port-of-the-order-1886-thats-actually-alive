@@ -189,6 +189,10 @@ inline std::atomic<std::uint64_t> t_xb_sharp{0}, t_xb_check{0}, t_xb_obtain{0}, 
 inline std::atomic<std::uint64_t> t_xb_pre{0}, t_xb_call{0}, t_xb_unal{0}, t_xb_inval{0},
     t_xb_hazard{0}, t_o_pre{0}, t_o_stream{0}, t_o_arena{0}, x_o_stream{0}, x_o_arena{0},
     x_ob_calls{0};
+/// Round 9: inside Pipeline::BindResources — the push-descriptor chunk staging versus the
+/// updateDescriptorSets path versus the inline (non-deferred) push; writes staged per draw.
+inline std::atomic<std::uint64_t> t_br_push{0}, t_br_update{0}, t_br_inline{0},
+    br_calls{0}, br_writes{0};
 /// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
 /// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
 inline auto StatNow() {
