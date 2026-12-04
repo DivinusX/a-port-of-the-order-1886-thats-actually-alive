@@ -570,6 +570,22 @@ void VideoOutDriver::Flip(const Request& req) {
                             g_ns / 1e6, g_lock / 1e6, d_ns / 1e6, d_lock / 1e6, r_ns / 1e6,
                             r_lock / 1e6, p_lock / 1e6);
             }
+            // Stage-B draw attribution: mean microseconds per draw in each DrawRecord section
+            // (driver call time is measured inside the record closure, on the recording thread).
+            if (Ps4Stats::enabled) {
+                const u64 n_b_draws = Ps4Stats::b_draws.exchange(0, std::memory_order_relaxed);
+                if (n_b_draws > 0) {
+                    const auto per = [n_b_draws](std::atomic<std::uint64_t>& total) {
+                        return total.exchange(0, std::memory_order_relaxed) / double(n_b_draws * 1000);
+                    };
+                    std::printf("       Stage B draw us/draw: total %.2f prep %.2f bind %.2f rt %.2f "
+                                "vb %.2f bar %.2f desc %.2f state %.2f enq %.2f | driver(rec thread) %.2f\n",
+                                per(Ps4Stats::t_b_draw), per(Ps4Stats::t_b_prep), per(Ps4Stats::t_b_bind),
+                                per(Ps4Stats::t_b_rt), per(Ps4Stats::t_b_vb), per(Ps4Stats::t_b_bar),
+                                per(Ps4Stats::t_b_desc), per(Ps4Stats::t_b_state), per(Ps4Stats::t_b_enq),
+                                per(Ps4Stats::t_drv_draw));
+                }
+            }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();
             Vulkan::WaitDiagnostics::Report();
             // Frame pacing: spread of the guest flip intervals (judder that the mean hides).

@@ -1073,7 +1073,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     motion_draw = pipeline->GetGraphicsKey().motion_vectors;
     motion_geometry = 0;
 
-    PrepareRenderState(pipeline);
+    Ps4Stats::Timer b_time{Ps4Stats::t_b_draw}; // total, for the us/draw cross-check
+    Ps4Stats::b_draws.fetch_add(1, std::memory_order_relaxed);
+    {
+        Ps4Stats::Timer prep_time{Ps4Stats::t_b_prep};
+        PrepareRenderState(pipeline);
+    }
     if (upscaler->Enabled() && std::popcount(pipeline->GetGraphicsKey().mrt_mask) == 1) {
         const auto& viewport = Regs().viewports[0];
         upscaler->OnDraw(pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash,
@@ -1084,27 +1089,38 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     // vertex and index buffers are resolved while the helper binds textures (their
     // commands are recorded after BeginRendering, as before).
     draw_inputs = {pipeline, draw_prepared, index_offset, is_indexed, true, false};
-    const bool bound = BindResources(pipeline);
+    bool bound;
+    {
+        Ps4Stats::Timer bind_time{Ps4Stats::t_b_bind};
+        bound = BindResources(pipeline);
+    }
     bind_prepared = nullptr; // indirect draws and dispatches bind without prepared sharps
     const bool inputs_resolved = draw_inputs.resolved;
     draw_inputs.pending = false;
     if (!bound) {
         return;
     }
-    const auto state = BeginRendering(pipeline);
+    RenderState state = [this, pipeline] {
+        Ps4Stats::Timer rt_time{Ps4Stats::t_b_rt};
+        return BeginRendering(pipeline);
+    }();
 
-    if (!inputs_resolved) {
-        ResolveVertexBuffers(pipeline, draw_prepared);
-        if (is_indexed) {
-            ResolveIndexBuffer(index_offset);
+    {
+        Ps4Stats::Timer vb_time{Ps4Stats::t_b_vb};
+        if (!inputs_resolved) {
+            ResolveVertexBuffers(pipeline, draw_prepared);
+            if (is_indexed) {
+                ResolveIndexBuffer(index_offset);
+            }
         }
-    }
-    EmitVertexBuffers();
-    if (is_indexed) {
-        EmitIndexBuffer();
+        EmitVertexBuffers();
+        if (is_indexed) {
+            EmitIndexBuffer();
+        }
     }
 
     if (needs_barrier) {
+        Ps4Stats::Timer bar_time{Ps4Stats::t_b_bar};
         runtime.FlushBarriers();
     }
 
@@ -1115,7 +1131,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     push_data.yoffset *= target_scale[1];
 
 
-    pipeline->BindResources(set_writes, push_data);
+    {
+        Ps4Stats::Timer desc_time{Ps4Stats::t_b_desc};
+        pipeline->BindResources(set_writes, push_data);
+    }
     // jitter geometry drawn with the scene depth, not full-screen passes (a shifted
     // full-screen quad leaves an edge column unwritten).
     draw_jitter = {};
@@ -1123,9 +1142,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         (regs.num_indices > 6 || regs.num_instances.NumInstances() > 1)) {
         draw_jitter = upscaler->Jitter();
     }
-    UpdateDynamicState(pipeline, is_indexed);
-    MarkPass(pipeline, state);
-    scheduler.BeginRendering(state);
+    {
+        Ps4Stats::Timer state_time{Ps4Stats::t_b_state};
+        UpdateDynamicState(pipeline, is_indexed);
+        MarkPass(pipeline, state);
+        scheduler.BeginRendering(state);
+    }
 
     const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
     const auto& fetch_shader = pipeline->GetFetchShader();
@@ -1141,24 +1163,28 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     const u32 crumb = crumbs ? crumbs->Note("draw", vs_info.pgm_hash, FragmentHash(*pipeline),
                                             num_indices, num_instances, is_indexed)
                              : 0;
-    scheduler.Record([=](vk::CommandBuffer cmdbuf) {
-        if (crumbs) crumbs->Started(cmdbuf, crumb);
-        const auto draw = [&] {
-            if (is_indexed) {
-                cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
-                                   first_instance);
-            } else {
-                cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
-            }
-        };
-        cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
-        draw();
-        if (square) [[unlikely]] {
-            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
+    {
+        Ps4Stats::Timer enq_time{Ps4Stats::t_b_enq};
+        scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+            Ps4Stats::Timer drv_time{Ps4Stats::t_drv_draw}; // driver calls, recording thread
+            if (crumbs) crumbs->Started(cmdbuf, crumb);
+            const auto draw = [&] {
+                if (is_indexed) {
+                    cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
+                                       first_instance);
+                } else {
+                    cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
+                }
+            };
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
             draw();
-        }
-        if (crumbs) crumbs->Completed(cmdbuf, crumb);
-    });
+            if (square) [[unlikely]] {
+                cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
+                draw();
+            }
+            if (crumbs) crumbs->Completed(cmdbuf, crumb);
+        });
+    }
     // HDR (#66): the gain map after the tonemap draw, the scene snapshot after the letterbox.
     if (OrderHdr::Active()) {
         if (const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)]) {

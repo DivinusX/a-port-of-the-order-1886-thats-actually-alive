@@ -149,4 +149,13 @@ inline std::atomic<std::uint64_t> sun_guard_calls{0}, sun_guard_hits{0}, sun_gua
     sun_deliver_bytes{0}, sun_records{0}, sun_record_skips{0};
 inline std::atomic<std::uint64_t> t_sun_guard{0}, t_sun_guard_lock{0}, t_sun_deliver{0},
     t_sun_deliver_lock{0}, t_sun_page_lock{0}, t_sun_record{0}, t_sun_record_lock{0};
+/// Stage-B draw attribution (ORDER1886_FRAME_STATS): wall ns per DrawRecord() section.
+/// The driver calls themselves run on the recording thread (Scheduler::Record defers), so
+/// these sections are stage B's cache work: render state prep, texture/buffer binding,
+/// BeginRendering, vertex/index resolve+emit, barrier flush, descriptor writes, dynamic
+/// state/pass, and the record enqueue.
+inline std::atomic<std::uint64_t> t_b_draw{0}, t_b_prep{0}, t_b_bind{0}, t_b_rt{0}, t_b_vb{0},
+    t_b_bar{0}, t_b_desc{0}, t_b_state{0}, t_b_enq{0}, b_draws{0};
+/// vkCmd bindPipeline+draw time on the recording thread (ns, per draw closure).
+inline std::atomic<std::uint64_t> t_drv_draw{0};
 } // namespace Ps4Stats
