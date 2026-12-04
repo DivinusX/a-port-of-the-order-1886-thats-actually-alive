@@ -268,6 +268,68 @@ per-packet `Ps4Copy::FlushBatch()` (empty → no-op; non-empty → make_shared +
 pool handoff). If confirmed, candidate fix: allocation-free batch rotation preserving the #91
 invariant (flush before consumed-store; submissions wait pool + own batch).
 
+## Wave 9: deferred flush — CANDIDATE #1, wins every metric
+
+60 FPS storefront, warm, alternating pairs (`ORDER1886_FLUSH_DEFER=0/1`, same build):
+
+| | defer | per-packet |
+|---|---|---|
+| flushes/s | 553 @ 115 items | 75k-93k @ 1.0 items |
+| flush us/draw | 0.01 | 2.14-2.66 |
+| FPS pair1 / pair2 | 36.6 / 39.9 | 30.3 / 29.3 |
+| p50 | 27.04 / 24.87 ms | 33.20 / 33.88 ms |
+| p99 | 32.69 / 29.99 | 38.72 / 41.84 |
+| 0.1% low | 27.7 / 28.1 FPS | 24.6 / 16.3 |
+| >100 ms frames | 0 / 0 | 1 / 1 |
+| throughput | ~120k draws/s | 83-95k |
+
+Sun-guard telemetry unchanged (guard_ms 1.55-1.72; records/delivers/skips identical) —
+the shadow correctness path is untouched. Screenshot parity: cross-arm mean_abs 3.3-5.9
+sits inside the same-arm noise floor 3.9-5.3 (camera phase drift); no visual regression.
+F1 gate: `scripts/f1_gate_defer.py` (open/close x3, tabs, F9, exit-with-menu-open,
+restart persistence). draw-pipe-copies guard test runs in Linux CI (cannot build on
+Windows: pre-existing gettid/sigjmp_buf/setenv Linux-only harness).
+
+## CPU/GPU underutilization report (developer: 48 FPS, 20.9 ms, GPU 34%, CPU 42%)
+
+The aggregates are the signature of a SINGLE-THREAD saturation, measured directly:
+
+- Critical path = stage B (`ps4:DrawRec`, one thread): 96.2% busy at the 60 FPS profile;
+  ~3000-3250 draws/frame x ~7-8 us/draw = the frame. One core of 10 at ~100% reads as
+  "42% CPU" in aggregate — aggregate CPU excludes nothing.
+- GPU 34% is a CONSEQUENCE, not a sync defect: commands arrive only as fast as stage B
+  records them; Vulkan waits are near zero (host copies 0.0-0.2%, recorder 0.0%, GPU
+  ticks 0.0%), submissions ~10/frame — not excessive.
+- Round-5 correlation: the per-packet flush handoff (~66-93k/s @ 1.01 items, 2.1-2.6
+  us/draw) was a large slice of that saturated thread; Wave 9 removed it (+21-36% FPS).
+  20.9 ms x ~3100 draws = 6.7 us/draw — the developer's number sits in the DEFER arm's
+  measured band, consistent with the deferred-flush build at a slightly lighter view.
+- Remaining stage-B per-draw (defer build, stats on): bind 2.5-3.2, desc 0.8-0.9,
+  enq 0.7-0.8, ind 0.4-0.7, vb/state/rt/pre/dispatch ~0.2-0.3 each. Reaching 16.7 ms
+  needs the bind section roughly halved: next attribution round splits BindResources
+  into texture vs buffer vs sampler and reports memo hit rates.
+- Clocks/power: High performance plan during waves (owner-approved; restore Balanced
+  381b4222 when done); GPU 73 C is not throttling territory.
+- Readbacks: 514 write faults/s steady, deferred-readbacks on, no readback stalls in
+  steady windows.
+
+## F1 gate harness lessons (scripts/f1_gate_defer.py; attempt 1 invalid, kept as f1gate-defer)
+
+- The graphics probe defaults to `in_game_menu` OFF (`Overlay: settings menu disabled`);
+  any F1 verification MUST pass `--setting in_game_menu=true`. Benchmark waves correctly
+  ran with the menu disabled — F1 closed-state cost is a separate measurement.
+- Overlay activation per its own log line: `Overlay: menu ready (Insert or R3+L2)`;
+  the evidence scan map lacks f1/f9/insert — added locally (f1=0x3B, f9=0x43,
+  insert=0x52 extended). The gate presses F1 three times and Insert once to document
+  which aliases actually open the panel.
+- `runtime_window()` compares the normalized backslash exe path: pass
+  `str(Path(exe).resolve())`, not a forward-slash string, or every press/shot silently
+  no-ops (attempt 1's all-minus-one results).
+- `window_shot` only captures while the window is in front (protected rule): always
+  `focus()` first — the driver's 'shot' op does; a bare call writes no file.
+- WM_CLOSE with the menu open is the exit-persistence test; the probe outlives the
+  runtime until its own timeout, so wait generously and read run.json.
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).
