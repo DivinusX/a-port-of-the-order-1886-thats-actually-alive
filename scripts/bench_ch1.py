@@ -59,8 +59,10 @@ def parse_log(path):
               'host_copy_pct': float(h)} for a, b, c, d, e, f, g, h in STATS_RE.findall(text)]
     pacing = [{'median_ms': float(a), 'stddev_ms': float(b), 'p99_ms': float(c),
                'spikes': int(d)} for a, b, c, d in PACING_RE.findall(text)]
-    translations = sum(map(int, re.findall(r'translations?[:= ]+(\d+)', text, re.I)))
-    refusals = sum(map(int, re.findall(r'refusal[s]?[:= ]+(\d+)', text, re.I)))
+    warm = re.findall(r'Pipeline warm-up: (\d+) of (\d+) pipelines', text)
+    translations = sum(int(a) for a, _ in warm)
+    refusals = sum(int(n) for line in re.findall(r'Pipeline warm-up refusals: (.*)', text)
+                   for n in re.findall(r'\d+', line))
     # Effective presentation config, verified in the runtime's own words (not the launcher's).
     vblank = re.search(r'VideoOut: vblank (\d+) Hz, frame limit (\d+) FPS', text)
     # Scene-specific timing protections: the game's own interval writes appear as runtime
@@ -130,7 +132,7 @@ def main():
            '--output-dir', str(out / 'probe'), '--runtime', str(args.runtime.resolve()),
            '--timeout', str(args.timeout), '--frame-rate', args.frame_rate,
            '--render-width', args.render_width, '--setting', f'vsync={args.vsync}',
-           '--env', 'ORDER1886_FRAME_STATS=1']
+           '--env', 'ORDER1886_FRAME_STATS=1', '--fatal-dump']
     if args.cache_seed:
         cmd += ['--cache-seed', str(args.cache_seed.resolve())]
     for item in args.env:

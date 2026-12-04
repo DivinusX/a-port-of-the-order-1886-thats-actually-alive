@@ -4,6 +4,7 @@ Usage: python scripts/bench_report.py C:/Projects/order1886-perf-evidence [glob 
 """
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -41,6 +42,12 @@ def main():
             continue
         m = json.loads(metrics.read_text(encoding='utf-8'))
         line = {c: m.get(c) for c in COLS}
+        w = [x for x in m.get('windows', []) if x['fps'] > 20][-8:]
+        if w:
+            line['steady_us_per_draw'] = round(statistics.fmean(x['us_per_draw'] for x in w), 2)
+            line['steady_draws_per_frame'] = round(statistics.fmean(x['draws_per_frame'] for x in w))
+            line['steady_draws_per_s'] = round(statistics.fmean(
+                x['draws_per_frame'] * x['fps'] for x in w))
         print(json.dumps(line))
         sun = sun_windows(out / 'probe' / 'native.log')
         if sun:

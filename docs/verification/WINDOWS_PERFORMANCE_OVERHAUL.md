@@ -151,16 +151,67 @@ Mechanics (scripts/order1886_frame_rate.py):
 Acceptance: candidates must show measurable native throughput / headroom / frame-time
 consistency gains at 60 FPS under equivalent workloads. No claims beyond measurements.
 
-## Wave plan
+## Wave 3 (noise floor, alternating guard pairs @60) — machine noise dominates
 
-- Wave 1 (running): HEAD continue-route A/B — guard1/0 × cold/warm (warm seeded from
-  `head-guard1-cold/probe/gpu`), `ORDER1886_FRAME_STATS=1`, shadow tracing unset.
-- Wave 2: same matrix on v0.2.69 (`--tools-root C:\Projects\order1886-v69`, own state dir +
-  savedata copy) and v0.2.70 — tag-level cross-check of the guard delta.
-- Wave 3: unlocked-rate stress (frame-rate 0 / fps_cap high) + vsync 0 to expose CPU headroom
-  and 1% lows; camera-rotation and traversal variants; 720p/1080p internal; replay off/on.
-- F1 gate (mandatory before accepting any candidate): scripted open/close ×N in gameplay, tabs,
-  live FPS change, F9, exit-with-menu-open persistence, restart check — on the final candidate.
+| Pair | guard ON | guard OFF |
+|---|---|---|
+| 1 | 33.2 FPS, 9.24 µs/draw, 101k draws/s | 34.1 FPS, 9.25 µs/draw, 104k draws/s |
+| 2 | 25.0 FPS, 12.34 µs/draw (route degraded) | INVALID — stayed in menu (154 draws/f) |
+| 3 | **exit-3 crash at 138.1 s** (fault.dmp captured) | 41.4 FPS, 7.95 µs/draw, 124k draws/s |
+
+The same binary+config spans **7.95–12.34 µs/draw (±25%)** between runs — larger than any effect
+under study. Causes found on this machine: user apps running during waves (Firefox, CefSharp,
+OpenCode itself), **Balanced power plan** (core parking), thermal drift over back-to-back runs.
+Owner-approved mitigation: **High Performance plan only during measurement waves, restored to
+Balanced (`381b4222-f694-41f0-9685-5bb260df2e`… GUID 381b4222) afterwards**; 90 s cooldowns;
+alternating A/B/A/B; medians over ≥2 runs per config; report `steady_us_per_draw` +
+`steady_draws_per_s` (scene-normalized, per docs/parallel_gpu.md).
+
+## Priority 1 verdict (shadow hotfix regression) — CLOSED: no measurable regression
+
+- Direct telemetry (authoritative): SunUploadPieces costs **1.4–1.7 ms per 5 s window**
+  (~0.03% of one core) incl. 0.4 ms mutex waits; 0 queue-full skips; deliver/record unchanged
+  guard-on vs guard-off (they predate the hotfix).
+- 30 FPS A/B: identical (p99 33.91 vs 33.92; 30.0 FPS both; 0 spikes).
+- 60 FPS A/B: differences (33.2 vs 34.1) are inside the machine's ±25% noise floor; µs/draw
+  identical in the best-controlled pair (9.24 vs 9.25).
+- v0.2.69 vs v0.2.70/71 apparent FPS deltas track draws/frame (camera route), not code;
+  throughput-normalized, v0.2.71 ≥ v0.2.69.
+- Conclusion: the hotfix is not a performance problem; no correctness-preserving rewrite is
+  justified by measurement. Micro-possibility if ever needed: skip the guard scan for buffers
+  that never intersect delivered ranges (744 calls/s → 36 hits/s) — NOT implemented (no
+  measurable payoff; risk to shadow correctness).
+
+## Exit-3 crash status (Issue #83 family — stability note, not perf)
+
+3 occurrences in ~20 runs, ALL at exactly 138.1 s of the run, ALL in runs whose menu-region
+capture read black (mean≈14.0-14.2 — PrintWindow returning a black frame, route degraded);
+signature identical: execute fault at ASCII "lock.c" PC, host addresses on the guest stack,
+right after `system module 0xa9 loaded` region. `fault.dmp` captured on the third
+(`head60-pair3-guard1/probe/fault.dmp`, 788 KB, all-thread stacks). Two same-pattern runs
+survived, so the black-capture state correlates but does not determine. Handed to the owner
+as evidence; benchmark protocol now treats a black menu capture as a failed route (rerun).
+
+## Wave 4 (candidate): LTO build A/B
+
+`C:\Projects\order1886-lto` @ bb0441f built with ORDER1886_LTO=ON (docs: −2…−5% µs/draw on the
+dev machine). Alternating baseline/LTO warm runs ×2 pairs with cooldowns under High Performance;
+metric: median steady µs/draw + draws/s + p95/p99. Gate: any accepted candidate must pass the
+F1 regression gate and `bash build.sh --test` on its branch.
+
+
+## Remaining work (waves 1-3 complete)
+
+- Wave 4: LTO A/B (above).
+- Wave 5 (mandatory scenarios @60): Chapter II "Evidence", VI "To Humanity", IX "A Case of
+  Arson" via chapter select; camera-rotation/traversal/indoor-outdoor phases in Lady in
+  Waiting; warm/cold, 720p/1080p internal, Enhanced Replay off/on; 40 FPS pacing probe.
+- Stage-B attribution on NVIDIA: split µs/draw between cache work and driver calls
+  (vkCmd* timing behind FRAME_STATS) to pick the next optimization with evidence.
+- F1 gate (mandatory before accepting any candidate): scripted open/close ×N in gameplay,
+  tabs, live FPS change, F9, exit-with-menu-open persistence, restart check — on the final
+  candidate.
+- Restore the Balanced power plan when measurement waves finish (currently High performance).
 
 ## Wave 1 attempt 1 — route bug, numbers void (diagnosed)
 
