@@ -606,6 +606,11 @@ void VideoOutDriver::Flip(const Request& req) {
                                     per_d(Ps4Stats::t_d_poll), per_d(Ps4Stats::t_d_watch),
                                     per_d(Ps4Stats::t_d_bind), per_d(Ps4Stats::t_d_desc));
                     }
+                    const u64 flushes = Ps4Stats::b_flushes.exchange(0, std::memory_order_relaxed);
+                    const u64 flush_items =
+                        Ps4Stats::b_flush_items.exchange(0, std::memory_order_relaxed);
+                    std::printf("       Copy flushes: %.1f/s, %.1f items each\n",
+                                flushes / window, flushes ? double(flush_items) / flushes : 0.0);
                 }
             }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();

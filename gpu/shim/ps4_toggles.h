@@ -167,4 +167,6 @@ inline std::atomic<std::uint64_t> t_b_pre{0}, t_b_disp{0}, t_b_spec{0}, t_b_ind{
 inline std::atomic<std::uint64_t> t_d_watch{0}, t_d_bind{0}, t_d_desc{0}, t_d_poll{0};
 /// Round 4: the per-packet Ps4Copy::FlushBatch() that closes every stage-B packet.
 inline std::atomic<std::uint64_t> t_b_flush{0};
+/// Round 5: how often that flush was non-empty and how many copies it handed over.
+inline std::atomic<std::uint64_t> b_flushes{0}, b_flush_items{0};
 } // namespace Ps4Stats
