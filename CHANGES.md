@@ -12,6 +12,8 @@
   occurrences remain, periodic summaries count suppression, meaningful errors and native
   results remain intact. Explicit ORDER1886_DIAG_SAVE=1 reaches the packaged worker/runtime
   and adds bounded save/dialog, thread, file-result and frame-pointer evidence.
+- Final runtime output is drained even when the child exits between an empty pipe
+  observation and the exit poll; meaningful final errors and exit codes are preserved.
 - **Infinite chapter loading is not claimed fixed.** The reporter's checkpoint and failing
   operation remain unconfirmed; #40 stays open. Local chapter-selected Perceval transition
   and copied-checkpoint Continue succeeded, not a reproduction of the reporter's save.
