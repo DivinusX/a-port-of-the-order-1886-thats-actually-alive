@@ -62,7 +62,7 @@ def main():
     runs = [(f8s[i], f8s[i + 1]) for i in range(0, len(f8s) - 1, 2)]
     if len(runs) >= 1:
         # longest recorded F8 pair wins (the test taps precede the real 5-min window)
-        lo, hi, wsrc = max(runs, key=lambda p: p[1] - p[0])
+        lo, hi = max(runs, key=lambda p: p[1] - p[0])
         wsrc = f'F8 pair ({len(runs)} recorded)'
     elif len(f8s) == 1:
         lo, hi, wsrc = f8s[0], f8s[0] + WINDOW_FALLBACK_S * 10**9, 'F8..+300s'
@@ -119,9 +119,9 @@ def main():
             p = [x.strip() for x in line.split(',')]
             if len(p) >= 9 and p[1].isdigit():
                 gpu_rows.append({'util': int(p[1]), 'mem_util': int(p[2]),
-                                 'vram_used': int(p[3]), 'temp': int(p[5]),
+                                 'vram_used': int(p[3]), 'temp': float(p[5]),
                                  'power_w': float(p[6]) if re.match(r'[\d.]+', p[6]) else None,
-                                 'clk': int(p[7])})
+                                 'clk': int(float(p[7]))})
     gpu = {}
     if gpu_rows:
         utils = [r['util'] for r in gpu_rows]
@@ -136,14 +136,20 @@ def main():
             gpu['peak_power_w'] = round(max(pw), 1)
     cpu = {}
     cf = ev / 'hw-cpu.csv'
+    head, rows = [], []
     if cf.is_file():
-        head = [h.strip('"') for h in cf.readline().split(',')]
+        with open(cf, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()
+        if lines:
+            head = [h.strip('"') for h in lines[0].split(',')]
+            rows = lines[1:]
+    if head:
         idx = [i for i, h in enumerate(head) if 'Processor Utility' in h and '_Total' not in h]
         proc = next((i for i, h in enumerate(head) if 'order1886' in h
                      and 'Processor Time' in h), None)
         lim = [i for i, h in enumerate(head) if 'Performance Limit Reasons' in h]
         vals, pvals, lims = [], [], set()
-        for line in cf:
+        for line in rows:
             p = [x.strip('"') for x in line.split(',')]
             if len(p) < len(head):
                 continue

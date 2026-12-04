@@ -609,6 +609,42 @@ the recorder now actually runs concurrently with Stage B. Stage-B us/draw is dom
 `vkUpdateDescriptorSets`, not safely batchable); no further single-op lever is visible short
 of a recording-architecture rewrite, which the -83% drain result shows is not needed.
 
+## Live gameplay session (mandatory validation, 2026-12-04i): the bottleneck IS stage B
+
+Harness: scripts/live_session.py + live_report.py + live_marker.py (F8 window / F7 stutter
+marks, on-screen status box; nvidia-smi 1 s, typeperf 1 s, frame-trace 1 s flushes; no
+automated input; game never killed). Evidence: order1886-perf-evidence/live-20261204T231223Z.
+Developer played ~16 min; the marked window (182 s, 25 F7 marks inside) is the report basis.
+
+Window numbers: mean 41.9 FPS, p50 21.7 ms, p95 32.3, p99 56.1, p99.9 197, max 4344 ms,
+86 frames >50 ms, 24 >100 ms, 13.7% of frames within 16.67 ms. Zone split (10 s buckets):
+5 clean-60, 4 pinned-30, 10 mixed (median 24-29 ms = alternating 1/2-vsync presentation =
+the jagged frame graph). One catastrophic bucket (13.9 FPS, 30 spikes) at window+100 s.
+
+Cause classification (evidence, not theory):
+- Shader compilation: ZERO compiles in every Stall line; all 371 translations were boot
+  warm-up. NOT the cause. GC: 210 lines, all 0.0 ms. Texture evictions: 0.
+- Synchronization: recorder blocked 0.1-0.3%, GPU ticks ~0, readbacks 0; host copies 2.4-4.7%
+  (small, steady). NOT the cause.
+- GPU: 24% busy at 30 FPS (developer screenshot + hw-gpu.csv). NOT the cause.
+- Engine frame limiter: exactly ONE scripted 30 FPS switch in 40 min. NOT the cause of the
+  multi-minute 30 zones.
+- Stage B: in every 30-cap and mixed window: GPU thread idle 0.0%, 2700-3450 draws/frame at
+  9.2-11.6 us/draw (stats-on) — the recording thread cannot fit 16.67 ms. The 60-clean
+  windows are the lighter areas (1770-1820 draws/f, 8.2-8.9 us/draw). BY ELIMINATION AND
+  SATURATION: the single-threaded recording path is the system bottleneck in heavy areas.
+- 2244 ms stall at gameplay entry = scene load (guest streaming; unexplained waits elsewhere
+  stay classified Unknown per rule).
+
+Conclusion for the mandate: incremental stage-B optimization is now MEASURED insufficient —
+the remaining sections are at their floors (bind 2.6 = tex 1.7 + buf 1.0, both closed; desc
+0.6 driver-side; enq 0.04; sync ~0). Even zeroing every non-bind section yields ~30%; the
+marked areas need ~2x. The only lever that scales is parallelizing recording itself
+(multi-thread DrawRecord into per-thread command buffers merged as secondaries). Expected
+from the measured section split: 3-4 recording threads -> ~40-50% stage-B reduction ->
+pinned-30 areas to ~45-55, mixed areas mostly to 60. This is an architectural change and
+requires an owner decision before starting; the storefront micro-win path is exhausted.
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a

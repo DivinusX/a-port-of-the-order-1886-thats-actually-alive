@@ -2,6 +2,18 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
+Live gameplay validation complete (2026-12-04i): developer-controlled 182 s window (25 F7
+stutter marks) analysed - mean 41.9 FPS, 13.7% frames inside 16.67 ms, 86 >50 ms. Causes
+eliminated by telemetry: compiles (0 mid-game), GC (0 ms), evictions (0), sync (~0), GPU (24%),
+scripted limiter (1 switch only). The pinned-30 and juddering 24-29 ms zones are stage-B
+SATURATION (idle 0.0% at 2700-3450 draws/f) - the single-threaded recording path IS the
+bottleneck in heavy areas; the incremental lever is measured exhausted (sections at floors;
+zeroing all non-bind work yields ~30%, the areas need ~2x). Next step is an OWNER DECISION:
+parallelize DrawRecord (multi-thread command recording + secondary merge), projected
+pinned-30 -> ~45-55 FPS. Session harness + report: scripts/live_session.py / live_report.py /
+live_marker.py; evidence live-20261204T231223Z (report.html). Power plan RESTORED to Balanced.
+Game left running for the developer.
+
 Round 15 complete (2026-12-04h): final engine optimization found by evidence, not rewrite —
 ORDER1886_RECORDER_TRACE callers symbolized (MinGW module-offset fix, 70a24cb): 83% of recorder
 drains were ONE function (BlitHelper::CopyBetweenMsImages grabbing the raw cmdbuf ~5/frame).
