@@ -89,7 +89,8 @@ static int32_t wait_bits(uintptr_t id,uint64_t bits,uint32_t mode,uint64_t *obse
         host_check(pthread_cond_init(&waiter.event,&attr));
         host_check(pthread_condattr_destroy(&attr));
         FlagWaiter **slot=&flag->first;
-        while (*slot && (!(flag->attr&2) || (*slot)->priority>=waiter.priority)) slot=&(*slot)->next;
+        /* Lower guest priority numbers run first; equal priorities retain FIFO order. */
+        while (*slot && (!(flag->attr&2) || (*slot)->priority<=waiter.priority)) slot=&(*slot)->next;
         waiter.next=*slot; *slot=&waiter; ++flag->active;
         uint64_t deadline=timeout ? now_ns()+(uint64_t)*timeout*1000 : 0;
         struct timespec end={.tv_sec=(time_t)(deadline/1000000000),.tv_nsec=(long)(deadline%1000000000)};
