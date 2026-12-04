@@ -613,6 +613,19 @@ void VideoOutDriver::Flip(const Request& req) {
                                 flushes / window, flushes ? double(flush_items) / flushes : 0.0);
                     std::printf("       Bind split us/draw: buf %.2f tex %.2f ud %.2f\n",
                                 per(Ps4Stats::t_b_buf), per(Ps4Stats::t_b_tex), per(Ps4Stats::t_b_ud));
+                    const u64 imgs = Ps4Stats::x_images.exchange(0, std::memory_order_relaxed);
+                    const u64 memo_hits = Ps4Stats::x_memo_hit.exchange(0, std::memory_order_relaxed);
+                    if (imgs > 0) {
+                        const auto per_img = [imgs](std::atomic<std::uint64_t>& total) {
+                            return total.exchange(0, std::memory_order_relaxed) / double(imgs * 1000);
+                        };
+                        std::printf("       Texture us/image: sharp %.3f entry %.3f find %.3f "
+                                    "pass2 %.3f descw %.3f samp %.3f | %.0f img/s memo %.0f%%\n",
+                                    per_img(Ps4Stats::t_x_sharp), per_img(Ps4Stats::t_x_entry),
+                                    per_img(Ps4Stats::t_x_find), per_img(Ps4Stats::t_x_pass2),
+                                    per_img(Ps4Stats::t_x_descw), per_img(Ps4Stats::t_x_samp),
+                                    imgs / window, 100.0 * memo_hits / imgs);
+                    }
                 }
             }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();

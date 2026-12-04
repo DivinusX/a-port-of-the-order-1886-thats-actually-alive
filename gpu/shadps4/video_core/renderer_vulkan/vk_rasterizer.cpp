@@ -2750,9 +2750,16 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
 
     for (u32 image_index = 0; image_index < stage.images.size(); ++image_index) {
         const auto& image_desc = stage.images[image_index];
-        const auto tsharp =
-            prepared ? prepared->image_sharps[image_index] : image_desc.GetSharp(stage);
-        const auto contract = MakeImageBindingContract(image_desc, tsharp);
+        const AmdGpu::Image tsharp = [&] {
+            Ps4Stats::Timer sharp_time{Ps4Stats::t_x_sharp};
+            return prepared ? prepared->image_sharps[image_index] : image_desc.GetSharp(stage);
+        }();
+        ImageBindingContract contract{};
+        {
+            Ps4Stats::Timer contract_time{Ps4Stats::t_x_sharp};
+            contract = MakeImageBindingContract(image_desc, tsharp);
+        }
+        Ps4Stats::x_images.fetch_add(contract.count, std::memory_order_relaxed);
         const u32 num_bindings = contract.count;
         const auto bind_null = [&] {
             auto& desc = image_desc_storage.emplace_back();
@@ -2851,9 +2858,11 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
                                      !image_desc.needs_native && !image_desc.is_written &&
                                      mip_fallback_mode == Shader::MipStorageFallbackMode::None;
 
-        auto& desc_entry =
-            prepared ? CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index])
-                     : CachedImageDescEntry(tsharp, image_desc);
+        auto& desc_entry = [&] -> ImageDescCacheEntry& {
+            Ps4Stats::Timer entry_time{Ps4Stats::t_x_entry};
+            return prepared ? CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index])
+                            : CachedImageDescEntry(tsharp, image_desc);
+        }();
         // ORDER1886_SCENE_DEBUG: proxied scene targets this binding reads at the native size, and why.
         const auto debug_native = [&](const VideoCore::Image& image) {
             if (!scene_debug_frame || proxy_candidate || !image.scene_proxy) return;
@@ -2871,6 +2880,7 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             if (mip_fallback_mode == Shader::MipStorageFallbackMode::None &&
                 desc_entry.found_generation == texture_cache.RegistryGeneration() &&
                 !Ps4Toggle::Disabled(Ps4Toggle::TextureBindingMemo)) {
+                Ps4Stats::x_memo_hit.fetch_add(1, std::memory_order_relaxed);
                 desc_entry.pinned = bind_epoch;
                 auto& [image_id, _] =
                     image_bindings.emplace_back(desc_entry.found_id, &desc_entry.found_desc);
@@ -2904,7 +2914,10 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             }
 
             const u64 generation = texture_cache.RegistryGeneration();
-            image_id = texture_cache.FindImage(desc);
+            {
+                Ps4Stats::Timer find_time{Ps4Stats::t_x_find};
+                image_id = texture_cache.FindImage(desc);
+            }
             if (mip_fallback_mode == Shader::MipStorageFallbackMode::None &&
                 generation == texture_cache.RegistryGeneration() &&
                 desc_entry.pinned != bind_epoch) {
@@ -2933,6 +2946,8 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
     }
 
     // Second pass to re-bind images that were updated after binding
+    {
+    Ps4Stats::Timer pass2_time{Ps4Stats::t_x_pass2};
     for (u32 binding_index = 0; binding_index < image_bindings.size(); ++binding_index) {
         auto& [image_id, desc_ptr] = image_bindings[binding_index];
         auto* memo_entry = image_binding_entries[binding_index];
@@ -3022,6 +3037,7 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             }
         }
     }
+    } // pass2 timer scope
     if (set_ok && image_bindings.size() == stage.images.size()) {
         // Remember the set: the same T#s resolve the same way while no image is (un)registered.
         set_slot->generation = texture_cache.RegistryGeneration();
@@ -3033,17 +3049,23 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
     }
 
     u32 image_info_idx = first_image_idx;
-    for (const auto& contract : image_binding_contracts) {
-        auto& set_write = set_writes[write_index++];
-        set_write.dstSet = VK_NULL_HANDLE;
-        set_write.dstArrayElement = 0;
-        contract.Apply(set_write, binding.unified);
-        set_write.pImageInfo = &image_infos[image_info_idx];
+    {
+        Ps4Stats::Timer descw_time{Ps4Stats::t_x_descw};
+        for (const auto& contract : image_binding_contracts) {
+            auto& set_write = set_writes[write_index++];
+            set_write.dstSet = VK_NULL_HANDLE;
+            set_write.dstArrayElement = 0;
+            contract.Apply(set_write, binding.unified);
+            set_write.pImageInfo = &image_infos[image_info_idx];
 
-        image_info_idx += contract.count;
+            image_info_idx += contract.count;
+        }
     }
 
-    BindSamplers(stage, prepared, binding, write_index);
+    {
+        Ps4Stats::Timer samp_time{Ps4Stats::t_x_samp};
+        BindSamplers(stage, prepared, binding, write_index);
+    }
 }
 
 void Rasterizer::BindSamplers(const Shader::Info& stage, const PreparedStage* prepared,

@@ -436,6 +436,21 @@ tails — every accepted candidate now requires the screenshot forensics, not ju
 - All arms: FG off, vblank 60 / limit 60 effective, save mounted, zero >100 ms frames, no
   device lost, screenshots = real scene.
 
+## Stage B optimization phase (owner-approved 2026-12-04f)
+
+§1 handshake review vs Issue #91 invariants — PASS, no code change:
+Commit flushes stage A's batch before publishing; flush_target is written only by the drainer
+(stage A) before waiting; flushed is stored before consumed at every boundary, so the drain's
+flush-wait is never livelocked by a running stage B; QueueCopy's 256-item/512 KiB threshold and
+the sleep-entry flush bound the un-handed window; WaitAsync executes the caller's own batch
+inline, covering stage-B-internal WaitHostCopies (WriteData/Eos run in order on stage B);
+~DrawPipe drains before request_stop; a batch pending at stop-return is dropped only after the
+guest is gone (no fence observes it) — benign, documented; a dead stage B hangs the drain
+exactly as the pre-existing consumed-wait would — no new failure mode. The recording-thread
+Submit path relies on direct_mode command-buffer ownership (stage B holds the raw buffer while
+its copies queue) — unchanged by the handshake; the Linux-CI draw-pipe-copies mirror test
+guards it. ORDER1886_FLUSH_DEFER=0 negative control kept and exercised (Wave 9).
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a

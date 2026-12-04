@@ -171,4 +171,9 @@ inline std::atomic<std::uint64_t> t_b_flush{0};
 inline std::atomic<std::uint64_t> b_flushes{0}, b_flush_items{0};
 /// Round 6: BindResources split — buffer binding, texture binding, user-data push.
 inline std::atomic<std::uint64_t> t_b_buf{0}, t_b_tex{0}, t_b_ud{0};
+/// Round 7: inside BindTextures — sharp fetch + contract, desc-entry lookup, FindImage
+/// (miss path), the second pass (views/layouts/proxy), descriptor writes, samplers.
+/// x_images counts resolved image bindings, x_memo_hit the generation-memo hits.
+inline std::atomic<std::uint64_t> t_x_sharp{0}, t_x_entry{0}, t_x_find{0}, t_x_pass2{0},
+    t_x_descw{0}, t_x_samp{0}, x_images{0}, x_memo_hit{0};
 } // namespace Ps4Stats
