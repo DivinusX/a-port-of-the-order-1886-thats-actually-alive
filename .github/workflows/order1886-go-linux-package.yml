@@ -148,6 +148,16 @@ jobs:
             --distpath out/worker-dist --workpath out/worker-build --specpath out \
             launcher/order1886_worker.py
           ls -l out/worker-dist/order1886-worker/order1886-worker
+      - name: Focused runtime diagnostics and compatibility regressions
+        run: |
+          set -euo pipefail
+          for pattern in 'test_issue40*.py' test_order1886_guest_log.py \
+            test_order1886_packaging_coverage.py test_order1886_precompile.py \
+            test_order1886_worker.py test_order1886_worker_protocol.py \
+            test_issue92_content_validation.py test_savedata_restore.py \
+            test_order1886_release_receipt.py test_order1886_recomplauncher.py; do
+            python -m unittest discover -s tests -p "$pattern"
+          done
       - name: Build the Linux package and smoke-test it
         id: package
         run: |

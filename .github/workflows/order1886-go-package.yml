@@ -164,7 +164,20 @@ jobs:
           'Host/package smoke only. Gameplay, stability and performance remain unverified.' |
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
         id: package
-      - name: Gate publication on the v0.2.69 packaged helper and native updater contracts
+      - name: Focused runtime diagnostics and compatibility regressions
+        shell: pwsh
+        run: |
+          $env:CC = Join-Path $env:ORDER_RUNTIME_DLL_ROOT 'clang.exe'
+          $env:PATH = "$env:ORDER_RUNTIME_DLL_ROOT;$env:PATH"
+          foreach ($pattern in @('test_issue40*.py', 'test_order1886_guest_log.py',
+              'test_order1886_packaging_coverage.py', 'test_order1886_precompile.py',
+              'test_order1886_worker.py', 'test_order1886_worker_protocol.py',
+              'test_issue92_content_validation.py', 'test_savedata_restore.py',
+              'test_order1886_release_receipt.py', 'test_order1886_recomplauncher.py')) {
+            & '${{ steps.python.outputs.python-path }}' -m unittest discover -s tests -p $pattern
+            if ($LASTEXITCODE) { throw "Focused regression failed: $pattern" }
+          }
+      - name: Gate publication on the v0.2.70 packaged helper and native updater contracts
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -173,18 +186,18 @@ jobs:
           $gate = Join-Path $env:RUNNER_TEMP 'issue91-windows-update'
           $evidence = Join-Path $env:GITHUB_WORKSPACE 'out/issue91-update-validation'
           New-Item -ItemType Directory -Path $gate, $evidence | Out-Null
-          $asset = 'order1886-win-x86_64-v0.2.69.zip'
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.69/$asset"
+          $asset = 'order1886-win-x86_64-v0.2.70.zip'
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.70/$asset"
           $oldZip = Join-Path $gate $asset
           Invoke-WebRequest $url -OutFile $oldZip
           Invoke-WebRequest "$url.sha256" -OutFile (Join-Path $evidence "$asset.sha256")
           $checksum = (Get-Content -LiteralPath (Join-Path $evidence "$asset.sha256") -Raw).Trim()
           if ($checksum -notmatch "^([0-9a-fA-F]{64})  $([regex]::Escape($asset))$") {
-            throw 'Published v0.2.69 checksum has an unexpected format.'
+            throw 'Published v0.2.70 checksum has an unexpected format.'
           }
           $expected = $Matches[1].ToLowerInvariant()
           $actual = (Get-FileHash -LiteralPath $oldZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $expected) { throw 'Published v0.2.69 zip checksum mismatch.' }
+          if ($actual -ne $expected) { throw 'Published v0.2.70 zip checksum mismatch.' }
           "$actual  $asset" | Set-Content -LiteralPath (Join-Path $evidence 'downloaded-old-sha256.txt') -Encoding ascii
           Expand-Archive -LiteralPath $oldZip -DestinationPath (Join-Path $gate 'old')
           & '${{ steps.python.outputs.python-path }}' .github/issue91/validate_windows_update.py `

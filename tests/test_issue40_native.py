@@ -32,7 +32,7 @@ class Issue40NativeTests(unittest.TestCase):
                     if source == 'test_issue40_services.c':
                         command += [str(ROOT / 'src/runtime.c'), str(ROOT / 'src/runtime_trophies.c')]
                     if os.name == 'nt':
-                        command += ['-lws2_32']
+                        command += [str(ROOT / 'src/compat_win.c'), '-lonecore', '-lbcrypt', '-lws2_32']
                     built = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
                     self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
                     for enabled in ('0', '1'):
