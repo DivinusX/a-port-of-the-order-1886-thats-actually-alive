@@ -30,6 +30,31 @@ ISSUE71_TARGET_HARDWARE.md`); no v0.2.69 release, tag or PR. Raw evidence and ha
 Recovery note: the crashed session's staged frame-dump diagnostic is preserved on branch
 `recovery/v63-frame-dump` (`af7843e`) in `~/Projects/order1886-hist-v63`.
 
+## v0.2.69 production integration (`release/v0.2.69`)
+
+Branch based on the published v0.2.68 production source (`4ed5fad`), merging
+`fix/issue-71-advanced-performance` (integration `a880c67`) and
+`fix/issue-92-content-validation` (integration `901e959`); no conflicts, both development
+branches preserved. Release preparation `f2ed450` (version 0.2.69, release notes marked
+prepared-not-published, `Last warm-up` added to the translated subset). Runtime built from
+this branch: SHA256 `4678fb17ce5cd251429296cd520141333719db674bbc49b1e66536a7aeaaeb39`
+(GCC 16, LTO on, local configure workarounds `-Wno-changes-meaning` + deps prefix, same as
+the issue-71 worktree cache).
+
+Integrated and verified here: launcher Precompile cached shaders + Enhanced replay
+(experimental) + cache snapshot (#71) and content validation before preparation/launch
+(#92, genuine CATEGORY-ac negative control refused with the reporter's exact metadata).
+Combined suites: native 9/9 Linux targets (draw-pipe-copies included; selective-readbacks
+remains the documented GCC 16 baseline failure), Python full = the seven documented
+baseline failures only, frontend 39/39 + tsc, updater/receipt contracts pass.
+F1 and attribution results: `docs/verification/ISSUE_71_ADVANCED_PERFORMANCE.md`
+(v0.2.69 integration section).
+
+Packaging: inputs verified (productVersion 0.2.69, frontend dist built, recomplauncher.json
+present, receipt/updater contracts green). The Windows zip and Linux tarball build on CI
+(no local Go/PyInstaller): `order1886-go-linux-package.yml` / `order1886-go-package.yml`;
+receipt needs a workflow run id. NOT published: no tag, release, PR or push.
+
 ## Issue #91: policy-A stable v0.2.68 (`release/v0.2.68`)
 
 **Published 3 December 2026, Stable and Latest:** [v0.2.68](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.68).

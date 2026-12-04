@@ -137,3 +137,84 @@ FPS counter toggles live from the menu and with F9 (overlay visibly appears/disa
 Options pauses the game while F1 is open, Escape restores input capture and gameplay
 resumes; exiting with the menu open saved `show_fps=0` to `runtime.ini`; session exit 0,
 no device loss. Screenshots: `~/Projects/order1886-issue71-evidence/runs/f71A-work/`.
+
+# v0.2.69 production integration record (`release/v0.2.69`)
+
+Integrations: #71 `a880c67`, #92 `901e959`, release preparation `f2ed450`, on the published
+v0.2.68 source (`4ed5fad`). Integrated runtime SHA256 `4678fb17ce5cd251429296cd520141333719db674bbc49b1e66536a7aeaaeb39`.
+Both development branches preserved unchanged. No conflicts: #71 touched the launcher/env
+layers, #92 the content-validation layer.
+
+## Production-workflow attribution (real worker sessions, Chapter VI Part 1, 145 s window)
+
+Same seeded store (581 pipelines), same runtime, same settings; the only difference is the
+precompile session and the replay policy. Harness:
+`~/Projects/order1886-issue71-evidence/v69_attribution.py` (+ `v69-attribution.json`).
+
+| scenario | precompile result | play warm-up | fps | p50 | p99 | worst | >33.3 ms |
+|---|---|---|---:|---:|---:|---:|---:|
+| A pre-off → play | complete 367/581 (refusals SRT 212) | 369/581, refusals SRT 212 | 59.4 | 16.67 | 17.06 | 788.7 ms | 8 |
+| B play-only (control) | — | 369/581, refusals SRT 212 | 59.2 | 16.67 | 24.57 | 741.6 ms | 16 |
+| C pre-on → play | complete 579/581 (refusals none) | 581/581, refusals none | 53.6 | 16.80 | 40.10 | 195.0 ms | 212 |
+| D play-only (control) | — | 581/581, refusals none | 56.9 | 16.67 | 37.10 | 229.8 ms | 140 |
+
+Honest attribution:
+- **Cache reuse between precompile and gameplay is real**: identical runtime, identical ABI
+  directory (`native-ps4-v1-f1d337b2…`), the play session replays from the store the
+  precompile session validated (A: 367→369; C: 579→581 — the +2 are the session's own new
+  variants).
+- **The precompile button itself is frame-time neutral** (A ≈ B, C ≈ D within run variance).
+  Its value is operational: cache validation, refusal reporting and driver/pipeline warm-up
+  outside play, not a gameplay speedup.
+- **The measured improvement belongs to Enhanced replay**: multi-second hitches
+  (741–789 ms worst) are capped at 195–230 ms, and refusals go 212 → none. The cost is
+  honest too: with replay on, the scene draws the previously refused variants at full
+  fidelity — moderate frame drops (>33.3 ms) become more frequent (8–16 → 140–212) and the
+  window average fps moves 59.2–59.4 → 53.6–56.9. This is a fidelity/pacing trade on the
+  60 FPS experimental path, not a universal win; the default stays off.
+
+## Safety checks (`v69_safety_checks.py`, real worker) — PASS
+
+- Cancel 2 s in (before warm-up can finish): recorded `partial/0`, never `complete`; no
+  orphan runtime process.
+- Full precompile: `complete 367/581`, exit 0, **save progression byte-identical** across
+  the session.
+- Empty cache: honest refusal message, exit 0, no result file fabricated.
+- Poisoned cache profile: recorded `rebuilding` (never `complete`), runtime rebuilds the
+  store, session closes gracefully.
+
+## Combined regression on the integrated branch
+
+- Native (Linux `--test` set): 9/9 pass including `draw-pipe-copies` (the v0.2.68
+  bidirectional synchronization regression). `selective-readbacks` remains the documented
+  GCC 16 compile baseline limitation, unchanged.
+- Python: full discover = the seven documented baseline failures only; #92 validation tests
+  OK (1 environment skip); precompile tests 16/16; updater + release-receipt contracts pass.
+- Frontend: `tsc --noEmit` clean, 39/39 tests; production `dist/` built.
+- ES/EN: real worker `state.get` serves the Spanish catalog (`Pipelines en caché`,
+  `Replay mejorado (experimental)`, `Última precarga`…); policy-excluded technical strings
+  stay English by design.
+
+## Packaging status
+
+- Inputs verified on the branch: `productVersion` 0.2.69, frontend production `dist/`
+  built, `recomplauncher.json` present, receipt/updater contract tests pass,
+  `packaging/linux|windows` scripts and smoke tests unchanged and present.
+- The Windows zip and Linux tarball build on the established CI workflows
+  (`order1886-go-package.yml`, `order1886-go-linux-package.yml`); this machine has no Go
+  toolchain or PyInstaller, so no package was assembled locally and none was faked. The
+  receipt (`packaging/order1886_release_receipt.py`) needs the CI workflow run id.
+- Packaged-launcher functional proof (Precompile button in the shipped UI, not the dev
+  frontend) is scheduled as a publish-gate step: install the CI package and run the same
+  worker-level checks recorded above. NOT DONE, NOT CLAIMED until then.
+- Nothing published: no tag, release, preview, PR or push.
+
+## F1 gate on the integrated runtime — RUNTIME-VERIFIED
+
+Full scripted sequence on `4678fb17…` (`runs/f69A`, screenshots in
+`~/Projects/order1886-issue71-evidence/runs/f69A-work/`): F1 opens the complete Graphics
+tab (render resolution, Upscaling, Sharpening, cinematic bars, HDR block, overlay toggles,
+Mods tab, Choose/Change/Close F1-Esc hints) over live Chapter VI gameplay; FPS counter
+toggled from the menu and with F9 (overlay visibly appears/disappears); Options pauses
+while the menu is open and Escape restores input and gameplay; exiting with the menu open
+persisted `show_fps=0` to `runtime.ini`; session exit 0, no device loss. No F1 regression.
