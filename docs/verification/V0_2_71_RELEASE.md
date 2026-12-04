@@ -65,3 +65,22 @@ These are not native Windows gameplay claims; CI performs actual native Windows 
 The accepted Issue #40 runtime executable/F1 evidence is reused, not reinvestigated:
 the merge changes none of that verified C code. Production-specific changes are Python
 diagnostic propagation, Windows module staging, test linkage, CI gates, version and docs.
+
+## First official CI attempt (publication correctly blocked)
+
+Run [47270944678](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/47270944678),
+source `cf3e2676d2e7f8ec09bec607e34247c0442f087a`: Linux packaging passed;
+Windows built its package and passed the native C fixtures, but the new diagnostic
+environment fixture received no child JSON. The publication job was skipped and
+no GitHub v0.2.71 release was created.
+
+The environment fixture now uses `sys._base_executable`, matching the existing
+Windows direct-child lifecycle fixtures instead of the venv Python redirector.
+It still requires actual child output and checks every propagated/filtered value;
+missing output now includes the captured log in the assertion. Runtime draining
+and all production behavior are unchanged. The focused local fixture passes.
+All official gates must pass on the corrected source; no gate is waived.
+
+The failed, unpublished tag object is retained locally under
+`recovery/v0.2.71-ci-attempt-1`; any correction of the release tag is restricted to
+that exact old remote object with a push lease, after checking no release exists.
