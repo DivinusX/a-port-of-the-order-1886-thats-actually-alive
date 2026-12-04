@@ -59,8 +59,11 @@ def main():
             if p[0] in ('F7', 'F8'):
                 markers.append({'key': p[0], 'qpc': int(p[1]), 'wall': int(p[2])})
     f8s = [m['qpc'] for m in markers if m['key'] == 'F8']
-    if len(f8s) >= 2:
-        lo, hi, wsrc = f8s[0], f8s[1], 'F8..F8'
+    runs = [(f8s[i], f8s[i + 1]) for i in range(0, len(f8s) - 1, 2)]
+    if len(runs) >= 1:
+        # longest recorded F8 pair wins (the test taps precede the real 5-min window)
+        lo, hi, wsrc = max(runs, key=lambda p: p[1] - p[0])
+        wsrc = f'F8 pair ({len(runs)} recorded)'
     elif len(f8s) == 1:
         lo, hi, wsrc = f8s[0], f8s[0] + WINDOW_FALLBACK_S * 10**9, 'F8..+300s'
     else:
