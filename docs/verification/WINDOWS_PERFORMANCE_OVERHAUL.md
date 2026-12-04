@@ -384,6 +384,40 @@ attrib6-bindsplit/probe and head60-pair3-guard1/probe. Route hardened: the drive
 waits for luminance >= 18 (dark boot reads 14-15, title/menu 21+) before its first tap,
 which both avoids the crash state and removes the 5 invalid benchmark runs' failure mode.
 
+## Round 6b: bind split (attrib6b-bindsplit, deferred flush, stats ON)
+
+```
+Bind split us/draw: buf 1.02 tex 1.73 ud 0.14     (bind total in DrawRecord 2.64-2.68)
+Stage B draw us/draw: total 5.86 | flush 0.01 | stage B busy 95.3%
+Run: 42.3 FPS, p50 23.35, p95 26.92, p99 28.74, 0 frames >100 ms (hardened route, bright boot)
+```
+
+Per-draw ranking (stats ON; ~1.3 us of it is the Timers themselves): tex 1.7 > buf 1.0 >
+desc 0.85 > enq 0.75 > ind 0.5 > vb 0.35 > state 0.28 > rt 0.25 > pre 0.18 > ud 0.14 >
+flush 0.01. The deferred flush removed its entire 2.2-2.6 us block; BindTextures is now the
+top target. Its per-T# memo is keyed on the GLOBAL registry generation, which streaming
+changes constantly — every generation bump invalidates every memo, so a streaming scene
+re-resolves every texture of every draw. Next optimization candidate: make the memo
+survive unrelated registrations (per-image validity instead of global epoch), keeping the
+existing re-validation on hit (backing, binding flags, layout). Wave 10 first establishes
+the true unmeasured frame rate of the accepted candidate.
+
+## Wave 11: texture-memo escape hatch — REJECTED (visual corruption), reverted c20249b
+
+The generation-surviving per-T# memo (candidate #2) produced broken frames, caught by the
+mandatory screenshot forensics (not by FPS):
+- texmemo-attrib: 68.9% white pixels, identical across all 3 shots (frozen white).
+- texmemo-p2-on: 95.3% black, frozen.
+- texmemo-p1-on: "60.0 FPS" was a stuck dark loading screen (save_mounted=false, never entered).
+Root cause: streaming recreates an image at the SAME address/size/extent/format after freeing
+it, so ImageStillMatches (registered + base-info equality) accepts the recreation, but its
+Vulkan memory/layout/views are a new object — the exact-match still_exact that FindImage uses
+internally is safe only because it also keys the full resolved desc and re-clamps; the
+generation gate was load-bearing for the rasterizer memo. Reverted; battery re-green; a
+revert-sanity run re-confirmed the real storefront (mean 38.4/std 50.9 vs reference 39.7/52.2,
+white_frac 0.003) at 50.2 FPS. Lesson recorded: a memo correctness bug is invisible in FPS and
+tails — every accepted candidate now requires the screenshot forensics, not just parity deltas.
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).

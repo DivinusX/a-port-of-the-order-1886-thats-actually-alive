@@ -2,22 +2,21 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
-Milestone 2026-12-04c (candidate #1 ACCEPTED): the deferred stage-B copy-batch flush
-(bffd3c1) passed the full scripted F1 gate on native Windows (f1gate-defer3: F1+Insert
-open/close x3 with panel-luminance proof, live setting change to fps_limit=90 via menu
-navigation, F9 pill 4.1->17.3, exit with menu open = clean exit 0 with ini written,
-overlay_fps persistence across restart). 60 FPS storefront: +21-36% FPS, p50 27.0/24.9
-vs 33.2/33.9 ms, p99 -16%, zero >100 ms frames vs 1, throughput ~120k draws/s; screenshot
-parity within the same-arm noise floor; sun-guard telemetry unchanged; full native
-battery green (draw-pipe-copies guard runs in Linux CI: Linux-only harness on Windows).
-ORDER1886_FLUSH_DEFER=0 keeps the A/B switch for reviewers. Priority 1 (shadow hotfix)
-stays closed: no measurable regression. Next: round-6 bind-split attribution run
-(timers committed in dab2408), then the BindTextures/BindBuffers optimization it names;
-mandatory Ch II/VI/IX waves need a later save (player slots are both Chapter I) or an
-unlock route - raised with the owner. Power plan: restore Balanced 381b4222 when waves
-end. Exit-3 boot fault: 4 occurrences, all ~138 s after launches following a killed
-runtime with black-capture routes (Issue #83 family, fault.dmp kept, owner item);
-did not recur in the accepted-candidate gate runs. Nothing pushed.
+Milestone 2026-12-04d (Wave 11): candidate #2 (per-T# bind memo surviving registry churn)
+REJECTED and reverted (c20249b): screenshot forensics caught frozen-white (68.9% white px)
+and frozen-black arms and a stuck-loading "60 FPS" that never entered the game — streaming
+recreates images at the same address/size/format, so base-info equality is NOT the identity
+the memo assumed; the generation gate was load-bearing. Battery re-green after revert;
+revert-sanity run re-confirmed the real storefront (50.2 FPS, mean/std matching reference).
+Process change recorded: every accepted candidate now requires screenshot forensics, not
+just FPS/tails/parity deltas — a memo bug is invisible in timings.
+Standing results unchanged: Priority 1 closed (no hotfix regression); candidate #1 deferred
+flush ACCEPTED (+20-30% true rate at 60 FPS profile: 37.4 -> 44.4-50.2 FPS storefront band,
+F1 gate passed, tails clean); 60 FPS native is reached in lighter scenes and the menu, the
+draw-heavy storefront still runs ~45-50 (stage-B bound; remaining blocks tex 1.7/buf 1.0/
+desc 0.85/enq 0.75 us/draw). Mandatory Ch II/VI/IX waves BLOCKED on a later save (player
+slots are both Chapter I; no chapter-unlock cheat exists) - owner input requested. Power plan
+still High performance (restore Balanced 381b4222 when waves end). Nothing pushed.
 
 ## Permanent invariant: the F1 in-game menu
 
