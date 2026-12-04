@@ -140,4 +140,13 @@ inline std::atomic<std::uint64_t> gpu_signal_faults{0};
 /// Protection changes: calls and pages, those removing write access (TLB shootdowns) apart.
 inline std::atomic<std::uint64_t> protect_calls{0}, protect_pages{0}, protect_revoke_calls{0},
     protect_revoke_pages{0};
+/// Sun-upload guard (4ed32f7): per-call accounting, only with ORDER1886_FRAME_STATS=1.
+/// calls = SynchronizeMemory ranges examined; hits = ranges split around delivered items;
+/// pieces = resulting upload fragments; kept/scan = bytes left on the GPU / bytes compared.
+/// The t_* counters are wall nanoseconds, the *_lock_ns ones time the synchronized_mutex waits.
+inline std::atomic<std::uint64_t> sun_guard_calls{0}, sun_guard_hits{0}, sun_guard_pieces{0},
+    sun_guard_kept{0}, sun_guard_scan{0}, sun_deliver_calls{0},
+    sun_deliver_bytes{0}, sun_records{0}, sun_record_skips{0};
+inline std::atomic<std::uint64_t> t_sun_guard{0}, t_sun_guard_lock{0}, t_sun_deliver{0},
+    t_sun_deliver_lock{0}, t_sun_page_lock{0}, t_sun_record{0}, t_sun_record_lock{0};
 } // namespace Ps4Stats

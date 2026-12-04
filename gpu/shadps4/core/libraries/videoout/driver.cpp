@@ -542,6 +542,34 @@ void VideoOutDriver::Flip(const Request& req) {
                         Ps4Stats::tick_wait_ns.exchange(0) / (window * 1e7),
                         frames ? double(Ps4Stats::reduced_draws.exchange(0)) / frames : 0.0,
                         frames ? double(Ps4Stats::scene_draws.exchange(0)) / frames : 0.0);
+            // Sun-upload guard breakdown (4ed32f7): cost, hit rate and upload fragmentation per
+            // 5 s window. exchange(0) is safe: only this line consumes these counters.
+            if (Ps4Stats::enabled) {
+                const u64 g_calls = Ps4Stats::sun_guard_calls.exchange(0, std::memory_order_relaxed);
+                const u64 g_hits = Ps4Stats::sun_guard_hits.exchange(0, std::memory_order_relaxed);
+                const u64 g_pieces = Ps4Stats::sun_guard_pieces.exchange(0, std::memory_order_relaxed);
+                const u64 g_kept = Ps4Stats::sun_guard_kept.exchange(0, std::memory_order_relaxed);
+                const u64 g_scan = Ps4Stats::sun_guard_scan.exchange(0, std::memory_order_relaxed);
+                const u64 g_ns = Ps4Stats::t_sun_guard.exchange(0, std::memory_order_relaxed);
+                const u64 g_lock = Ps4Stats::t_sun_guard_lock.exchange(0, std::memory_order_relaxed);
+                const u64 d_calls = Ps4Stats::sun_deliver_calls.exchange(0, std::memory_order_relaxed);
+                const u64 d_bytes = Ps4Stats::sun_deliver_bytes.exchange(0, std::memory_order_relaxed);
+                const u64 d_ns = Ps4Stats::t_sun_deliver.exchange(0, std::memory_order_relaxed);
+                const u64 d_lock = Ps4Stats::t_sun_deliver_lock.exchange(0, std::memory_order_relaxed);
+                const u64 r_cnt = Ps4Stats::sun_records.exchange(0, std::memory_order_relaxed);
+                const u64 r_skip = Ps4Stats::sun_record_skips.exchange(0, std::memory_order_relaxed);
+                const u64 r_ns = Ps4Stats::t_sun_record.exchange(0, std::memory_order_relaxed);
+                const u64 r_lock = Ps4Stats::t_sun_record_lock.exchange(0, std::memory_order_relaxed);
+                const u64 p_lock = Ps4Stats::t_sun_page_lock.exchange(0, std::memory_order_relaxed);
+                std::printf("       Sun guard: %.0f calls/s, %.0f hits/s, %.0f pieces/s, kept %.2f "
+                            "MiB, scan %.2f MiB; %llu records (%llu skipped), %llu delivers (%.1f "
+                            "MiB); ms: guard %.1f (lock %.1f), deliver %.1f (lock %.1f), record "
+                            "%.1f (lock %.1f), page-lock %.1f\n",
+                            g_calls / window, g_hits / window, g_pieces / window, g_kept / 1048576.0,
+                            g_scan / 1048576.0, r_cnt, r_skip, d_calls, d_bytes / 1048576.0,
+                            g_ns / 1e6, g_lock / 1e6, d_ns / 1e6, d_lock / 1e6, r_ns / 1e6,
+                            r_lock / 1e6, p_lock / 1e6);
+            }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();
             Vulkan::WaitDiagnostics::Report();
             // Frame pacing: spread of the guest flip intervals (judder that the mean hides).
