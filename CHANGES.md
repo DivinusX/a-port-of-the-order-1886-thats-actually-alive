@@ -1,5 +1,36 @@
 # Changes Made - November 18, 2026
 
+## v0.2.69 — December 4, 2026 (Windows and Linux)
+
+- **Precompile cached shaders** ([#71](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/71)).
+  The launcher System page gains a **Shader cache** section: real cached-pipeline counts, the
+  last warm-up result, and a **Precompile cached shaders** action that runs the game's own
+  pipeline warm-up before you play — the game boots, replays and builds every pipeline the
+  store already holds, reports real `N/M pipelines` progress, and closes itself gracefully.
+  A fresh empty cache is refused honestly (play first); cancellation, incompatible profiles
+  and failed warm-ups can never record a false success, and a precompile session never
+  touches save progression. The button itself is frame-time neutral: its value is validating
+  and warming the cache outside play.
+- **Enhanced replay (experimental)** (System → Advanced, **off by default**) delivers the
+  existing `ORDER1886_REPLAY_SRT_FALLBACK` policy as a persisted setting. Measured on
+  Chapter VI Part 1 (RX 9070 XT, Linux, 60 FPS): shader translations 260 → 6, worst frame
+  1231 → 210 ms, 1% low 16.9 → 28.7 FPS in the release-line harness; the honest cost is more
+  frequent moderate frame drops (8–16 → 140–212 frames >33.3 ms in the attribution window)
+  because the previously refused variants now actually draw at full fidelity. Motion-vector
+  vertex shaders are still never replayed; an environment override still wins over the
+  saved setting. Not validated on RX 6600/Adrenalin or NVIDIA — the release comments request
+  that evidence.
+- **Game content validation before anything runs** ([#92](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/92)).
+  `order1886.inspect_game` classifies base-game and add-on content by metadata, not folder
+  name: a DLC param.sfo in a directory called CUSA00785 is refused with an actionable
+  message before executable preparation, overlay construction, cache reuse or runtime
+  startup. Merged installations stay fully supported; original game files are never modified.
+  The reporter-specific exit-code-3 crash remains open and is not claimed fixed.
+- Preserved unchanged: the v0.2.68 bidirectional synchronization fix, the complete F1 menu
+  (verified with screenshots on the integrated build), standalone launcher and RecompLauncher,
+  the Windows auto-updater and legacy archive contracts, storage-efficient overlays, DLC,
+  saves and settings.
+
 ## v0.2.68 — December 3, 2026 (Windows and Linux)
 
 - **Vulkan stability & synchronization fix** ([#91](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/91)).
