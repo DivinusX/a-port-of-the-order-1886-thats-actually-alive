@@ -619,12 +619,24 @@ void VideoOutDriver::Flip(const Request& req) {
                         const auto per_img = [imgs](std::atomic<std::uint64_t>& total) {
                             return total.exchange(0, std::memory_order_relaxed) / double(imgs * 1000);
                         };
-                        std::printf("       Texture us/image: sharp %.3f entry %.3f find %.3f "
-                                    "pass2 %.3f descw %.3f samp %.3f | %.0f img/s memo %.0f%%\n",
-                                    per_img(Ps4Stats::t_x_sharp), per_img(Ps4Stats::t_x_entry),
+                        std::printf("       Texture us/image: sharp %.3f contract %.3f entry %.3f "
+                                    "find %.3f pass2 %.3f descw %.3f samp %.3f | %.0f img/s memo %.0f%%\n",
+                                    per_img(Ps4Stats::t_x_sharp), per_img(Ps4Stats::t_x_contract),
+                                    per_img(Ps4Stats::t_x_entry),
                                     per_img(Ps4Stats::t_x_find), per_img(Ps4Stats::t_x_pass2),
                                     per_img(Ps4Stats::t_x_descw), per_img(Ps4Stats::t_x_samp),
                                     imgs / window, 100.0 * memo_hits / imgs);
+                        const u64 bufs = Ps4Stats::x_buffers.exchange(0, std::memory_order_relaxed);
+                        if (bufs > 0) {
+                            const auto per_buf = [bufs](std::atomic<std::uint64_t>& total) {
+                                return total.exchange(0, std::memory_order_relaxed) / double(bufs * 1000);
+                            };
+                            std::printf("       Buffer us/buffer: sharp %.3f check %.3f obtain %.3f "
+                                        "emit %.3f | %.0f buf/s\n",
+                                        per_buf(Ps4Stats::t_xb_sharp), per_buf(Ps4Stats::t_xb_check),
+                                        per_buf(Ps4Stats::t_xb_obtain), per_buf(Ps4Stats::t_xb_emit),
+                                        bufs / window);
+                        }
                     }
                 }
             }

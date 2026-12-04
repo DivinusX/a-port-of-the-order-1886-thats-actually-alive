@@ -141,6 +141,21 @@ inline AmdGpu::CbDbExtent Rasterizer::DbExtent() const {
 }
 
 namespace {
+/// Manual elapsed timing for regions a scoped Timer cannot close cleanly (check results
+/// are used later). Zero cost unless ORDER1886_FRAME_STATS=1.
+inline auto StatNow() {
+    return Ps4Stats::enabled ? std::chrono::steady_clock::now()
+                             : std::chrono::steady_clock::time_point{};
+}
+inline void StatAdd(std::atomic<std::uint64_t>& total,
+                    const std::chrono::steady_clock::time_point& since) {
+    if (Ps4Stats::enabled) {
+        total.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                            std::chrono::steady_clock::now() - since).count(),
+                        std::memory_order_relaxed);
+    }
+}
+
 /// magic_enum::enum_contains, from a table: it scans every enumerator (per texture per draw).
 bool IsKnownFormat(AmdGpu::DataFormat data_fmt, AmdGpu::NumberFormat num_fmt) {
     static const auto tables = [] {
@@ -2545,8 +2560,12 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 UNREACHABLE_MSG("Unexpected buffer type {}", u32(desc.buffer_type));
             }
         } else {
-            const auto vsharp =
-                prepared ? prepared->buffer_sharps[buffer_index] : desc.GetSharp(stage);
+            const auto vsharp = [&] {
+                Ps4Stats::Timer sharp_time{Ps4Stats::t_xb_sharp};
+                return prepared ? prepared->buffer_sharps[buffer_index] : desc.GetSharp(stage);
+            }();
+            Ps4Stats::x_buffers.fetch_add(1, std::memory_order_relaxed);
+            const auto check_t0 = StatNow();
             // Sun-shadow depth range (from TOport c0195df, GPL-2.0): see KeepPageSynchronized.
             if (desc.is_written &&
                 (stage.uses_buffer_atomic_float_min_max || stage.pgm_hash == 0x7550d841 ||
@@ -2598,9 +2617,11 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                                      reinterpret_cast<const void*>(vsharp.base_address),
                                      memory->ClampRangeSize(vsharp.base_address, vsharp.GetSize()));
             }
+            StatAdd(Ps4Stats::t_xb_check, check_t0);
             if (vsharp.base_address == 0 || vsharp.GetSize() == 0 || readconst_unmapped) {
                 buffer_infos.emplace_back(VK_NULL_HANDLE, 0, VK_WHOLE_SIZE);
             } else {
+                Ps4Stats::Timer obtain_time{Ps4Stats::t_xb_obtain};
                 const u64 mapped_size = desc.buffer_type == Shader::BufferType::ReadConst
                                             ? readconst_mapped_size
                                             : memory->ClampRangeSize(vsharp.base_address, vsharp.GetSize());
@@ -2663,13 +2684,16 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
         }
 
         auto& set_write = set_writes[write_index++];
-        set_write.dstSet = VK_NULL_HANDLE;
-        set_write.dstBinding = binding.unified++;
-        set_write.dstArrayElement = 0;
-        set_write.descriptorCount = 1;
-        set_write.descriptorType = vk::DescriptorType::eStorageBuffer;
-        set_write.pBufferInfo = &buffer_infos.back();
-        ++binding.buffer;
+        {
+            Ps4Stats::Timer emit_time{Ps4Stats::t_xb_emit};
+            set_write.dstSet = VK_NULL_HANDLE;
+            set_write.dstBinding = binding.unified++;
+            set_write.dstArrayElement = 0;
+            set_write.descriptorCount = 1;
+            set_write.descriptorType = vk::DescriptorType::eStorageBuffer;
+            set_write.pBufferInfo = &buffer_infos.back();
+            ++binding.buffer;
+        }
     }
 }
 
@@ -2756,7 +2780,7 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
         }();
         ImageBindingContract contract{};
         {
-            Ps4Stats::Timer contract_time{Ps4Stats::t_x_sharp};
+            Ps4Stats::Timer contract_time{Ps4Stats::t_x_contract};
             contract = MakeImageBindingContract(image_desc, tsharp);
         }
         Ps4Stats::x_images.fetch_add(contract.count, std::memory_order_relaxed);

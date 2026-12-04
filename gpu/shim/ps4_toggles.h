@@ -176,4 +176,11 @@ inline std::atomic<std::uint64_t> t_b_buf{0}, t_b_tex{0}, t_b_ud{0};
 /// x_images counts resolved image bindings, x_memo_hit the generation-memo hits.
 inline std::atomic<std::uint64_t> t_x_sharp{0}, t_x_entry{0}, t_x_find{0}, t_x_pass2{0},
     t_x_descw{0}, t_x_samp{0}, x_images{0}, x_memo_hit{0};
+/// Round 7b: split the sharp read from the ImageDesc contract build (the memo-hit path
+/// rebuilds the contract before the entry lookup even needs it).
+inline std::atomic<std::uint64_t> t_x_contract{0};
+/// Round 8: inside BindBuffers — sharp fetch, per-buffer checks (sync registration,
+/// clamp, motion hooks), ObtainBuffer/stream path, descriptor emit. x_buffers counts.
+inline std::atomic<std::uint64_t> t_xb_sharp{0}, t_xb_check{0}, t_xb_obtain{0}, t_xb_emit{0},
+    x_buffers{0};
 } // namespace Ps4Stats
