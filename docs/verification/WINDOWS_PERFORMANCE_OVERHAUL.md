@@ -497,6 +497,49 @@ routing to the copy pool (the regime the accepted deferred-flush batch was tuned
 work **10.75 -> 9.45 us/draw (-12%)** at ~equal workloads, new blocking sources bounded
 (recorder 0.8%, host copies 2.7%, copy threads 3.2%).
 
+## Wave 14 true-rate pairs (stats OFF, 1080p, 60 profile, FG off, warm, alternating + cooldowns)
+
+| pair | accepted control (VK_RECORD_THREAD=0) | recorder candidate |
+|---|---|---|
+| tr22 | 48.9 (p50 21.51, p99 27.01, 1% low 37.0) | **56.4** (p50 17.26, p99 22.47, 1% low 44.5) |
+| tr23 | **52.3** (p50 19.13, p99 24.95, 1% low 40.1) | 51.7 (p50 19.38, p99 24.84, 1% low 40.3) |
+| tr24 | 48.0 (p50 21.44, p99 27.04) | **60.0 — sustained native 60 at the storefront** (p50 16.66, p95 17.54, p99 17.88, worst 18.7, 1% low 55.9, 0 frames >100 ms) |
+| tr25 | **49.2** (worst 336.7) | 46.0 (worst 76.8, 0 >100 ms) |
+| **median** | **49.05** | **54.05 (+10.2%)** |
+| v0.2.71 production (tr24-v71) | 45.3 (p50 23.34, p99 31.04, 1% low 32.2) | — |
+
+- Attribution predicts +13.8% stage-B headroom (10.75 -> 9.45 us/draw); measured median +10.2%,
+  consistent inside the documented ±25% machine noise. Both arms show rare route-phase hitches
+  (control worst 336.7 ms, candidate 490 ms in its first pair — the ~860 ms early-window event
+  appears in controls too, rectrace/attrib10 era).
+- Forensics (scripts/frame_forensics.py, all 8 true-rate arms + v71): every shot white_frac
+  0.0000, black_frac 0.25-0.29 stable, same-arm cross-run mean_abs (20-24) equal to
+  cross-build (22-30) -> camera phase only, no visual delta from the recorder thread.
+- Sun guard (shadow correctness, stats-on A/B): records 145->172/s, delivers 1.8->2.1 MiB
+  scale with the frame-throughput ratio; 0 skipped both arms; guard ms/5s 1.2->1.3.
+- tr21 pair lost to the documented Issue #83 dark-boot exit-3 (crashed on the control arm
+  identically, right after a force-killed runtime; fault.dmp kept). Route re-ran clean.
+- Caveat (owner note 2026-12-04): this scene is where the harness reaches; the owner also
+  observes drops elsewhere. The accept applies to the measured workload; a directed-scene
+  re-measure follows once the owner's drop location is pinned.
+
+## F1 gate (f1gate-rec1): PASS — recorder-thread candidate ACCEPTED
+
+Both runs exit 0 (`process_exited`). Run 1: base panel 36.8; F1 opens 27.6/27.6/27.6 with
+closes to 37.1/36.9/37.3 (identical luminances to the accepted f1gate-defer3 run); Insert alias
+27.6; navigation applied fps_limit=90 live (ini: fps_limit=90, menu_frame_rate=90,
+menu_settings=2); F9 pill 4.1->16.6; WM_CLOSE with the menu open = clean exit with ini written.
+Run 2: `Overlay: menu ready`, opens at 27.7, ini still carries run-1 overlay_fps/frametime
+(the probe rewriting its own requested settings is harness behavior, per the defer3 note).
+Vulkan sync: recorder mode is the issue-#91-audited deferred path; draw-pipe/flush invariants
+untouched; sun-guard parity above; 0 device-lost, 0 descriptor errors across all 10 runs.
+
+Verdict: **accepted, default ON**, negative controls retained: `ORDER1886_VK_RECORD_THREAD=0`
+(inline recording) and `ORDER1886_RECORDER_COPIES=1` (recorder-thread copies — the 14%-blocking
+shape, rejected). Storefront: 45.3 (v0.2.71) -> 44-50 (deferred flush) -> **49-60, sustained
+60.0 in the best pair**; honest steady expectation ~54 median. Next: directed re-measure at
+the owner's drop location; then the blocked Ch II/VI/IX set if a later save arrives.
+
 ## Wave 12: 720p internal + Enhanced Replay at 60 FPS (accepted build, warm, true rate)
 
 | arm | FPS | p50 | p99 | 1% low | 0.1% low | >100 ms | forensics |
@@ -541,9 +584,16 @@ guards it. ORDER1886_FLUSH_DEFER=0 negative control kept and exercised (Wave 9).
   ObtainBuffer stream path (buf 1.0). None individually closes the storefront gap; the
   honest current statement is 45-50 FPS native in this draw-heavy scene, 60 FPS native in
   lighter scenes, up from 37.4 (all at the 60 profile, FG off, identical settings).
-- Restore the Balanced power plan (381b4222) when measurement ends — pending.
-- F1 gate must re-run for any future accepted candidate (scripts/f1_gate_defer.py, with
-  `--setting in_game_menu=true` and lowercase window paths), plus screenshot forensics.
+- Candidate #3 resolved by measurement (Rounds 8b/9, Waves 13-14): the ObtainBuffer stream path
+  is ~0 cost (copies run on copy threads); "descriptor-write batching" cannot beat the driver
+  call safely, but the dead recorder thread was the real descriptor-side lever (-12% stage B) —
+  ACCEPTED (bf520a0). Honest current statement: 49-60 FPS native at the storefront (median ~54,
+  best sustained pair 60.0 with zero >100 ms frames), 45.3 on production v0.2.71.
+- [x] Restore the Balanced power plan (381b4222) — done at the end of the Wave-14 measurement.
+- [x] F1 gate re-run for the accepted candidate (f1gate-rec1, PASS; scripts/f1_gate_rec.py)
+  plus screenshot forensics for every run (scripts/frame_forensics.py).
+- Next (owner): directed re-measure at the real drop location once pinned; Ch II/VI/IX set
+  still blocked on a later save.
 
 ## Wave 1 attempt 1 — route bug, numbers void (diagnosed)
 

@@ -2,11 +2,18 @@
 
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
-Round 8 complete (2026-12-04f): BindBuffers instrumentation from `56ebd9b` built and verified
-(rebuild byte-identical `b6c0c741…`), `attrib8-buffersplit` measured: the buffer path is
-ObtainBuffer (~0.19 us/buffer real, ~70% of buf 1.0); sharp/check/emit are at the timer floor;
-texture contract 0.029 us/image settles the 7b question. In progress: Round 8b sub-split of
-obtain, then one focused optimization. See Wave 13 section in the report doc.
+Round 8-14 complete (2026-12-04g): buffer path settled (Round 8/8b: ObtainBuffer is 70% of it,
+internally flat, no safe memo) and descriptor path settled (Round 9: driver calls; the
+built/audited recorder thread was never enabled). Candidate #4: **recorder thread ON +
+small copies on the copy pool** (8e2dca3 + bf520a0) — stage-B 10.75 -> 9.45 us/draw (-12%,
+stats-on A/B), true-rate median 49.05 -> 54.05 (+10.2%), best sustained run **60.0 FPS native
+at the storefront** (p50 16.66, 0 frames >100 ms) vs 45.3 production v0.2.71. F1 gate
+(f1gate-rec1) PASS with defer3-identical luminances; forensics clean (white_frac 0.0000,
+8 arms); sun-guard parity (shadow correctness). ACCEPTED, default on; controls retained:
+ORDER1886_VK_RECORD_THREAD=0, ORDER1886_RECORDER_COPIES=1. tr21 pair lost to the Issue #83
+dark-boot family (control crashed identically). Owner note: real user drops exist beyond
+this harness's reach — directed re-measure pending the owner's location. Power plan
+RESTORED to Balanced. Nothing pushed; evidence under C:/Projects/order1886-perf-evidence.
 
 Milestone 2026-12-04e (measurement phase closed): Wave 12 finished the 60 FPS matrix on the
 accepted build — 1080p internal 44.4-50.2 FPS, 720p internal 52.1-53.8 (p50 18.3, 1% low 44.1),
