@@ -11,6 +11,16 @@ overlay, input routing, settings files or packaging must check: F1 opens and clo
 in gameplay; live settings apply; settings survive a restart, including closing with the menu
 open; gameplay input resumes after closing.
 
+## Issue #40: chapter-loading investigation
+
+Dedicated branch `fix/issue-40-infinite-chapter-loading` starts at the published v0.2.70
+source `69bc506`, not main. Reporter evidence reviewed; affected checkpoint unavailable.
+Guest empty-error emitter statically located in the original local ELF at `0x7f61f0`;
+actual failing caller and loading root cause are not yet established. No shader/dialog
+cause assumed. Investigation and private-evidence locations:
+`docs/verification/ISSUE_40_INFINITE_CHAPTER_LOADING.md`,
+`~/Projects/order1886-issue40-evidence/`. Existing developer work and multiplayer isolated.
+
 ## Issue #71: advanced performance and shader precompilation (`fix/issue-71-advanced-performance`)
 
 Status 2026-12-03: Chapter VI baseline reproduced the reporter's drops on RDNA4 (cold 569
