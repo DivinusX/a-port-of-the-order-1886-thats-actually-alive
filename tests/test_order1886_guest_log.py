@@ -206,20 +206,31 @@ while not Path({str(acknowledgement)!r}).exists():
         self.assertEqual(observed, [True])
 
     def test_direct_child_exit_does_not_wait_for_inherited_pipe_eof(self):
-        acknowledgement = self.base / 'release-descendant'
-        descendant = (f'import time; from pathlib import Path; deadline=time.monotonic()+5; '
-                      f'exec("while not Path({str(acknowledgement)!r}).exists() and time.monotonic()<deadline: time.sleep(0.01)")')
-        try:
-            result = self.run_child(f'''import os, subprocess, sys
-subprocess.Popen([sys.executable, '-c', {descendant!r}])
+        with socket.socket() as gate:
+            gate.bind(('127.0.0.1', 0))
+            gate.listen(1)
+            gate.settimeout(5)
+            descendant = (
+                'import socket; '
+                f'connection=socket.create_connection({gate.getsockname()!r}, timeout=5); '
+                'connection.recv(1)')
+            try:
+                result = self.run_child(f'''import os, subprocess, sys
+# The inherited pipe stays open, but no descendant pins the fixture directory.
+subprocess.Popen([sys.executable, '-c', {descendant!r}], cwd=os.path.dirname(sys.executable))
 os.write(1, b'final-child-tail\\xff')
 raise SystemExit(23)
 ''')
-            self.assertEqual(result['exit_code'], 23)
-            self.assertLess(result['elapsed_seconds'], 4)
-            self.assertTrue(self.log.read_bytes().endswith(b'final-child-tail\xff'))
-        finally:
-            acknowledgement.touch()
+                self.assertEqual(result['exit_code'], 23)
+                self.assertLess(result['elapsed_seconds'], 4)
+                self.assertTrue(self.log.read_bytes().endswith(b'final-child-tail\xff'))
+            finally:
+                with gate.accept()[0] as connection:
+                    connection.settimeout(5)
+                    connection.sendall(b'x')
+                    # Wait for the descendant to close its control connection
+                    # before cleanup; never make run_process wait for its EOF.
+                    self.assertEqual(connection.recv(1), b'')
 
     def test_sink_failure_kills_reaps_and_closes_pipe(self):
         processes = []

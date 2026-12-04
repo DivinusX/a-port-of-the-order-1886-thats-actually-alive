@@ -111,3 +111,16 @@ close/input restoration, F9, exit with F1 open, restart and persisted FPS On.
 Both exits were zero; copied checkpoint hashes remained unchanged. Screenshots
 and identities are private in `order1886-release-v0.2.71-evidence/packaged-*`.
 This candidate smoke is not yet evidence for the final uploaded package.
+
+## Windows fixture cleanup gate
+
+[47273962123](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/47273962123)
+(`620acb6649`) passed Linux packaging, Windows native C checks, diagnostic
+environment propagation and the new final-output regression. Publication was
+still correctly blocked: the inherited-pipe test's assertions passed, but its
+descendant retained the temporary working directory during cleanup (WinError 32).
+
+That fixture now launches its pipe-holding descendant outside the temporary
+directory and uses a socket release/EOF handshake instead of file polling.
+All original tail, exit-code and nonblocking-lifetime assertions remain.
+No production behavior is changed by this fixture-only correction.
