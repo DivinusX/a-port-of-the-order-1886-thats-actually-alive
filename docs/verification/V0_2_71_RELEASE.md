@@ -124,3 +124,56 @@ That fixture now launches its pipe-holding descendant outside the temporary
 directory and uses a socket release/EOF handshake instead of file polling.
 All original tail, exit-code and nonblocking-lifetime assertions remain.
 No production behavior is changed by this fixture-only correction.
+Linux: 13/13 guest-log tests. Windows Python 3.13.5 (supplemental, under Wine):
+88/88 focused tests, including this fixture. Native Windows repeats it in CI.
+
+## Published: official CI run 47276848253
+
+[47276848253](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/47276848253)
+(`47270cab44`) succeeded on all three jobs: `linux / package`, `windows / build`
+(native runtime and CPU checks, MSVC DLSS bridge, Go package smoke, all ten
+focused regression suites, and the v0.2.70 packaged-helper plus native updater
+contract gate) and `publish`. v0.2.71 is stable, not a draft and not a
+pre-release, with the seven expected assets.
+
+`release-verification.json` was re-downloaded and re-checked against the
+uploaded bytes: both archive digests and sizes match the shipped files and the
+`.sha256` assets, `source_revision` is `47270cab44fa6d408ec1c6b702e2009f4d4263db`
+in the receipt, the Windows runtime build and the Linux package manifest,
+`source_dirty` is false, `update_abi` is `order1886-update-2` (the value
+`launcher-go/internal/updates/transaction.go` requires), and
+`linux.workflow_run` is this run. The versioned Windows zip carries
+`recomplauncher.json`; the updater archive does not.
+Private: `final-upload/`, `final-run4.json`.
+
+## Final uploaded package: copied-state direct play
+
+The uploaded Linux tarball was extracted and driven exactly as a user's
+installation, on copied state only, with `ORDER1886_DIAG_SAVE=1` and
+`ORDER1886_REPLAY_SRT_FALLBACK=0` in the environment of `Play The Order 1886`:
+
+| Session | Exit | `build.source_revision` | Runtime SHA-256 | Result |
+| --- | ---: | --- | --- | --- |
+| first | 0 | `47270cab44` | `7d368b75…57c2` | Chapter loaded, F1 Graphics and Mods surfaces, pause, F9 FPS overlay on, exit with F1 open |
+| restart | 0 | `47270cab44` | `7d368b75…57c2` | FPS On persisted (`show_fps: true` in `settings.json` and in the launched command line) |
+
+`last-run.json` records `ORDER1886_DIAG_SAVE=1` in `runtime_environment` for
+both sessions, so the opt-in reaches the runtime through the packaged worker.
+The seeded checkpoint hashes were byte-identical before and after
+(`checkpoint_preserved: true`); the original savedata was never opened.
+Private evidence: `final-first/*.png`, `final-restart/persisted-fps.png`,
+`final-smoke-result.json`, `final-package-smoke.log`.
+This is Linux/RX 9070 XT evidence for the uploaded package; it is not Windows
+gameplay or NVIDIA target-hardware evidence.
+
+## Release-notes command correction
+
+The staged notes told users to run
+`./bin/order1886-worker/order1886-worker --run-backend --game-dir … --frame-rate …`.
+The shipped worker is a JSON-lines adapter that accepts only `--state-dir` and
+`--installation-root` (verified with `--help` on the uploaded package), so that
+command could not work. The instructions now use the verified direct-play entry
+`./Play The Order 1886 --state-dir <copied state>` (and its `.exe` equivalent),
+with settings taken from the copied state. The tag stays on `47270cab44`:
+package bytes are unchanged, so the correction lands on `release/v0.2.71` and
+in the release body text only.

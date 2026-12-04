@@ -26,6 +26,12 @@ environment test. Follow-up review confirmed/fixed a final pipe-drain race:
 the child could write/exit after an empty read but before the exit poll.
 A controlled real-child regression preserves final errors/exit 23; no gate is
 waived. Earlier failed/cancelled unpublished tags have local recovery refs.
+Run `47276848253` (`47270cab44`) passed every job and published v0.2.71 stable;
+the uploaded receipt was re-verified against the uploaded bytes and the uploaded
+Linux package passed the copied-state direct-play/restart smoke with the opt-in
+diagnostic reaching the runtime. Release notes were corrected to the working
+`Play The Order 1886 --state-dir …` form; the tag was not moved. Public release
+history is on `main` (`1d9e4dcc08`). #40 and #77 stay open.
 
 ## Issue #40: chapter-loading investigation
 
