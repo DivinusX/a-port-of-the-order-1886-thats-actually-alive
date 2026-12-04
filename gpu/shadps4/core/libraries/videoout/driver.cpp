@@ -611,6 +611,8 @@ void VideoOutDriver::Flip(const Request& req) {
                         Ps4Stats::b_flush_items.exchange(0, std::memory_order_relaxed);
                     std::printf("       Copy flushes: %.1f/s, %.1f items each\n",
                                 flushes / window, flushes ? double(flush_items) / flushes : 0.0);
+                    std::printf("       Bind split us/draw: buf %.2f tex %.2f ud %.2f\n",
+                                per(Ps4Stats::t_b_buf), per(Ps4Stats::t_b_tex), per(Ps4Stats::t_b_ud));
                 }
             }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();

@@ -1977,12 +1977,21 @@ bool Rasterizer::BindResources(const Pipeline* pipeline) {
             if (!stage) {
                 continue;
             }
-            set_writes.resize(set_writes.size() + stage->buffers.size() + stage->images.size() +
-                              stage->samplers.size());
-            stage->PushUd(binding, push_data);
+            {
+                Ps4Stats::Timer ud_time{Ps4Stats::t_b_ud};
+                set_writes.resize(set_writes.size() + stage->buffers.size() + stage->images.size() +
+                                  stage->samplers.size());
+                stage->PushUd(binding, push_data);
+            }
             const PreparedStage* prepared = FindPreparedStage(*stage);
-            BindBuffers(*stage, prepared, binding, push_data, set_write_index);
-            BindTextures(*stage, prepared, binding, set_write_index, needs_barrier);
+            {
+                Ps4Stats::Timer buf_time{Ps4Stats::t_b_buf};
+                BindBuffers(*stage, prepared, binding, push_data, set_write_index);
+            }
+            {
+                Ps4Stats::Timer tex_time{Ps4Stats::t_b_tex};
+                BindTextures(*stage, prepared, binding, set_write_index, needs_barrier);
+            }
             uses_dma |= stage->uses_dma;
         }
     } else {

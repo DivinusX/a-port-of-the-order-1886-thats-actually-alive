@@ -169,4 +169,6 @@ inline std::atomic<std::uint64_t> t_d_watch{0}, t_d_bind{0}, t_d_desc{0}, t_d_po
 inline std::atomic<std::uint64_t> t_b_flush{0};
 /// Round 5: how often that flush was non-empty and how many copies it handed over.
 inline std::atomic<std::uint64_t> b_flushes{0}, b_flush_items{0};
+/// Round 6: BindResources split — buffer binding, texture binding, user-data push.
+inline std::atomic<std::uint64_t> t_b_buf{0}, t_b_tex{0}, t_b_ud{0};
 } // namespace Ps4Stats
