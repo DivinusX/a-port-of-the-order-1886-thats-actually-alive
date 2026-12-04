@@ -75,7 +75,7 @@ def paint():
     hdc = user32.BeginPaint(wnd, ctypes.byref(ps))
     rect = wintypes.RECT(0, 0, SW, SH)
     brush = gdi32.CreateSolidBrush(0x14141E)
-    gdi32.FillRect(hdc, ctypes.byref(rect), brush)
+    user32.FillRect(hdc, ctypes.byref(rect), brush)
     gdi32.DeleteObject(brush)
     gdi32.SetBkMode(hdc, 1)  # TRANSPARENT
     font = gdi32.CreateFontW(-19, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 49,
