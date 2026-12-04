@@ -573,6 +573,42 @@ Submit path relies on direct_mode command-buffer ownership (stage B holds the ra
 its copies queue) — unchanged by the handshake; the Linux-CI draw-pipe-copies mirror test
 guards it. ORDER1886_FLUSH_DEFER=0 negative control kept and exercised (Wave 9).
 
+## Round 15 / final engine optimization: the recorder was being drained every frame
+
+Owner directive: preserve accepted work; find the highest-cost remaining Stage-B operation
+from measurement; no rewrite unless incremental is shown insufficient. The recorder thread
+(mechanism above) was still being defeated ~1000x/s. Caller-trace (fixed to emit module
+offsets on MinGW, since dladdr is absent there; commit 70a24cb) symbolized via llvm-addr2line:
+
+```
+Recorder sync caller: 1667 x ...BlitHelper::CopyBetweenMsImages   (blit_helper.cpp:208)
+Recorder sync caller:  333 x ...Presenter::PrepareFrame            (1/frame, unavoidable)
+```
+
+`CopyBetweenMsImages` grabbed the raw command buffer (`scheduler.CommandBuffer()`), forcing a
+full `SyncRecording()` drain (recorder waits on its own queue + copy threads) ~5x/frame; each
+drain serialised Stage B behind the recorder it was supposed to overlap. Fix (29bc48b): record
+through `scheduler.Record()` with the write + its image info staged via `RecordData()` (the
+same ownership pattern the scheduler already uses). No new architecture, one function.
+
+Measured (attrib13 trace-on vs attrib14 trace-on, steady windows, same ~2965 draws/frame):
+
+| | before blit fix | after blit fix |
+|---|---|---|
+| recorder syncs/s | 971-1002 | **163-165 (-83%)** |
+| blocked: recorder | 0.8-1.1% | **0.1%** |
+| GPU thread us/draw | 10.07-10.27 | 9.96-10.11 (-1.1%) |
+| blocked: host copies | 3.9-4.9% | 4.6-4.9% (unchanged) |
+| enq (chunk enqueue) us/draw | 0.03 | 0.03 |
+
+The remaining `recorder syncs` are the legit once-per-frame `PrepareFrame` plus submit
+boundaries (164/s at ~33 FPS = ~5/frame, down from ~30). Recorder-block is near zero. This
+completes the accepted deferred-flush -> recorder-thread -> copy-pool -> blit-deferral chain:
+the recorder now actually runs concurrently with Stage B. Stage-B us/draw is dominated by
+`bind` (buf 1.0 + tex 1.7, both measured CLOSED with no safe win) and `desc` (driver-side
+`vkUpdateDescriptorSets`, not safely batchable); no further single-op lever is visible short
+of a recording-architecture rewrite, which the -83% drain result shows is not needed.
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a
