@@ -192,12 +192,46 @@ right after `system module 0xa9 loaded` region. `fault.dmp` captured on the thir
 survived, so the black-capture state correlates but does not determine. Handed to the owner
 as evidence; benchmark protocol now treats a black menu capture as a failed route (rerun).
 
-## Wave 4 (candidate): LTO build A/B
+## Wave 4/4b verdict: LTO is a tie on this machine — not adopted
 
-`C:\Projects\order1886-lto` @ bb0441f built with ORDER1886_LTO=ON (docs: −2…−5% µs/draw on the
-dev machine). Alternating baseline/LTO warm runs ×2 pairs with cooldowns under High Performance;
-metric: median steady µs/draw + draws/s + p95/p99. Gate: any accepted candidate must pass the
-F1 regression gate and `bash build.sh --test` on its branch.
+60 FPS storefront, warm, alternating pairs, High Performance plan:
+- baseline (no LTO) µs/draw: 8.26 / 8.97 / 8.86 → mean 8.70; FPS 39.1/35.8/37.4
+- LTO µs/draw: 8.69 / 8.69 / 8.71 → mean 8.70; FPS 37.8/36.9/36.7
+Identical means; LTO's spread is smaller but n=3 does not justify changing build
+defaults for a variance effect. (Wave 4's first three LTO launches died with
+0xC0000135 STATUS_DLL_NOT_FOUND: run from another tree's out/ without that tree's
+tools — CLAUDE.md's rule confirmed; rerun used --tools-root.)
+
+## Wave 5 attribution (build ef41f3b, FRAME_STATS timers ON)
+
+Steady windows, extremely stable (5.83±0.02 µs/draw):
+
+```
+Stage B draw us/draw: total 5.83 prep 0.11 bind 2.80 rt 0.24 vb 0.34 bar 0.04
+                      desc 0.83 state 0.27 enq 0.73 | driver(rec thread) 0.66
+```
+
+- **BindResources = 2.80 µs/draw (48% of DrawRecord)** is the single biggest measured section.
+- Driver calls (bindPipeline+draw on the recording thread) cost only 0.66 µs/draw:
+  the NVIDIA driver is NOT the wall; stage-B cache work is.
+- Thread-level us/draw (8.7-9.0) minus DrawRecord (5.83) ≈ 3 µs/draw sits outside DrawRecord:
+  packet preamble (register blocks), compute dispatch records, constant-ring stamps, submits.
+- The 8 section Timers add ~1.3 µs/draw when stats are ON (16 QPC reads); absolute FPS in
+  attribution runs is ~3-4 FPS below non-attribution runs. Section RATIOS and cross-arm
+  comparisons (same build) remain valid.
+- **Texture set memo: 0 hits, 0 misses** — `BindTexturesFromSet` requires a `prepared` stage,
+  and `DefaultWorkerCount()` returns 0 on this project ("controlled runs with workers enabled
+  hit malformed descriptors; SRT snapshots remain unverified"). With workers off, the memo,
+  prepared sharps and prepared vertex inputs are all unreachable — the dev-machine +25%
+  stack (docs/parallel_gpu.md) cannot apply here by default.
+
+## Wave 6 (running): prep-workers ceiling test @60
+
+Diagnostic ORDER1886_PREP_WORKERS=0/4/8, same attribution build, warm, alternating with
+cooldowns. Decides between: (a) the malformed-descriptor blocker is worth fixing (big measured
+ceiling here), or (b) decoupling the texture-set memo from prepared stages (compute image
+hashes on stage B) as the safe standalone win. Screenshots compared per arm for corruption;
+crash + 'Draw pipe: register copy differs' + descriptor errors are blockers.
 
 
 ## Remaining work (waves 1-3 complete)
