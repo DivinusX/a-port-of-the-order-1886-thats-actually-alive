@@ -233,6 +233,22 @@ ceiling here), or (b) decoupling the texture-set memo from prepared stages (comp
 hashes on stage B) as the safe standalone win. Screenshots compared per arm for corruption;
 crash + 'Draw pipe: register copy differs' + descriptor errors are blockers.
 
+## Wave 6 verdict: the prepared path works but its ceiling here is ~1-2%
+
+workers=8: 509952 prepared pipelines used / 0 not, texture sets 72301 hits / 3488 misses
+(95.4%), bind 2.80→2.55 µs/draw, desc 1.04→0.88 — and FPS 34.2 vs 33.8 control (+1.2%, noise
+edge). workers=4 was worse (32.5, one 181 ms hitch). No crashes, no register-copy-differs
+reports, screenshots clean. The dev-machine +25% stack does NOT reproduce on this CPU: the
+prepared path's own cost (worker replay + validation) roughly pays for its stage-B savings.
+**Priority 4 target therefore is NOT the memo/worker path.** (Note: the live
+ORDER1886_TOGGLE_FILE mechanism referenced by docs is not implemented in this public tree;
+toggles read zero, so source-level A/B is the only switch here.)
+
+Round-2 attribution (built ef41f3b+): the ~3 µs/draw gap between thread us/draw (9.6) and
+DrawRecord total (5.8-6.1) — preamble (register blocks/stage snapshots), dispatch records
+(~4700/s in this scene), specials, indirects, ring stamps — plus whatever remains in the
+stage-B loop itself (chunk pop, submits, retires).
+
 
 ## Remaining work (waves 1-3 complete)
 

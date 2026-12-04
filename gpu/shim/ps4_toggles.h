@@ -158,4 +158,8 @@ inline std::atomic<std::uint64_t> t_b_draw{0}, t_b_prep{0}, t_b_bind{0}, t_b_rt{
     t_b_bar{0}, t_b_desc{0}, t_b_state{0}, t_b_enq{0}, b_draws{0};
 /// vkCmd bindPipeline+draw time on the recording thread (ns, per draw closure).
 inline std::atomic<std::uint64_t> t_drv_draw{0};
+/// Round 2: stage-B packet-loop costs outside DrawRecord — the register/stage preamble,
+/// compute dispatch records, special (FilterDraw) packets, indirect draws, ring stamps.
+inline std::atomic<std::uint64_t> t_b_pre{0}, t_b_disp{0}, t_b_spec{0}, t_b_ind{0}, t_b_stamp{0},
+    b_dispatches{0};
 } // namespace Ps4Stats

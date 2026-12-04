@@ -584,6 +584,18 @@ void VideoOutDriver::Flip(const Request& req) {
                                 per(Ps4Stats::t_b_rt), per(Ps4Stats::t_b_vb), per(Ps4Stats::t_b_bar),
                                 per(Ps4Stats::t_b_desc), per(Ps4Stats::t_b_state), per(Ps4Stats::t_b_enq),
                                 per(Ps4Stats::t_drv_draw));
+                    const u64 n_disp = Ps4Stats::b_dispatches.exchange(0, std::memory_order_relaxed);
+                    const auto per_draw = [&](std::atomic<std::uint64_t>& total) {
+                        return total.exchange(0, std::memory_order_relaxed) /
+                               double(n_b_draws * 1000);
+                    };
+                    const u64 disp_ns =
+                        Ps4Stats::t_b_disp.exchange(0, std::memory_order_relaxed);
+                    std::printf("       Stage B loop us/draw: pre %.2f spec %.2f ind %.2f stamp %.2f "
+                                "| dispatches %.1f/s %.2f us each\n",
+                                per_draw(Ps4Stats::t_b_pre), per_draw(Ps4Stats::t_b_spec),
+                                per_draw(Ps4Stats::t_b_ind), per_draw(Ps4Stats::t_b_stamp),
+                                n_disp / window, n_disp ? disp_ns / double(n_disp * 1000) : 0.0);
                 }
             }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();
