@@ -1,5 +1,30 @@
 # Changes Made - November 18, 2026
 
+## v0.2.71 — December 4, 2026 (Windows and Linux)
+
+- **Runtime Stability & Diagnostics Update** (#40). Guest TH_PRIO event flags now select
+  lower numeric priorities first, preserving equal-priority FIFO. Deterministic production
+  regressions fail on the original comparator and pass with the correction; repeated Set
+  already removed satisfied waiters correctly.
+- MsgDialog caption diagnostics no longer dereference an otherwise unused pointer.
+  Progress dialogs still require explicit guest completion; no timeout/forced success.
+- Only the exact empty guest-error repetition is aggregated after guest writes: first
+  occurrences remain, periodic summaries count suppression, meaningful errors and native
+  results remain intact. Explicit ORDER1886_DIAG_SAVE=1 reaches the packaged worker/runtime
+  and adds bounded save/dialog, thread, file-result and frame-pointer evidence.
+- **Infinite chapter loading is not claimed fixed.** The reporter's checkpoint and failing
+  operation remain unconfirmed; #40 stays open. Local chapter-selected Perceval transition
+  and copied-checkpoint Continue succeeded, not a reproduction of the reporter's save.
+- Preserved: complete F1/F9 and persistence, single-player shadows, Vulkan synchronization,
+  Shader Precompilation, experimental/default-off Enhanced Replay, cache compatibility,
+  content validation, RecompLauncher, Windows updater and player data. Issue #77 is excluded
+  pending its remaining production verification; Policy B and multiplayer stay isolated.
+- Native Windows gameplay and NVIDIA target-hardware validation remain pending. CI builds,
+  package smokes and native updater contracts do not establish target-hardware gameplay.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.71)
+  include copied-state bounded diagnostic instructions. Triangle prompt and exit-3 crashes
+  are not claimed resolved.
+
 ## v0.2.70 — December 4, 2026 (Windows and Linux)
 
 - **Single-player shadow flicker fixed** (public hotfix of the mechanism corrected in
