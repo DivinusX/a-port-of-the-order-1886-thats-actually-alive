@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include "ps4_copy.h"
 #include "ps4_threads.h"
+#include "ps4_toggles.h"
 
 #include <array>
 #include <atomic>
@@ -205,6 +206,10 @@ private:
             }
             const u64 start = __rdtsc();
             handler(context, reinterpret_cast<const u8*>(header + 1), header->payload);
+            {
+                Ps4Stats::Timer flush_time{Ps4Stats::t_b_flush};
+                Ps4Copy::FlushBatch();
+            }
             // Guest-to-staging copies the packet queued (Ps4Copy::QueueCopy while the scheduler
             // records directly) sit in this thread's batch. A submission drains the pipe, then
             // waits only for its own thread's batch and the copy pool (Scheduler::WaitHostCopies):

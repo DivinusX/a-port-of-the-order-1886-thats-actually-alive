@@ -1526,10 +1526,12 @@ static bool ReadbackWatchedShader(u64 hash) {
 }
 
 void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
-    FrameCapture::Poll();
-    gbuffer_draw = false;
-
-    scheduler.PopPendingOperations();
+    {
+        Ps4Stats::Timer poll_time{Ps4Stats::t_d_poll};
+        FrameCapture::Poll();
+        gbuffer_draw = false;
+        scheduler.PopPendingOperations();
+    }
     DiagPassBoundary(true);
 
     const auto& cs_program = CsRegs();
@@ -1551,7 +1553,10 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
         return;
     }
 
-    buffer_cache.WatchWrittenBuffers(ReadbackWatchedShader(cs.pgm_hash));
+    {
+        Ps4Stats::Timer watch_time{Ps4Stats::t_d_watch};
+        buffer_cache.WatchWrittenBuffers(ReadbackWatchedShader(cs.pgm_hash));
+    }
     buffer_cache.SetCurrentDispatch(cs.pgm_hash);
     if (IsOrderTemporalResolve(cs.pgm_hash)) {
         buffer_cache.TraceSunFrame(); // once per flip
@@ -1564,8 +1569,15 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
     if (cs.pgm_hash == 0x7b1b18c9) {
         buffer_cache.RecordSunCopies();
     }
-    const bool bound = BindResources(pipeline);
-    buffer_cache.WatchWrittenBuffers(false);
+    bool bound;
+    {
+        Ps4Stats::Timer bind_time{Ps4Stats::t_d_bind};
+        bound = BindResources(pipeline);
+    }
+    {
+        Ps4Stats::Timer watch_time{Ps4Stats::t_d_watch};
+        buffer_cache.WatchWrittenBuffers(false);
+    }
     buffer_cache.SetCurrentDispatch(0);
     if (!bound) {
         return;
@@ -1577,7 +1589,10 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
 
     scheduler.EndRendering();
     mark();
-    pipeline->BindResources(set_writes, push_data);
+    {
+        Ps4Stats::Timer desc_time{Ps4Stats::t_d_desc};
+        pipeline->BindResources(set_writes, push_data);
+    }
 
     const vk::Pipeline handle = pipeline->Handle();
     const u32 dim_x = cs_program.dim_x, dim_y = cs_program.dim_y, dim_z = cs_program.dim_z;

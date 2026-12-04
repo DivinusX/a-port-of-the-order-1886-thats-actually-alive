@@ -250,6 +250,24 @@ DrawRecord total (5.8-6.1) — preamble (register blocks/stage snapshots), dispa
 stage-B loop itself (chunk pop, submits, retires).
 
 
+## Wave 8: texture bind helper — dead end on this CPU (matches dev machine)
+
+ORDER1886_TEXTURE_HELPER=1 @60: 466430 binds in parallel / 47618 serial (90% forked), but
+per-fork 5569 cycles helper task + **4338 cycles GPU-thread wait**; measured stage-B bind rose
+2.5→3.32 µs/draw and FPS fell 34.1→32.4. Fork/join over shared cache data costs more than it
+saves on this topology too. Not adopted; helper stays opt-in.
+
+## Round-3/4: dispatch internals + FlushBatch attribution
+
+Round 3 (attrib3-run1): DispatchRecord = poll 0.08 + watch 0.07 + **bind 2.95-3.20** +
+desc 0.26-0.29 of 5.89-6.50 µs each — compute binding is the same BindResources wall as
+graphics. Combined bind: ~8.6 ms/frame (draws) + ~0.5 ms (dispatches).
+
+Round 4 (attrib4, rebuilding): the remaining ~3 µs/draw gap sits in the stage-B loop's
+per-packet `Ps4Copy::FlushBatch()` (empty → no-op; non-empty → make_shared + reserve(256) +
+pool handoff). If confirmed, candidate fix: allocation-free batch rotation preserving the #91
+invariant (flush before consumed-store; submissions wait pool + own batch).
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).

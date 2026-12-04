@@ -162,4 +162,9 @@ inline std::atomic<std::uint64_t> t_drv_draw{0};
 /// compute dispatch records, special (FilterDraw) packets, indirect draws, ring stamps.
 inline std::atomic<std::uint64_t> t_b_pre{0}, t_b_disp{0}, t_b_spec{0}, t_b_ind{0}, t_b_stamp{0},
     b_dispatches{0};
+/// Round 3: inside DispatchRecord — poll, the two WatchWrittenBuffers passes, binding,
+/// descriptor writes (ns; per dispatch).
+inline std::atomic<std::uint64_t> t_d_watch{0}, t_d_bind{0}, t_d_desc{0}, t_d_poll{0};
+/// Round 4: the per-packet Ps4Copy::FlushBatch() that closes every stage-B packet.
+inline std::atomic<std::uint64_t> t_b_flush{0};
 } // namespace Ps4Stats
