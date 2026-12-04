@@ -357,6 +357,17 @@ scripts always pass --fatal-dump.
 - Overlay activation aliases per its log line: `Overlay: menu ready (Insert or R3+L2)`;
   gate presses F1 x3 and Insert once and reports each panel's region luminance.
 
+## F1 gate v3 verdict: PASS — candidate #1 (deferred flush) ACCEPTED
+
+f1gate-defer3, both runs exit 0 (process_exited, no crash): base panel 36.7; F1 opens
+27.6/27.6/27.6 with closes back to ~37 (repeatable panel luminance); Insert alias 27.6;
+menu navigation changed fps_limit to 90 live (ini: fps_limit=90, menu_frame_rate=90,
+menu_settings=2); F9 pill region 4.1->17.3; WM_CLOSE with the menu open = clean exit 0
+with the ini written; run2 restarts with `Overlay: menu ready`, opens at 27.5, and its
+ini still carries overlay_fps=1/overlay_frametime=1 from run1 (probe re-writes its own
+requested settings each launch, which resets fps_limit — harness behavior, not a
+persistence failure). Launcher-to-runtime import path remains CI/packaging scope.
+
 ## Remaining work (waves 1-3 complete)
 
 - Wave 4: LTO A/B (above).
