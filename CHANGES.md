@@ -1,5 +1,23 @@
 # Changes Made - November 18, 2026
 
+## v0.2.70 — December 4, 2026 (Windows and Linux)
+
+- **Single-player shadow flicker fixed** (public hotfix of the mechanism corrected in
+  development by `33db9dd`, 2026-12-01, developer-validated in live play 2026-12-04).
+  The game's 8-byte CPU write beside the two ping-pong cascade-fit slots dirtied the whole
+  4K page, and the next upload pushed the sun-sync delivery's stale copy back over the
+  arena, so the slot not rewritten that frame rolled back one tick — a frame-alternating
+  flicker on the Chapter I storefront street. `BufferCache::SunUploadPieces` now keeps
+  delivered-but-unchanged words on the GPU and uploads only words the CPU changed, the
+  same rule deferred readbacks already follow. Single-player only: no view tags, camera
+  hooks or cascade isolation; shadow quality unchanged; `ORDER1886_SUN_UPLOAD_GUARD=0`
+  A/B switch and `ORDER1886_SHADOW_DUMP=1` trace for reports.
+- Not claimed: universal shadow correctness across all chapters, GPUs or operating
+  systems; native Windows gameplay validation (CI packaging only).
+- Preserved and re-tested: v0.2.69 (Precompile cached shaders, Enhanced replay opt-in,
+  content validation), v0.2.68 synchronization (`draw-pipe-copies` 9/9 native pass),
+  F1 menu with exit-with-menu-open persistence, updater contracts, RecompLauncher.
+
 ## v0.2.69 — December 4, 2026 (Windows and Linux)
 
 - **Precompile cached shaders** ([#71](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/71)).
