@@ -102,7 +102,7 @@ struct Values {
     std::atomic<bool> fsr4_auto_exposure{false};
     std::atomic<bool> fsr4_invert_jitter{false};
     /// Sun shadow readback mode (theorder1886-port#26): 0 off, 1 staging (default), 2 legacy
-    /// drain. Staging copies the sun ranges to host staging at the EVSM copy dispatch and
+    /// drain. Staging copies the sun ranges to host staging before dispatch 0x7b1b18c9 and
     /// serves CPU write faults from the newest completed batch - no mid-frame queue drain,
     /// which is what made the sun's shadows flicker every other frame in The Chase.
     std::atomic<int> sun_sync{1};
