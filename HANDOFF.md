@@ -113,10 +113,18 @@ fmt::format flag CLOSED by disassembly (behind ShouldLog, unreachable at default
 attribution artifact, no change). R1 measured: 2256 GetSize queries eliminated/load, no FPS delta;
 R2 measured: normal-exit queue peak 42 items/~828KiB dropped=0 failures=0. Reports:
 2026-12-05-consolidated-windows-validation.md + linux-amd-validation-checklist.md +
-r1-blob-index-architecture.md + etw-stall-attribution.md. DEVELOPER SESSION #3 PREPARED NOT RUN
-(awaits developer; live_session.py --runtime out/order1886-runtime.exe --session <id>, press F6 to
-GRAB MOUSE for look, ~5min problem areas, --stop to end, no auto-terminate; ACCELERATE prompt still
-separate/unreproduced). Linux/AMD UNVERIFIED. No push/merge/tag; v0.2.72 not published. Raw evidence
+r1-blob-index-architecture.md + etw-stall-attribution.md. DEVELOPER SESSION #3 RUN (live-20261205T172345Z, candidate 3950284): developer-controlled,
+harness injected NO input, game NOT auto-terminated (left running after --stop). 284.8s F8 window:
+median 58.0 / avg 51.6 FPS, p50 17.25 / p99 33.73 / p99.9 144 ms, 1%/0.1% low 29.6/6.9, 30.8% within
+16.67ms, 27 frames >100ms; 70 F7 stutter marks, 2 valid F10 captures (white_frac 0; ACCELERATE-prompt
+confirmation pending for the separate baseline). Steady windows 1144 draws/frame, 15.8us/draw, GPU
+idle 14.8% = Stage-B saturation; spikes almost all "busy work, no wait attribution" (matches ETW) +
+a few GPU-tick saturation + ONE 1941ms cold shader-translation stall (known #71/#79, not new). vs
+#1/#2 (ROUTES DIFFER - not a controlled claim): median/within-budget match #2 within variance, no new
+stall class. live_report.py hardened (skip partial trace/marker rows). Reports:
+2026-12-05-consolidated-windows-validation.md + live-20261205T172345Z/{report.html,summary.md}.
+ACCELERATE prompt still separate/unconfirmed. Linux/AMD UNVERIFIED. No push/merge/tag; v0.2.72 not
+published. Raw evidence
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.

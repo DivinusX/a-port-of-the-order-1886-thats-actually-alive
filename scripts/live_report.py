@@ -38,10 +38,17 @@ def pct(sorted_vals, p):
 
 def parse_trace(path):
     ts = []
-    with open(path, encoding='utf-8') as f:
+    if not path.is_file():
+        return ts
+    with open(path, encoding='utf-8', errors='replace') as f:
         for row in csv.reader(f):
-            if row and row[0] == 'guest_flip':
-                ts.append(int(row[1]))
+            # The runtime flushes every ~1 s and may be mid-write when the report runs;
+            # skip any short/partial row (the last line of an in-progress trace).
+            if len(row) >= 2 and row[0] == 'guest_flip':
+                try:
+                    ts.append(int(row[1]))
+                except ValueError:
+                    pass
     return ts
 
 
@@ -83,10 +90,13 @@ def main():
     markers = []
     mfile = ev / 'markers.txt'
     if mfile.is_file():
-        for line in mfile.read_text().splitlines():
+        for line in mfile.read_text(encoding='utf-8', errors='replace').splitlines():
             p = line.split(',')
-            if p[0] in ('F7', 'F8'):
-                markers.append({'key': p[0], 'qpc': int(p[1]), 'wall': int(p[2])})
+            if len(p) >= 3 and p[0] in ('F7', 'F8'):
+                try:
+                    markers.append({'key': p[0], 'qpc': int(p[1]), 'wall': int(p[2])})
+                except ValueError:
+                    pass
     f8s = [m['qpc'] for m in markers if m['key'] == 'F8']
     runs = [(f8s[i], f8s[i + 1]) for i in range(0, len(f8s) - 1, 2)]
     if len(runs) >= 1:

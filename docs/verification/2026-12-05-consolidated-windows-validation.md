@@ -88,3 +88,33 @@ not genuine overhead. No change. (`docs/…/2026-12-05-etw-stall-attribution.md`
 
 Nothing pushed/merged/tagged; v0.2.72 not published. Raw evidence under
 `C:\Projects\order1886-perf-evidence\{r1-blob-index,final-abc,f1gate-candidate}`.
+
+## Developer gameplay session #3 (2026-12-05, live-20261205T172345Z, candidate `3950284`)
+
+Developer-controlled, harness injected **no input**, game **not** auto-terminated (still up after
+`--stop`). Native 60 / 1080p internal / FG off / `in_game_menu=true`. Lightweight telemetry only
+(FRAME_STATS + frame-trace + nvidia-smi + typeperf + F7/F8 marker hook).
+
+Measurement window (one F8 pair, 284.8 s of the developer's chosen route, **excluding** title/idle
+menu — checkpoint loads still counted as stalls but attributed):
+median **58.0 FPS**, avg **51.6**, p50 17.25 ms, p95 27.85, **p99 33.73 ms, p99.9 144.1 ms**, max
+1941 ms, 1% low 29.6 / 0.1% low 6.9, 30.8% within 16.67 ms; 27 frames >100 ms, 60 >50 ms.
+**70 F7 stutter marks** pressed by the developer; **2 F10 captures** (mean 17 / 24, white_frac 0.0000
+— valid frames, preserved; pending the developer's confirmation of whether one is the ACCELERATE
+prompt for the separate visual baseline).
+
+Steady engine windows (79): 51.6 FPS, **1144 draws/frame, 15.8 µs/draw, GPU idle 14.8%**, recorder
+blocked 0.19%, host copies 4.44%, copy threads 2.8% — **Stage-B saturation in heavy scenes** (the
+standing finding). Hardware: GPU avg util 45.1% / peak 83%, no thermal/power throttle
+(perf_limit_reasons empty). Spike localization: the >50 ms spikes are almost all **"busy work,
+no wait attribution"** (heavy-frame CPU, consistent with the ETW conclusion); a few **GPU-tick
+saturation** (~122 ms); and **one 1941 ms shader-translation/pipeline-creation stall** (a cold
+compile the developer triggered — known Issue #71/#79 territory, not a new defect).
+
+Comparison vs prior sessions (**routes differ — not a controlled perf claim**):
+- #1 (build pre-blit): 182 s, mean 41.9, 13.7% within budget.
+- #2 (blit-deferral build): 156.8 s, mean 49.3 / median 58.4, 32.4% within budget, 87 marks.
+- #3 (candidate): 284.8 s, median 58.0 / mean 51.6, 30.8% within budget, 70 marks, p99 33.7.
+Median/within-budget match #2 within the different-route/longer-window variance; no new stall
+class surfaced beyond the known Stage-B saturation + one cold-compile stall. Full telemetry:
+`live-20261205T172345Z/{report.html,summary.md,analysis.json,hw-gpu.csv,hw-cpu.csv,markers.txt,captures/}`.
