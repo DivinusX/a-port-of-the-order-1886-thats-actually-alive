@@ -9,10 +9,14 @@ not a renderer defect; its 17-stall aftermath is cold-cache re-upload. The 46 in
 stalls could not be localized with old telemetry (all stages stop together), so a bounded
 `submit_gfx` frame-trace event was added (228a88c: submit timestamp + pipe backlog; no new
 threads) and the report localizes spikes automatically (86fafc7). Validation run clean
-(stall-decomp-2: 52.5 FPS, 1 stall >50 ms on the scripted route). §3: display is 60 Hz FIFO,
-frames_queued=1, no VRR - the 24-29 ms mixed zones are queue-depth-1 quantization at the
-16.67 ms throughput boundary; frames_queued 1-vs-2 controlled A/B in flight. §4: ACCELERATE
-prompt crops inconclusive (route-phase confound); harness gained F10 in-session frame capture.
+(stall-decomp-2: 52.5 FPS, 1 stall >50 ms on the scripted route). §3 CLOSED: display is 60 Hz
+FIFO, frames_queued=1, no VRR; controlled A/B fq21 pair showed frames_queued=2 IDENTICAL
+presentation cadence (90% vs 87% on-grid), slightly WORSE tail lows (0.1% low 36.8 vs 30.4)
+and +17 ms latency by construction -> REJECTED, default unchanged, no code change. Mixed
+24-29 ms zones = throughput-boundary quantization, not a presentation defect. (fq22-a died to
+the exit-3 boot family again - 6th occurrence, fault.dmp kept, owner stability item.) §4:
+ACCELERATE prompt crops inconclusive (route-phase confound); F10 in-session capture added.
+Next: developer-controlled live session with submit_gfx localization + F10 capture.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 

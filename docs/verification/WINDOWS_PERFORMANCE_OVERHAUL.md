@@ -674,16 +674,38 @@ route is where the 46 live. Report generator now localizes every spike automatic
 (86fafc7): "guest kept submitting" (renderer-side, with backlog bytes) vs
 "submissions stopped" (guest-side).
 
-### §3 Presentation pacing — facts first
+### §3 Presentation pacing — facts
 
 Display: 1920x1080 @ **60 Hz** (empirically: 30 FPS zones quantize at 33.3 ms = 2 vblanks;
 120 Hz would give 40 ms), presenter `Swapchain: VSync on (Fifo)`, `frames_queued 1`, VRR:
 none exposed by the Optimus internal panel (swapchain offers fifo; mailbox only with
 vsync off). The mixed 24-29 ms zones are therefore FIFO quantization of stage-B frame times
 straddling 16.67 ms: with queue depth 1 the engine cadence hard-locks to 1-or-2-vblank
-steps. The judder is a throughput-boundary artifact, not a presentation defect — the only
-pacing lever is queue depth. Controlled A/B `frames_queued=1/2`, two pairs, same route/snapshot/
-seed, heavy storefront (in flight; results appended below).
+steps. The judder is a throughput-boundary artifact, not a presentation defect; the only
+pacing lever is queue depth. Controlled A/B below.
+
+### §3 verdict (2026-12-04m): frames_queued=2 REJECTED — keep q1 default
+
+Controlled A/B, same route/snapshot/seed/phase (fq21 pair, 60 profile, 1080p, FG off, stats off):
+
+| | q1 (fq21-a) | q2 (fq21-b) |
+|---|---|---|
+| flip FPS | 57.2 | 57.2 |
+| p50 / p95 / p99 | 17.24 / 19.55 / 21.37 | 17.22 / 19.98 / 22.21 |
+| 1% / 0.1% low | 46.8 / **36.8** | 45.0 / **30.4** |
+| present-cadence bands | 90.3% on 16.7 grid, 0.3% 33.3 holds | 87.3% / 0.1% |
+| frames >100 ms | 0 | 0 |
+
+Pair 2: the q1 arm (fq22-a) died to the Issue #83 exit-3 dark-boot family (6th occurrence,
+fault.dmp kept, control-side pattern — owner stability item); the q2 arm (fq22-b) ran 53.0 FPS
+with worst 28.0 ms — but that metric is engine-cadence, not display, and the same-phase pair
+above already decided it.
+
+Conclusion: q2 changes nothing on the presentation side (identical cadence bands), is slightly
+worse on tail lows, and adds a frame (~17 ms) of input latency by construction. **Default
+frames_queued stays 1; no code change.** The 24-29 ms mixed zones in the developer session are
+throughput-boundary quantization (stage B straddling 16.67 ms at 60 Hz FIFO), not a fixable
+presentation defect — the throughput lever is the exhausted one. §3 CLOSED.
 
 ### §4 ACCELERATE prompt — bounded comparison inconclusive, targeted capture added
 
