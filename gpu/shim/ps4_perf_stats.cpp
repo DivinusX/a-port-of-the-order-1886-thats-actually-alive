@@ -403,6 +403,16 @@ void OnHostPresented(uint64_t timestamp_ns, bool loading) {
     Trace().Record("host_present", timestamp_ns, 0, 0, loading);
 }
 
+void OnSubmitGfx(uint64_t pipe_published, uint64_t pipe_consumed) {
+    if (!Trace().Enabled()) {
+        return;
+    }
+    const auto now_ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+    Trace().Record("submit_gfx", now_ns, pipe_published, pipe_consumed, false);
+}
+
 Sample Latest() {
     std::scoped_lock lock{mutex};
     auto sample = latest;

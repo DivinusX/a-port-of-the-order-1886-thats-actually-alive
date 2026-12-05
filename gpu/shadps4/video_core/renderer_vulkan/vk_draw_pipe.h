@@ -149,6 +149,13 @@ public:
     [[nodiscard]] u64 Head() const noexcept {
         return head;
     }
+    /// Cross-thread-safe positions (guest/trace callers): what B has been shown and has run.
+    [[nodiscard]] u64 PublishedPos() const noexcept {
+        return published.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] u64 ConsumedPos() const noexcept {
+        return consumed.load(std::memory_order_relaxed);
+    }
     [[nodiscard]] bool Reached(u64 position) const noexcept {
         return consumed.load(std::memory_order_acquire) >= position;
     }
