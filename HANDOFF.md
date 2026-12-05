@@ -96,6 +96,28 @@ fires via the jthread destructor on normal exit, NOT wired into ~PipelineCache (
 an ntdll crash joining parked threads at exit - separate risk-bearing change, out of scope).
 drain-ms=0 in smoke because bench kills (no destructors); drain validated by TestShutdownDrain.
 Evidence r1-blob-index/r2-smoke*. Nothing pushed; protections untouched.
+FINAL PERFORMANCE CONSOLIDATION (2026-12-05, optimization phase CLOSED): clean candidate
+built at revision 3950284 (runtime SHA cfc94ffa…, 62/62 native checks; source_dirty=true is the
+autocrlf artifact only). Controlled A/B/C (warm seed, same save, continue route, 1080p/native60/
+FG-off, instrumentation off, round-robin medians): A v0.2.71 (n=1) 45.9 FPS p50 21.45 p99 30.77
+1%low 32.5 ; B 2083ef0 (n=2) 53.05 / 17.81 / 27.2 / 37.1 ; C candidate (n=2) 53.05 / 17.63 /
+24.97 / 40.05. => candidate vs production +15.6% FPS, p99 -19%, 1%low +23%; candidate vs accepted
+baseline B identical FPS with better p99/lows (NO regression). Checkpoint worst ~2.2-2.4s across
+ALL THREE = guest-bound, unchanged (consistent with ETW + R1/R2). Caveat: A n=1 (two v71 runs hit
+the exit-3 dark-boot family; only the long-cooldown retry entered game); v71/b2083 run only when
+staged IN-TREE (probe adds clang64 PATH solely for out/ runtimes). Correctness gates on the actual
+candidate runtime: F1 open/close x3 + Insert alias + settings toggle + F9 pill + exit-with-menu-
+open persistence + restart reuse (warm-up 371/668); graceful WM_CLOSE exit 0 in ~2s no hang/crash;
+visual frame-sequence white_frac 0.0000 identical luminance vs baseline (real frames, no corrupt).
+fmt::format flag CLOSED by disassembly (behind ShouldLog, unreachable at default warn threshold -
+attribution artifact, no change). R1 measured: 2256 GetSize queries eliminated/load, no FPS delta;
+R2 measured: normal-exit queue peak 42 items/~828KiB dropped=0 failures=0. Reports:
+2026-12-05-consolidated-windows-validation.md + linux-amd-validation-checklist.md +
+r1-blob-index-architecture.md + etw-stall-attribution.md. DEVELOPER SESSION #3 PREPARED NOT RUN
+(awaits developer; live_session.py --runtime out/order1886-runtime.exe --session <id>, press F6 to
+GRAB MOUSE for look, ~5min problem areas, --stop to end, no auto-terminate; ACCELERATE prompt still
+separate/unreproduced). Linux/AMD UNVERIFIED. No push/merge/tag; v0.2.72 not published. Raw evidence
+C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 
