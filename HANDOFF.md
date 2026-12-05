@@ -78,6 +78,24 @@ conditional, SEPARATE acceptance (drain-on-close, bounded drop-with-recompile qu
 NOT implemented. Diagnostic: ORDER1886_BLOB_INDEX_STATS=1 emits counters via the IO worker.
 Evidence C:/Projects/order1886-perf-evidence/r1-blob-index. Nothing pushed; F1/shadow/#91/replay/
 frames_queued=1/multiplayer untouched.
+R2 cache-persistence reliability IMPLEMENTED (2026-12-05, separately authorized; 0910898 +
+04ad9c3): drain accepted writes on clean shutdown (ProcessIO drains after stop, 30s deadline,
+remainder dropped+counted); race-free enqueue/shutdown via a shutting_down flag set on EVERY
+stop path (explicit Close AND the io_worker jthread destructor at process exit) and held until
+next Open; queue bounded by items (ORDER1886_CACHE_QUEUE_ITEMS=2048) + bytes
+(ORDER1886_CACHE_QUEUE_BYTES=128MiB), full queue drops regenerable writes (counted, index
+Absent) never blocking gameplay; WriteVector payloads moved not copied; async IO + atomic
+tmp+rename + FIFO same-key ordering + read-after-write preserved; index consistent on
+success/fail/reject; Cache IO counters (dropped/failures/max-items/max-bytes/drain-ms) via
+GetCacheIOStats + printf. 62/62 native checks incl. 5 new R2 regression tests (drain, duplicate
+ordering, queue bound+drop, concurrent enqueue/shutdown, interrupted persistence). Smoke (warm
+continue, 150s): dropped=0 failures=0 max-items=42 max-bytes~828KiB, FPS 54.1 p99 24.38 - NO
+regression, no FPS claim (checkpoint pause still guest-bound ~2.2s). LIMITATION: DataBase::Close/
+PipelineCache::Sync has NO caller in renderer shutdown (~PipelineCache only stops warm-up); drain
+fires via the jthread destructor on normal exit, NOT wired into ~PipelineCache (StopWarmUp documents
+an ntdll crash joining parked threads at exit - separate risk-bearing change, out of scope).
+drain-ms=0 in smoke because bench kills (no destructors); drain validated by TestShutdownDrain.
+Evidence r1-blob-index/r2-smoke*. Nothing pushed; protections untouched.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 

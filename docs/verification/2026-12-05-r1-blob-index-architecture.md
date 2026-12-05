@@ -224,3 +224,47 @@ guest-bound pause, exactly as the ETW verdict predicted.
 - Final verified checkpoint: see HANDOFF (R1 implementation + docs commits on
   `perf/stutter-frame-pacing`). Nothing pushed/merged/tagged; raw evidence under
   `C:\Projects\order1886-perf-evidence\r1-blob-index`.
+
+## 8. R2 implementation (authorized separately, 2026-12-05)
+
+Commits `0910898` + `04ad9c3`. Reliability improvements to the existing async write path:
+
+- **Drain on clean shutdown**: `ProcessIO` now drains accepted writes after stop is requested
+  (bounded by a 30 s deadline; remainder dropped + counted, regenerable only). `Close()` sets a
+  `shutting_down` flag before joining; the flag is also set on the stop path inside `ProcessIO`,
+  so the guard covers the **io_worker jthread destructor at process exit** as well.
+- **Race-free enqueue/shutdown**: `WriteVector` rejects enqueues when `shutting_down` is set
+  (checked under `m_request`); the flag stays true after `Close()` until the next `Open()`, so a
+  `Save` racing past the `opened` check cannot enqueue into a joined worker (no use-after-free).
+- **Bounded queue**: item count (`ORDER1886_CACHE_QUEUE_ITEMS`, default 2048) and total bytes
+  (`ORDER1886_CACHE_QUEUE_BYTES`, default 128 MiB). A full queue drops the regenerable write
+  (counted) and marks the index Absent — never blocks the gameplay thread.
+- **Move payloads**: `WriteVector` lambda captures `v = std::move(v)` (was a `[=]` copy).
+- **Preserved**: async IO worker, atomic tmp+rename, FIFO same-key ordering, read-after-write
+  (R1 Pending → real open), on-disk format. Index consistent on success (Present), failure
+  (Absent + counter) and reject (Absent + counter).
+- **Counters** (`Cache IO:` line, `GetCacheIOStats()`): dropped, drop-bytes, drain-dropped,
+  failures, max-items, max-bytes, drain-ms.
+
+Correctness: **62/62 native checks**, 5 new R2 regression tests (clean-shutdown drain,
+duplicate-key ordering, queue-capacity bound + drop consistency, concurrent enqueue/shutdown,
+interrupted persistence + later writes). Precompilation/existing caches compatible (warm-up
+replayed 371/668 pipelines from the seeded cache; no invalidation).
+
+Focused runtime smoke (warm continue, index on, `ORDER1886_BLOB_INDEX_STATS=1`, 150 s):
+`Cache IO: dropped=0 failures=0 max-items=42 max-bytes=847987 drain-ms=0`; FPS 54.1, p50 17.3,
+p99 24.38 — **no regression**. Queue peak 42 items / ~828 KiB is far below the bounds, so normal
+play never drops; the bounds/drain are safety nets exercised by the deterministic tests.
+
+**Remaining limitations (honest):**
+- `DataBase::Close()` / `PipelineCache::Sync()` has **no caller** in the renderer shutdown
+  (`~PipelineCache` only stops warm-up + finishes compilations). The drain therefore fires via
+  the `io_worker` jthread destructor on **normal process exit**, not an explicit `Close()` call.
+  Wiring `Close()` into `~PipelineCache` was deliberately NOT done: `StopWarmUp` documents that
+  joining parked threads at exit crashed in ntdll (`RtlWakeAllConditionVariable`), so adding a
+  join there is a separate, risk-bearing shutdown change outside this focused scope.
+- `drain-ms=0` in the smoke because the bench **kills** at timeout (no destructors). Drain
+  duration on clean exit is validated by `TestShutdownDrain` (all pending writes persisted),
+  not by a killed run. A forced kill still loses queued writes — inherent to termination.
+- No FPS improvement is claimed: the checkpoint pause remains guest-bound (worst ~2.2 s in the
+  smoke, unchanged). R2 is reliability/efficiency, not throughput.

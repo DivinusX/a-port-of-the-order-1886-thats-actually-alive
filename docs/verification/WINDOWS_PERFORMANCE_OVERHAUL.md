@@ -890,3 +890,16 @@ checkpoint-load improvement** (within +/-25% noise) - confirming the ETW verdict
 guest-bound. Honest correction: the ETW Create/Close storm is the already-async WRITE path
 (unchanged by R1); R1 is read-side. **R2 (deferred writes): GO conditional, separate acceptance,
 not implemented.** Diagnostic counters via `ORDER1886_BLOB_INDEX_STATS=1`.
+
+## R2 cache-persistence reliability (2026-12-05, implemented)
+
+Separately authorized; details in `docs/verification/2026-12-05-r1-blob-index-architecture.md`
+section 8. Drain accepted writes on clean shutdown, race-free enqueue/shutdown guard on every stop
+path, queue bounded by items+bytes (drop regenerable writes, counted, never block gameplay), move
+payloads, preserve async IO/atomic rename/FIFO/read-after-write, index consistent on
+success/fail/reject, `Cache IO` diagnostic counters. 62/62 native checks incl. 5 new R2 regression
+tests. Smoke: queue peak 42 items/~828KiB, dropped=0 failures=0, FPS 54.1 p99 24.38 - no regression,
+no FPS claim (checkpoint pause guest-bound). Limitation: `Close()`/`Sync()` has no renderer
+shutdown caller; drain fires via the io_worker jthread destructor on normal process exit (not wired
+into `~PipelineCache` due to a documented ntdll join-crash risk). Forced kill still loses queued
+writes. Commits `0910898` + `04ad9c3`.
