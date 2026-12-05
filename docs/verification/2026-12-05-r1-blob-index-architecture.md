@@ -168,3 +168,59 @@ None of these are required for R1's measured win, and R1 must not implement them
   throughput, RAM. Checkpoint loading distinguished from active gameplay.
 - Protections re-checked: F1/F9/Insert, shadows, #91 sync, deferred flush/recorder/blit,
   replay default-off, frames_queued=1, saves/mods/settings, campaign, multiplayer isolation.
+
+## 6. Measured results (implementation complete)
+
+Implementation: `cc60d87` (+ stats-print follow-up). Native suite **62/62** including the 10
+new `blob-index-test` sub-tests (construction, save→load, duplicate, enumeration+stop,
+missing/deleted self-heal, corrupt/incomplete guard, failed-write→absent, concurrent access,
+clear/invalidation, shutdown/restart rebuild). On-disk format unchanged; existing caches read
+as-is; `Clear()` still fires only on an incompatible profile (no user cache invalidated).
+
+Focused A/B (`scripts/bench_blob_index.py`, continue route, 1080p/60, warm seed + cold pair,
+alternating, 180 s cooldowns; medians; one ON run lost to the exit-3 dark-boot family):
+
+| group | n | FPS | p50 | p99 | 0.1% low | ckpt-sum ms | ckpt-worst ms |
+|---|---|---|---|---|---|---|---|
+| warm ON | 2 | 50.65 | 19.48 | 24.55 | 28.15 | 3168 | 2296 |
+| warm OFF | 3 | 52.5 | 18.83 | 23.67 | 29.3 | 3386 | 2370 |
+| cold ON | 1 | 52.6 | 18.82 | 23.75 | 38.0 | 3455 | 2519 |
+| cold OFF | 1 | 52.3 | 18.95 | 23.81 | 36.1 | 3061 | 2370 |
+
+The matched warm pair p2 is 52.4 (ON) vs 52.5 (OFF) FPS; the warm-ON median is depressed by
+one noisy 48.9 run. **Checkpoint-load differences are inconsistent across warm/cold and within
+the ±25 % machine noise → no reliable checkpoint-load improvement.** Steady throughput, p99
+and lows show **no regression**. This confirms the ETW verdict: the checkpoint pause is
+guest-bound (streaming + shader churn), not file-IO-bound.
+
+Filesystem-operation reduction (index ON, `ORDER1886_BLOB_INDEX_STATS=1`, one warm continue
+load, counters emitted by the IO worker):
+
+```
+Blob index: absent-skips=0 size-skips=2256 pending=0 unknown=0 scans=1 count-served=1 foreach-served=1
+```
+
+- **2256 `GetSize()` metadata queries eliminated** (present blobs sized from the index).
+- `CountBlobs` and `ForEachBlob` served from the index → directory scans reduced to the single
+  `Open()` build (`scans=1`); legacy re-enumerated on each call.
+- `absent-skips=0` in this warm run (every loaded blob exists); the open-on-miss skip is
+  available for cold/partial caches and refused variants.
+
+Honest scope correction to the ETW reading: the ~2 500 Create/Close cycles in the checkpoint
+window are dominated by the **write** path (IO-worker tmp-create + rename + old-file delete),
+which is *already asynchronous* and is **not** changed by R1. R1 is a read-side index: it
+removes the redundant metadata queries and enumerations (measured above), not the write storm.
+Bounding/draining the write queue is R2. Removing the read-side redundancy did not shrink the
+guest-bound pause, exactly as the ETW verdict predicted.
+
+## 7. Verdict
+
+- **R1: SAFE, implemented, default-on, independently measurable** (`ORDER1886_BLOB_INDEX=0`
+  restores the exact legacy path). Measured win = 2256 metadata queries + enumeration reduction
+  per checkpoint load, zero regression, full deterministic coverage. It is an efficiency /
+  disk-contention improvement, **not** a checkpoint-pause fix (the pause is guest-bound).
+- **R2: GO, conditional, separate acceptance** (drain-on-close, bounded drop-with-recompile
+  queue, move-capture). Not implemented here.
+- Final verified checkpoint: see HANDOFF (R1 implementation + docs commits on
+  `perf/stutter-frame-pacing`). Nothing pushed/merged/tagged; raw evidence under
+  `C:\Projects\order1886-perf-evidence\r1-blob-index`.

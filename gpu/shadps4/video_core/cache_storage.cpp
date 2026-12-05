@@ -13,6 +13,8 @@
 #include <miniz.h>
 
 #include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <future>
 #include <mutex>
@@ -63,6 +65,10 @@ void ProcessIO(const std::stop_token& stoken) {
             }
 
             --num_requests;
+            static std::atomic<u64> processed{0};
+            if (++processed % 1000 == 0 && std::getenv("ORDER1886_BLOB_INDEX_STATS")) {
+                DataBase::Instance().IndexLogStats();
+            }
         }
     }
 }
@@ -518,12 +524,17 @@ void DataBase::IndexLogStats() const {
     if (!index_enabled_) {
         return;
     }
-    LOG_INFO(Render,
-             "Blob index: absent-skips={} size-skips={} pending={} unknown={} scans={} "
-             "count-served={} foreach-served={}",
-             idx_absent_skips_.load(), idx_size_skips_.load(), idx_pending_.load(),
-             idx_unknown_.load(), idx_scans_.load(), idx_count_served_.load(),
-             idx_foreach_served_.load());
+    // printf (not LOG_INFO): the shim's default log level is warning, and these counters
+    // are the R1 diagnostic — they must reach native.log like the warm-up summary does.
+    std::printf("Blob index: absent-skips=%llu size-skips=%llu pending=%llu unknown=%llu "
+                "scans=%llu count-served=%llu foreach-served=%llu\n",
+                static_cast<unsigned long long>(idx_absent_skips_.load()),
+                static_cast<unsigned long long>(idx_size_skips_.load()),
+                static_cast<unsigned long long>(idx_pending_.load()),
+                static_cast<unsigned long long>(idx_unknown_.load()),
+                static_cast<unsigned long long>(idx_scans_.load()),
+                static_cast<unsigned long long>(idx_count_served_.load()),
+                static_cast<unsigned long long>(idx_foreach_served_.load()));
 }
 
 } // namespace Storage

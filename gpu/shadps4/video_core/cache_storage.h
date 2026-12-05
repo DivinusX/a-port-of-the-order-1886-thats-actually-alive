@@ -62,6 +62,9 @@ public:
     /// 0=absent (skip open), 1=pending (real open), 2=present (real open, size_out set,
     /// skip GetSize), 3=unknown (legacy real open + GetSize).
     int IndexLookup(BlobType type, const std::string& name, u64& size_out);
+    /// R1 diagnostic counters (printf -> native.log). Public so the IO worker can emit them
+    /// periodically under ORDER1886_BLOB_INDEX_STATS=1 (Close() is not reached on window-close).
+    void IndexLogStats() const;
 
 private:
     std::jthread io_worker{};
@@ -90,7 +93,6 @@ private:
     std::atomic<u64> idx_foreach_served_{0};
 
     void IndexBuild();
-    void IndexLogStats() const;
 };
 
 } // namespace Storage

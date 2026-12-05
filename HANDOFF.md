@@ -61,6 +61,23 @@ nothing implemented; one mid-play stall = external disk contention; ~18% of wind
 symbolize to a fmt::format region the gated logger cannot be paying - disassembly follow-up
 flagged, not claimed. Evidence: docs/verification/2026-12-05-etw-stall-attribution.md +
 etw-stall-3 (ETL kept, 51 GB export cleaned); environment restored (no sessions, Balanced).
+R1 pipeline-cache blob index IMPLEMENTED (2026-12-05, authorized architectural review):
+contract docs/verification/2026-12-05-r1-blob-index-architecture.md (8225afb), implementation
+cc60d87 + stats-print follow-up. In-memory tri-state index (Absent/Pending/Present+size) over
+the cache dir, one O(1) mutex, built once at Open(), worker updates post-rename, self-heals on
+any Load failure; ORDER1886_BLOB_INDEX=0 restores the exact legacy path. Load skips open-on-miss
+and the GetSize metadata query; CountBlobs/ForEachBlob served from memory; capacity-bounded with
+filesystem fallback; on-disk format unchanged, no user cache invalidated. 62/62 native checks
+incl. 10 new blob-index-test sub-tests. MEASURED (focused continue-route A/B, warm+cold, medians):
+2256 GetSize metadata queries eliminated per checkpoint load, directory scans reduced to the
+single Open build; NO regression in throughput/p99/lows; NO reliable checkpoint-load improvement
+(warm ON ckpt-sum 3168 vs OFF 3386, cold ON 3455 vs OFF 3061 - within +/-25% noise) - confirms the
+ETW verdict that the pause is guest-bound. Honest correction: the ETW ~2500 Create/Close storm is
+the WRITE path (already async, unchanged by R1); R1 is read-side. R2 (deferred writes): GO
+conditional, SEPARATE acceptance (drain-on-close, bounded drop-with-recompile queue, move-capture),
+NOT implemented. Diagnostic: ORDER1886_BLOB_INDEX_STATS=1 emits counters via the IO worker.
+Evidence C:/Projects/order1886-perf-evidence/r1-blob-index. Nothing pushed; F1/shadow/#91/replay/
+frames_queued=1/multiplayer untouched.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 

@@ -875,3 +875,18 @@ architectural review; (3) one mid-play stall coincided with non-game disk activi
 that the gated shim logger cannot actually be paying - flagged for a disassembly round, not
 claimed. No engine behavior changed in this round; environment restored (no live ETW sessions,
 Balanced plan).
+
+## R1 pipeline-cache blob index (2026-12-05, implemented)
+
+Full review + results: `docs/verification/2026-12-05-r1-blob-index-architecture.md`. Authorized
+architectural review of the ETW-confirmed cache file-IO amplifier. Implemented an in-memory
+tri-state blob index in `Storage::DataBase` (`ORDER1886_BLOB_INDEX`, default on; `=0` = exact
+legacy path): Load skips open-on-miss and the `GetSize` metadata query, CountBlobs/ForEachBlob
+are served from memory, one O(1) mutex, self-healing, capacity-bounded, on-disk format unchanged.
+62/62 native checks incl. 10 new deterministic `blob-index-test` sub-tests. Measured (focused
+continue-route A/B, warm+cold, medians): **2256 GetSize metadata queries eliminated per checkpoint
+load**, enumerations reduced to the single Open scan, **no regression**, and **no reliable
+checkpoint-load improvement** (within +/-25% noise) - confirming the ETW verdict that the pause is
+guest-bound. Honest correction: the ETW Create/Close storm is the already-async WRITE path
+(unchanged by R1); R1 is read-side. **R2 (deferred writes): GO conditional, separate acceptance,
+not implemented.** Diagnostic counters via `ORDER1886_BLOB_INDEX_STATS=1`.
