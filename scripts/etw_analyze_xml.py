@@ -90,13 +90,27 @@ files = sorted(glob.glob(str(CAP / 'csv' / 'dump*.xml')))
 if not files:
     sys.exit('no dump*.xml - export still running?')
 for fp in files:
-    for _, el in ET.iterparse(fp, events=('end',)):
+    root = None
+
+    def drop(e):
+        e.clear()
+        if root is not None:
+            try:
+                root.remove(e)
+            except ValueError:
+                pass
+
+    for eev, el in ET.iterparse(fp, events=('start', 'end')):
+        if eev == 'start':
+            if root is None:
+                root = el
+            continue
         if el.tag != 'Event':
             continue
         n_ev += 1
         sysel = el.find('System')
         if sysel is None:
-            el.clear()
+            drop(el)
             continue
         prov_el = sysel.find('Provider')
         prov = prov_el.get('Name') if prov_el is not None else '?'
@@ -118,11 +132,11 @@ for fp in files:
         ft = to_ft(m) if m else None
         kinds[(prov, ename)] += 1
         if ft is None:
-            el.clear()
+            drop(el)
             continue
         wi = which(ft)
         if wi is None:
-            el.clear()
+            drop(el)
             continue
         d = event_fields(el)
         eid = ''
@@ -173,7 +187,7 @@ for fp in files:
                 w_file_max_ms[wi][Path(fn).name[:60]] = max(prev, ms)
         elif 'hardfault' in low or 'hard fault' in low:
             w_hard[wi][tid] += 1
-        el.clear()
+        drop(el)
 
 print('events:', n_ev)
 print('kinds:', [(k, c) for k, c in kinds.most_common(15)])
