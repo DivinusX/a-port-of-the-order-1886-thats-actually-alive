@@ -49,3 +49,26 @@ built or run here. This checklist is what the developer must run on the Linux/AM
 ## Not claimed here
 - No Linux/AMD runtime result exists for this candidate. Until the above is run on real
   Linux/AMD hardware, **Linux compatibility and the R1/R2 effect there are UNVERIFIED.**
+
+## Handoff bundle + isolated validation worktree (CachyOS: Ryzen 9 9900X / RX 9070 XT / Mesa RADV)
+
+A verified Git bundle is prepared (Windows side):
+`C:\Projects\order1886-release-handoff\v0.2.72-release.bundle`
+(refs: `release/v0.2.72` @ `b638229`, tag `v0.2.71`; `git bundle verify` passes).
+
+On the Linux desktop, use an **isolated** worktree/clone — never the experimental multiplayer
+worktree:
+```sh
+git clone <repo-or-bundle> order1886-v072-validate
+cd order1886-v072-validate
+git fetch <bundle-path> release/v0.2.72:release/v0.2.72   # if using the bundle
+git checkout release/v0.2.72
+git submodule update --init --recursive
+bash build.sh --test          # native Linux compile + all regression tests
+```
+Then native gameplay on RADV at the same demanding spot and settings as the Windows comparison
+(native 60 / 1080p internal / FG off / FSR1 / frames_queued=1 / validation off), comparing against a
+v0.2.71 build under identical conditions. Verify: shadows, Issue #91 sync, Recorder Thread, cache
+compatibility + R1/R2 persistence, F1/F9/Insert + persistence incl. exit-with-F1-open, clean
+shutdown (no hang), and the facial (Issue #27) scene if reachable. Record FPS/p99/lows + GPU/CPU
+util. **Report results back; publication of v0.2.72 is blocked until this returns.**
