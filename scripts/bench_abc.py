@@ -24,17 +24,9 @@ VARIANTS = {
     "B_2083ef0": Path("C:/Projects/order1886-b2083/out"),
     "C_candidate": REPO / "out",
 }
-
-
-def stage():
-    for name, src in VARIANTS.items():
-        d = EV / "rt" / name
-        d.mkdir(parents=True, exist_ok=True)
-        exe = d / "order1886-runtime.exe"
-        if not exe.is_file():
-            shutil.copy2(src / "order1886-runtime.exe", exe)
-            shutil.copy2(src / "runtime-build.json", d / "runtime-build.json")
-            print(f"staged {name} <- {src}", flush=True)
+CAND_EXE = REPO / "out" / "order1886-runtime.exe"
+CAND_JSON = REPO / "out" / "runtime-build.json"
+BAK = EV / "candidate-backup"
 
 
 def checkpoint(outdir, label):
@@ -55,8 +47,7 @@ def checkpoint(outdir, label):
 
 def run(name, rnd, timeout=150):
     label = f"abc-{name}-r{rnd}"
-    rt = EV / "rt" / name / "order1886-runtime.exe"
-    cmd = [PY, str(REPO / "scripts/bench_ch1.py"), "--label", label, "--runtime", str(rt),
+    cmd = [PY, str(REPO / "scripts/bench_ch1.py"), "--label", label, "--runtime", str(CAND_EXE),
            "--state-dir", str(STATE), "--out", str(EV / label), "--cache-seed", str(SEED),
            "--save-snapshot", str(SNAP), "--route", "continue", "--frame-rate", "60",
            "--render-width", "1920", "--timeout", str(timeout),
@@ -70,19 +61,51 @@ def run(name, rnd, timeout=150):
     return m
 
 
+def backup_candidate():
+    BAK.mkdir(parents=True, exist_ok=True)
+    for n in ("order1886-runtime.exe", "runtime-build.json",
+              "order1886_fsr3.dll", "order1886_fsr4.dll"):
+        shutil.copy2(REPO / "out" / n, BAK / n)
+
+
+def stage_variant(name):
+    # In-tree placement => the probe adds the clang64 DLL path (order1886.py line 511).
+    files = ("order1886-runtime.exe", "runtime-build.json",
+             "order1886_fsr3.dll", "order1886_fsr4.dll")
+    if name == "C_candidate":
+        for n in files:
+            shutil.copy2(BAK / n, REPO / "out" / n)
+    else:
+        src = VARIANTS[name]
+        for n in files:
+            s = src / n
+            if s.is_file():
+                shutil.copy2(s, REPO / "out" / n)
+
+
 def main():
     EV.mkdir(parents=True, exist_ok=True)
-    stage()
+    backup_candidate()
     results = []
-    for rnd in range(2):  # 2 round-robin passes => medians of 2 per variant
-        for name in ("A_v0271", "B_2083ef0", "C_candidate"):
-            m = run(name, rnd)
-            results.append(m)
-            (EV / "summary.json").write_text(json.dumps(results, indent=1))
-            print(f"  {m.get('label')} fps={m.get('flip_fps')} p99={m.get('p99_ms')}", flush=True)
-            time.sleep(150)
+    try:
+        for rnd in range(2):  # round-robin => medians of 2 per variant
+            for name in ("A_v0271", "B_2083ef0", "C_candidate"):
+                stage_variant(name)
+                m = run(name, rnd)
+                results.append(m)
+                (EV / "summary.json").write_text(json.dumps(results, indent=1))
+                print(f"  {m.get('label')} fps={m.get('flip_fps')} p99={m.get('p99_ms')}", flush=True)
+                time.sleep(150)
+    finally:
+        restore_candidate()
     (EV / "summary.json").write_text(json.dumps(results, indent=1))
     print("\nDONE", flush=True)
+
+
+def restore_candidate():
+    for n in ("order1886-runtime.exe", "runtime-build.json",
+              "order1886_fsr3.dll", "order1886_fsr4.dll"):
+        shutil.copy2(BAK / n, REPO / "out" / n)
 
 
 if __name__ == "__main__":
