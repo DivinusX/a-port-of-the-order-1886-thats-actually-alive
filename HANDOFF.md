@@ -123,6 +123,15 @@ a few GPU-tick saturation + ONE 1941ms cold shader-translation stall (known #71/
 #1/#2 (ROUTES DIFFER - not a controlled claim): median/within-budget match #2 within variance, no new
 stall class. live_report.py hardened (skip partial trace/marker rows). Reports:
 2026-12-05-consolidated-windows-validation.md + live-20261205T172345Z/{report.html,summary.md}.
+DEVELOPER-EXACT REPRODUCTION SESSION (live-exact-20261205T173900Z, ae1ba4d): same exe (cfc94ffa
+verified via running-process path+SHA), byte-identical state-head runtime.ini (native60/1080p/fsr1/
+anisotropy0/frames_queued1), Balanced, no scripted input. Developer's 196.4s play: avg 47.3 / median
+58.4 / p99 39 / p99.9 196 / max 3496ms, only 31.9% within 16.67ms, 73 F7 marks, GPU idle 30.3%.
+RESOLVED the "benchmark higher than felt" question with evidence: 53.05 is a rendered-flip MEDIAN on a
+LIGHT fixed route (camera barely moved, cached shaders); real play = lower AVERAGE (heavy right tail:
+33ms-cadence judder + checkpoint stalls + NEW shader-compile spikes the scripted route never hit). No
+build/config/power mismatch - same binary/settings/plan. Recommendation logged: report avg+within-budget
++stall histogram, not just flip median. Game left running (sha256_stop unchanged); Linux handoff HELD.
 ACCELERATE prompt still separate/unconfirmed. Linux/AMD UNVERIFIED. No push/merge/tag; v0.2.72 not
 published. Raw evidence
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.

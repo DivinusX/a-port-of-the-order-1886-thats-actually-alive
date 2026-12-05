@@ -118,3 +118,36 @@ Comparison vs prior sessions (**routes differ — not a controlled perf claim**)
 Median/within-budget match #2 within the different-route/longer-window variance; no new stall
 class surfaced beyond the known Stage-B saturation + one cold-compile stall. Full telemetry:
 `live-20261205T172345Z/{report.html,summary.md,analysis.json,hw-gpu.csv,hw-cpu.csv,markers.txt,captures/}`.
+
+## Benchmark-vs-gameplay reconciliation (developer-exact session live-exact-20261205T173900Z)
+
+The developer requested the discrepancy be settled. Same exe (`cfc94ffa`, rev `3950284`), same
+`state-head` copy (byte-identical `runtime.ini`: native 60 / 1080p internal / fsr1 / anisotropy 0 /
+frames_queued=1), same Balanced plan, same probe flags — the ONLY delta is manual control (no scripted
+driver). Developer's own 196.4 s window: **avg 47.3 FPS, median 58.4, p50 17.12, p95 30.77, p99 39.04,
+p99.9 196, max 3496 ms, 1%/0.1% low 25.6/5.1, only 31.9% within 16.67 ms, 73 F7 stutter marks.**
+Engine steady: 1092 draws/frame, 14.1 µs/draw, **GPU idle 30.3%**.
+
+The controlled "53.05" is therefore NOT representative of this kind of play, and the reasons are
+evidenced, not speculative:
+1. **Metric definition.** 53.05 is a per-run **rendered guest-flip median** on a fixed route. The
+   developer's **average** (47.3) is far below their **median** (58.4) — a heavy right tail
+   (p99.9 196 ms, a 3496 ms stall). Within-budget is only ~32%, so most frames land on the 33 ms
+   (2-vblank) cadence → **judder** that feels worse than any median implies.
+2. **Workload.** The scripted route barely moved the camera (view pixel-diff ~18; its mouse moves
+   don't rotate without F6) → fewer dynamic draws and it **reused cached shaders** (the smoke run's
+   fixed path). The developer explored → **more dynamic scene + new shader variants compiled**
+   (multiple "Shader translation / pipeline creation" spikes at ~66 ms) → cold-compile stalls the
+   benchmark never triggered.
+3. **Severe stalls from real traversal**: the 3496 ms + 627 ms + many 100–280 ms events are
+   checkpoint loads / area transitions the scripted route avoided. 73 F7 marks in 196 s = a felt
+   hitch roughly every 2.7 s.
+4. GPU is NOT the limiter on the varied route (idle 30.3%); the average is dragged by **CPU stage-B
+   work + streaming + compiles + presentation-cadence quantization**, the standing finding.
+
+Conclusion: no build/config/power discrepancy — same binary, settings and plan. The 53.05 figure
+describes a light, cached, median-based scripted sample; ~47 average / ~32% within budget is the
+honest gameplay range for active play, and pacing (33 ms cadence) dominates perceived smoothness.
+Future automated comparisons should report average + within-budget + stall histogram, not just a
+rendered-flip median. No new optimization begun. Game left running for the developer; `sha256_stop`
+re-verified unchanged.
