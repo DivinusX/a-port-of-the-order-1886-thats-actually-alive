@@ -148,7 +148,22 @@ lever supported. ACCELERATE prompt CONFIRMED at this spot in D (preserved for Is
 not in perf). state-head restored to render_resolution=native; candidate restored as standing in-tree build
 (cfc94ffa/3950284). No engine code changed; no campaign; nothing pushed. Evidence build4/{A,B,C,D}-result.txt
 + verify-*.json; Issue #27 reproduction (live-exact) untouched. Linux/AMD UNVERIFIED. No push/merge/tag;
-v0.2.72 not published. Raw evidence
+v0.2.72 not published.
+## v0.2.72 unified cross-platform release (2026-12-05)
+Release branch release/v0.2.72 from v0.2.71 (620acb6) + merged perf/stutter-frame-pacing (7cb56a2);
+runtime rev 3950284 (cfc94ffa). Version bump (wails 0.2.72), docs/releases/v0.2.72.md, CHANGES.md
+created, README What's-new, cross-platform compatibility matrix + Issue #27 unavailable status +
+accurate per-platform validation levels. **Linux portability defects found + fixed via native CI:**
+blob-index-test linked Windows-only onecore (now if(WIN32)) and failed -Werror -Wunused-variable on
+the Linux POSIX io_file branch under the stub no-op logger (now -Wno-unused-variable) - both test-only,
+production unchanged. **Native Linux CI PASSED** (run 47560862745 on 90ea0c2): native build + all CPU
+checks incl blob-index-test + launcher + worker + compat regressions + Linux package + portable smoke.
+Windows 62/62 + F1/F9/Insert/persistence/exit + graceful drain + four-way regression (29->42->43->49,
+no regression). Issue #27 facial comparison unavailable (Chapter-II scene not reachable; not a blocker
+per authorization; no new material graphical regression in reachable scenes). Publication via
+order1886-release.yml (builds both packages from the tag commit, publishes after its gates). Physical
+CachyOS + native AMD gameplay NOT measured (revised gate = Linux CI build+tests+package). Bundle +
+isolated-worktree procedure prepared. No multiplayer merged; #27/#71/#40/#83/#91 stay open. Raw evidence
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
