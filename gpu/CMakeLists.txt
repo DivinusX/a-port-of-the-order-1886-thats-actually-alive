@@ -521,6 +521,15 @@ target_link_libraries(htile-expand-test PRIVATE -pthread)
 add_executable(texture-cache-budget-test EXCLUDE_FROM_ALL ../tests/test_texture_cache_budget.cpp)
 target_compile_options(texture-cache-budget-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(texture-cache-budget-test PRIVATE shadps4)
+add_executable(blob-index-test EXCLUDE_FROM_ALL
+    ../tests/test_blob_index.cpp
+    shadps4/video_core/cache_storage.cpp
+    shadps4/common/io_file.cpp
+    ../tests/stubs/blob_index_deps.cpp)
+target_include_directories(blob-index-test PRIVATE ../tests/stubs shim shadps4)
+target_compile_definitions(blob-index-test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(blob-index-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare)
+target_link_libraries(blob-index-test PRIVATE miniz::miniz fmt::fmt onecore -pthread)
 target_include_directories(selective-readbacks-test PRIVATE shim shadps4)
 target_link_libraries(selective-readbacks-test PRIVATE Boost::headers fmt::fmt)
 target_compile_options(selective-readbacks-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-sign-compare)

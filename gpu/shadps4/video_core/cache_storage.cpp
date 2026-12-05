@@ -3,13 +3,12 @@
 
 #include "common/elf_info.h"
 #include "common/io_file.h"
+#include "common/logging/log.h"
 #include "common/polyfill_thread.h"
 #include "common/thread.h"
 #include "core/emulator_settings.h"
 
 #include "video_core/cache_storage.h"
-#include "video_core/renderer_vulkan/vk_instance.h"
-#include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 
 #include <miniz.h>
 
@@ -117,6 +116,12 @@ void DataBase::Open() {
     }
 
     io_worker = std::jthread{ProcessIO};
+    index_enabled_ = EmulatorSettings.IsBlobIndexEnabled() &&
+                     !EmulatorSettings.IsPipelineCacheArchived();
+    index_complete_ = false;
+    if (index_enabled_) {
+        IndexBuild();
+    }
     opened = true;
 }
 
@@ -133,12 +138,23 @@ void DataBase::Close() {
         mz_zip_writer_end(&zip_ar);
     }
 
+    IndexLogStats();
+    {
+        std::scoped_lock lk{index_mutex_};
+        for (auto& m : blob_index_) {
+            m.clear();
+        }
+        index_complete_ = false;
+    }
+    index_enabled_ = false;
     opened = false;
     LOG_INFO(Render, "Cache dumped");
 }
 
 template <typename T>
 bool WriteVector(const BlobType type, std::filesystem::path&& path_, std::vector<T>&& v) {
+    const auto stem = path_.stem().string();
+    DataBase::Instance().IndexMarkPending(type, stem);
     {
         auto request = std::packaged_task<void()>{[=]() {
             auto path{path_};
@@ -160,11 +176,17 @@ bool WriteVector(const BlobType type, std::filesystem::path&& path_, std::vector
                 {
                     const auto file = IOFile{temp, FileAccessMode::Create};
                     if (!file.IsOpen() || file.Write(v) != v.size()) {
+                        DataBase::Instance().IndexMarkAbsent(type, stem);
                         return;
                     }
                 }
                 std::error_code error;
                 std::filesystem::rename(temp, path, error);
+                if (error) {
+                    DataBase::Instance().IndexMarkAbsent(type, stem);
+                } else {
+                    DataBase::Instance().IndexMarkPresent(type, stem, v.size() * sizeof(T));
+                }
             }
         }};
         std::scoped_lock lock{m_request};
@@ -180,6 +202,7 @@ bool WriteVector(const BlobType type, std::filesystem::path&& path_, std::vector
 template <typename T>
 void LoadVector(BlobType type, std::filesystem::path& path, std::vector<T>& v) {
     using namespace Common::FS;
+    const auto stem = path.stem().string();
     path.replace_extension(GetBlobFileExtension(type));
     if (EmulatorSettings.IsPipelineCacheArchived()) {
         int index{-1};
@@ -193,9 +216,34 @@ void LoadVector(BlobType type, std::filesystem::path& path, std::vector<T>& v) {
         v.resize(stat.m_uncomp_size / sizeof(T));
         mz_zip_reader_extract_to_mem(&zip_ar, index, v.data(), stat.m_uncomp_size, 0);
     } else {
+        u64 indexed_size = 0;
+        const int state = DataBase::Instance().IndexLookup(type, stem, indexed_size);
+        if (state == 0) {
+            // Known absent: return empty without touching the filesystem.
+            return;
+        }
         const auto file = IOFile{path, FileAccessMode::Read};
-        v.resize(file.GetSize() / sizeof(T));
-        file.Read(v);
+        if (!file.IsOpen()) {
+            // Present entry whose file vanished (external delete) or pending write not yet
+            // renamed: self-heal so the blob is recompiles, never reported valid.
+            DataBase::Instance().IndexMarkAbsent(type, stem);
+            return;
+        }
+        const u64 bytes = (state == 2) ? indexed_size : file.GetSize();
+        v.resize(bytes / sizeof(T));
+        if (file.Read(v) != v.size()) {
+            v.clear();
+            DataBase::Instance().IndexMarkAbsent(type, stem);
+            return;
+        }
+        if (state == 2) {
+            // Guard the hard rule: an externally grown file must not yield incomplete data.
+            file.Seek(0, SeekOrigin::End);
+            if (static_cast<u64>(file.Tell()) != indexed_size) {
+                v.clear();
+                DataBase::Instance().IndexMarkAbsent(type, stem);
+            }
+        }
     }
 }
 
@@ -240,6 +288,15 @@ void DataBase::Load(BlobType type, const std::string& name, std::vector<u32>& da
 }
 
 size_t DataBase::CountBlobs(BlobType type) {
+    if (index_enabled_ && index_complete_) {
+        std::scoped_lock lk{index_mutex_};
+        idx_count_served_.fetch_add(1, std::memory_order_relaxed);
+        size_t count = 0;
+        for (const auto& [name, entry] : blob_index_[static_cast<size_t>(type)]) {
+            count += !entry.pending;
+        }
+        return count;
+    }
     const auto& ext = GetBlobFileExtension(type);
     size_t count = 0;
     if (EmulatorSettings.IsPipelineCacheArchived()) {
@@ -251,6 +308,7 @@ size_t DataBase::CountBlobs(BlobType type) {
         }
         return count;
     }
+    idx_scans_.fetch_add(1, std::memory_order_relaxed);
     std::error_code error;
     for (const auto& entry : std::filesystem::directory_iterator{cache_path, error}) {
         count += entry.path().extension().string().ends_with(ext);
@@ -264,6 +322,29 @@ bool DataBase::ConcurrentReads() const {
 
 void DataBase::ForEachBlob(BlobType type, const std::function<void(std::vector<u8>&& data)>& func,
                            const std::function<bool()>& stop) {
+    if (index_enabled_ && index_complete_) {
+        std::vector<std::string> names;
+        {
+            std::scoped_lock lk{index_mutex_};
+            idx_foreach_served_.fetch_add(1, std::memory_order_relaxed);
+            for (const auto& [name, entry] : blob_index_[static_cast<size_t>(type)]) {
+                if (!entry.pending) {
+                    names.push_back(name);
+                }
+            }
+        }
+        for (const auto& name : names) {
+            if (stop && stop()) {
+                return;
+            }
+            std::vector<u8> data;
+            Load(type, name, data);
+            if (!data.empty()) {
+                func(std::move(data));
+            }
+        }
+        return;
+    }
     const auto& ext = GetBlobFileExtension(type);
     if (EmulatorSettings.IsPipelineCacheArchived()) {
         const auto num_files = mz_zip_reader_get_num_files(&zip_ar);
@@ -280,6 +361,7 @@ void DataBase::ForEachBlob(BlobType type, const std::function<void(std::vector<u
             }
         }
     } else {
+        idx_scans_.fetch_add(1, std::memory_order_relaxed);
         for (const auto& file_name : std::filesystem::directory_iterator{cache_path}) {
             if (stop && stop()) {
                 return;
@@ -301,8 +383,15 @@ void DataBase::Clear() {
     if (!opened || EmulatorSettings.IsPipelineCacheArchived()) {
         return;
     }
+    {
+        std::scoped_lock lk{index_mutex_};
+        for (auto& m : blob_index_) {
+            m.clear();
+        }
+    }
+    idx_scans_.fetch_add(1, std::memory_order_relaxed);
     std::error_code ec;
-    u64 removed = 0;
+    [[maybe_unused]] u64 removed = 0;
     for (const auto& entry : std::filesystem::directory_iterator(cache_path, ec)) {
         if (entry.is_regular_file(ec) && std::filesystem::remove(entry.path(), ec)) {
             ++removed;
@@ -316,6 +405,125 @@ void DataBase::FinishPreload() {
         mz_zip_writer_init_from_reader(&zip_ar, cache_path.string().c_str());
         ar_is_read_only = false;
     }
+}
+
+void DataBase::IndexBuild() {
+    std::scoped_lock lk{index_mutex_};
+    for (auto& m : blob_index_) {
+        m.clear();
+    }
+    index_complete_ = false;
+    idx_scans_.fetch_add(1, std::memory_order_relaxed);
+    std::error_code ec;
+    size_t total = 0;
+    for (const auto& entry : std::filesystem::directory_iterator{cache_path, ec}) {
+        if (ec) {
+            break;
+        }
+        std::error_code fe;
+        if (!entry.is_regular_file(fe) || fe) {
+            continue;
+        }
+        const auto& p = entry.path();
+        const auto ext = p.extension().string();
+        int t = -1;
+        for (int i = 0; i < 4; ++i) {
+            if (ext == "." + GetBlobFileExtension(static_cast<BlobType>(i))) {
+                t = i;
+                break;
+            }
+        }
+        if (t < 0) {
+            continue; // ignores .tmp leftovers and unknown extensions
+        }
+        if (total >= kIndexCapacity) {
+            for (auto& m : blob_index_) {
+                m.clear();
+            }
+            return; // index_complete_ stays false -> full filesystem fallback
+        }
+        std::error_code se;
+        const auto sz = entry.file_size(se);
+        if (se) {
+            continue;
+        }
+        blob_index_[t].emplace(p.stem().string(), BlobEntry{sz, false});
+        ++total;
+    }
+    index_complete_ = !ec;
+}
+
+void DataBase::IndexMarkPending(BlobType type, const std::string& name) {
+    if (!index_enabled_ || !index_complete_) {
+        return;
+    }
+    std::scoped_lock lk{index_mutex_};
+    auto& m = blob_index_[static_cast<size_t>(type)];
+    if (m.find(name) == m.end() && m.size() >= kIndexCapacity) {
+        index_complete_ = false;
+        for (auto& mm : blob_index_) {
+            mm.clear();
+        }
+        return;
+    }
+    m[name] = BlobEntry{0, true};
+}
+
+void DataBase::IndexMarkPresent(BlobType type, const std::string& name, u64 size) {
+    if (!index_enabled_ || !index_complete_) {
+        return;
+    }
+    std::scoped_lock lk{index_mutex_};
+    auto& m = blob_index_[static_cast<size_t>(type)];
+    if (m.find(name) == m.end() && m.size() >= kIndexCapacity) {
+        index_complete_ = false;
+        for (auto& mm : blob_index_) {
+            mm.clear();
+        }
+        return;
+    }
+    m[name] = BlobEntry{size, false};
+}
+
+void DataBase::IndexMarkAbsent(BlobType type, const std::string& name) {
+    if (!index_enabled_) {
+        return;
+    }
+    std::scoped_lock lk{index_mutex_};
+    blob_index_[static_cast<size_t>(type)].erase(name);
+}
+
+int DataBase::IndexLookup(BlobType type, const std::string& name, u64& size_out) {
+    if (!index_enabled_ || !index_complete_) {
+        idx_unknown_.fetch_add(1, std::memory_order_relaxed);
+        return 3;
+    }
+    std::scoped_lock lk{index_mutex_};
+    const auto& m = blob_index_[static_cast<size_t>(type)];
+    const auto it = m.find(name);
+    if (it == m.end()) {
+        idx_absent_skips_.fetch_add(1, std::memory_order_relaxed);
+        return 0;
+    }
+    if (it->second.pending) {
+        idx_pending_.fetch_add(1, std::memory_order_relaxed);
+        return 1;
+    }
+    size_out = it->second.size;
+    idx_size_skips_.fetch_add(1, std::memory_order_relaxed);
+    return 2;
+}
+
+void DataBase::IndexLogStats() const {
+    if (!index_enabled_) {
+        return;
+    }
+    LOG_INFO(Render,
+             "Blob index: absent-skips={} size-skips={} pending={} unknown={} scans={} "
+             "count-served={} foreach-served={}",
+             idx_absent_skips_.load(), idx_size_skips_.load(), idx_pending_.load(),
+             idx_unknown_.load(), idx_scans_.load(), idx_count_served_.load(),
+             idx_foreach_served_.load());
 }
 
 } // namespace Storage
