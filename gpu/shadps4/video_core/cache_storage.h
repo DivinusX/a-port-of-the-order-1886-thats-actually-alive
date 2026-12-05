@@ -66,6 +66,18 @@ public:
     /// periodically under ORDER1886_BLOB_INDEX_STATS=1 (Close() is not reached on window-close).
     void IndexLogStats() const;
 
+    /// R2 bounded diagnostic counters (cumulative since process start).
+    struct CacheIOStats {
+        u64 dropped;        ///< enqueue rejects (queue full or shutting down)
+        u64 drop_bytes;     ///< bytes of rejected writes
+        u64 drain_dropped;  ///< accepted writes discarded by the shutdown drain deadline
+        u64 failures;       ///< write/rename failures
+        u64 max_items;      ///< peak queue depth (bounded by ORDER1886_CACHE_QUEUE_ITEMS)
+        u64 max_bytes;      ///< peak queued bytes (bounded by ORDER1886_CACHE_QUEUE_BYTES)
+        u64 drain_ms;       ///< last clean-Close drain duration
+    };
+    [[nodiscard]] CacheIOStats GetCacheIOStats() const;
+
 private:
     std::jthread io_worker{};
     std::filesystem::path cache_path{};

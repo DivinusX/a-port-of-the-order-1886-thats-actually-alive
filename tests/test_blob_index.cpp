@@ -6,6 +6,7 @@
 #include <cassert>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -220,6 +221,130 @@ void TestRestart() {
     std::puts("  clean shutdown + restart rebuild: OK");
 }
 
+void SetEnv(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+// R2: accepted writes pending at Close() must be drained, not lost.
+void TestShutdownDrain() {
+    DataBase::Instance().Clear();
+    for (int i = 0; i < 20; ++i) {
+        assert(DataBase::Instance().Save(BlobType::PipelineKey, "drain_" + std::to_string(i),
+                                         Bytes("d" + std::to_string(i))));
+    }
+    DataBase::Instance().Close(); // immediately: writes still queued
+    DataBase::Instance().Open();
+    assert(DataBase::Instance().CountBlobs(BlobType::PipelineKey) == 20);
+    for (int i = 0; i < 20; ++i) {
+        assert(Load(BlobType::PipelineKey, "drain_" + std::to_string(i)) ==
+               "d" + std::to_string(i));
+    }
+    std::puts("  R2 clean-shutdown drain: OK");
+}
+
+// R2: same-key FIFO ordering survives the queue + drain (last write wins).
+void TestDuplicateOrdering() {
+    DataBase::Instance().Clear();
+    for (int i = 0; i < 6; ++i) {
+        assert(DataBase::Instance().Save(BlobType::PipelineKey, "dup_key",
+                                         Bytes("v" + std::to_string(i))));
+    }
+    DataBase::Instance().Close();
+    DataBase::Instance().Open();
+    assert(Load(BlobType::PipelineKey, "dup_key") == "v5");
+    assert(DataBase::Instance().CountBlobs(BlobType::PipelineKey) == 1);
+    std::puts("  R2 duplicate-key ordering: OK");
+}
+
+// R2: the queue is bounded by item count; excess regenerable writes are dropped (counted),
+// never blocking, and the index never claims a dropped blob. Run FIRST so the cumulative
+// peak-depth counter reflects only this test.
+void TestQueueBound() {
+    SetEnv("ORDER1886_CACHE_QUEUE_ITEMS", "8");
+    DataBase::Instance().Clear();
+    const auto before = DataBase::Instance().GetCacheIOStats();
+    int accepted = 0;
+    for (int i = 0; i < 200; ++i) {
+        if (DataBase::Instance().Save(BlobType::PipelineKey, "flood_" + std::to_string(i),
+                                      Bytes("f" + std::to_string(i)))) {
+            ++accepted;
+        }
+    }
+    DataBase::Instance().Close();
+    const auto after = DataBase::Instance().GetCacheIOStats();
+    DataBase::Instance().Open();
+    const size_t persisted = DataBase::Instance().CountBlobs(BlobType::PipelineKey);
+    assert(after.max_items <= 8);                          // bound held
+    assert(static_cast<int>(persisted) == accepted);       // every accepted write drained
+    assert(after.dropped - before.dropped ==
+           static_cast<u64>(200 - accepted));              // remainder dropped, counted
+    assert(after.dropped > before.dropped);                // the bound actually bit
+    // A dropped key must not be reported valid.
+    int checked = 0;
+    for (int i = 0; i < 200 && checked < 5; ++i) {
+        const auto name = "flood_" + std::to_string(i);
+        if (!fs::exists(BlobPath(BlobType::PipelineKey, name))) {
+            assert(Load(BlobType::PipelineKey, name).empty());
+            ++checked;
+        }
+    }
+    SetEnv("ORDER1886_CACHE_QUEUE_ITEMS", "2048");
+    std::puts("  R2 queue capacity bound + drop consistency: OK");
+}
+
+// R2: concurrent enqueue racing shutdown must not crash, leak into a dead worker, or
+// corrupt the index; every accepted write is drained.
+void TestConcurrentEnqueueShutdown() {
+    DataBase::Instance().Clear();
+    std::atomic<int> accepted{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t) {
+        threads.emplace_back([t, &accepted] {
+            for (int i = 0; i < 60; ++i) {
+                if (DataBase::Instance().Save(BlobType::PipelineKey,
+                                              "race_" + std::to_string(t) + "_" + std::to_string(i),
+                                              Bytes("r"))) {
+                    accepted.fetch_add(1);
+                }
+            }
+        });
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    DataBase::Instance().Close(); // races the enqueuers
+    for (auto& th : threads) {
+        th.join();
+    }
+    DataBase::Instance().Open();
+    assert(DataBase::Instance().CountBlobs(BlobType::PipelineKey) ==
+           static_cast<size_t>(accepted.load()));
+    std::puts("  R2 concurrent enqueue/shutdown: OK");
+}
+
+// R2: a failed write mid-queue must not block later writes; index stays consistent.
+void TestInterruptedPersistence() {
+    DataBase::Instance().Clear();
+    const auto bad = BlobPath(BlobType::PipelineKey, "interrupt_bad");
+    fs::create_directories(bad); // rename target occupied -> write fails
+    assert(DataBase::Instance().Save(BlobType::PipelineKey, "interrupt_bad", Bytes("x")));
+    for (int i = 0; i < 5; ++i) {
+        assert(DataBase::Instance().Save(BlobType::PipelineKey, "interrupt_ok_" + std::to_string(i),
+                                         Bytes("ok" + std::to_string(i))));
+    }
+    DataBase::Instance().Close();
+    DataBase::Instance().Open();
+    assert(Load(BlobType::PipelineKey, "interrupt_bad").empty());
+    for (int i = 0; i < 5; ++i) {
+        assert(Load(BlobType::PipelineKey, "interrupt_ok_" + std::to_string(i)) ==
+               "ok" + std::to_string(i));
+    }
+    fs::remove_all(bad);
+    std::puts("  R2 interrupted persistence + later writes: OK");
+}
+
 } // namespace
 
 int main() {
@@ -233,6 +358,8 @@ int main() {
     g_cache = g_root / "TEST00001";
 
     DataBase::Instance().Open();
+    TestQueueBound(); // first: isolates the cumulative peak-depth counter
+    DataBase::Instance().Clear();
     TestConstructionAndAbsent();
     TestSaveLoad();
     TestDuplicate();
@@ -243,6 +370,10 @@ int main() {
     TestConcurrent();
     TestInvalidation();
     TestRestart();
+    TestShutdownDrain();
+    TestDuplicateOrdering();
+    TestConcurrentEnqueueShutdown();
+    TestInterruptedPersistence();
     DataBase::Instance().Close();
 
     std::error_code ec;

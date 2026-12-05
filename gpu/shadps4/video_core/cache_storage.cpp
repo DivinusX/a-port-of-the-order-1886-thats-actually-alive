@@ -25,8 +25,35 @@ namespace {
 std::mutex submit_mutex{};
 u32 num_requests{};
 std::condition_variable_any request_cv{};
-std::queue<std::packaged_task<void()>> req_queue{};
+struct IoRequest {
+    std::packaged_task<void()> task;
+    size_t bytes{};
+};
+std::queue<IoRequest> req_queue{};
 std::mutex m_request{};
+size_t queued_bytes{};
+std::atomic<bool> shutting_down{false};
+
+// R2 queue bounds (env-overridable for deterministic tests; read per call so a test can
+// tighten them). Cache blobs are regenerable, so a full queue drops the write (counted)
+// rather than blocking the gameplay-critical thread.
+size_t QueueMaxItems() {
+    const char* e = std::getenv("ORDER1886_CACHE_QUEUE_ITEMS");
+    return e ? static_cast<size_t>(std::strtoull(e, nullptr, 10)) : size_t{2048};
+}
+size_t QueueMaxBytes() {
+    const char* e = std::getenv("ORDER1886_CACHE_QUEUE_BYTES");
+    return e ? static_cast<size_t>(std::strtoull(e, nullptr, 10)) : size_t{128} << 20;
+}
+
+// R2 bounded diagnostic counters.
+std::atomic<u64> r2_dropped{0};
+std::atomic<u64> r2_drop_bytes{0};
+std::atomic<u64> r2_drain_dropped{0};
+std::atomic<u64> r2_failures{0};
+std::atomic<u64> r2_max_items{0};
+std::atomic<u64> r2_max_bytes{0};
+std::atomic<u64> r2_drain_ms{0};
 
 mz_zip_archive zip_ar{};
 bool ar_is_read_only{true};
@@ -38,37 +65,57 @@ namespace Storage {
 void ProcessIO(const std::stop_token& stoken) {
     Common::SetCurrentThreadName("shadPS4:PipelineCacheIO");
 
-    while (!stoken.stop_requested()) {
+    const auto drain_one = [&]() -> bool {
+        IoRequest req{};
+        {
+            std::scoped_lock lock{m_request};
+            if (req_queue.empty()) {
+                return false;
+            }
+            req = std::move(req_queue.front());
+            req_queue.pop();
+            queued_bytes -= req.bytes;
+        }
+        if (req.task.valid()) {
+            req.task();
+            req.task.get_future().wait();
+        }
+        {
+            std::scoped_lock lk{submit_mutex};
+            --num_requests;
+        }
+        static std::atomic<u64> processed{0};
+        if (++processed % 1000 == 0 && std::getenv("ORDER1886_BLOB_INDEX_STATS")) {
+            DataBase::Instance().IndexLogStats();
+        }
+        return true;
+    };
+
+    while (true) {
         {
             std::unique_lock lk{submit_mutex};
-            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests; });
+            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests > 0; });
         }
-
+        // Drain everything queued. This also runs once after stop is requested, so accepted
+        // writes are persisted on clean shutdown (R2). A generous deadline prevents an
+        // indefinite hang on a pathological disk; the remainder is dropped and counted
+        // (cache blobs are regenerable, never mandatory persistence).
+        const auto drain_start = std::chrono::steady_clock::now();
+        while (drain_one()) {
+            if (stoken.stop_requested() &&
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - drain_start).count() > 30000) {
+                std::scoped_lock lock{m_request};
+                while (!req_queue.empty()) {
+                    queued_bytes -= req_queue.front().bytes;
+                    req_queue.pop();
+                    r2_drain_dropped.fetch_add(1, std::memory_order_relaxed);
+                }
+                break;
+            }
+        }
         if (stoken.stop_requested()) {
             break;
-        }
-
-        while (num_requests) {
-            std::packaged_task<void()> request{};
-            {
-                std::scoped_lock lock{m_request};
-                if (req_queue.empty()) {
-                    continue;
-                }
-                request = std::move(req_queue.front());
-                req_queue.pop();
-            }
-
-            if (request.valid()) {
-                request();
-                request.get_future().wait();
-            }
-
-            --num_requests;
-            static std::atomic<u64> processed{0};
-            if (++processed % 1000 == 0 && std::getenv("ORDER1886_BLOB_INDEX_STATS")) {
-                DataBase::Instance().IndexLogStats();
-            }
         }
     }
 }
@@ -121,6 +168,11 @@ void DataBase::Open() {
         }
     }
 
+    {
+        std::scoped_lock lock{m_request};
+        shutting_down.store(false, std::memory_order_release);
+        queued_bytes = 0;
+    }
     io_worker = std::jthread{ProcessIO};
     index_enabled_ = EmulatorSettings.IsBlobIndexEnabled() &&
                      !EmulatorSettings.IsPipelineCacheArchived();
@@ -136,8 +188,17 @@ void DataBase::Close() {
         return;
     }
 
+    // Reject new enqueues before stopping the worker so the drain is race-free (R2).
+    {
+        std::scoped_lock lock{m_request};
+        shutting_down.store(true, std::memory_order_release);
+    }
+    const auto drain_start = std::chrono::steady_clock::now();
     io_worker.request_stop();
-    io_worker.join();
+    io_worker.join(); // ProcessIO drains accepted writes, then exits
+    r2_drain_ms.store(static_cast<u64>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                          std::chrono::steady_clock::now() - drain_start).count()),
+                      std::memory_order_relaxed);
 
     if (EmulatorSettings.IsPipelineCacheArchived()) {
         mz_zip_writer_finalize_archive(&zip_ar);
@@ -153,6 +214,20 @@ void DataBase::Close() {
         index_complete_ = false;
     }
     index_enabled_ = false;
+    {
+        std::scoped_lock lock{m_request};
+        while (!req_queue.empty()) {
+            queued_bytes -= req_queue.front().bytes;
+            req_queue.pop();
+        }
+        queued_bytes = 0;
+        // shutting_down stays true until the next Open(): a Save racing past the opened
+        // check must still be rejected rather than enqueue into a joined worker.
+    }
+    {
+        std::scoped_lock lk{submit_mutex};
+        num_requests = 0;
+    }
     opened = false;
     LOG_INFO(Render, "Cache dumped");
 }
@@ -160,43 +235,68 @@ void DataBase::Close() {
 template <typename T>
 bool WriteVector(const BlobType type, std::filesystem::path&& path_, std::vector<T>&& v) {
     const auto stem = path_.stem().string();
+    const size_t bytes = v.size() * sizeof(T);
     DataBase::Instance().IndexMarkPending(type, stem);
+    bool rejected = false;
     {
-        auto request = std::packaged_task<void()>{[=]() {
-            auto path{path_};
-            path.replace_extension(GetBlobFileExtension(type));
-            if (EmulatorSettings.IsPipelineCacheArchived()) {
-                ASSERT_MSG(!ar_is_read_only,
-                           "The archive is read-only. Did you forget to call `FinishPreload`?");
-                if (!mz_zip_writer_add_mem(&zip_ar, path.string().c_str(), v.data(),
-                                           v.size() * sizeof(T), MZ_BEST_COMPRESSION)) {
-                    LOG_ERROR(Render, "Failed to add {} to the archive", path.string().c_str());
-                }
-            } else {
-                // write beside and rename into place, so a game that ends during the
-                // write (the queue is not drained at exit) never leaves a truncated blob that
-                // the next start would load.
-                using namespace Common::FS;
-                auto temp{path};
-                temp += ".tmp";
-                {
-                    const auto file = IOFile{temp, FileAccessMode::Create};
-                    if (!file.IsOpen() || file.Write(v) != v.size()) {
-                        DataBase::Instance().IndexMarkAbsent(type, stem);
-                        return;
-                    }
-                }
-                std::error_code error;
-                std::filesystem::rename(temp, path, error);
-                if (error) {
-                    DataBase::Instance().IndexMarkAbsent(type, stem);
-                } else {
-                    DataBase::Instance().IndexMarkPresent(type, stem, v.size() * sizeof(T));
-                }
-            }
-        }};
         std::scoped_lock lock{m_request};
-        req_queue.emplace(std::move(request));
+        if (shutting_down.load(std::memory_order_acquire) ||
+            req_queue.size() >= QueueMaxItems() || queued_bytes + bytes > QueueMaxBytes()) {
+            rejected = true;
+        } else {
+            auto request = std::packaged_task<void()>{
+                [path_, type, stem, v = std::move(v)]() {
+                    auto path{path_};
+                    path.replace_extension(GetBlobFileExtension(type));
+                    if (EmulatorSettings.IsPipelineCacheArchived()) {
+                        ASSERT_MSG(!ar_is_read_only,
+                                   "The archive is read-only. Did you forget to call `FinishPreload`?");
+                        if (!mz_zip_writer_add_mem(&zip_ar, path.string().c_str(), v.data(),
+                                                   v.size() * sizeof(T), MZ_BEST_COMPRESSION)) {
+                            LOG_ERROR(Render, "Failed to add {} to the archive", path.string().c_str());
+                            r2_failures.fetch_add(1, std::memory_order_relaxed);
+                        }
+                    } else {
+                        // write beside and rename into place, so an interrupted write never
+                        // leaves a truncated blob that the next start would load.
+                        using namespace Common::FS;
+                        auto temp{path};
+                        temp += ".tmp";
+                        {
+                            const auto file = IOFile{temp, FileAccessMode::Create};
+                            if (!file.IsOpen() || file.Write(v) != v.size()) {
+                                DataBase::Instance().IndexMarkAbsent(type, stem);
+                                r2_failures.fetch_add(1, std::memory_order_relaxed);
+                                return;
+                            }
+                        }
+                        std::error_code error;
+                        std::filesystem::rename(temp, path, error);
+                        if (error) {
+                            DataBase::Instance().IndexMarkAbsent(type, stem);
+                            r2_failures.fetch_add(1, std::memory_order_relaxed);
+                        } else {
+                            DataBase::Instance().IndexMarkPresent(type, stem, v.size() * sizeof(T));
+                        }
+                    }
+                }};
+            req_queue.push(IoRequest{std::move(request), bytes});
+            queued_bytes += bytes;
+            if (req_queue.size() > r2_max_items.load(std::memory_order_relaxed)) {
+                r2_max_items.store(req_queue.size(), std::memory_order_relaxed);
+            }
+            if (queued_bytes > r2_max_bytes.load(std::memory_order_relaxed)) {
+                r2_max_bytes.store(queued_bytes, std::memory_order_relaxed);
+            }
+        }
+    }
+    if (rejected) {
+        // Regenerable cache write rejected (shutdown or queue full): never block gameplay.
+        // The index must not claim a blob that will not be written.
+        DataBase::Instance().IndexMarkAbsent(type, stem);
+        r2_dropped.fetch_add(1, std::memory_order_relaxed);
+        r2_drop_bytes.fetch_add(bytes, std::memory_order_relaxed);
+        return false;
     }
 
     std::scoped_lock lk{submit_mutex};
@@ -521,20 +621,35 @@ int DataBase::IndexLookup(BlobType type, const std::string& name, u64& size_out)
 }
 
 void DataBase::IndexLogStats() const {
-    if (!index_enabled_) {
-        return;
-    }
     // printf (not LOG_INFO): the shim's default log level is warning, and these counters
-    // are the R1 diagnostic — they must reach native.log like the warm-up summary does.
-    std::printf("Blob index: absent-skips=%llu size-skips=%llu pending=%llu unknown=%llu "
-                "scans=%llu count-served=%llu foreach-served=%llu\n",
-                static_cast<unsigned long long>(idx_absent_skips_.load()),
-                static_cast<unsigned long long>(idx_size_skips_.load()),
-                static_cast<unsigned long long>(idx_pending_.load()),
-                static_cast<unsigned long long>(idx_unknown_.load()),
-                static_cast<unsigned long long>(idx_scans_.load()),
-                static_cast<unsigned long long>(idx_count_served_.load()),
-                static_cast<unsigned long long>(idx_foreach_served_.load()));
+    // are the R1/R2 diagnostic — they must reach native.log like the warm-up summary does.
+    if (index_enabled_) {
+        std::printf("Blob index: absent-skips=%llu size-skips=%llu pending=%llu unknown=%llu "
+                    "scans=%llu count-served=%llu foreach-served=%llu\n",
+                    static_cast<unsigned long long>(idx_absent_skips_.load()),
+                    static_cast<unsigned long long>(idx_size_skips_.load()),
+                    static_cast<unsigned long long>(idx_pending_.load()),
+                    static_cast<unsigned long long>(idx_unknown_.load()),
+                    static_cast<unsigned long long>(idx_scans_.load()),
+                    static_cast<unsigned long long>(idx_count_served_.load()),
+                    static_cast<unsigned long long>(idx_foreach_served_.load()));
+    }
+    std::printf("Cache IO: dropped=%llu drop-bytes=%llu drain-dropped=%llu failures=%llu "
+                "max-items=%llu max-bytes=%llu drain-ms=%llu\n",
+                static_cast<unsigned long long>(r2_dropped.load()),
+                static_cast<unsigned long long>(r2_drop_bytes.load()),
+                static_cast<unsigned long long>(r2_drain_dropped.load()),
+                static_cast<unsigned long long>(r2_failures.load()),
+                static_cast<unsigned long long>(r2_max_items.load()),
+                static_cast<unsigned long long>(r2_max_bytes.load()),
+                static_cast<unsigned long long>(r2_drain_ms.load()));
+}
+
+DataBase::CacheIOStats DataBase::GetCacheIOStats() const {
+    return CacheIOStats{r2_dropped.load(),       r2_drop_bytes.load(),
+                        r2_drain_dropped.load(), r2_failures.load(),
+                        r2_max_items.load(),     r2_max_bytes.load(),
+                        r2_drain_ms.load()};
 }
 
 } // namespace Storage
