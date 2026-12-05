@@ -151,3 +151,54 @@ honest gameplay range for active play, and pacing (33 ms cadence) dominates perc
 Future automated comparisons should report average + within-budget + stall histogram, not just a
 rendered-flip median. No new optimization begun. Game left running for the developer; `sha256_stop`
 re-verified unchanged.
+
+## Final performance regression isolation — four-way manual comparison (2026-12-05)
+
+The developer requested a controlled four-way test at the **same demanding spot in "A Lady in
+Waiting"** (the area showing the **ACCELERATE** prompt) to determine whether any accepted
+optimization regressed it. Tooling: `scripts/build4.py` (`4025dfd`) stages each build **in-tree**
+(the probe only supplies the clang64 DLL path for `out/` runtimes), uses a **fresh isolated state
+per build** (copy of the reference; the reference and the Issue #27 reproduction are never written
+in place) and the **same warm shader-cache seed**, with identical clean flags: native 1080p internal
+(`render_width 1920`, `resolution_profile.render_width: 1920`), 60 FPS, VSync FIFO, `presentation_filter=fsr1`,
+`frames_queued=1`, `show_fps=1`, **FRAME_STATS off, frame-trace off, Vulkan validation off, no ETW,
+no scripted input, no collectors**. Before each test the **running-process SHA + sidecar revision +
+effective config** were verified.
+
+| build | revision | adds | developer FPS | frametime | GPU / CPU util |
+|---|---|---|---|---|---|
+| A v0.2.71 | `620acb6` (`40ffb1d3`) | production | **29** | — | — |
+| B e211ee0 | `e211ee0` (`3acbd243`) | deferred flush + recorder thread + small copies | **42** | — | — |
+| C 2083ef0 | `2083ef0` (`c210a169`) | + blit deferral | **43** | 23.2 ms | GPU 31% / CPU 49% |
+| D candidate | `3950284` (`cfc94ffa`) | + R1 blob index + R2 persistence | **49** | 20.5 ms | GPU 39% / CPU 49% |
+
+**Conclusion: no regression — a monotonic +69% improvement (29 → 49).** The decisive step is
+**A→B (+13 FPS)** from the recorder-thread + deferred-flush + small-copies set; **B→C (+1)** shows
+blit deferral is neutral in this scene (it targeted recorder sync drains, not this path); **C→D
+(+6)** is within single-reading manual variance — **R1/R2 do not touch the render path**, so D is
+best-characterized as **equivalent to C (≈43–49)** rather than a further 6 FPS gain. The developer's
+earlier "~55 FPS" recollection was a lighter moment/route, not this demanding spot.
+
+**Bottleneck classification (this scene):** at 43–49 FPS, **GPU util 31–39% and CPU 49% are both
+under-utilized**, the frametime trace is **flat** (not spiky), GPU is **not** thermal-throttling
+(72–73 °C) and there is **no power-limit reason**. So the scene is **neither GPU-bound nor aggregate
+CPU-bound** — it is limited by the **single-threaded stage-B submit/recording critical path +
+presentation cadence** (the standing "stage-B saturation" finding; aggregate CPU 49% ≈ 1–2 of 16
+cores busy). Per-window classification from the earlier `live-exact` telemetry agrees: heavy windows
+are **CPU/stage-B-bound** (submit 26–28 ms > 16.67 ms budget, submit thread 0% idle, GPU starved),
+light windows are **VSync-capped at 60** (both sides with headroom), and **GPU-bound intervals are
+essentially absent** (dGPU idle most samples, boosts to 1815 MHz when used).
+
+**Remaining realistic optimization potential:** the gap from ~49 to 60 in this demanding spot is the
+**stage-B serial submit path**, which prior rounds established cannot be meaningfully improved
+without parallel draw recording — an owner-decision item explicitly CLOSED earlier
+(`perf/parallel-draw-recording`, f348fa2). No further single-op lever is supported by the data.
+
+**ACCELERATE prompt:** visible at this spot in build D; preserved for the separate Issue #27 visual
+baseline comparison, not mixed into these performance numbers.
+
+Caveats: single developer-reported readings per build (not medians); first-visit cold shader compiles
+possible; the C→D delta is within manual-measurement variance and is **not** attributed to R1/R2.
+Candidate restored as the standing in-tree build (`cfc94ffa`); no engine code changed; nothing pushed.
+Evidence: `C:\Projects\order1886-perf-evidence\build4\{A,B,C,D}-result.txt`, `verify-*.json`, isolated
+`{A,B,C,D}/state|probe`; Issue #27 reproduction (`live-exact-20261205T173900Z`) untouched.

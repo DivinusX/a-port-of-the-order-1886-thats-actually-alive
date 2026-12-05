@@ -132,8 +132,23 @@ LIGHT fixed route (camera barely moved, cached shaders); real play = lower AVERA
 33ms-cadence judder + checkpoint stalls + NEW shader-compile spikes the scripted route never hit). No
 build/config/power mismatch - same binary/settings/plan. Recommendation logged: report avg+within-budget
 +stall histogram, not just flip median. Game left running (sha256_stop unchanged); Linux handoff HELD.
-ACCELERATE prompt still separate/unconfirmed. Linux/AMD UNVERIFIED. No push/merge/tag; v0.2.72 not
-published. Raw evidence
+FINAL REGRESSION ISOLATION (2026-12-05, four-way manual, same "A Lady in Waiting" ACCELERATE spot,
+identical isolated state + warm cache + native1080p/60/FIFO/fsr1/q1, validation/frame-stats/trace OFF,
+running-exe SHA verified per build; tool scripts/build4.py 4025dfd): A v0.2.71 29 FPS -> B e211ee0
+(recorder+flush+copies) 42 -> C 2083ef0 (+blit) 43 -> D candidate (+R1/R2) 49. NO REGRESSION: monotonic
++69% (29->49). Decisive step A->B (+13, recorder-thread set); B->C +1 (blit neutral here); C->D +6 within
+manual variance - R1/R2 do NOT touch render so D ~= C (43-49), not a further gain. Remembered "~55" was
+a lighter route/moment. BOTTLENECK: at 43-49 FPS GPU util 31-39% AND CPU 49% both under-utilized, flat
+frametime trace, no thermal (72-73C)/power limit -> NEITHER GPU-bound NOR aggregate-CPU-bound; limited by
+the single-threaded stage-B submit/recording critical path + presentation cadence (49% CPU ~= 1-2/16
+cores). Per-window (live-exact): heavy=CPU/stage-B-bound (submit 26-28ms>budget, submit idle 0%, GPU
+starved); light=VSync-capped 60; GPU-bound intervals essentially absent. Remaining 49->60 headroom =
+stage-B serial submit = parallel draw recording, owner-decision item CLOSED (f348fa2); no further single-op
+lever supported. ACCELERATE prompt CONFIRMED at this spot in D (preserved for Issue #27 visual baseline,
+not in perf). state-head restored to render_resolution=native; candidate restored as standing in-tree build
+(cfc94ffa/3950284). No engine code changed; no campaign; nothing pushed. Evidence build4/{A,B,C,D}-result.txt
++ verify-*.json; Issue #27 reproduction (live-exact) untouched. Linux/AMD UNVERIFIED. No push/merge/tag;
+v0.2.72 not published. Raw evidence
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
