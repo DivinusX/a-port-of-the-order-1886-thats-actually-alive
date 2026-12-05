@@ -199,7 +199,7 @@ public:
         Image& image = slot_images[image_id];
         TrackImage(image_id);
         TouchImage(image);
-        RefreshImage(image);
+        RefreshImage(image, image_id);
         SynchronizeAlias(image_id);
     }
 
@@ -222,7 +222,7 @@ public:
     [[nodiscard]] ImageId ExpandImage(const ImageInfo& info, ImageId image_id);
 
     /// Reuploads image contents.
-    void RefreshImage(Image& image);
+    void RefreshImage(Image& image, ImageId image_id);
 
     /// Retrieves the sampler that matches the provided S# descriptor.
     /// extra_lod_bias: added to the S#'s bias (reduced scene rendering).

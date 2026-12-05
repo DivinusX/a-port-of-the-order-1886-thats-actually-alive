@@ -211,6 +211,11 @@ inline std::atomic<std::uint64_t> u_last_frame_addr[1024]{};
 /// from per-frame streaming rewrites (legitimate).
 inline std::atomic<std::uint64_t> u_flip_seq{0};
 inline std::atomic<std::uint64_t> u_rep_same_frame{0}, u_rep_recent{0};
+/// Same detector keyed on ImageId instead of address: address-keyed same-frame repeats that
+/// do NOT appear here are two aliased images over one guest range (staging coalescing
+/// candidate); matching counts mean the guest genuinely rewrote the texture twice.
+inline std::atomic<std::uint64_t> u_last_frame_id[1024]{};
+inline std::atomic<std::uint64_t> u_idrep_same_frame{0};
 /// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
 /// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
 inline auto StatNow() {

@@ -917,7 +917,7 @@ ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id) {
     auto& src_image = slot_images[image_id];
     auto& new_image = slot_images[new_image_id];
 
-    RefreshImage(new_image);
+    RefreshImage(new_image, new_image_id);
     runtime.CopyImage(&src_image, &new_image);
 
     if (src_image.binding.is_bound || src_image.binding.is_target) {
@@ -1227,7 +1227,7 @@ ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc
     return image.FindView(desc.view_info, false);
 }
 
-void TextureCache::RefreshImage(Image& image) {
+void TextureCache::RefreshImage(Image& image, ImageId image_id) {
     if (False(image.flags & ImageFlagBits::Dirty) || image.info.guest_samples > 1) {
         return;
     }
@@ -1239,9 +1239,14 @@ void TextureCache::RefreshImage(Image& image) {
         const u64 frame = Ps4Stats::u_flip_seq.load(std::memory_order_relaxed);
         auto& slot = Ps4Stats::u_last_frame_addr[(image.info.guest_address >> 12) & 1023];
         const u64 prev = slot.exchange(frame, std::memory_order_relaxed);
+        auto& id_slot = Ps4Stats::u_last_frame_id[image_id.index & 1023];
+        const bool id_same_frame = id_slot.exchange(frame, std::memory_order_relaxed) == frame;
         if (prev == frame) {
             Ps4Stats::u_rep_same_frame.fetch_add(1, std::memory_order_relaxed);
             Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
+            if (id_same_frame) {
+                Ps4Stats::u_idrep_same_frame.fetch_add(1, std::memory_order_relaxed);
+            }
         } else if (frame - prev <= 8) {
             Ps4Stats::u_rep_recent.fetch_add(1, std::memory_order_relaxed);
             Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
