@@ -163,7 +163,16 @@ no regression). Issue #27 facial comparison unavailable (Chapter-II scene not re
 per authorization; no new material graphical regression in reachable scenes). Publication via
 order1886-release.yml (builds both packages from the tag commit, publishes after its gates). Physical
 CachyOS + native AMD gameplay NOT measured (revised gate = Linux CI build+tests+package). Bundle +
-isolated-worktree procedure prepared. No multiplayer merged; #27/#71/#40/#83/#91 stay open. Raw evidence
+isolated-worktree procedure prepared. No multiplayer merged; #27/#71/#40/#83/#91 stay open.
+**PUBLISHED v0.2.72 Stable & Latest** (2026-12-05T20:44Z): tag v0.2.72 -> commit b3acad1; release
+workflow run 47563779033 success; 7 assets (go-windows.zip, win-x86_64 zip, linux-x86_64 tar.gz +
+3 .sha256, release-verification.json); receipt source_dirty:false, both packages from b3acad1,
+update_abi order1886-update-2, FSR4 v07 bundle. Gates fixed en route: Linux CI blob-index-test
+onecore->if(WIN32) + -Wno-unused-variable (POSIX io_file ec under stub logger); Windows guest_log
+teardown race -> TemporaryDirectory(ignore_cleanup_errors). main NOT touched (protected; owner merges
+release branch via PR). Live in-app updater on a real v0.2.71 install not run here (stable channel now
+resolves v0.2.72). Native Linux/AMD gameplay+perf UNMEASURED (gate was CI build+tests+package). No
+force-push; tag not moved after publish. Raw evidence
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
