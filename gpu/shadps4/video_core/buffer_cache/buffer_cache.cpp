@@ -138,7 +138,6 @@ u64 BufferCache::WriterOf(VAddr address) {
 }
 
 void BufferCache::InvalidateMemory(VAddr device_addr, u64 size, bool assume_locks) {
-    InvalidateStagingMemo(device_addr, size);
     memory_tracker->InvalidateRegion(device_addr, size, [this, device_addr, size, assume_locks] {
         ReadMemory(device_addr, size, true, assume_locks);
     });
@@ -947,31 +946,8 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
     if (IsRegionGpuModified(device_addr, size)) {
         return ObtainBuffer(device_addr, size, false);
     }
-    static const bool coalesce = [] {
-        const char* e = std::getenv("ORDER1886_STAGING_COALESCE");
-        return e && e[0] == '1';
-    }();
-    const u64 tick = scheduler.CurrentTick();
-    if (coalesce) {
-        for (const auto& m : staging_memo) {
-            if (m.buffer && m.tick == tick && m.address == device_addr && m.size == size) {
-                // Same submission window, same exact range, no invalidation since (the hooks
-                // below drop entries on any overlapping CPU write): the pending host copy for
-                // the first aliased upload fills this staging before submit, and every GPU
-                // read of it happens after submission. Byte-identical to copying again.
-                Ps4Stats::u_coalesce_n.fetch_add(1, std::memory_order_relaxed);
-                Ps4Stats::u_coalesce_bytes.fetch_add(size, std::memory_order_relaxed);
-                return {m.buffer, m.offset};
-            }
-        }
-    }
     const auto staging = staging_pool.Request(size, VideoCore::MemoryType::HostUncached,
                                               instance.StorageMinAlignment());
-    if (coalesce) {
-        auto& m = staging_memo[staging_memo_next];
-        staging_memo_next = (staging_memo_next + 1) % staging_memo.size();
-        m = StagingMemo{device_addr, size, tick, staging.buffer, staging.offset};
-    }
     if (Ps4Stats::enabled) {
         Ps4Stats::u_staging_n.fetch_add(1, std::memory_order_relaxed);
         if (staging.size > 1_MB) {
@@ -1006,15 +982,6 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
 
 bool BufferCache::IsRegionCpuModified(VAddr addr, size_t size) {
     return memory_tracker->IsRegionCpuModified(addr, size);
-}
-
-void BufferCache::InvalidateStagingMemo(VAddr addr, u64 size) {
-    const VAddr end = addr + size;
-    for (auto& m : staging_memo) {
-        if (m.buffer && addr < m.address + m.size && m.address < end) {
-            m = StagingMemo{};
-        }
-    }
 }
 
 bool BufferCache::IsRegionGpuModified(VAddr addr, size_t size) {

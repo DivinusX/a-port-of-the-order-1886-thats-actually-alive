@@ -493,8 +493,6 @@ void TextureCache::MarkAsMaybeDirty(ImageId image_id, Image& image) {
 
 void TextureCache::InvalidateMemory(VAddr addr, size_t size) {
     surface_metas.Write(addr, size);
-    // any CPU write also invalidates aliased image uploads' staging reuse
-    buffer_cache.InvalidateStagingMemo(addr, size);
     std::scoped_lock lock{mutex};
     const auto pages_start = PageManager::GetPageAddr(addr);
     const auto pages_end = PageManager::GetNextPageAddr(addr + size - 1);
@@ -542,9 +540,6 @@ void TextureCache::ApplyBackingWrites() {
         writes.swap(backing_writes);
         has_backing_writes.store(false, std::memory_order_release);
     }
-    for (const auto& [address, size] : writes) {
-        buffer_cache.InvalidateStagingMemo(address, size);
-    }
     // GPU writes through aliased storage images must invalidate CPU-backed texture data.
     for (const auto& [address, size] : writes) {
         ForEachImageInRegion(address, size, [&](ImageId image_id, Image& image) {
@@ -577,7 +572,6 @@ void TextureCache::InvalidateMemoryFromGPU(VAddr address, size_t max_size) {
 void TextureCache::UnmapMemory(VAddr cpu_addr, size_t size) {
     surface_metas.Unmap(cpu_addr, size);
     CancelReadbacks(cpu_addr, size);
-    buffer_cache.InvalidateStagingMemo(cpu_addr, size);
     std::scoped_lock lk{mutex};
 
     ImageIds deleted_images;
