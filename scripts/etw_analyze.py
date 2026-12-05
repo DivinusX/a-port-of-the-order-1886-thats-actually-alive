@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 CAP = Path(sys.argv[1])
+RUN = CAP / (sys.argv[2] if len(sys.argv) > 2 else 'run1')
 STALL_MS = 150.0
 
 # ---------- boot-time alignment: QPC-ns (trace) <-> 100ns-since-1601 (ETL) ----------
@@ -39,12 +40,12 @@ def qpc_to_ft(qns):  # trace ns -> ETL FILETIME 100ns
 
 # ---------- frame trace: stall windows ----------
 guest = []
-for row in open(CAP / 'run1/probe/frame-trace.csv', encoding='utf-8'):
+for row in open(RUN / 'probe/frame-trace.csv', encoding='utf-8'):
     p = row.split(',')
     if p[0] == 'guest_flip':
         guest.append(int(p[1]))
 marks = []
-mfile = CAP / 'run1/markers.txt'
+mfile = RUN / 'markers.txt'
 if mfile.is_file():
     for l in mfile.read_text().splitlines():
         if l.startswith(('F7', 'F8')):
@@ -57,14 +58,16 @@ for i in range(1, len(guest)):
 print(f'guest flips {len(guest)}, stalls >{STALL_MS:.0f} ms: {len(stalls)}')
 
 # ---------- export ETL ----------
+etl = next(CAP.glob('stalls*.etl'), None)
+if etl is None:
+    sys.exit('no stalls*.etl in capture dir')
 dump = CAP / 'csv'
 if not (dump / 'dump.csv').is_file():
     dump.mkdir(exist_ok=True)
-    subprocess.run(['tracerpt', str(CAP / 'stalls.etl'), '-o', str(dump / 'dump.csv'),
-                    '-of', 'CSV', '-dw', 'Decimal'], check=False)
-    summ = (dump / 'dump.xml')
+    subprocess.run(['tracerpt', str(etl), '-o', str(dump / 'dump.csv'),
+                    '-of', 'CSV'], check=False)
     for f in dump.glob('*summary*'):
-        print(f.name, f.read_text(errors='replace')[:400])
+        print(f.name, f.read_text(errors='replace')[:600])
 
 # ---------- parse ----------
 rows = []
@@ -174,7 +177,7 @@ for r in report:
     r['top_stacks'] = [(tid, ip, sym.get(ip, '?'), n) for (tid, ip), n in r['ips'][:6]]
     del r['ips']
 
-(CAP / 'stall_analysis.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+(RUN / 'stall_analysis.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
 for r in report[:12]:
     print(f"\n== stall {r['stall_ms']} ms ==")
     print('  sampled threads:', r['top_threads'])
