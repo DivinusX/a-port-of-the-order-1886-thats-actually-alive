@@ -857,3 +857,21 @@ stacks); do not treat as a performance item. Flagged to the owner as a stability
   then identical matrix on v0.2.69/v0.2.70 binaries with each tree's own tools.
 - [ ] Priority 2/3: four scenarios, warm/cold, 720p/1080p, replay off/on.
 - [ ] Priority 4: implement top measured optimization; PR-ready evidence + F1 gate.
+
+## ETW stall-attribution round (2026-12-05)
+
+Full report: `docs/verification/2026-12-05-etw-stall-attribution.md`. One-shot elevated WPR
+(CPU+FileIO+DiskIO+VirtualAllocation) over the scripted heavy route; 7 guest stalls >150 ms
+reproduced under tracing and attributed with `tracerpt` XML + a purpose-built analyzer
+(`scripts/etw_analyze_raw.py`; WPT unavailable, CSwitch v5 binary records decoded manually).
+Verdicts: (1) six of seven stall windows show the game threads ON-CPU in the normal
+submit/flip path, control-identical - the unattributed gameplay stalls are heavy-frame CPU
+work, not hidden synchronization; (2) the 2.9 s checkpoint-load window carries a CONFIRMED
+runtime-side file storm: the pipeline-cache layer does ~2 500 synchronous create/close cycles
+plus thousands of metadata queries and repeated full directory scans on game threads
+(`cache_storage.cpp` Save/Load + CountBlobs/ForEachBlob) - fix proposals R1/R2 await
+architectural review; (3) one mid-play stall coincided with non-game disk activity (external);
+(4) ~18 % of window samples symbolize to a `fmt::format` region inside the GNM setter TUs
+that the gated shim logger cannot actually be paying - flagged for a disassembly round, not
+claimed. No engine behavior changed in this round; environment restored (no live ETW sessions,
+Balanced plan).

@@ -46,6 +46,21 @@ the evidence now points at the game's own streaming/logic pacing, unproven; the 
 round is per-thread activity during stalls (etw/xperf one-shot captures on >150 ms events)
 to name where the 2 seconds go before ANY further optimization. Checkpoint: 0c3b0536-build
 branch tip after docs commit.
+ETW stall-attribution round COMPLETE (2026-12-05, investigation only): one-shot elevated WPR
+(CPU/FileIO/DiskIO/VirtualAlloc) over the scripted heavy route; 7 stalls >150 ms reproduced
+under tracing and attributed via tracerpt XML + scripts/etw_analyze_raw.py (WPT unavailable;
+classic CSwitch v5 decoded from its 28-byte binary record; wall alignment anchored on the
+frame-trace mtime after boot-arithmetic drifted 7 h). Verdicts: 6/7 stall windows show game
+threads ON-CPU in the normal submit/flip path, control-identical - the unattributed gameplay
+stalls are heavy-frame CPU work, NOT hidden synchronization (round question closed); the 2.9 s
+checkpoint window carries a CONFIRMED runtime-side amplifier: ~2 500 synchronous
+create/close cycles + thousands of metadata queries + repeated directory scans from the
+pipeline-cache layer (cache_storage.cpp Save/Load, CountBlobs/ForEachBlob) - proposals R1
+(async persistence + in-memory blob index) / R2 (handle pool) await ARCHITECTURAL REVIEW,
+nothing implemented; one mid-play stall = external disk contention; ~18% of window samples
+symbolize to a fmt::format region the gated logger cannot be paying - disassembly follow-up
+flagged, not claimed. Evidence: docs/verification/2026-12-05-etw-stall-attribution.md +
+etw-stall-3 (ETL kept, 51 GB export cleaned); environment restored (no sessions, Balanced).
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 
