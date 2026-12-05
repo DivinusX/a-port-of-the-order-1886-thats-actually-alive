@@ -130,7 +130,11 @@ class GuestLogTests(unittest.TestCase):
 
 class GuestLogProcessTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
+        # Windows-only teardown race: the "does not wait for the child" test deliberately
+        # leaves a bounded (5 s) descendant holding the temp dir while cleanup runs, so the
+        # rmtree can hit WinError 32/5. The assertions are unaffected; tolerate the transient
+        # lock so the test is deterministic on Windows CI.
+        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
         self.env = dict(os.environ, ORDER1886_USER_DIR=str(self.base))
