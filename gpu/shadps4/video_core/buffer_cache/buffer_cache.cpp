@@ -945,7 +945,32 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
 std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_addr, u32 size) {
     texture_cache.ResolveReadbacks(device_addr, size, true, ReadbackSource::BufferForImage);
     if (IsRegionGpuModified(device_addr, size)) {
-        return ObtainBuffer(device_addr, size, false);
+        // Aliased streaming textures (ranges written by both CPU and GPU) reach here once per
+        // image per frame: the same range would re-synchronize in full each time. Within one
+        // submission window and absent any CPU-write invalidation (the hooks clear entries),
+        // the second upload sees byte-identical arena contents - the same invariant the
+        // tick-scoped staging memo below uses. ORDER1886_STAGING_COALESCE=1 gates both.
+        static const bool coalesce_on = [] {
+            const char* e = std::getenv("ORDER1886_STAGING_COALESCE");
+            return e && e[0] == '1';
+        }();
+        const u64 tick = scheduler.CurrentTick();
+        if (coalesce_on) {
+            for (const auto& m : staging_memo) {
+                if (m.buffer && m.tick == tick && m.address == device_addr && m.size == size) {
+                    Ps4Stats::u_coalesce_n.fetch_add(1, std::memory_order_relaxed);
+                    Ps4Stats::u_coalesce_bytes.fetch_add(size, std::memory_order_relaxed);
+                    return {m.buffer, m.offset};
+                }
+            }
+        }
+        const auto res = ObtainBuffer(device_addr, size, false);
+        if (coalesce_on) {
+            auto& m = staging_memo[staging_memo_next];
+            staging_memo_next = (staging_memo_next + 1) % staging_memo.size();
+            m = StagingMemo{device_addr, size, tick, res.first, res.second};
+        }
+        return res;
     }
     static const bool coalesce = [] {
         const char* e = std::getenv("ORDER1886_STAGING_COALESCE");
