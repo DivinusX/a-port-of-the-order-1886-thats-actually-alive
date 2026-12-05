@@ -96,6 +96,12 @@ void ProcessIO(const std::stop_token& stoken) {
             std::unique_lock lk{submit_mutex};
             Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests > 0; });
         }
+        if (stoken.stop_requested()) {
+            // Guard late enqueues on EVERY shutdown path (explicit Close() or the io_worker
+            // jthread destructor at process exit), so nothing races into a draining worker.
+            std::scoped_lock lock{m_request};
+            shutting_down.store(true, std::memory_order_release);
+        }
         // Drain everything queued. This also runs once after stop is requested, so accepted
         // writes are persisted on clean shutdown (R2). A generous deadline prevents an
         // indefinite hang on a pathological disk; the remainder is dropped and counted
