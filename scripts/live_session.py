@@ -125,7 +125,7 @@ def start(runtime, session_dir):
     (ev / 'pid-typeperf.txt').write_text(str(cpu.pid))
     (ev / 'marker.py').write_text(MARKER_SRC, encoding='utf-8')
     mk = spawn([sys.executable, str(ROOT / 'scripts' / 'live_marker.py'),
-                str(ev / 'markers.txt')], ev / 'marker.log', ev)
+                str(ev / 'markers.txt'), str(ev)], ev / 'marker.log', ev)
     (ev / 'pid-marker.txt').write_text(str(mk.pid))
 
     probe = spawn([sys.executable, str(ROOT / 'tools' / 'order1886_graphics_probe.py'),

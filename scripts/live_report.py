@@ -45,6 +45,35 @@ def parse_trace(path):
     return ts
 
 
+def parse_submits(path):
+    """submit_gfx rows: (qpc_ns, published, consumed)."""
+    rows = []
+    if not path.is_file():
+        return rows
+    with open(path, encoding='utf-8') as f:
+        for row in csv.reader(f):
+            if row and row[0] == 'submit_gfx' and len(row) >= 4:
+                try:
+                    rows.append((int(row[1]), int(row[2]), int(row[3])))
+                except ValueError:
+                    pass
+    return rows
+
+
+def localize_stall(submits, t_start, t_end):
+    """Classify where forward progress stopped for one guest_flip gap."""
+    if not submits:
+        return None
+    mid = (t_start + t_end) // 2
+    span = [s for s in submits if t_start - 50_000_000 <= s[0] <= t_end + 50_000_000]
+    if len(span) >= max(1, int((t_end - t_start) / 60_000_000)):
+        backlog = max(s[1] - s[2] for s in span)
+        return {'where': 'renderer-side (guest kept submitting)',
+                'backlog_bytes': backlog}
+    return {'where': 'guest-side (submissions stopped with the frames)',
+            'submits_in_gap': len(span)}
+
+
 def main():
     ev = Path(sys.argv[1]).resolve()
     trace = parse_trace(ev / 'probe' / 'frame-trace.csv')
@@ -176,11 +205,13 @@ def main():
     hw = {'gpu': gpu, 'cpu': cpu}
 
     # spikes with evidence
+    submits = parse_submits(ev / 'probe' / 'frame-trace.csv')
     spikes = []
-    for i, v in enumerate(iv):
+    for i, v in enumerate(iv, 1):
         if v <= SPIKE_MS:
             continue
         t0, t1 = pts[i] - int(v * 1e6), pts[i] + int(2e8)
+        loc = localize_stall(submits, t0, pts[i])
         stall = None
         for m in STALL_RE.finditer(text):
             if abs(float(m.group(1)) - v) < max(2.0, v * 0.05):
@@ -204,7 +235,8 @@ def main():
             cause = 'CPU saturation / command supply (unknown co-timing)'
         else:
             cause = 'Unknown'
-        spikes.append({'qpc': pts[i], 'ms': round(v, 1), 'cause': cause, 'stall': stall})
+        spikes.append({'qpc': pts[i], 'ms': round(v, 1), 'cause': cause, 'stall': stall,
+                       'localization': loc})
     marker_f7 = [m for m in markers if m['key'] == 'F7']
     for m in marker_f7:  # attach developer marks to the worst spike within 500 ms
         near = [s for s in spikes if abs(s['qpc'] - m['qpc']) < 5e8]
@@ -241,7 +273,8 @@ svg{{background:#014;border-radius:6px}}</style>
 <div>{''.join(f'<div class=card><b>{k}</b><br>{v}</div>' for k, v in list(summary.items())[:9])}</div>
 <h3>frame times (ms, {step}-sampled)</h3><svg width={len(series)} height=124>{bars}</svg>
 <h3>spikes (&gt;{SPIKE_MS:.0f} ms)</h3><table><tr><th>ms</th><th>cause (evidence)</th>
-<th>dev mark</th></tr>{''.join(f"<tr><td>{s['ms']}</td><td>{s['cause']}</td>"
+<th>localization</th><th>dev mark</th></tr>{''.join(f"<tr><td>{s['ms']}</td><td>{s['cause']}</td>"
+f"<td>{(s.get('localization') or {}).get('where', '')}</td>"
 f"<td>{'●' if s.get('dev_mark') else ''}</td></tr>" for s in spikes[:60])}</table>
 <h3>hardware</h3><pre>{json.dumps(hw, indent=1)}</pre>
 <h3>engine steady windows (ORDER1886_FRAME_STATS)</h3><pre>{json.dumps(engine, indent=1)}</pre>
