@@ -181,6 +181,21 @@ NOT addressed, next priority v0.2.73), #40 (not claimed fixed), #86 (no repro/60
 #84 (ambiguous), crashes #73/#92/#95/#98/#99, graphical #26/#44/#64/#80/#96/#100, feature/other.
 No issue closed; no labels/titles/status/assignees changed. #90 framed without Pascal attribution
 (per owner). Next engineering priority remains Issue #27 facial rendering.
+ROADMAP DOCS (2026-12-05, documentation-only, pushed to public main 1d9e4dc->2d277b8): README gains
+a five-phase Development Roadmap (I Performance & Stability v0.2.72 Released; II Facial Rendering
+v0.2.73 next; III Expanded GPU Compatibility NVIDIA Pascal/Intel Arc/Intel integrated; IV Next-Gen
+Rendering Architecture Renderer 2.0 v0.3.0 flagship; V Local Co-op Split-Screen final/experimental)
+placed after the hardware-compatibility warning and before the hero image; ROADMAP.md holds the
+detailed objectives; v0.2.72 added to README Release history + CHANGES.md. Two authentic split-screen
+screenshots imported from the local Pictures dir (originals untouched): docs/images/split-screen-
+independent-cameras.png sha aaf2ac02415d2f1fcb3980e9cf98adbafe2e8f1a187ce79c46d46ecf1fc880ac and
+docs/images/split-screen-london-plaza.png sha 1374b40607e37c349d560821bb49eea391a32cb805b1e663084f1ae344d47e12
+(2560x1440; assignment from content analysis: Untitled.png brighter upper region -> plaza, 2.png ->
+independent-cameras; both confirmed horizontal split via dark seam). Captions/hardware Linux 9900X
+RX 9070 XT + the 59-60 game / 28-30 presented FPS disclosure included; not advertised as 60/player.
+No engine code, no release tags, no multiplayer source exposed (isolated worktree/branch preserved);
+compatibility warning preserved; no dates/guarantees. main push succeeded (ruleset allowed the owner
+token). Verified live: roadmap before hero, 5 phases ordered, warnings intact, images HTTP 200.
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
