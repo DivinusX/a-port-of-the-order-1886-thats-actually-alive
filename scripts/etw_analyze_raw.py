@@ -111,7 +111,7 @@ with open(xml, 'rb') as f:
         pos = 0
         for m in pat_blk.finditer(buf):
             pos = m.end()
-            blk = m.group(1)
+            blk = m.group(2)
             n_blocks += 1
             mt = pat_ts.search(blk)
             if not mt:
