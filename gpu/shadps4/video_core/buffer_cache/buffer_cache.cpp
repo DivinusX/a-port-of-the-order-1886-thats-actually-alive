@@ -948,6 +948,12 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
     }
     const auto staging = staging_pool.Request(size, VideoCore::MemoryType::HostUncached,
                                               instance.StorageMinAlignment());
+    if (Ps4Stats::enabled) {
+        Ps4Stats::u_staging_n.fetch_add(1, std::memory_order_relaxed);
+        if (staging.size > 1_MB) {
+            Ps4Stats::u_staging_big.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
     if (!Ps4Toggle::Disabled(Ps4Toggle::DeferredUploads)) {
         // texture data is copied on the copy threads (streaming: 100+ MB per frame);
         // the upload reads the staging only after submission, which waits for the copies.
@@ -1244,6 +1250,13 @@ const Buffer* BufferCache::UploadCopies(const Buffer* arena, std::span<vk::Buffe
         texture_cache.ResolveReadbacks(copy.dstOffset, copy.size, true, ReadbackSource::BufferUpload);
     }
     Ps4Stats::buffer_upload_bytes.fetch_add(total_size_bytes, std::memory_order_relaxed);
+    if (Ps4Stats::enabled) {
+        Ps4Stats::u_cur_buf.fetch_add(total_size_bytes, std::memory_order_relaxed);
+        Ps4Stats::u_staging_n.fetch_add(1, std::memory_order_relaxed);
+        if (total_size_bytes > 1_MB) {
+            Ps4Stats::u_staging_big.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
     const auto staging = staging_pool.Request(total_size_bytes, MemoryType::HostUncached);
     // the guest memory is copied into staging on the copy threads, started now in
     // groups of about 1 MiB; submission and guest-visible fences wait for them

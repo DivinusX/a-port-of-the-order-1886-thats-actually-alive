@@ -570,6 +570,37 @@ void VideoOutDriver::Flip(const Request& req) {
                             g_ns / 1e6, g_lock / 1e6, d_ns / 1e6, d_lock / 1e6, r_ns / 1e6,
                             r_lock / 1e6, p_lock / 1e6);
             }
+            // Upload-burst attribution: per-frame distribution, reasons, staging/detile
+            // counts and CPU stage times (live-session stalls: 130-650 ms, renderer-side,
+            // co-timed with 112-166 MB/5s upload windows).
+            if (Ps4Stats::enabled) {
+                const u64 f_new = Ps4Stats::u_refresh_new.exchange(0, std::memory_order_relaxed);
+                const u64 f_rep = Ps4Stats::u_refresh_repeat.exchange(0, std::memory_order_relaxed);
+                const u64 f_skip = Ps4Stats::u_refresh_skip.exchange(0, std::memory_order_relaxed);
+                const u64 f_mskip = Ps4Stats::u_refresh_mipskip.exchange(0, std::memory_order_relaxed);
+                const u64 stg = Ps4Stats::u_staging_n.exchange(0, std::memory_order_relaxed);
+                const u64 stg_b = Ps4Stats::u_staging_big.exchange(0, std::memory_order_relaxed);
+                const u64 det = Ps4Stats::u_detile_n.exchange(0, std::memory_order_relaxed);
+                const u64 u_fr = Ps4Stats::u_upload_frames.exchange(0, std::memory_order_relaxed);
+                const u64 burst = Ps4Stats::u_burst_frames.exchange(0, std::memory_order_relaxed);
+                const u64 mx = Ps4Stats::u_frame_max_bytes.exchange(0, std::memory_order_relaxed);
+                const u64 h1 = Ps4Stats::u_hist1.exchange(0, std::memory_order_relaxed);
+                const u64 h3 = Ps4Stats::u_hist3.exchange(0, std::memory_order_relaxed);
+                const u64 h10 = Ps4Stats::u_hist10.exchange(0, std::memory_order_relaxed);
+                const u64 h30 = Ps4Stats::u_hist30.exchange(0, std::memory_order_relaxed);
+                const u64 hb = Ps4Stats::u_histbig.exchange(0, std::memory_order_relaxed);
+                const u64 t_hash = Ps4Stats::t_u_hash.exchange(0, std::memory_order_relaxed);
+                const u64 t_issue = Ps4Stats::t_u_issue.exchange(0, std::memory_order_relaxed);
+                const u64 t_det = Ps4Stats::t_u_detile.exchange(0, std::memory_order_relaxed);
+                const u64 t_rec = Ps4Stats::t_u_record.exchange(0, std::memory_order_relaxed);
+                std::printf("       Uploads: %llu frames, burst(>3MB) %llu, max %.1f MB | hist "
+                            "<1 %llu 1-3 %llu 3-10 %llu 10-30 %llu >30 %llu | refresh new %llu "
+                            "repeat %llu skip %llu mipskip %llu | staging %llu (%llu big) detile "
+                            "%llu | ms: hash %.1f issue %.1f detile %.1f record %.1f\n",
+                            u_fr, burst, mx / 1048576.0, h1, h3, h10, h30, hb,
+                            f_new, f_rep, f_skip, f_mskip, stg, stg_b, det,
+                            t_hash / 1e6, t_issue / 1e6, t_det / 1e6, t_rec / 1e6);
+            }
             // Stage-B draw attribution: mean microseconds per draw in each DrawRecord section
             // (driver call time is measured inside the record closure, on the recording thread).
             if (Ps4Stats::enabled) {

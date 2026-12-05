@@ -193,6 +193,20 @@ inline std::atomic<std::uint64_t> t_xb_pre{0}, t_xb_call{0}, t_xb_unal{0}, t_xb_
 /// updateDescriptorSets path versus the inline (non-deferred) push; writes staged per draw.
 inline std::atomic<std::uint64_t> t_br_push{0}, t_br_update{0}, t_br_inline{0},
     br_calls{0}, br_writes{0};
+/// Upload-burst instrumentation (live-session evidence: 130-650 ms renderer-side stalls
+/// co-timed with 112-166 MB/5s upload windows). All FRAME_STATS-gated. Per-frame accumulators
+/// (cur_*) are finalized by OnGuestFlip into window max/histogram/burst counts; reasons split
+/// first-use vs CPU-write vs repeat-within-120-frames vs verified-skip; staging requests and
+/// detile dispatches counted separately from bytes (volume vs CPU work).
+inline std::atomic<std::uint64_t> u_refresh_new{0}, u_refresh_dirty{0}, u_refresh_repeat{0},
+    u_refresh_skip{0}, u_refresh_mipskip{0}, u_staging_n{0}, u_staging_big{0}, u_detile_n{0},
+    u_upload_frames{0}, u_burst_frames{0}, u_frame_max_bytes{0}, u_cur_img{0}, u_cur_buf{0},
+    u_hist1{0}, u_hist3{0}, u_hist10{0}, u_hist30{0}, u_histbig{0};
+/// ns spent in the CPU stages of an image upload: hash checks, staging issue, detile, record.
+inline std::atomic<std::uint64_t> t_u_hash{0}, t_u_issue{0}, t_u_detile{0}, t_u_record{0};
+/// Direct-mapped repeat detector state (relaxed; approximate counts are fine for attribution).
+inline std::atomic<std::uint64_t> u_last_frame_addr[1024]{};
+inline std::atomic<std::uint64_t> u_frame_seq{0};
 /// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
 /// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
 inline auto StatNow() {
