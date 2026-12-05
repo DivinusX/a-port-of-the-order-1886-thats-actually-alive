@@ -757,6 +757,39 @@ burst windows (one instrumentation round), then a budget switch A/B. Expected ef
 the 40 renderer-side spikes and the p99.9 132 ms; it does NOT address the 33 ms quantization
 (throughput boundary, closed) and must preserve the shadow guard and readback ordering.
 
+## Upload-burst measurement round (2026-12-04n, commits 7412ea6/25422c7/40198d5, runs upload-meas-1..3, coal11/12)
+
+Bounded instrumentation added (FRAME_STATS-gated, zero cost off): per-frame upload bytes with
+histogram + burst count + window max; reason split first-use/repeat with a flip-scoped
+direct-mapped repeat detector; an ImageId-keyed discriminator; staging request/size counts;
+detile count; per-stage CPU times (hash/issue/detile/record); an Uploads line per window.
+
+Findings (scripted heavy route, warm, 60 profile, 1080p, FG off):
+
+1. **Steady streaming costs almost nothing.** During movement the game re-uploads ~5 MB of
+   buffers EVERY frame (240 MB/s, the documented frame-ring pattern) and 2 aliased VT images
+   (~16-33 MB/frame): total upload CPU stages on stage B are 1-2 ms per 5 s window, and the
+   scripted movement windows show ZERO frames >100 ms. Volume is not CPU.
+2. **The aliased same-frame duplicates are real but not removable as designed.** 300-307
+   same-frame address repeats per window, with the ImageId-keyed discriminator at 0-12:
+   two different images over one guest range, exactly the coalescing target. The tick-scoped
+   memo (staging AND arena branches) recorded ZERO hits: the pair is bound in DIFFERENT
+   submissions (10+ submissions/frame, and the sizes differ per view). A flip-scoped memo
+   would hit but breaks the tick-based staging/arena lifetime argument = resource-ownership
+   change -> architectural review territory, and the prize is ~1.3 ms/5 s of stage B plus
+   some copy bandwidth that demonstrably does not cause stalls.
+3. **The multi-hundred-ms stalls are not attributable to any runtime stage.** coal12 A/B
+   (coalesce on/off, same build): 21-24 stalls 60-1500 ms per run; 19-23 of them have
+   readback 0, GPU ticks 0, recorder 0, host copies 0, compiles 0; the containing 5 s windows
+   show GPU-thread CPU of only 218 ms out of ~2200 ms. The guest keeps submitting, the
+   runtime threads are neither busy nor waiting on anything they measure. The 2 s+ frames
+   coincide with `save data mounted` (checkpoint/area loads). Most probable owner: the
+   game's own streaming/logic pacing (the PS4 original ran these at 30 FPS). NOT proven -
+   proving it needs per-thread stacks during stalls, the next bounded round.
+4. **Coalescing reverted (7e39f45/9a0f6cd)** per §4 "implement only evidence-supported
+   optimizations": zero hits, no measurable benefit, and the variant that would hit needs
+   ownership changes. Instrumentation kept (0c3b0536, checks 61/61).
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a

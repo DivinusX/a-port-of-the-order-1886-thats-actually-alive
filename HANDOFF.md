@@ -29,6 +29,23 @@ decision): upload-burst budgeting on stage B (bounded per-frame upload bytes) - 
 closed buffer/texture paths ONLY on this new evidence; first step is one instrumentation
 round on the per-frame upload distribution inside burst windows. Session evidence outside
 Git; game left running; nothing pushed; multiplayer isolation intact.
+
+Upload-burst instrumentation round COMPLETE (2026-12-04n): per-frame histogram, reason split,
+ImageId-keyed alias discriminator, staging/detile counts, per-stage CPU times (7412ea6,
+25422c7, 40198d5; all FRAME_STATS-gated, zero cost off). Results (report section
+"Upload-burst measurement round"): (1) steady streaming (~5 MB buffers + 16-33 MB aliased VT
+images per frame) costs 1-2 ms/5 s of stage B and the scripted route shows ZERO >100 ms
+frames during movement - upload volume is not the CPU bottleneck; (2) the 300/frame alias
+duplicates are real but tick-scoped coalescing records ZERO hits (pair spans submissions;
+sizes differ per view) - flip-scoped memo would need arena/staging lifetime ownership
+changes = architectural review territory for ~1.3 ms/5 s; coalescing implementation REVERTED
+(7e39f45, 9a0f6cd) per the evidence-only rule, instrumentation kept (build 0c3b0536, 61/61);
+(3) 19-23 of 21-24 gameplay stalls (60-1500 ms) have NO runtime wait attribution at all
+(rb/ticks/recorder/host-copies/compiles all 0; GPU-thread CPU 218 ms of a 2194 ms frame) -
+the evidence now points at the game's own streaming/logic pacing, unproven; the next bounded
+round is per-thread activity during stalls (etw/xperf one-shot captures on >150 ms events)
+to name where the 2 seconds go before ANY further optimization. Checkpoint: 0c3b0536-build
+branch tip after docs commit.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 
