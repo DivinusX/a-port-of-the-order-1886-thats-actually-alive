@@ -529,7 +529,12 @@ add_executable(blob-index-test EXCLUDE_FROM_ALL
 target_include_directories(blob-index-test PRIVATE ../tests/stubs shim shadps4)
 target_compile_definitions(blob-index-test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(blob-index-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare)
-target_link_libraries(blob-index-test PRIVATE miniz::miniz fmt::fmt onecore -pthread)
+target_link_libraries(blob-index-test PRIVATE miniz::miniz fmt::fmt -pthread)
+if (WIN32)
+    # onecore provides CreateFileMapping2 referenced by io_file.cpp's Windows GetFileMapping;
+    # on Linux that code path is the mmap branch, so no onecore (and no link failure).
+    target_link_libraries(blob-index-test PRIVATE onecore)
+endif()
 target_include_directories(selective-readbacks-test PRIVATE shim shadps4)
 target_link_libraries(selective-readbacks-test PRIVATE Boost::headers fmt::fmt)
 target_compile_options(selective-readbacks-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-sign-compare)
