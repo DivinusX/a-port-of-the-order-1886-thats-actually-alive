@@ -173,6 +173,14 @@ teardown race -> TemporaryDirectory(ignore_cleanup_errors). main NOT touched (pr
 release branch via PR). Live in-app updater on a real v0.2.71 install not run here (stable channel now
 resolves v0.2.72). Native Linux/AMD gameplay+perf UNMEASURED (gate was CI build+tests+package). No
 force-push; tag not moved after publish. Raw evidence
+COMMUNITY FOLLOW-UP (2026-12-05, post-release, docs only): reviewed 37 open issues; classified +
+posted 9 personalized, evidence-honest v0.2.72 comments (HTTP 201) to the performance-relevant
+reports #36,#56,#61,#71,#79,#87,#89,#90,#91 (comment URLs in
+docs/verification/2026-12-05-v0.2.72-community-followup.md). Excluded with reason: #27 (facial -
+NOT addressed, next priority v0.2.73), #40 (not claimed fixed), #86 (no repro/60fps promise),
+#84 (ambiguous), crashes #73/#92/#95/#98/#99, graphical #26/#44/#64/#80/#96/#100, feature/other.
+No issue closed; no labels/titles/status/assignees changed. #90 framed without Pascal attribution
+(per owner). Next engineering priority remains Issue #27 facial rendering.
 C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
