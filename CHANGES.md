@@ -1,5 +1,24 @@
 # Changes Made - November 18, 2026
 
+## v0.2.72 — December 5, 2026 (Windows and Linux)
+
+- **Performance & Stability Update.** Dedicated recorder thread; deferred copy-batch flush; small
+  guest copies retained on copy threads; a recorder-stalling blit deferred through the scheduler;
+  an in-memory pipeline-cache blob index (R1) that removes redundant file-open/metadata operations;
+  and cache persistence-reliability fixes (R2) that drain accepted writes on clean shutdown, bound
+  the pending queue by items and bytes (dropping only regenerable cache writes, counted), and move
+  payloads instead of copying. Shared cross-platform engine; original fidelity preserved.
+- Measured on specific Windows hardware: a demanding *A Lady in Waiting* scene 29→49 FPS; a
+  controlled warm-cache comparison ≈+15.6% on the rendered-flip metric with improved P99 and 1%
+  low. These are limited samples, not universal guarantees; heavy gameplay can remain
+  CPU-thread-bound and cold shader compilation can still stutter. No sustained-60 claim.
+- F1, F9/Insert, single-player shadows, Issue #91 Vulkan synchronization, Shader Precompilation,
+  Enhanced Replay (default-off), `frames_queued=1`, saves/mods, updater and RecompLauncher
+  compatibility, and experimental multiplayer isolation are preserved.
+- Linux: validated by native CI build + regression tests + package verification. Native AMD/Linux
+  gameplay performance is not yet independently measured.
+- Next priority: Issue #27 (facial rendering) for v0.2.73.
+
 ## v0.2.71 — December 4, 2026 (Windows and Linux)
 
 - **Runtime Stability & Diagnostics Update** (#40). Guest TH_PRIO event flags now select

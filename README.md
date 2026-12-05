@@ -3,6 +3,70 @@
 > supported yet.** The game may not run or look right on them. If you play on one, please
 > [report what you see](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues).
 
+## Development Roadmap
+
+The long-term plan for Actually Alive, in order. Full technical objectives are in
+[ROADMAP.md](ROADMAP.md).
+
+| Phase | Milestone | Target | Status |
+| --- | --- | --- | --- |
+| **I** | Performance & Stability Update | v0.2.72 | Released |
+| **II** | Facial Rendering & Visual Stability | v0.2.73 | Next priority |
+| **III** | Expanded GPU Compatibility (NVIDIA Pascal, Intel Arc & integrated) | — | Planned |
+| **IV** | **Next-Generation Rendering Architecture — Renderer 2.0** | v0.3.0 | Planned · flagship |
+| **V** | Local Co-op — Split-Screen Multiplayer | — | Final milestone · experimental |
+
+**Phase I — Performance & Stability (v0.2.72, released).** Improved multithreaded rendering
+efficiency and reduced CPU-side overhead: a dedicated recorder thread, more efficient copy-batch
+flushing, small guest copies kept on copy threads, a deferred blit, improved frame pacing, a
+pipeline-cache blob index and stronger cache persistence on shutdown. Shared cross-platform
+rendering improvements; original graphical fidelity preserved. *[Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.72).*
+(These are measured on specific hardware; we do not promise universal gains or guaranteed 60 FPS.)
+
+**Phase II — Facial Rendering & Visual Stability (v0.2.73, next).** Correcting intermittent
+flickering black spots on the main character's face ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)),
+investigating depth/shader precision, improving correctness across NVIDIA and AMD while preventing
+regressions on carpets, windows and shadows. Not yet resolved.
+
+**Phase III — Expanded GPU Compatibility (planned).** A dedicated milestone for NVIDIA Pascal
+(GTX 10 series), Intel Arc and Intel integrated graphics — a distinct hardware-validation effort
+from the modern AMD/NVIDIA path, not a single shared fix.
+
+**Phase IV — Next-Generation Rendering Architecture: Renderer 2.0 (v0.3.0, flagship).** The most
+ambitious initiative: modernizing CPU-side command processing and dependency-aware parallel
+preparation to overcome the serial submission bottleneck and improve multicore scalability —
+an architectural evolution, not more incremental tweaks. Research-driven; no fixed date or
+guaranteed gains.
+
+**Phase V — Local Co-op: Split-Screen Multiplayer (final milestone, experimental).** An early
+prototype already renders independent camera perspectives in the same world; the long-term goal is
+a fully playable two-player local co-op campaign. Development resumes after Phase IV.
+
+### Experimental Development Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/split-screen-independent-cameras.png" width="100%" alt="Experimental horizontal split-screen showing two independent camera perspectives rendering the same game world"></td>
+    <td width="50%"><img src="docs/images/split-screen-london-plaza.png" width="100%" alt="Experimental two-player split-screen gameplay in the London plaza, each player with an independent camera"></td>
+  </tr>
+  <tr>
+    <td align="center"><i>Independent camera perspectives within the same game world.</i></td>
+    <td align="center"><i>Experimental split-screen gameplay in the London plaza.</i></td>
+  </tr>
+</table>
+
+Original test hardware: Linux, AMD Ryzen 9 9900X, AMD Radeon RX 9070 XT. These shots show roughly
+59–60 reported game FPS and 28–30 presented FPS — not native 60 FPS per player.
+
+> These screenshots showcase an early experimental local split-screen implementation. The feature
+> remains under development and is not available in public releases.
+
+*Development priorities, version targets, hardware compatibility goals and planned features may
+evolve based on technical feasibility, performance, stability and testing. No fixed release dates
+are currently announced.*
+
+---
+
 <p align="center"><img src="docs/images/hero-london-plaza.jpg" width="100%" alt="Galahad in a sunlit London plaza beside a stone fountain, with real sun shadows and wet-stone specular"></p>
 
 <h1 align="center">The Order: 1886 — Actually Alive</h1>
@@ -82,6 +146,7 @@ Every release has a full write-up in [CHANGES.md](CHANGES.md), with evidence in
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| **v0.2.72** | Dec 5, 2026 | **Windows and Linux — Performance & Stability Update**: dedicated recorder thread, deferred copy-batch flush, small guest copies on copy threads, a deferred blit, an in-memory pipeline-cache index (R1) and cache persistence-reliability fixes (R2). Measured on specific Windows hardware: a demanding scene 29→49 FPS, a controlled ≈+15.6% rendered-flip improvement with better P99 and 1% low — limited samples, not a universal guarantee; heavy gameplay can remain CPU-thread-bound and cold shader compilation can still stutter. F1, shadows, Vulkan synchronization, Shader Precompilation, Enhanced Replay (off), `frames_queued=1`, saves/mods/updater and multiplayer isolation preserved. Linux validated by native CI build + regression tests + package verification (native AMD gameplay performance not yet measured). ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.72)) |
 | **v0.2.71** | Dec 4, 2026 | **Windows and Linux — Runtime Stability & Diagnostics Update** (#40): corrected guest event-flag priority ordering, safer MsgDialog diagnostic tracing, and bounded aggregation of the exact repeated empty guest error. Opt-in loading evidence is available through the packaged worker. **Infinite chapter loading remains unresolved pending reporter validation**; Enhanced Replay remains experimental/off. F1, shadows, Vulkan synchronization, Shader Precompilation, content validation and updater compatibility are preserved ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.71)). |
 | **v0.2.70** | Dec 4, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shadow Stability Update**: the single-player shadow flicker on the Chapter I storefront street is fixed — a CPU write beside the game's cascade-fit slots could roll a stale page copy back over newer GPU shadow data every other frame; unchanged delivered words now stay on the GPU (the rule deferred readbacks already follow). Single-player only, no quality changes; `ORDER1886_SUN_UPLOAD_GUARD=0` remains as the A/B switch ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.70)). |
 | **v0.2.69** | Dec 4, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shader Precompilation & Compatibility Update**: the launcher gains **Precompile cached shaders** (#71) — it runs the game's own pipeline warm-up before you play, reports real `N/M pipelines` progress and records the result; a new **Enhanced replay (experimental)** setting (off by default) replays the cached shader variants the conservative policy refuses — measured on Chapter VI: translations 260 → 6, worst frame 1231 → 210 ms, at the cost of more frequent moderate drops because the full-fidelity variants now actually draw. Game content is validated by metadata before anything runs (#92): a DLC param.sfo in a base-game folder is refused with an actionable message instead of crashing later. F1, saves, mods, updater and all v0.2.68 behavior are preserved; RX 6600/Adrenalin and NVIDIA validation is requested via the issue comments ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.69)). |
