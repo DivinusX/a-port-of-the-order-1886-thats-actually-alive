@@ -576,6 +576,8 @@ void VideoOutDriver::Flip(const Request& req) {
             if (Ps4Stats::enabled) {
                 const u64 f_new = Ps4Stats::u_refresh_new.exchange(0, std::memory_order_relaxed);
                 const u64 f_rep = Ps4Stats::u_refresh_repeat.exchange(0, std::memory_order_relaxed);
+                const u64 r_same = Ps4Stats::u_rep_same_frame.exchange(0, std::memory_order_relaxed);
+                const u64 r_near = Ps4Stats::u_rep_recent.exchange(0, std::memory_order_relaxed);
                 const u64 f_skip = Ps4Stats::u_refresh_skip.exchange(0, std::memory_order_relaxed);
                 const u64 f_mskip = Ps4Stats::u_refresh_mipskip.exchange(0, std::memory_order_relaxed);
                 const u64 stg = Ps4Stats::u_staging_n.exchange(0, std::memory_order_relaxed);
@@ -595,10 +597,11 @@ void VideoOutDriver::Flip(const Request& req) {
                 const u64 t_rec = Ps4Stats::t_u_record.exchange(0, std::memory_order_relaxed);
                 std::printf("       Uploads: %llu frames, burst(>3MB) %llu, max %.1f MB | hist "
                             "<1 %llu 1-3 %llu 3-10 %llu 10-30 %llu >30 %llu | refresh new %llu "
-                            "repeat %llu skip %llu mipskip %llu | staging %llu (%llu big) detile "
-                            "%llu | ms: hash %.1f issue %.1f detile %.1f record %.1f\n",
+                            "repeat %llu (same-frame %llu near %llu) skip %llu mipskip %llu | "
+                            "staging %llu (%llu big) detile %llu | ms: hash %.1f issue %.1f "
+                            "detile %.1f record %.1f\n",
                             u_fr, burst, mx / 1048576.0, h1, h3, h10, h30, hb,
-                            f_new, f_rep, f_skip, f_mskip, stg, stg_b, det,
+                            f_new, f_rep, r_same, r_near, f_skip, f_mskip, stg, stg_b, det,
                             t_hash / 1e6, t_issue / 1e6, t_det / 1e6, t_rec / 1e6);
             }
             // Stage-B draw attribution: mean microseconds per draw in each DrawRecord section

@@ -1232,16 +1232,21 @@ void TextureCache::RefreshImage(Image& image) {
         return;
     }
     if (Ps4Stats::enabled) {
-        // Repeat detector: same guest address uploaded again within 120 frames is a
-        // streaming re-upload candidate (deferrable/dedupable), not a first use.
-        const u64 seq = Ps4Stats::u_frame_seq.fetch_add(1, std::memory_order_relaxed);
+        // Repeat detector keyed on the real flip counter: same-frame re-uploads are
+        // redundancy candidates (the guest cannot have rewritten between them without a
+        // fault marking the range again); 1-8 frames apart is streaming churn; older is
+        // effectively a first use.
+        const u64 frame = Ps4Stats::u_flip_seq.load(std::memory_order_relaxed);
         auto& slot = Ps4Stats::u_last_frame_addr[(image.info.guest_address >> 12) & 1023];
-        const u64 prev = slot.exchange(seq, std::memory_order_relaxed);
-        if (prev != seq && seq - prev <= 120) {
+        const u64 prev = slot.exchange(frame, std::memory_order_relaxed);
+        if (prev == frame) {
+            Ps4Stats::u_rep_same_frame.fetch_add(1, std::memory_order_relaxed);
+            Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
+        } else if (frame - prev <= 8) {
+            Ps4Stats::u_rep_recent.fetch_add(1, std::memory_order_relaxed);
             Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
         } else {
-            // first appearance of this address in the table, or older than 120 frames:
-            // treat as first-use for budgeting purposes.
+            // first appearance of this address, or older than 8 frames: first-use class.
             Ps4Stats::u_refresh_new.fetch_add(1, std::memory_order_relaxed);
         }
     }

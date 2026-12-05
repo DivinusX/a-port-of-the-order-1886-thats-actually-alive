@@ -396,6 +396,7 @@ void OnGuestFlip(uint64_t render_serial, uint64_t buffer_address, bool blank) {
     const auto now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
     if (Ps4Stats::enabled) {
+        Ps4Stats::u_flip_seq.fetch_add(1, std::memory_order_relaxed);
         // Finalize the frame's upload activity: histogram, max, burst frames (>3 MB).
         const u64 img = Ps4Stats::u_cur_img.exchange(0, std::memory_order_relaxed);
         const u64 buf = Ps4Stats::u_cur_buf.exchange(0, std::memory_order_relaxed);

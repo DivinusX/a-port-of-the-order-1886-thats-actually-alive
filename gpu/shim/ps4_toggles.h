@@ -206,7 +206,11 @@ inline std::atomic<std::uint64_t> u_refresh_new{0}, u_refresh_dirty{0}, u_refres
 inline std::atomic<std::uint64_t> t_u_hash{0}, t_u_issue{0}, t_u_detile{0}, t_u_record{0};
 /// Direct-mapped repeat detector state (relaxed; approximate counts are fine for attribution).
 inline std::atomic<std::uint64_t> u_last_frame_addr[1024]{};
-inline std::atomic<std::uint64_t> u_frame_seq{0};
+/// Actual flip counter (OnGuestFlip) so the repeat detector can separate same-frame
+/// redundancy (uploaded twice in one frame with no guest write between = dedup candidate)
+/// from per-frame streaming rewrites (legitimate).
+inline std::atomic<std::uint64_t> u_flip_seq{0};
+inline std::atomic<std::uint64_t> u_rep_same_frame{0}, u_rep_recent{0};
 /// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
 /// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
 inline auto StatNow() {
