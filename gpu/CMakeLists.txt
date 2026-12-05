@@ -528,7 +528,7 @@ add_executable(blob-index-test EXCLUDE_FROM_ALL
     ../tests/stubs/blob_index_deps.cpp)
 target_include_directories(blob-index-test PRIVATE ../tests/stubs shim shadps4)
 target_compile_definitions(blob-index-test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_compile_options(blob-index-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare)
+target_compile_options(blob-index-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable)
 target_link_libraries(blob-index-test PRIVATE miniz::miniz fmt::fmt -pthread)
 if (WIN32)
     # onecore provides CreateFileMapping2 referenced by io_file.cpp's Windows GetFileMapping;
