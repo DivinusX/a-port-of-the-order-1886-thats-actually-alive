@@ -1,0 +1,27 @@
+# Changelog
+
+Newest first. Full per-release notes live in [`docs/releases/`](docs/releases/).
+
+## v0.2.72 — Performance & Stability Update (prepared; publication pending mandatory gates)
+
+- Accepted performance optimizations: Deferred Copy-Batch Flush, Recorder Thread (small guest
+  copies on copy threads), Blit Deferral, R1 Pipeline Cache Blob Index, R2 Pipeline Cache
+  Persistence Reliability. `frames_queued=1` default; Enhanced Shader Replay default-off.
+- Preliminary local Windows (limited samples): controlled warm-cache rendered-flip FPS 45.9 → 53.05
+  (≈+15.6%), P99 30.77 → 24.97 ms, 1% low 32.5 → 40.05; one demanding *A Lady in Waiting* spot
+  29 → 49 FPS (individual observation). No sustained-60 or stutter-elimination promise.
+- Known limitations: heavy gameplay can remain CPU-thread-bound (stage-B serial submit); cold
+  shader compilation can still stutter; Issue #27 facial artifacts under investigation (v0.2.73);
+  Linux/AMD native gameplay validation pending.
+- Notes: [docs/releases/v0.2.72.md](docs/releases/v0.2.72.md).
+
+## v0.2.71 — Runtime Stability & Diagnostics Update
+
+- Event-flag TH_PRIO priority ordering corrected; safer MsgDialog diagnostics; bounded empty
+  guest-error log aggregation; final runtime output preserved on Windows; opt-in
+  `ORDER1886_DIAG_SAVE=1` loading evidence.
+- Notes: [docs/releases/v0.2.71.md](docs/releases/v0.2.71.md).
+
+## v0.2.70 and earlier
+
+See [`docs/releases/`](docs/releases/) for v0.2.70, v0.2.69, v0.2.68, … and the preview series.

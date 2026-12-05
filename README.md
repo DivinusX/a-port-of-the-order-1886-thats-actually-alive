@@ -104,6 +104,16 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.72 — Performance & Stability Update.** Accepted performance optimizations (Deferred
+Copy-Batch Flush, Recorder Thread, Blit Deferral) plus pipeline-cache reliability: an in-memory
+blob index (R1) and bounded, drain-on-shutdown cache persistence (R2). Preliminary local Windows
+results (limited samples): controlled warm-cache rendered-flip FPS 45.9 → 53.05 (≈+15.6%), P99
+30.77 → 24.97 ms, 1% low 32.5 → 40.05; one demanding *A Lady in Waiting* spot 29 → 49 FPS (an
+individual scene observation, not a universal gain). Heavy gameplay can remain CPU-thread-bound and
+cold shader compilation can still stutter; no sustained-60 or stutter-elimination promise.
+`frames_queued=1` and Enhanced-Replay default-off preserved; existing caches/saves/mods untouched.
+[Release notes](docs/releases/v0.2.72.md)
+
 **v0.2.7 — 1 November 2026.** **Xbox and keyboard button prompts** (#135): Controls → Button prompts shows Xbox letters or keycaps and mouse buttons in every prompt, menu, quick-time event, takedown and the weapon HUD, built from your own game files (131 Xbox and 185 keyboard bitmaps; pictures of the DualShock 4 itself stay). Keyboard and mouse also applies a matching key layout; Controls → Keyboard buttons still lets you assign any key. The Windows worker no longer crashes while building them. [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.7)
 
 <table>
