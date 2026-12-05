@@ -78,6 +78,10 @@ public:
     bool IsPatchShaders() { return false; }
     bool IsPipelineCacheArchived() { return false; }
     bool IsPipelineCacheEnabled() { static const auto value = Flag("ORDER1886_PIPELINE_CACHE", true); return value; }
+    // R1: in-memory blob index over the pipeline/shader cache directory. Removes the
+    // per-Load open-on-miss + GetSize metadata query and the repeated directory scans.
+    // ORDER1886_BLOB_INDEX=0 restores the exact legacy filesystem path (independent A/B).
+    bool IsBlobIndexEnabled() { static const auto value = Flag("ORDER1886_BLOB_INDEX", true); return value; }
     bool IsReadbackLinearImagesEnabled() { static const auto value = Flag("ORDER1886_READBACK_LINEAR", false); return value; }
     bool IsRenderdocEnabled() { return false; }
     bool IsShaderCollect() { return false; }

@@ -1,5 +1,219 @@
 # Handoff
 
+## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
+
+Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS
+catastrophe window is a CHECKPOINT LOAD (`save data 'Playthrough01' mounted` at that position;
+zero guest flips for 4 s while CPU busy and GPU starved/downclocked) - guest-side streaming,
+not a renderer defect; its 17-stall aftermath is cold-cache re-upload. The 46 in-gameplay
+stalls could not be localized with old telemetry (all stages stop together), so a bounded
+`submit_gfx` frame-trace event was added (228a88c: submit timestamp + pipe backlog; no new
+threads) and the report localizes spikes automatically (86fafc7). Validation run clean
+(stall-decomp-2: 52.5 FPS, 1 stall >50 ms on the scripted route). §3 CLOSED: display is 60 Hz
+FIFO, frames_queued=1, no VRR; controlled A/B fq21 pair showed frames_queued=2 IDENTICAL
+presentation cadence (90% vs 87% on-grid), slightly WORSE tail lows (0.1% low 36.8 vs 30.4)
+and +17 ms latency by construction -> REJECTED, default unchanged, no code change. Mixed
+24-29 ms zones = throughput-boundary quantization, not a presentation defect. (fq22-a died to
+the exit-3 boot family again - 6th occurrence, fault.dmp kept, owner stability item.) §4:
+ACCELERATE prompt crops inconclusive (route-phase confound); F10 in-session capture added.
+Next: developer-controlled live session with submit_gfx localization + F10 capture.
+
+Session #2 COMPLETE (2026-12-04m, live-20261205T020239Z, build d75a0d1b): 156.8 s window,
+mean 49.3 / median 58.4 FPS, 32.4% within budget, 87 F7 marks. ALL 40 spikes >50 ms localized
+RENDERER-SIDE (guest kept submitting; waits ~0) and root-caused to STREAMING UPLOAD BURSTS:
+12/85 windows with 112-166 MB image + 39-83 MB buffer uploads and 140-203 ms GPU-thread CPU
+(vs 15-46 steady); the 2 s+ frames are checkpoint loads (excluded). §2 CLOSED with evidence.
+§3 CLOSED (q2 rejected, q1 kept). §4 open (no F10 capture taken this session). Report fixes:
+honest wait-attribution threshold + quoted-CSV CPU parsing (this commit). NEXT (owner
+decision): upload-burst budgeting on stage B (bounded per-frame upload bytes) - reopens the
+closed buffer/texture paths ONLY on this new evidence; first step is one instrumentation
+round on the per-frame upload distribution inside burst windows. Session evidence outside
+Git; game left running; nothing pushed; multiplayer isolation intact.
+
+Upload-burst instrumentation round COMPLETE (2026-12-04n): per-frame histogram, reason split,
+ImageId-keyed alias discriminator, staging/detile counts, per-stage CPU times (7412ea6,
+25422c7, 40198d5; all FRAME_STATS-gated, zero cost off). Results (report section
+"Upload-burst measurement round"): (1) steady streaming (~5 MB buffers + 16-33 MB aliased VT
+images per frame) costs 1-2 ms/5 s of stage B and the scripted route shows ZERO >100 ms
+frames during movement - upload volume is not the CPU bottleneck; (2) the 300/frame alias
+duplicates are real but tick-scoped coalescing records ZERO hits (pair spans submissions;
+sizes differ per view) - flip-scoped memo would need arena/staging lifetime ownership
+changes = architectural review territory for ~1.3 ms/5 s; coalescing implementation REVERTED
+(7e39f45, 9a0f6cd) per the evidence-only rule, instrumentation kept (build 0c3b0536, 61/61);
+(3) 19-23 of 21-24 gameplay stalls (60-1500 ms) have NO runtime wait attribution at all
+(rb/ticks/recorder/host-copies/compiles all 0; GPU-thread CPU 218 ms of a 2194 ms frame) -
+the evidence now points at the game's own streaming/logic pacing, unproven; the next bounded
+round is per-thread activity during stalls (etw/xperf one-shot captures on >150 ms events)
+to name where the 2 seconds go before ANY further optimization. Checkpoint: 0c3b0536-build
+branch tip after docs commit.
+ETW stall-attribution round COMPLETE (2026-12-05, investigation only): one-shot elevated WPR
+(CPU/FileIO/DiskIO/VirtualAlloc) over the scripted heavy route; 7 stalls >150 ms reproduced
+under tracing and attributed via tracerpt XML + scripts/etw_analyze_raw.py (WPT unavailable;
+classic CSwitch v5 decoded from its 28-byte binary record; wall alignment anchored on the
+frame-trace mtime after boot-arithmetic drifted 7 h). Verdicts: 6/7 stall windows show game
+threads ON-CPU in the normal submit/flip path, control-identical - the unattributed gameplay
+stalls are heavy-frame CPU work, NOT hidden synchronization (round question closed); the 2.9 s
+checkpoint window carries a CONFIRMED runtime-side amplifier: ~2 500 synchronous
+create/close cycles + thousands of metadata queries + repeated directory scans from the
+pipeline-cache layer (cache_storage.cpp Save/Load, CountBlobs/ForEachBlob) - proposals R1
+(async persistence + in-memory blob index) / R2 (handle pool) await ARCHITECTURAL REVIEW,
+nothing implemented; one mid-play stall = external disk contention; ~18% of window samples
+symbolize to a fmt::format region the gated logger cannot be paying - disassembly follow-up
+flagged, not claimed. Evidence: docs/verification/2026-12-05-etw-stall-attribution.md +
+etw-stall-3 (ETL kept, 51 GB export cleaned); environment restored (no sessions, Balanced).
+R1 pipeline-cache blob index IMPLEMENTED (2026-12-05, authorized architectural review):
+contract docs/verification/2026-12-05-r1-blob-index-architecture.md (8225afb), implementation
+cc60d87 + stats-print follow-up. In-memory tri-state index (Absent/Pending/Present+size) over
+the cache dir, one O(1) mutex, built once at Open(), worker updates post-rename, self-heals on
+any Load failure; ORDER1886_BLOB_INDEX=0 restores the exact legacy path. Load skips open-on-miss
+and the GetSize metadata query; CountBlobs/ForEachBlob served from memory; capacity-bounded with
+filesystem fallback; on-disk format unchanged, no user cache invalidated. 62/62 native checks
+incl. 10 new blob-index-test sub-tests. MEASURED (focused continue-route A/B, warm+cold, medians):
+2256 GetSize metadata queries eliminated per checkpoint load, directory scans reduced to the
+single Open build; NO regression in throughput/p99/lows; NO reliable checkpoint-load improvement
+(warm ON ckpt-sum 3168 vs OFF 3386, cold ON 3455 vs OFF 3061 - within +/-25% noise) - confirms the
+ETW verdict that the pause is guest-bound. Honest correction: the ETW ~2500 Create/Close storm is
+the WRITE path (already async, unchanged by R1); R1 is read-side. R2 (deferred writes): GO
+conditional, SEPARATE acceptance (drain-on-close, bounded drop-with-recompile queue, move-capture),
+NOT implemented. Diagnostic: ORDER1886_BLOB_INDEX_STATS=1 emits counters via the IO worker.
+Evidence C:/Projects/order1886-perf-evidence/r1-blob-index. Nothing pushed; F1/shadow/#91/replay/
+frames_queued=1/multiplayer untouched.
+R2 cache-persistence reliability IMPLEMENTED (2026-12-05, separately authorized; 0910898 +
+04ad9c3): drain accepted writes on clean shutdown (ProcessIO drains after stop, 30s deadline,
+remainder dropped+counted); race-free enqueue/shutdown via a shutting_down flag set on EVERY
+stop path (explicit Close AND the io_worker jthread destructor at process exit) and held until
+next Open; queue bounded by items (ORDER1886_CACHE_QUEUE_ITEMS=2048) + bytes
+(ORDER1886_CACHE_QUEUE_BYTES=128MiB), full queue drops regenerable writes (counted, index
+Absent) never blocking gameplay; WriteVector payloads moved not copied; async IO + atomic
+tmp+rename + FIFO same-key ordering + read-after-write preserved; index consistent on
+success/fail/reject; Cache IO counters (dropped/failures/max-items/max-bytes/drain-ms) via
+GetCacheIOStats + printf. 62/62 native checks incl. 5 new R2 regression tests (drain, duplicate
+ordering, queue bound+drop, concurrent enqueue/shutdown, interrupted persistence). Smoke (warm
+continue, 150s): dropped=0 failures=0 max-items=42 max-bytes~828KiB, FPS 54.1 p99 24.38 - NO
+regression, no FPS claim (checkpoint pause still guest-bound ~2.2s). LIMITATION: DataBase::Close/
+PipelineCache::Sync has NO caller in renderer shutdown (~PipelineCache only stops warm-up); drain
+fires via the jthread destructor on normal exit, NOT wired into ~PipelineCache (StopWarmUp documents
+an ntdll crash joining parked threads at exit - separate risk-bearing change, out of scope).
+drain-ms=0 in smoke because bench kills (no destructors); drain validated by TestShutdownDrain.
+Evidence r1-blob-index/r2-smoke*. Nothing pushed; protections untouched.
+FINAL PERFORMANCE CONSOLIDATION (2026-12-05, optimization phase CLOSED): clean candidate
+built at revision 3950284 (runtime SHA cfc94ffa…, 62/62 native checks; source_dirty=true is the
+autocrlf artifact only). Controlled A/B/C (warm seed, same save, continue route, 1080p/native60/
+FG-off, instrumentation off, round-robin medians): A v0.2.71 (n=1) 45.9 FPS p50 21.45 p99 30.77
+1%low 32.5 ; B 2083ef0 (n=2) 53.05 / 17.81 / 27.2 / 37.1 ; C candidate (n=2) 53.05 / 17.63 /
+24.97 / 40.05. => candidate vs production +15.6% FPS, p99 -19%, 1%low +23%; candidate vs accepted
+baseline B identical FPS with better p99/lows (NO regression). Checkpoint worst ~2.2-2.4s across
+ALL THREE = guest-bound, unchanged (consistent with ETW + R1/R2). Caveat: A n=1 (two v71 runs hit
+the exit-3 dark-boot family; only the long-cooldown retry entered game); v71/b2083 run only when
+staged IN-TREE (probe adds clang64 PATH solely for out/ runtimes). Correctness gates on the actual
+candidate runtime: F1 open/close x3 + Insert alias + settings toggle + F9 pill + exit-with-menu-
+open persistence + restart reuse (warm-up 371/668); graceful WM_CLOSE exit 0 in ~2s no hang/crash;
+visual frame-sequence white_frac 0.0000 identical luminance vs baseline (real frames, no corrupt).
+fmt::format flag CLOSED by disassembly (behind ShouldLog, unreachable at default warn threshold -
+attribution artifact, no change). R1 measured: 2256 GetSize queries eliminated/load, no FPS delta;
+R2 measured: normal-exit queue peak 42 items/~828KiB dropped=0 failures=0. Reports:
+2026-12-05-consolidated-windows-validation.md + linux-amd-validation-checklist.md +
+r1-blob-index-architecture.md + etw-stall-attribution.md. DEVELOPER SESSION #3 RUN (live-20261205T172345Z, candidate 3950284): developer-controlled,
+harness injected NO input, game NOT auto-terminated (left running after --stop). 284.8s F8 window:
+median 58.0 / avg 51.6 FPS, p50 17.25 / p99 33.73 / p99.9 144 ms, 1%/0.1% low 29.6/6.9, 30.8% within
+16.67ms, 27 frames >100ms; 70 F7 stutter marks, 2 valid F10 captures (white_frac 0; ACCELERATE-prompt
+confirmation pending for the separate baseline). Steady windows 1144 draws/frame, 15.8us/draw, GPU
+idle 14.8% = Stage-B saturation; spikes almost all "busy work, no wait attribution" (matches ETW) +
+a few GPU-tick saturation + ONE 1941ms cold shader-translation stall (known #71/#79, not new). vs
+#1/#2 (ROUTES DIFFER - not a controlled claim): median/within-budget match #2 within variance, no new
+stall class. live_report.py hardened (skip partial trace/marker rows). Reports:
+2026-12-05-consolidated-windows-validation.md + live-20261205T172345Z/{report.html,summary.md}.
+DEVELOPER-EXACT REPRODUCTION SESSION (live-exact-20261205T173900Z, ae1ba4d): same exe (cfc94ffa
+verified via running-process path+SHA), byte-identical state-head runtime.ini (native60/1080p/fsr1/
+anisotropy0/frames_queued1), Balanced, no scripted input. Developer's 196.4s play: avg 47.3 / median
+58.4 / p99 39 / p99.9 196 / max 3496ms, only 31.9% within 16.67ms, 73 F7 marks, GPU idle 30.3%.
+RESOLVED the "benchmark higher than felt" question with evidence: 53.05 is a rendered-flip MEDIAN on a
+LIGHT fixed route (camera barely moved, cached shaders); real play = lower AVERAGE (heavy right tail:
+33ms-cadence judder + checkpoint stalls + NEW shader-compile spikes the scripted route never hit). No
+build/config/power mismatch - same binary/settings/plan. Recommendation logged: report avg+within-budget
++stall histogram, not just flip median. Game left running (sha256_stop unchanged); Linux handoff HELD.
+FINAL REGRESSION ISOLATION (2026-12-05, four-way manual, same "A Lady in Waiting" ACCELERATE spot,
+identical isolated state + warm cache + native1080p/60/FIFO/fsr1/q1, validation/frame-stats/trace OFF,
+running-exe SHA verified per build; tool scripts/build4.py 4025dfd): A v0.2.71 29 FPS -> B e211ee0
+(recorder+flush+copies) 42 -> C 2083ef0 (+blit) 43 -> D candidate (+R1/R2) 49. NO REGRESSION: monotonic
++69% (29->49). Decisive step A->B (+13, recorder-thread set); B->C +1 (blit neutral here); C->D +6 within
+manual variance - R1/R2 do NOT touch render so D ~= C (43-49), not a further gain. Remembered "~55" was
+a lighter route/moment. BOTTLENECK: at 43-49 FPS GPU util 31-39% AND CPU 49% both under-utilized, flat
+frametime trace, no thermal (72-73C)/power limit -> NEITHER GPU-bound NOR aggregate-CPU-bound; limited by
+the single-threaded stage-B submit/recording critical path + presentation cadence (49% CPU ~= 1-2/16
+cores). Per-window (live-exact): heavy=CPU/stage-B-bound (submit 26-28ms>budget, submit idle 0%, GPU
+starved); light=VSync-capped 60; GPU-bound intervals essentially absent. Remaining 49->60 headroom =
+stage-B serial submit = parallel draw recording, owner-decision item CLOSED (f348fa2); no further single-op
+lever supported. ACCELERATE prompt CONFIRMED at this spot in D (preserved for Issue #27 visual baseline,
+not in perf). state-head restored to render_resolution=native; candidate restored as standing in-tree build
+(cfc94ffa/3950284). No engine code changed; no campaign; nothing pushed. Evidence build4/{A,B,C,D}-result.txt
++ verify-*.json; Issue #27 reproduction (live-exact) untouched. Linux/AMD UNVERIFIED. No push/merge/tag;
+v0.2.72 not published. Raw evidence
+C:/Projects/order1886-perf-evidence/{r1-blob-index,final-abc,f1gate-candidate}.
+Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
+F1/shadow/#91/accepted optimizations untouched; nothing pushed.
+
+## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
+
+Live gameplay validation complete (2026-12-04i): developer-controlled 182 s window (25 F7
+stutter marks) analysed - mean 41.9 FPS, 13.7% frames inside 16.67 ms, 86 >50 ms. Causes
+eliminated by telemetry: compiles (0 mid-game), GC (0 ms), evictions (0), sync (~0), GPU (24%),
+scripted limiter (1 switch only). The pinned-30 and juddering 24-29 ms zones are stage-B
+SATURATION (idle 0.0% at 2700-3450 draws/f) - the single-threaded recording path IS the
+bottleneck in heavy areas; the incremental lever is measured exhausted (sections at floors;
+zeroing all non-bind work yields ~30%, the areas need ~2x). Next step is an OWNER DECISION:
+parallelize DrawRecord (multi-thread command recording + secondary merge), projected
+pinned-30 -> ~45-55 FPS. Session harness + report: scripts/live_session.py / live_report.py /
+live_marker.py; evidence live-20261204T231223Z (report.html). Power plan RESTORED to Balanced.
+Game left running for the developer.
+
+Round 15 complete (2026-12-04h): final engine optimization found by evidence, not rewrite —
+ORDER1886_RECORDER_TRACE callers symbolized (MinGW module-offset fix, 70a24cb): 83% of recorder
+drains were ONE function (BlitHelper::CopyBetweenMsImages grabbing the raw cmdbuf ~5/frame).
+Recorded through the scheduler with RecordData-staged writes (29bc48b): recorder syncs
+1002->164/s, recorder-block 0.8->0.1%, and the storefront is now STEADY: three true-rate runs
+51.9/53.5/53.6 (median 53.5, spread 1.7 vs 14 previously), p50 18.5-19.2, p99 22.9-23.4,
+1% low 42.8-43.7, ZERO frames >100 ms in all three, F1 gate PASS (f1gate-blit1), forensics
+clean (white_frac 0, same-route runs mean_abs 2.9-8.4). Candidate chain: deferred flush ->
+recorder thread (VK_RECORD_THREAD=0 control) -> pooled small copies (RECORDER_COPIES=1 control)
+-> blit deferral. vs v0.2.71 measured 45.3 on this machine: +18% median, 60 FPS reached in
+lighter phases of the same route. Stage-B remaining is bind (buf 1.0 + tex 1.7, both CLOSED,
+no safe win) and driver-side desc calls; no further single-op lever short of a rewrite that the
+data does NOT support. Live 5-min developer gameplay session: harness committed (4eb8428,
+scripts/live_session.py + live_report.py, F8 window / F7 stutter markers, nvidia-smi + typeperf
++ frame-trace, HTML+JSON report); LAUNCHED pending developer participation. High performance
+plan active for the session; restore Balanced (381b4222) after. Nothing pushed.
+
+Round 8-14 complete (2026-12-04g): buffer path settled (Round 8/8b: ObtainBuffer is 70% of it,
+internally flat, no safe memo) and descriptor path settled (Round 9: driver calls; the
+built/audited recorder thread was never enabled). Candidate #4: **recorder thread ON +
+small copies on the copy pool** (8e2dca3 + bf520a0) — stage-B 10.75 -> 9.45 us/draw (-12%,
+stats-on A/B), true-rate median 49.05 -> 54.05 (+10.2%), best sustained run **60.0 FPS native
+at the storefront** (p50 16.66, 0 frames >100 ms) vs 45.3 production v0.2.71. F1 gate
+(f1gate-rec1) PASS with defer3-identical luminances; forensics clean (white_frac 0.0000,
+8 arms); sun-guard parity (shadow correctness). ACCEPTED, default on; controls retained:
+ORDER1886_VK_RECORD_THREAD=0, ORDER1886_RECORDER_COPIES=1. tr21 pair lost to the Issue #83
+dark-boot family (control crashed identically). Owner note: real user drops exist beyond
+this harness's reach — directed re-measure pending the owner's location. Power plan
+RESTORED to Balanced. Nothing pushed; evidence under C:/Projects/order1886-perf-evidence.
+
+Milestone 2026-12-04e (measurement phase closed): Wave 12 finished the 60 FPS matrix on the
+accepted build — 1080p internal 44.4-50.2 FPS, 720p internal 52.1-53.8 (p50 18.3, 1% low 44.1),
+Enhanced Replay on: refusals 297->0, no steady-state regression, stays experimental/off; every
+arm forensically verified as the real storefront (mean ~39, white_frac 0.003), FG off, zero
+>100 ms frames. Power plan RESTORED to Balanced (381b4222-f694-41f0-9685-ff5bb260df2e).
+Standing: Priority 1 closed (no shadow-hotfix regression; guard ~1.5 ms per 5 s window);
+candidate #1 deferred copy-batch flush ACCEPTED (37.4 -> 44-50 FPS storefront, F1 gate passed,
+battery green, ORDER1886_FLUSH_DEFER=0 switch retained); LTO tie and texture-bind helper worse
+(rejected); candidate #2 texture-memo escape hatch REJECTED by screenshot forensics and
+reverted (c20249b) — streaming recreates images at identical address/size/format, so base-info
+equality is not identity; rule adopted: every candidate needs frame forensics, timings cannot
+see binding bugs. 60 FPS native: reached in lighter scenes and menus; the draw-heavy
+storefront sits 45-54 (stage-B bound: tex 1.7, buf 1.0, desc 0.85, enq 0.75 us/draw remain).
+Blocked on owner: Ch II/VI/IX waves need a later save (both slots are Chapter I; no unlock
+cheat). Exit-3 dark-boot+tap fault: Issue #83 family, owner item; route hardened; fault.dmp
+kept. Nothing pushed; evidence under C:/Projects/order1886-perf-evidence.
+
 ## Permanent invariant: the F1 in-game menu
 
 The F1 menu (`gpu/shim/ps4_overlay.cpp`, launcher switch `in_game_menu` /

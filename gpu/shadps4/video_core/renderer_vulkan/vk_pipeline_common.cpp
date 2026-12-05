@@ -32,6 +32,10 @@ Pipeline::~Pipeline() = default;
 
 void Pipeline::BindResources(DescriptorWrites& set_writes,
                              const Shader::PushData& push_data) const {
+    if (Ps4Stats::enabled) {
+        Ps4Stats::br_calls.fetch_add(1, std::memory_order_relaxed);
+        Ps4Stats::br_writes.fetch_add(set_writes.size(), std::memory_order_relaxed);
+    }
     const auto bind_point =
         IsCompute() ? vk::PipelineBindPoint::eCompute : vk::PipelineBindPoint::eGraphics;
     const auto stage_flags = IsCompute() ? vk::ShaderStageFlagBits::eCompute : AllGraphicsStageBits;
@@ -47,11 +51,13 @@ void Pipeline::BindResources(DescriptorWrites& set_writes,
 
     if (uses_push_descriptors) {
         if (!scheduler.IsRecordingDeferred()) {
+            Ps4Stats::Timer inline_time{Ps4Stats::t_br_inline};
             scheduler.Record([&](vk::CommandBuffer cmdbuf) {
                 cmdbuf.pushDescriptorSetKHR(bind_point, layout, 0, set_writes);
             });
             return;
         }
+        const auto stage_t0 = Ps4Stats::StatNow();
         // Writes and the infos they point to are laid out in the recording chunk, with the
         // pointers already aimed at those copies: the command only carries a span.
         size_t bytes = set_writes.size() * sizeof(vk::WriteDescriptorSet) + 64;
@@ -80,10 +86,12 @@ void Pipeline::BindResources(DescriptorWrites& set_writes,
         scheduler.Record([bind_point, layout, writes](vk::CommandBuffer cmdbuf) {
             cmdbuf.pushDescriptorSetKHR(bind_point, layout, 0, writes);
         });
+        Ps4Stats::StatAdd(Ps4Stats::t_br_push, stage_t0);
         return;
     }
 
     // Descriptor set updates are device calls: they stay on this thread.
+    const auto update_t0 = Ps4Stats::StatNow();
     const auto desc_set = desc_heap.Commit(*desc_layout);
     for (auto& set_write : set_writes) {
         set_write.dstSet = desc_set;
@@ -92,6 +100,7 @@ void Pipeline::BindResources(DescriptorWrites& set_writes,
     scheduler.Record([bind_point, layout, desc_set](vk::CommandBuffer cmdbuf) {
         cmdbuf.bindDescriptorSets(bind_point, layout, 0, desc_set, {});
     });
+    Ps4Stats::StatAdd(Ps4Stats::t_br_update, update_t0);
 }
 
 std::string Pipeline::GetDebugString() const {

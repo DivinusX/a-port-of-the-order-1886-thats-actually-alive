@@ -917,7 +917,7 @@ ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id) {
     auto& src_image = slot_images[image_id];
     auto& new_image = slot_images[new_image_id];
 
-    RefreshImage(new_image);
+    RefreshImage(new_image, new_image_id);
     runtime.CopyImage(&src_image, &new_image);
 
     if (src_image.binding.is_bound || src_image.binding.is_target) {
@@ -1227,9 +1227,33 @@ ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc
     return image.FindView(desc.view_info, false);
 }
 
-void TextureCache::RefreshImage(Image& image) {
+void TextureCache::RefreshImage(Image& image, ImageId image_id) {
     if (False(image.flags & ImageFlagBits::Dirty) || image.info.guest_samples > 1) {
         return;
+    }
+    if (Ps4Stats::enabled) {
+        // Repeat detector keyed on the real flip counter: same-frame re-uploads are
+        // redundancy candidates (the guest cannot have rewritten between them without a
+        // fault marking the range again); 1-8 frames apart is streaming churn; older is
+        // effectively a first use.
+        const u64 frame = Ps4Stats::u_flip_seq.load(std::memory_order_relaxed);
+        auto& slot = Ps4Stats::u_last_frame_addr[(image.info.guest_address >> 12) & 1023];
+        const u64 prev = slot.exchange(frame, std::memory_order_relaxed);
+        auto& id_slot = Ps4Stats::u_last_frame_id[image_id.index & 1023];
+        const bool id_same_frame = id_slot.exchange(frame, std::memory_order_relaxed) == frame;
+        if (prev == frame) {
+            Ps4Stats::u_rep_same_frame.fetch_add(1, std::memory_order_relaxed);
+            Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
+            if (id_same_frame) {
+                Ps4Stats::u_idrep_same_frame.fetch_add(1, std::memory_order_relaxed);
+            }
+        } else if (frame - prev <= 8) {
+            Ps4Stats::u_rep_recent.fetch_add(1, std::memory_order_relaxed);
+            Ps4Stats::u_refresh_repeat.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            // first appearance of this address, or older than 8 frames: first-use class.
+            Ps4Stats::u_refresh_new.fetch_add(1, std::memory_order_relaxed);
+        }
     }
     ResolveReadbacks(image.info.guest_address, image.info.guest_size, true,
                      ReadbackSource::ImageRefresh);
@@ -1238,6 +1262,7 @@ void TextureCache::RefreshImage(Image& image) {
     RENDERER_TRACE;
     TRACE_HINT(fmt::format("{:x}:{:x}", image.info.guest_address, image.info.guest_size));
 
+    const auto hash_t0 = Ps4Stats::StatNow();
     if (True(image.flags & ImageFlagBits::MaybeCpuDirty) &&
         False(image.flags & ImageFlagBits::CpuDirty)) {
         // The image size should be less than page size to be considered MaybeCpuDirty
@@ -1253,9 +1278,16 @@ void TextureCache::RefreshImage(Image& image) {
         const u64 hash = XXH3_64bits(addr, size);
         if (image.hash == hash) {
             image.flags &= ~ImageFlagBits::MaybeCpuDirty;
+            if (Ps4Stats::enabled) {
+                Ps4Stats::StatAdd(Ps4Stats::t_u_hash, hash_t0);
+                Ps4Stats::u_refresh_skip.fetch_add(1, std::memory_order_relaxed);
+            }
             return;
         }
         image.hash = hash;
+    }
+    if (Ps4Stats::enabled) {
+        Ps4Stats::StatAdd(Ps4Stats::t_u_hash, hash_t0);
     }
 
     const u32 num_layers = image.info.resources.layers;
@@ -1301,19 +1333,36 @@ void TextureCache::RefreshImage(Image& image) {
 
     if (image_copies.empty()) {
         image.flags &= ~ImageFlagBits::Dirty;
+        if (Ps4Stats::enabled) {
+            Ps4Stats::u_refresh_mipskip.fetch_add(1, std::memory_order_relaxed);
+        }
         return;
     }
 
     scheduler.EndRendering();
 
+    const auto issue_t0 = Ps4Stats::StatNow();
     const auto [in_buffer, in_offset] =
         buffer_cache.ObtainBufferForImage(image.info.guest_address, image.info.guest_size);
+    const auto detile_t0 = Ps4Stats::StatNow();
     const auto [buffer, offset] = tile_manager.DetileImage(in_buffer, in_offset, image.info);
+    if (Ps4Stats::enabled) {
+        Ps4Stats::StatAdd(Ps4Stats::t_u_detile, detile_t0);
+        if (image.info.props.is_tiled) {
+            Ps4Stats::u_detile_n.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
     for (auto& copy : image_copies) {
         copy.bufferOffset += offset;
     }
 
+    const auto record_t0 = Ps4Stats::StatNow();
     runtime.UploadImage(&image, buffer, image_copies);
+    if (Ps4Stats::enabled) {
+        Ps4Stats::StatAdd(Ps4Stats::t_u_issue, issue_t0);
+        Ps4Stats::StatAdd(Ps4Stats::t_u_record, record_t0);
+        Ps4Stats::u_cur_img.fetch_add(image.info.guest_size, std::memory_order_relaxed);
+    }
 }
 
 vk::Sampler TextureCache::GetSampler(const AmdGpu::Sampler& sampler,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ps4_perf_stats.h"
 #include "ps4_frame_trace.h"
+#include "ps4_toggles.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -394,6 +395,36 @@ void Start(const Vulkan::Instance& instance, unsigned items) {
 void OnGuestFlip(uint64_t render_serial, uint64_t buffer_address, bool blank) {
     const auto now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (Ps4Stats::enabled) {
+        Ps4Stats::u_flip_seq.fetch_add(1, std::memory_order_relaxed);
+        // Finalize the frame's upload activity: histogram, max, burst frames (>3 MB).
+        const u64 img = Ps4Stats::u_cur_img.exchange(0, std::memory_order_relaxed);
+        const u64 buf = Ps4Stats::u_cur_buf.exchange(0, std::memory_order_relaxed);
+        const u64 total = img + buf;
+        if (total > 0) {
+            Ps4Stats::u_upload_frames.fetch_add(1, std::memory_order_relaxed);
+            auto& mx = Ps4Stats::u_frame_max_bytes;
+            const u64 prev_max = mx.load(std::memory_order_relaxed);
+            if (total > prev_max) {
+                mx.store(total, std::memory_order_relaxed);
+            }
+            const auto mb = [](u64 b) { return b / (1024 * 1024); };
+            if (mb(total) >= 30) {
+                Ps4Stats::u_histbig.fetch_add(1, std::memory_order_relaxed);
+            } else if (mb(total) >= 10) {
+                Ps4Stats::u_hist30.fetch_add(1, std::memory_order_relaxed);
+            } else if (mb(total) >= 3) {
+                Ps4Stats::u_hist10.fetch_add(1, std::memory_order_relaxed);
+            } else if (mb(total) >= 1) {
+                Ps4Stats::u_hist3.fetch_add(1, std::memory_order_relaxed);
+            } else {
+                Ps4Stats::u_hist1.fetch_add(1, std::memory_order_relaxed);
+            }
+            if (mb(total) >= 3) {
+                Ps4Stats::u_burst_frames.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+    }
     std::scoped_lock lock{mutex};
     guest_output.Present(uint64_t(now_ns), false);
     Trace().Record("guest_flip", uint64_t(now_ns), render_serial, buffer_address, blank);
@@ -401,6 +432,16 @@ void OnGuestFlip(uint64_t render_serial, uint64_t buffer_address, bool blank) {
 
 void OnHostPresented(uint64_t timestamp_ns, bool loading) {
     Trace().Record("host_present", timestamp_ns, 0, 0, loading);
+}
+
+void OnSubmitGfx(uint64_t pipe_published, uint64_t pipe_consumed) {
+    if (!Trace().Enabled()) {
+        return;
+    }
+    const auto now_ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+    Trace().Record("submit_gfx", now_ns, pipe_published, pipe_consumed, false);
 }
 
 Sample Latest() {

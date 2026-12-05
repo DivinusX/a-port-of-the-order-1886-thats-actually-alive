@@ -140,4 +140,93 @@ inline std::atomic<std::uint64_t> gpu_signal_faults{0};
 /// Protection changes: calls and pages, those removing write access (TLB shootdowns) apart.
 inline std::atomic<std::uint64_t> protect_calls{0}, protect_pages{0}, protect_revoke_calls{0},
     protect_revoke_pages{0};
+/// Sun-upload guard (4ed32f7): per-call accounting, only with ORDER1886_FRAME_STATS=1.
+/// calls = SynchronizeMemory ranges examined; hits = ranges split around delivered items;
+/// pieces = resulting upload fragments; kept/scan = bytes left on the GPU / bytes compared.
+/// The t_* counters are wall nanoseconds, the *_lock_ns ones time the synchronized_mutex waits.
+inline std::atomic<std::uint64_t> sun_guard_calls{0}, sun_guard_hits{0}, sun_guard_pieces{0},
+    sun_guard_kept{0}, sun_guard_scan{0}, sun_deliver_calls{0},
+    sun_deliver_bytes{0}, sun_records{0}, sun_record_skips{0};
+inline std::atomic<std::uint64_t> t_sun_guard{0}, t_sun_guard_lock{0}, t_sun_deliver{0},
+    t_sun_deliver_lock{0}, t_sun_page_lock{0}, t_sun_record{0}, t_sun_record_lock{0};
+/// Stage-B draw attribution (ORDER1886_FRAME_STATS): wall ns per DrawRecord() section.
+/// The driver calls themselves run on the recording thread (Scheduler::Record defers), so
+/// these sections are stage B's cache work: render state prep, texture/buffer binding,
+/// BeginRendering, vertex/index resolve+emit, barrier flush, descriptor writes, dynamic
+/// state/pass, and the record enqueue.
+inline std::atomic<std::uint64_t> t_b_draw{0}, t_b_prep{0}, t_b_bind{0}, t_b_rt{0}, t_b_vb{0},
+    t_b_bar{0}, t_b_desc{0}, t_b_state{0}, t_b_enq{0}, b_draws{0};
+/// vkCmd bindPipeline+draw time on the recording thread (ns, per draw closure).
+inline std::atomic<std::uint64_t> t_drv_draw{0};
+/// Round 2: stage-B packet-loop costs outside DrawRecord — the register/stage preamble,
+/// compute dispatch records, special (FilterDraw) packets, indirect draws, ring stamps.
+inline std::atomic<std::uint64_t> t_b_pre{0}, t_b_disp{0}, t_b_spec{0}, t_b_ind{0}, t_b_stamp{0},
+    b_dispatches{0};
+/// Round 3: inside DispatchRecord — poll, the two WatchWrittenBuffers passes, binding,
+/// descriptor writes (ns; per dispatch).
+inline std::atomic<std::uint64_t> t_d_watch{0}, t_d_bind{0}, t_d_desc{0}, t_d_poll{0};
+/// Round 4: the per-packet Ps4Copy::FlushBatch() that closes every stage-B packet.
+inline std::atomic<std::uint64_t> t_b_flush{0};
+/// Round 5: how often that flush was non-empty and how many copies it handed over.
+inline std::atomic<std::uint64_t> b_flushes{0}, b_flush_items{0};
+/// Round 6: BindResources split — buffer binding, texture binding, user-data push.
+inline std::atomic<std::uint64_t> t_b_buf{0}, t_b_tex{0}, t_b_ud{0};
+/// Round 7: inside BindTextures — sharp fetch + contract, desc-entry lookup, FindImage
+/// (miss path), the second pass (views/layouts/proxy), descriptor writes, samplers.
+/// x_images counts resolved image bindings, x_memo_hit the generation-memo hits.
+inline std::atomic<std::uint64_t> t_x_sharp{0}, t_x_entry{0}, t_x_find{0}, t_x_pass2{0},
+    t_x_descw{0}, t_x_samp{0}, x_images{0}, x_memo_hit{0};
+/// Round 7b: split the sharp read from the ImageDesc contract build (the memo-hit path
+/// rebuilds the contract before the entry lookup even needs it).
+inline std::atomic<std::uint64_t> t_x_contract{0};
+/// Round 8: inside BindBuffers — sharp fetch, per-buffer checks (sync registration,
+/// clamp, motion hooks), ObtainBuffer/stream path, descriptor emit. x_buffers counts.
+inline std::atomic<std::uint64_t> t_xb_sharp{0}, t_xb_check{0}, t_xb_obtain{0}, t_xb_emit{0},
+    x_buffers{0};
+/// Round 8b: split `obtain` — clamp/size math, the ObtainBuffer call, the unaligned-stream
+/// dedupe, the write-side InvalidateMemoryFromGPU and the barrier hazard probe; inside
+/// ObtainBuffer: resolve+htile prelude, the stream path and the arena path, with per-path counts.
+inline std::atomic<std::uint64_t> t_xb_pre{0}, t_xb_call{0}, t_xb_unal{0}, t_xb_inval{0},
+    t_xb_hazard{0}, t_o_pre{0}, t_o_stream{0}, t_o_arena{0}, x_o_stream{0}, x_o_arena{0},
+    x_ob_calls{0};
+/// Round 9: inside Pipeline::BindResources — the push-descriptor chunk staging versus the
+/// updateDescriptorSets path versus the inline (non-deferred) push; writes staged per draw.
+inline std::atomic<std::uint64_t> t_br_push{0}, t_br_update{0}, t_br_inline{0},
+    br_calls{0}, br_writes{0};
+/// Upload-burst instrumentation (live-session evidence: 130-650 ms renderer-side stalls
+/// co-timed with 112-166 MB/5s upload windows). All FRAME_STATS-gated. Per-frame accumulators
+/// (cur_*) are finalized by OnGuestFlip into window max/histogram/burst counts; reasons split
+/// first-use vs CPU-write vs repeat-within-120-frames vs verified-skip; staging requests and
+/// detile dispatches counted separately from bytes (volume vs CPU work).
+inline std::atomic<std::uint64_t> u_refresh_new{0}, u_refresh_dirty{0}, u_refresh_repeat{0},
+    u_refresh_skip{0}, u_refresh_mipskip{0}, u_staging_n{0}, u_staging_big{0}, u_detile_n{0},
+    u_upload_frames{0}, u_burst_frames{0}, u_frame_max_bytes{0}, u_cur_img{0}, u_cur_buf{0},
+    u_hist1{0}, u_hist3{0}, u_hist10{0}, u_hist30{0}, u_histbig{0};
+/// ns spent in the CPU stages of an image upload: hash checks, staging issue, detile, record.
+inline std::atomic<std::uint64_t> t_u_hash{0}, t_u_issue{0}, t_u_detile{0}, t_u_record{0};
+/// Direct-mapped repeat detector state (relaxed; approximate counts are fine for attribution).
+inline std::atomic<std::uint64_t> u_last_frame_addr[1024]{};
+/// Actual flip counter (OnGuestFlip) so the repeat detector can separate same-frame
+/// redundancy (uploaded twice in one frame with no guest write between = dedup candidate)
+/// from per-frame streaming rewrites (legitimate).
+inline std::atomic<std::uint64_t> u_flip_seq{0};
+inline std::atomic<std::uint64_t> u_rep_same_frame{0}, u_rep_recent{0};
+/// Same detector keyed on ImageId instead of address: address-keyed same-frame repeats that
+/// do NOT appear here are two aliased images over one guest range (staging coalescing
+/// candidate); matching counts mean the guest genuinely rewrote the texture twice.
+inline std::atomic<std::uint64_t> u_last_frame_id[1024]{};
+inline std::atomic<std::uint64_t> u_idrep_same_frame{0};
+/// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
+/// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
+inline auto StatNow() {
+    return enabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+}
+inline void StatAdd(std::atomic<std::uint64_t>& total,
+                    const std::chrono::steady_clock::time_point& since) {
+    if (enabled) {
+        total.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                            std::chrono::steady_clock::now() - since).count(),
+                        std::memory_order_relaxed);
+    }
+}
 } // namespace Ps4Stats

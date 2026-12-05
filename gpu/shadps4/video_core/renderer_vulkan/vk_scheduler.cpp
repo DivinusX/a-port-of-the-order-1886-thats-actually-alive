@@ -173,6 +173,10 @@ void Scheduler::EndRendering() {
     });
 }
 
+#ifdef _WIN32
+#include <windows.h>  // GetModuleHandleW (already on the include chain, kept explicit)
+#endif
+
 void Scheduler::TraceDirectRecording(void* caller) {
     static const bool enabled = [] {
         const char* env = std::getenv("ORDER1886_RECORDER_TRACE");
@@ -196,16 +200,23 @@ void Scheduler::TraceDirectRecording(void* caller) {
     std::ranges::sort(top, std::greater{});
     for (size_t i = 0; i < std::min<size_t>(top.size(), 8); ++i) {
 #ifdef _WIN32
-        struct { const char* dli_fname; void* dli_fbase; } info{nullptr, nullptr};
+        // No dladdr on MinGW: report module-relative offsets against the main image base
+        // (stable across ASLR). Resolve: llvm-addr2line -e out/order1886-runtime.exe
+        // <0x140000000 + offset> (the image base from the PE header).
+        const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+        std::printf("Recorder sync caller: %llu x order1886-runtime.exe+0x%llx\n",
+                    static_cast<unsigned long long>(top[i].first),
+                    static_cast<unsigned long long>(
+                        reinterpret_cast<uintptr_t>(top[i].second) - base));
 #else
         Dl_info info{};
         dladdr(top[i].second, &info);
-#endif
         std::printf("Recorder sync caller: %llu x %s+0x%lx\n",
                     static_cast<unsigned long long>(top[i].first),
                     info.dli_fname ? info.dli_fname : "?",
                     static_cast<unsigned long>(reinterpret_cast<uintptr_t>(top[i].second) -
                                                reinterpret_cast<uintptr_t>(info.dli_fbase)));
+#endif
     }
     callers.clear();
 }

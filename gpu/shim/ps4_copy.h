@@ -33,6 +33,9 @@ void QueueCopy(const Item& item);
 /// Starts the calling thread's batch.
 void FlushBatch();
 
+/// True when the calling thread's batch holds copies not yet handed to the pool.
+[[nodiscard]] bool BatchPending();
+
 /// Starts the calling thread's batch, then waits until every task passed to Async() so far
 /// has finished.
 void WaitAsync();

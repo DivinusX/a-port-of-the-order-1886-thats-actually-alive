@@ -141,6 +141,9 @@ inline AmdGpu::CbDbExtent Rasterizer::DbExtent() const {
 }
 
 namespace {
+using Ps4Stats::StatAdd;
+using Ps4Stats::StatNow;
+
 /// magic_enum::enum_contains, from a table: it scans every enumerator (per texture per draw).
 bool IsKnownFormat(AmdGpu::DataFormat data_fmt, AmdGpu::NumberFormat num_fmt) {
     static const auto tables = [] {
@@ -731,6 +734,8 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
         return;
     }
     const auto& packet = *reinterpret_cast<const DrawPacket*>(data);
+    const auto pre_t0 = Ps4Stats::enabled ? std::chrono::steady_clock::now()
+                                          : std::chrono::steady_clock::time_point{};
     const u8* in = data + sizeof(DrawPacket);
     const auto* blocks = reinterpret_cast<const u16*>(in);
     in += AlignPacket(packet.num_blocks * sizeof(u16));
@@ -757,6 +762,11 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
     }
     Shader::Info::num_ud_snapshots = packet.num_stages;
     self.num_ring_stages = packet.num_stages;
+    if (Ps4Stats::enabled) {
+        Ps4Stats::t_b_pre.fetch_add(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - pre_t0).count(), std::memory_order_relaxed);
+    }
     const AmdGpu::ComputeProgram* cs = nullptr;
     if (packet.kind == PacketKind::Dispatch || packet.kind == PacketKind::IndirectDispatch) {
         cs = reinterpret_cast<const AmdGpu::ComputeProgram*>(in);
@@ -830,12 +840,15 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
     self.pipe_db_extent = packet.db_extent;
     if (packet.kind == PacketKind::Special) {
         // A draw FilterDraw handles (fast clear elimination, resolve, depth copy, skip).
+        Ps4Stats::Timer spec_time{Ps4Stats::t_b_spec};
         FrameCapture::Poll();
         self.scheduler.PopPendingOperations();
         self.FilterDraw();
     } else if (cs) {
         stage_cs = cs;
         const auto* pipeline = static_cast<const ComputePipeline*>(packet.pipeline);
+        Ps4Stats::Timer disp_time{Ps4Stats::t_b_disp};
+        Ps4Stats::b_dispatches.fetch_add(1, std::memory_order_relaxed);
         if (indirect) {
             self.DispatchIndirectRecord(pipeline, indirect->args, indirect->stride);
         } else {
@@ -843,6 +856,7 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
         }
         stage_cs = nullptr;
     } else if (indirect) {
+        Ps4Stats::Timer ind_time{Ps4Stats::t_b_ind};
         self.DrawIndirectRecord(static_cast<const GraphicsPipeline*>(packet.pipeline),
                                 packet.is_indexed, *indirect);
     } else {
@@ -852,6 +866,7 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
     Shader::Info::num_ud_snapshots = 0;
     self.num_ring_stages = 0;
     if (self.constant_ring) {
+        Ps4Stats::Timer stamp_time{Ps4Stats::t_b_stamp};
         self.constant_ring->Stamp(packet.ring_end);
     }
 }
@@ -1073,7 +1088,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     motion_draw = pipeline->GetGraphicsKey().motion_vectors;
     motion_geometry = 0;
 
-    PrepareRenderState(pipeline);
+    Ps4Stats::Timer b_time{Ps4Stats::t_b_draw}; // total, for the us/draw cross-check
+    Ps4Stats::b_draws.fetch_add(1, std::memory_order_relaxed);
+    {
+        Ps4Stats::Timer prep_time{Ps4Stats::t_b_prep};
+        PrepareRenderState(pipeline);
+    }
     if (upscaler->Enabled() && std::popcount(pipeline->GetGraphicsKey().mrt_mask) == 1) {
         const auto& viewport = Regs().viewports[0];
         upscaler->OnDraw(pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash,
@@ -1084,27 +1104,38 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     // vertex and index buffers are resolved while the helper binds textures (their
     // commands are recorded after BeginRendering, as before).
     draw_inputs = {pipeline, draw_prepared, index_offset, is_indexed, true, false};
-    const bool bound = BindResources(pipeline);
+    bool bound;
+    {
+        Ps4Stats::Timer bind_time{Ps4Stats::t_b_bind};
+        bound = BindResources(pipeline);
+    }
     bind_prepared = nullptr; // indirect draws and dispatches bind without prepared sharps
     const bool inputs_resolved = draw_inputs.resolved;
     draw_inputs.pending = false;
     if (!bound) {
         return;
     }
-    const auto state = BeginRendering(pipeline);
+    RenderState state = [this, pipeline] {
+        Ps4Stats::Timer rt_time{Ps4Stats::t_b_rt};
+        return BeginRendering(pipeline);
+    }();
 
-    if (!inputs_resolved) {
-        ResolveVertexBuffers(pipeline, draw_prepared);
-        if (is_indexed) {
-            ResolveIndexBuffer(index_offset);
+    {
+        Ps4Stats::Timer vb_time{Ps4Stats::t_b_vb};
+        if (!inputs_resolved) {
+            ResolveVertexBuffers(pipeline, draw_prepared);
+            if (is_indexed) {
+                ResolveIndexBuffer(index_offset);
+            }
         }
-    }
-    EmitVertexBuffers();
-    if (is_indexed) {
-        EmitIndexBuffer();
+        EmitVertexBuffers();
+        if (is_indexed) {
+            EmitIndexBuffer();
+        }
     }
 
     if (needs_barrier) {
+        Ps4Stats::Timer bar_time{Ps4Stats::t_b_bar};
         runtime.FlushBarriers();
     }
 
@@ -1115,7 +1146,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     push_data.yoffset *= target_scale[1];
 
 
-    pipeline->BindResources(set_writes, push_data);
+    {
+        Ps4Stats::Timer desc_time{Ps4Stats::t_b_desc};
+        pipeline->BindResources(set_writes, push_data);
+    }
     // jitter geometry drawn with the scene depth, not full-screen passes (a shifted
     // full-screen quad leaves an edge column unwritten).
     draw_jitter = {};
@@ -1123,9 +1157,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         (regs.num_indices > 6 || regs.num_instances.NumInstances() > 1)) {
         draw_jitter = upscaler->Jitter();
     }
-    UpdateDynamicState(pipeline, is_indexed);
-    MarkPass(pipeline, state);
-    scheduler.BeginRendering(state);
+    {
+        Ps4Stats::Timer state_time{Ps4Stats::t_b_state};
+        UpdateDynamicState(pipeline, is_indexed);
+        MarkPass(pipeline, state);
+        scheduler.BeginRendering(state);
+    }
 
     const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
     const auto& fetch_shader = pipeline->GetFetchShader();
@@ -1141,24 +1178,28 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     const u32 crumb = crumbs ? crumbs->Note("draw", vs_info.pgm_hash, FragmentHash(*pipeline),
                                             num_indices, num_instances, is_indexed)
                              : 0;
-    scheduler.Record([=](vk::CommandBuffer cmdbuf) {
-        if (crumbs) crumbs->Started(cmdbuf, crumb);
-        const auto draw = [&] {
-            if (is_indexed) {
-                cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
-                                   first_instance);
-            } else {
-                cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
-            }
-        };
-        cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
-        draw();
-        if (square) [[unlikely]] {
-            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
+    {
+        Ps4Stats::Timer enq_time{Ps4Stats::t_b_enq};
+        scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+            Ps4Stats::Timer drv_time{Ps4Stats::t_drv_draw}; // driver calls, recording thread
+            if (crumbs) crumbs->Started(cmdbuf, crumb);
+            const auto draw = [&] {
+                if (is_indexed) {
+                    cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
+                                       first_instance);
+                } else {
+                    cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
+                }
+            };
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
             draw();
-        }
-        if (crumbs) crumbs->Completed(cmdbuf, crumb);
-    });
+            if (square) [[unlikely]] {
+                cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
+                draw();
+            }
+            if (crumbs) crumbs->Completed(cmdbuf, crumb);
+        });
+    }
     // HDR (#66): the gain map after the tonemap draw, the scene snapshot after the letterbox.
     if (OrderHdr::Active()) {
         if (const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)]) {
@@ -1488,10 +1529,12 @@ static bool ReadbackWatchedShader(u64 hash) {
 }
 
 void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
-    FrameCapture::Poll();
-    gbuffer_draw = false;
-
-    scheduler.PopPendingOperations();
+    {
+        Ps4Stats::Timer poll_time{Ps4Stats::t_d_poll};
+        FrameCapture::Poll();
+        gbuffer_draw = false;
+        scheduler.PopPendingOperations();
+    }
     DiagPassBoundary(true);
 
     const auto& cs_program = CsRegs();
@@ -1513,7 +1556,10 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
         return;
     }
 
-    buffer_cache.WatchWrittenBuffers(ReadbackWatchedShader(cs.pgm_hash));
+    {
+        Ps4Stats::Timer watch_time{Ps4Stats::t_d_watch};
+        buffer_cache.WatchWrittenBuffers(ReadbackWatchedShader(cs.pgm_hash));
+    }
     buffer_cache.SetCurrentDispatch(cs.pgm_hash);
     if (IsOrderTemporalResolve(cs.pgm_hash)) {
         buffer_cache.TraceSunFrame(); // once per flip
@@ -1526,8 +1572,15 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
     if (cs.pgm_hash == 0x7b1b18c9) {
         buffer_cache.RecordSunCopies();
     }
-    const bool bound = BindResources(pipeline);
-    buffer_cache.WatchWrittenBuffers(false);
+    bool bound;
+    {
+        Ps4Stats::Timer bind_time{Ps4Stats::t_d_bind};
+        bound = BindResources(pipeline);
+    }
+    {
+        Ps4Stats::Timer watch_time{Ps4Stats::t_d_watch};
+        buffer_cache.WatchWrittenBuffers(false);
+    }
     buffer_cache.SetCurrentDispatch(0);
     if (!bound) {
         return;
@@ -1539,7 +1592,10 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
 
     scheduler.EndRendering();
     mark();
-    pipeline->BindResources(set_writes, push_data);
+    {
+        Ps4Stats::Timer desc_time{Ps4Stats::t_d_desc};
+        pipeline->BindResources(set_writes, push_data);
+    }
 
     const vk::Pipeline handle = pipeline->Handle();
     const u32 dim_x = cs_program.dim_x, dim_y = cs_program.dim_y, dim_z = cs_program.dim_z;
@@ -1924,12 +1980,21 @@ bool Rasterizer::BindResources(const Pipeline* pipeline) {
             if (!stage) {
                 continue;
             }
-            set_writes.resize(set_writes.size() + stage->buffers.size() + stage->images.size() +
-                              stage->samplers.size());
-            stage->PushUd(binding, push_data);
+            {
+                Ps4Stats::Timer ud_time{Ps4Stats::t_b_ud};
+                set_writes.resize(set_writes.size() + stage->buffers.size() + stage->images.size() +
+                                  stage->samplers.size());
+                stage->PushUd(binding, push_data);
+            }
             const PreparedStage* prepared = FindPreparedStage(*stage);
-            BindBuffers(*stage, prepared, binding, push_data, set_write_index);
-            BindTextures(*stage, prepared, binding, set_write_index, needs_barrier);
+            {
+                Ps4Stats::Timer buf_time{Ps4Stats::t_b_buf};
+                BindBuffers(*stage, prepared, binding, push_data, set_write_index);
+            }
+            {
+                Ps4Stats::Timer tex_time{Ps4Stats::t_b_tex};
+                BindTextures(*stage, prepared, binding, set_write_index, needs_barrier);
+            }
             uses_dma |= stage->uses_dma;
         }
     } else {
@@ -2483,8 +2548,12 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 UNREACHABLE_MSG("Unexpected buffer type {}", u32(desc.buffer_type));
             }
         } else {
-            const auto vsharp =
-                prepared ? prepared->buffer_sharps[buffer_index] : desc.GetSharp(stage);
+            const auto vsharp = [&] {
+                Ps4Stats::Timer sharp_time{Ps4Stats::t_xb_sharp};
+                return prepared ? prepared->buffer_sharps[buffer_index] : desc.GetSharp(stage);
+            }();
+            Ps4Stats::x_buffers.fetch_add(1, std::memory_order_relaxed);
+            const auto check_t0 = StatNow();
             // Sun-shadow depth range (from TOport c0195df, GPL-2.0): see KeepPageSynchronized.
             if (desc.is_written &&
                 (stage.uses_buffer_atomic_float_min_max || stage.pgm_hash == 0x7550d841 ||
@@ -2536,9 +2605,12 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                                      reinterpret_cast<const void*>(vsharp.base_address),
                                      memory->ClampRangeSize(vsharp.base_address, vsharp.GetSize()));
             }
+            StatAdd(Ps4Stats::t_xb_check, check_t0);
             if (vsharp.base_address == 0 || vsharp.GetSize() == 0 || readconst_unmapped) {
                 buffer_infos.emplace_back(VK_NULL_HANDLE, 0, VK_WHOLE_SIZE);
             } else {
+                Ps4Stats::Timer obtain_time{Ps4Stats::t_xb_obtain};
+                const auto pre_t = StatNow();
                 const u64 mapped_size = desc.buffer_type == Shader::BufferType::ReadConst
                                             ? readconst_mapped_size
                                             : memory->ClampRangeSize(vsharp.base_address, vsharp.GetSize());
@@ -2549,6 +2621,7 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     LOG_ERROR(Render, "Clamped size from {} to {} for stage {:#x}",
                               vsharp.GetSize(), size, stage.pgm_hash);
                 }
+                StatAdd(Ps4Stats::t_xb_pre, pre_t);
                 // The recompiled shaders read buffers in dwords, so a binding that starts two
                 // bytes into a dword is read two bytes early. The Order double-buffers 66990-byte
                 // vertex records: every other frame the second copy starts at +2 and the objects
@@ -2559,6 +2632,7 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 if (!desc.is_written && desc.buffer_type != Shader::BufferType::ReadConst &&
                     (vsharp.base_address & 3) != 0 && size >= 4096 &&
                     !buffer_cache.IsRegionGpuModified(vsharp.base_address, size)) {
+                    Ps4Stats::Timer unal_time{Ps4Stats::t_xb_unal};
                     if (unaligned_copies_tick != scheduler.CurrentTick()) {
                         unaligned_copies.clear();
                         unaligned_copies_tick = scheduler.CurrentTick();
@@ -2573,8 +2647,10 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     push_data.AddOffset(binding.buffer, 0);
                     buffer_infos.emplace_back(stream.Handle(), copy->second, size);
                 } else {
+                    const auto call_t = StatNow();
                     const auto [buffer, offset] = buffer_cache.ObtainBuffer(
                         vsharp.base_address, size, desc.is_written, desc.is_formatted);
+                    StatAdd(Ps4Stats::t_xb_call, call_t);
                     const u64 offset_aligned = Common::AlignDown(offset, alignment);
                     const u64 adjust = offset - offset_aligned;
                     if (desc.buffer_type == Shader::BufferType::ReadConst) {
@@ -2591,23 +2667,30 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                     push_data.AddOffset(binding.buffer, adjust);
                     buffer_infos.emplace_back(buffer->Handle(), offset_aligned, size + adjust);
                     bound_buffers.emplace_back(buffer, offset, size, desc.is_written);
+                    const auto inv_t = StatNow();
                     if (desc.is_written) {
                         // Raw storage-buffer writes can also make an aliased cached image stale.
                         texture_cache.InvalidateMemoryFromGPU(vsharp.base_address, size);
                     }
+                    StatAdd(Ps4Stats::t_xb_inval, inv_t);
+                    const auto haz_t = StatNow();
                     needs_barrier |= runtime.IsBufferAccessed(buffer, offset, size, desc.is_written);
+                    StatAdd(Ps4Stats::t_xb_hazard, haz_t);
                 }
             }
         }
 
         auto& set_write = set_writes[write_index++];
-        set_write.dstSet = VK_NULL_HANDLE;
-        set_write.dstBinding = binding.unified++;
-        set_write.dstArrayElement = 0;
-        set_write.descriptorCount = 1;
-        set_write.descriptorType = vk::DescriptorType::eStorageBuffer;
-        set_write.pBufferInfo = &buffer_infos.back();
-        ++binding.buffer;
+        {
+            Ps4Stats::Timer emit_time{Ps4Stats::t_xb_emit};
+            set_write.dstSet = VK_NULL_HANDLE;
+            set_write.dstBinding = binding.unified++;
+            set_write.dstArrayElement = 0;
+            set_write.descriptorCount = 1;
+            set_write.descriptorType = vk::DescriptorType::eStorageBuffer;
+            set_write.pBufferInfo = &buffer_infos.back();
+            ++binding.buffer;
+        }
     }
 }
 
@@ -2688,9 +2771,16 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
 
     for (u32 image_index = 0; image_index < stage.images.size(); ++image_index) {
         const auto& image_desc = stage.images[image_index];
-        const auto tsharp =
-            prepared ? prepared->image_sharps[image_index] : image_desc.GetSharp(stage);
-        const auto contract = MakeImageBindingContract(image_desc, tsharp);
+        const AmdGpu::Image tsharp = [&] {
+            Ps4Stats::Timer sharp_time{Ps4Stats::t_x_sharp};
+            return prepared ? prepared->image_sharps[image_index] : image_desc.GetSharp(stage);
+        }();
+        ImageBindingContract contract{};
+        {
+            Ps4Stats::Timer contract_time{Ps4Stats::t_x_contract};
+            contract = MakeImageBindingContract(image_desc, tsharp);
+        }
+        Ps4Stats::x_images.fetch_add(contract.count, std::memory_order_relaxed);
         const u32 num_bindings = contract.count;
         const auto bind_null = [&] {
             auto& desc = image_desc_storage.emplace_back();
@@ -2789,9 +2879,11 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
                                      !image_desc.needs_native && !image_desc.is_written &&
                                      mip_fallback_mode == Shader::MipStorageFallbackMode::None;
 
-        auto& desc_entry =
-            prepared ? CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index])
-                     : CachedImageDescEntry(tsharp, image_desc);
+        auto& desc_entry = [&] -> ImageDescCacheEntry& {
+            Ps4Stats::Timer entry_time{Ps4Stats::t_x_entry};
+            return prepared ? CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index])
+                            : CachedImageDescEntry(tsharp, image_desc);
+        }();
         // ORDER1886_SCENE_DEBUG: proxied scene targets this binding reads at the native size, and why.
         const auto debug_native = [&](const VideoCore::Image& image) {
             if (!scene_debug_frame || proxy_candidate || !image.scene_proxy) return;
@@ -2809,6 +2901,7 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             if (mip_fallback_mode == Shader::MipStorageFallbackMode::None &&
                 desc_entry.found_generation == texture_cache.RegistryGeneration() &&
                 !Ps4Toggle::Disabled(Ps4Toggle::TextureBindingMemo)) {
+                Ps4Stats::x_memo_hit.fetch_add(1, std::memory_order_relaxed);
                 desc_entry.pinned = bind_epoch;
                 auto& [image_id, _] =
                     image_bindings.emplace_back(desc_entry.found_id, &desc_entry.found_desc);
@@ -2842,7 +2935,10 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             }
 
             const u64 generation = texture_cache.RegistryGeneration();
-            image_id = texture_cache.FindImage(desc);
+            {
+                Ps4Stats::Timer find_time{Ps4Stats::t_x_find};
+                image_id = texture_cache.FindImage(desc);
+            }
             if (mip_fallback_mode == Shader::MipStorageFallbackMode::None &&
                 generation == texture_cache.RegistryGeneration() &&
                 desc_entry.pinned != bind_epoch) {
@@ -2871,6 +2967,8 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
     }
 
     // Second pass to re-bind images that were updated after binding
+    {
+    Ps4Stats::Timer pass2_time{Ps4Stats::t_x_pass2};
     for (u32 binding_index = 0; binding_index < image_bindings.size(); ++binding_index) {
         auto& [image_id, desc_ptr] = image_bindings[binding_index];
         auto* memo_entry = image_binding_entries[binding_index];
@@ -2960,6 +3058,7 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             }
         }
     }
+    } // pass2 timer scope
     if (set_ok && image_bindings.size() == stage.images.size()) {
         // Remember the set: the same T#s resolve the same way while no image is (un)registered.
         set_slot->generation = texture_cache.RegistryGeneration();
@@ -2971,17 +3070,23 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
     }
 
     u32 image_info_idx = first_image_idx;
-    for (const auto& contract : image_binding_contracts) {
-        auto& set_write = set_writes[write_index++];
-        set_write.dstSet = VK_NULL_HANDLE;
-        set_write.dstArrayElement = 0;
-        contract.Apply(set_write, binding.unified);
-        set_write.pImageInfo = &image_infos[image_info_idx];
+    {
+        Ps4Stats::Timer descw_time{Ps4Stats::t_x_descw};
+        for (const auto& contract : image_binding_contracts) {
+            auto& set_write = set_writes[write_index++];
+            set_write.dstSet = VK_NULL_HANDLE;
+            set_write.dstArrayElement = 0;
+            contract.Apply(set_write, binding.unified);
+            set_write.pImageInfo = &image_infos[image_info_idx];
 
-        image_info_idx += contract.count;
+            image_info_idx += contract.count;
+        }
     }
 
-    BindSamplers(stage, prepared, binding, write_index);
+    {
+        Ps4Stats::Timer samp_time{Ps4Stats::t_x_samp};
+        BindSamplers(stage, prepared, binding, write_index);
+    }
 }
 
 void Rasterizer::BindSamplers(const Shader::Info& stage, const PreparedStage* prepared,

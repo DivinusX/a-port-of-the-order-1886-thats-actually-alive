@@ -292,6 +292,10 @@ inline std::string Format(const Sample& s, unsigned mask, bool row) {
 void Start(const Vulkan::Instance& instance, unsigned items = DefaultItems);
 /// Completed guest flips, independently of overlay visibility or UI-only host presentations.
 void OnGuestFlip(uint64_t render_serial = 0, uint64_t buffer_address = 0, bool blank = false);
+/// Guest-side frame anchor for stall decomposition (frame trace): records when the guest
+/// submitted work and the draw-pipe backlog visible at that moment. Safe to call from any
+/// thread; no-op without ORDER1886_FRAME_TRACE.
+void OnSubmitGfx(uint64_t pipe_published, uint64_t pipe_consumed);
 /// Successful host presents, including UI-only loading frames, in the optional raw trace.
 void OnHostPresented(uint64_t timestamp_ns, bool loading);
 /// Latest process and guest-output values (caller fills host presentation and upscaler).

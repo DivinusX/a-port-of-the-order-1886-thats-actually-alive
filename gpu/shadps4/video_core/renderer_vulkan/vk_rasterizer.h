@@ -115,6 +115,13 @@ public:
     [[nodiscard]] u64 DrawPipeHead() const {
         return draw_pipe ? draw_pipe->Head() : 0;
     }
+    /// Guest-thread-safe backlog positions for the frame trace (submit_gfx rows).
+    [[nodiscard]] u64 DrawPipePublished() const {
+        return draw_pipe ? draw_pipe->PublishedPos() : 0;
+    }
+    [[nodiscard]] u64 DrawPipeConsumed() const {
+        return draw_pipe ? draw_pipe->ConsumedPos() : 0;
+    }
     [[nodiscard]] bool DrawPipeReached(u64 position) const {
         return !draw_pipe || draw_pipe->Reached(position);
     }

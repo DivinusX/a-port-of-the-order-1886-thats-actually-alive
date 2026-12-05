@@ -254,6 +254,10 @@ void FlushBatch() {
     if (batch.items.empty()) {
         return;
     }
+    if (Ps4Stats::enabled) {
+        Ps4Stats::b_flushes.fetch_add(1, std::memory_order_relaxed);
+        Ps4Stats::b_flush_items.fetch_add(batch.items.size(), std::memory_order_relaxed);
+    }
     auto items = std::make_shared<std::vector<Item>>(std::move(batch.items));
     batch.items = {};
     batch.items.reserve(256);
@@ -281,6 +285,10 @@ void QueueCopy(const Item& item) {
 void AfterCopies(std::function<void()> callback) {
     FlushBatch();
     GetPool().AfterCopies(std::move(callback));
+}
+
+bool BatchPending() {
+    return !batch.items.empty();
 }
 
 void WaitAsync() {

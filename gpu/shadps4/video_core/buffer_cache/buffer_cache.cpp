@@ -162,10 +162,17 @@ void BufferCache::RunGuestCopy(const Ps4Copy::Item& item) {
     buffer->Flush(dst - buffer->mapped_data.data(), item.size);
 }
 
-// Small guest copies run on the recording thread (it spins for work: no wakeup, and it is
-// idle most of the time); PoolSmallCopies (toggle 524288) batches them for the copy threads.
+// Small guest copies run on the copy threads when the recorder thread is active: routing
+// them through the recorder (RecordHostCopy) made the submission's WaitHostCopies block
+// stage B ~14% of the frame (21 waits/frame, attrib10-recorder-on) while the copy pool sat
+// at 1.4% busy. ORDER1886_RECORDER_COPIES=1 restores the recorder-thread routing.
 void BufferCache::SmallGuestCopy(const Ps4Copy::Item& item) {
-    if (scheduler.IsRecordingDeferred() && !Ps4Toggle::Disabled(Ps4Toggle::PoolSmallCopies)) {
+    static const bool recorder_copies = [] {
+        const char* e = std::getenv("ORDER1886_RECORDER_COPIES");
+        return e && e[0] == '1';
+    }();
+    if (recorder_copies && scheduler.IsRecordingDeferred() &&
+        !Ps4Toggle::Disabled(Ps4Toggle::PoolSmallCopies)) {
         scheduler.RecordHostCopy([item] { item.run(item); });
         return;
     }
@@ -411,10 +418,26 @@ void BufferCache::KeepPageSynchronized(VAddr device_addr, u64 size, u64 pgm_hash
     }
 }
 
+// ORDER1886_FRAME_STATS timing helpers: no clock read and no store unless stats are on.
+inline std::chrono::steady_clock::time_point ElapsedStart() {
+    return Ps4Stats::enabled ? std::chrono::steady_clock::now()
+                             : std::chrono::steady_clock::time_point{};
+}
+inline void ElapsedInto(std::atomic<std::uint64_t>& total,
+                        const std::chrono::steady_clock::time_point& since) {
+    if (Ps4Stats::enabled) {
+        total.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                            std::chrono::steady_clock::now() - since).count(),
+                        std::memory_order_relaxed);
+    }
+}
+
 bool BufferCache::SynchronizedPage(VAddr addr, u64 size) {
     const VAddr start = Common::AlignDown(addr, 4_KB);
     const VAddr end = Common::AlignUp(addr + size, 4_KB);
+    const auto lock_start = ElapsedStart();
     std::scoped_lock lock{synchronized_mutex};
+    ElapsedInto(Ps4Stats::t_sun_page_lock, lock_start);
     if (!synchronized_ranges.Intersects(start, end - start)) {
         return false;
     }
@@ -436,9 +459,12 @@ void BufferCache::RecordSunCopies() {
     if (Ps4Settings::Get().sun_sync != 1) {
         return; // only the staging mode batches; drain mode keeps the synchronous path
     }
+    Ps4Stats::Timer record_time{Ps4Stats::t_sun_record};
     std::vector<std::pair<VAddr, VAddr>> ranges;
     {
+        const auto lock_start = ElapsedStart();
         std::scoped_lock lock{synchronized_mutex};
+        ElapsedInto(Ps4Stats::t_sun_record_lock, lock_start);
         if (!synchronized_ranges.Intersects(0, ~0ULL)) {
             return;
         }
@@ -457,6 +483,7 @@ void BufferCache::RecordSunCopies() {
     {
         std::scoped_lock lock{synchronized_mutex};
         if (sun_batches.size() >= 4) {
+            Ps4Stats::sun_record_skips.fetch_add(1, std::memory_order_relaxed);
             if (SunTraceEnabled()) {
                 std::printf("SunRecord seq=%llu tick=%llu skipped queue=%zu\n",
                             static_cast<unsigned long long>(sun_trace_seq++),
@@ -504,6 +531,7 @@ void BufferCache::RecordSunCopies() {
         std::fflush(stdout);
     }
     std::scoped_lock lock{synchronized_mutex};
+    Ps4Stats::sun_records.fetch_add(1, std::memory_order_relaxed);
     sun_batches.push_back(std::move(batch));
     // Completed batches older than the newest completed one are no longer needed.
     while (sun_batches.size() > 1 && scheduler.IsFree(sun_batches[1].tick)) {
@@ -518,7 +546,10 @@ void BufferCache::RecordSunCopies() {
 }
 
 bool BufferCache::DeliverSunCopies() {
+    Ps4Stats::Timer deliver_time{Ps4Stats::t_sun_deliver};
+    const auto lock_start = ElapsedStart();
     std::scoped_lock lock{synchronized_mutex};
+    ElapsedInto(Ps4Stats::t_sun_deliver_lock, lock_start);
     const SunBatch* newest = nullptr;
     for (const auto& batch : sun_batches) {
         if (scheduler.IsFree(batch.tick)) {
@@ -527,6 +558,10 @@ bool BufferCache::DeliverSunCopies() {
     }
     if (!newest) {
         return false;
+    }
+    Ps4Stats::sun_deliver_calls.fetch_add(1, std::memory_order_relaxed);
+    for (const auto& item : newest->items) {
+        Ps4Stats::sun_deliver_bytes.fetch_add(item.size, std::memory_order_relaxed);
     }
     newest->staging.buffer->Invalidate(newest->staging.offset, newest->staging.size);
     sun_delivered.resize(newest->items.size());
@@ -815,6 +850,10 @@ bool BufferCache::MaterializeHtile(const Buffer* arena, VAddr device_addr, u32 s
 
 std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 size,
                                                         bool is_written, bool is_texel_buffer) {
+    const auto pre_t = Ps4Stats::StatNow();
+    if (Ps4Stats::enabled) {
+        Ps4Stats::x_ob_calls.fetch_add(1, std::memory_order_relaxed);
+    }
     texture_cache.ResolveReadbacks(device_addr, size, true, ReadbackSource::BufferObtain);
     if (!is_written) {
         if (texture_cache.HtileReadValue(device_addr, size)) {
@@ -822,10 +861,13 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
             const u64 last_block = (device_addr + size - 1) >> block_shift;
             const auto* arena = GetArena(first_block, last_block);
             EnsureResident(arena, first_block, last_block);
-            if (MaterializeHtile(arena, device_addr, size))
+            if (MaterializeHtile(arena, device_addr, size)) {
+                Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
                 return {arena, arena->Offset(device_addr)};
+            }
         }
     }
+    Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
     const bool stats = BufferStatsEnabled();
     if (stats) {
         PrintBufferStats();
@@ -833,6 +875,10 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
     }
     // For read-only buffers use device local stream buffer to reduce renderpass breaks.
     if (!is_written && size <= STREAM_THRESHOLD && !IsRegionGpuModified(device_addr, size)) {
+        Ps4Stats::Timer stream_time{Ps4Stats::t_o_stream};
+        if (Ps4Stats::enabled) {
+            Ps4Stats::x_o_stream.fetch_add(1, std::memory_order_relaxed);
+        }
         if (stats) {
             auto& region = Stats().regions[RegionKey(device_addr)];
             ++region.stream_count;
@@ -858,6 +904,10 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         memory->CopySparseMemory(device_addr, data, size);
         stream_buffer.Commit();
         return {&stream_buffer, offset};
+    }
+    const auto arena_t = Ps4Stats::StatNow();
+    if (Ps4Stats::enabled) {
+        Ps4Stats::x_o_arena.fetch_add(1, std::memory_order_relaxed);
     }
     const u64 first_block = device_addr >> block_shift;
     const u64 last_block = (device_addr + size - 1) >> block_shift;
@@ -887,6 +937,7 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         std::scoped_lock lock{gpu_ranges_mutex};
         gpu_modified_ranges.Add(device_addr, size);
     }
+    Ps4Stats::StatAdd(Ps4Stats::t_o_arena, arena_t);
     return {arena, arena->Offset(device_addr)};
 }
 
@@ -897,6 +948,12 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
     }
     const auto staging = staging_pool.Request(size, VideoCore::MemoryType::HostUncached,
                                               instance.StorageMinAlignment());
+    if (Ps4Stats::enabled) {
+        Ps4Stats::u_staging_n.fetch_add(1, std::memory_order_relaxed);
+        if (staging.size > 1_MB) {
+            Ps4Stats::u_staging_big.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
     if (!Ps4Toggle::Disabled(Ps4Toggle::DeferredUploads)) {
         // texture data is copied on the copy threads (streaming: 100+ MB per frame);
         // the upload reads the staging only after submission, which waits for the copies.
@@ -1114,12 +1171,17 @@ bool BufferCache::SunUploadPieces(VAddr addr, u64 size,
     if (!guard) {
         return false;
     }
+    Ps4Stats::Timer guard_time{Ps4Stats::t_sun_guard};
+    Ps4Stats::sun_guard_calls.fetch_add(1, std::memory_order_relaxed);
     const VAddr end = addr + size;
     VAddr cursor = addr;
     u64 kept = 0;
+    u64 scanned = 0;
     bool hit = false;
     std::vector<u8> guest;
+    const auto lock_start = ElapsedStart();
     std::scoped_lock lock{synchronized_mutex}; // DeliverSunCopies writes guest + copy under it
+    ElapsedInto(Ps4Stats::t_sun_guard_lock, lock_start);
     for (const auto& item : sun_delivered) {
         const VAddr lo = std::max(addr, item.addr);
         const VAddr hi = std::min<VAddr>(end, item.addr + item.bytes.size());
@@ -1132,6 +1194,7 @@ bool BufferCache::SunUploadPieces(VAddr addr, u64 size,
         }
         guest.resize(hi - lo);
         memory->CopySparseMemory(lo, guest.data(), guest.size());
+        scanned += guest.size();
         const u8* delivered = item.bytes.data() + (lo - item.addr);
         // Upload the runs of words the CPU changed since the delivery; keep the rest.
         VAddr run = 0;
@@ -1162,6 +1225,10 @@ bool BufferCache::SunUploadPieces(VAddr addr, u64 size,
     if (cursor < end) {
         pieces.emplace_back(cursor, end - cursor);
     }
+    Ps4Stats::sun_guard_hits.fetch_add(1, std::memory_order_relaxed);
+    Ps4Stats::sun_guard_pieces.fetch_add(pieces.size(), std::memory_order_relaxed);
+    Ps4Stats::sun_guard_kept.fetch_add(kept, std::memory_order_relaxed);
+    Ps4Stats::sun_guard_scan.fetch_add(scanned, std::memory_order_relaxed);
     if (SunTraceEnabled()) {
         std::printf("SunUpload seq=%llu tick=%llu range=%#llx+%llu kept=%llu pieces=%zu\n",
                     static_cast<unsigned long long>(sun_trace_seq++),
@@ -1183,6 +1250,13 @@ const Buffer* BufferCache::UploadCopies(const Buffer* arena, std::span<vk::Buffe
         texture_cache.ResolveReadbacks(copy.dstOffset, copy.size, true, ReadbackSource::BufferUpload);
     }
     Ps4Stats::buffer_upload_bytes.fetch_add(total_size_bytes, std::memory_order_relaxed);
+    if (Ps4Stats::enabled) {
+        Ps4Stats::u_cur_buf.fetch_add(total_size_bytes, std::memory_order_relaxed);
+        Ps4Stats::u_staging_n.fetch_add(1, std::memory_order_relaxed);
+        if (total_size_bytes > 1_MB) {
+            Ps4Stats::u_staging_big.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
     const auto staging = staging_pool.Request(total_size_bytes, MemoryType::HostUncached);
     // the guest memory is copied into staging on the copy threads, started now in
     // groups of about 1 MiB; submission and guest-visible fences wait for them

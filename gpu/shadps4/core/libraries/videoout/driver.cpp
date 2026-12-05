@@ -542,6 +542,170 @@ void VideoOutDriver::Flip(const Request& req) {
                         Ps4Stats::tick_wait_ns.exchange(0) / (window * 1e7),
                         frames ? double(Ps4Stats::reduced_draws.exchange(0)) / frames : 0.0,
                         frames ? double(Ps4Stats::scene_draws.exchange(0)) / frames : 0.0);
+            // Sun-upload guard breakdown (4ed32f7): cost, hit rate and upload fragmentation per
+            // 5 s window. exchange(0) is safe: only this line consumes these counters.
+            if (Ps4Stats::enabled) {
+                const u64 g_calls = Ps4Stats::sun_guard_calls.exchange(0, std::memory_order_relaxed);
+                const u64 g_hits = Ps4Stats::sun_guard_hits.exchange(0, std::memory_order_relaxed);
+                const u64 g_pieces = Ps4Stats::sun_guard_pieces.exchange(0, std::memory_order_relaxed);
+                const u64 g_kept = Ps4Stats::sun_guard_kept.exchange(0, std::memory_order_relaxed);
+                const u64 g_scan = Ps4Stats::sun_guard_scan.exchange(0, std::memory_order_relaxed);
+                const u64 g_ns = Ps4Stats::t_sun_guard.exchange(0, std::memory_order_relaxed);
+                const u64 g_lock = Ps4Stats::t_sun_guard_lock.exchange(0, std::memory_order_relaxed);
+                const u64 d_calls = Ps4Stats::sun_deliver_calls.exchange(0, std::memory_order_relaxed);
+                const u64 d_bytes = Ps4Stats::sun_deliver_bytes.exchange(0, std::memory_order_relaxed);
+                const u64 d_ns = Ps4Stats::t_sun_deliver.exchange(0, std::memory_order_relaxed);
+                const u64 d_lock = Ps4Stats::t_sun_deliver_lock.exchange(0, std::memory_order_relaxed);
+                const u64 r_cnt = Ps4Stats::sun_records.exchange(0, std::memory_order_relaxed);
+                const u64 r_skip = Ps4Stats::sun_record_skips.exchange(0, std::memory_order_relaxed);
+                const u64 r_ns = Ps4Stats::t_sun_record.exchange(0, std::memory_order_relaxed);
+                const u64 r_lock = Ps4Stats::t_sun_record_lock.exchange(0, std::memory_order_relaxed);
+                const u64 p_lock = Ps4Stats::t_sun_page_lock.exchange(0, std::memory_order_relaxed);
+                std::printf("       Sun guard: %.0f calls/s, %.0f hits/s, %.0f pieces/s, kept %.2f "
+                            "MiB, scan %.2f MiB; %llu records (%llu skipped), %llu delivers (%.1f "
+                            "MiB); ms: guard %.1f (lock %.1f), deliver %.1f (lock %.1f), record "
+                            "%.1f (lock %.1f), page-lock %.1f\n",
+                            g_calls / window, g_hits / window, g_pieces / window, g_kept / 1048576.0,
+                            g_scan / 1048576.0, r_cnt, r_skip, d_calls, d_bytes / 1048576.0,
+                            g_ns / 1e6, g_lock / 1e6, d_ns / 1e6, d_lock / 1e6, r_ns / 1e6,
+                            r_lock / 1e6, p_lock / 1e6);
+            }
+            // Upload-burst attribution: per-frame distribution, reasons, staging/detile
+            // counts and CPU stage times (live-session stalls: 130-650 ms, renderer-side,
+            // co-timed with 112-166 MB/5s upload windows).
+            if (Ps4Stats::enabled) {
+                const u64 f_new = Ps4Stats::u_refresh_new.exchange(0, std::memory_order_relaxed);
+                const u64 f_rep = Ps4Stats::u_refresh_repeat.exchange(0, std::memory_order_relaxed);
+                const u64 r_same = Ps4Stats::u_rep_same_frame.exchange(0, std::memory_order_relaxed);
+                const u64 r_near = Ps4Stats::u_rep_recent.exchange(0, std::memory_order_relaxed);
+                const u64 r_id = Ps4Stats::u_idrep_same_frame.exchange(0, std::memory_order_relaxed);
+                const u64 f_skip = Ps4Stats::u_refresh_skip.exchange(0, std::memory_order_relaxed);
+                const u64 f_mskip = Ps4Stats::u_refresh_mipskip.exchange(0, std::memory_order_relaxed);
+                const u64 stg = Ps4Stats::u_staging_n.exchange(0, std::memory_order_relaxed);
+                const u64 stg_b = Ps4Stats::u_staging_big.exchange(0, std::memory_order_relaxed);
+                const u64 det = Ps4Stats::u_detile_n.exchange(0, std::memory_order_relaxed);
+                const u64 u_fr = Ps4Stats::u_upload_frames.exchange(0, std::memory_order_relaxed);
+                const u64 burst = Ps4Stats::u_burst_frames.exchange(0, std::memory_order_relaxed);
+                const u64 mx = Ps4Stats::u_frame_max_bytes.exchange(0, std::memory_order_relaxed);
+                const u64 h1 = Ps4Stats::u_hist1.exchange(0, std::memory_order_relaxed);
+                const u64 h3 = Ps4Stats::u_hist3.exchange(0, std::memory_order_relaxed);
+                const u64 h10 = Ps4Stats::u_hist10.exchange(0, std::memory_order_relaxed);
+                const u64 h30 = Ps4Stats::u_hist30.exchange(0, std::memory_order_relaxed);
+                const u64 hb = Ps4Stats::u_histbig.exchange(0, std::memory_order_relaxed);
+                const u64 t_hash = Ps4Stats::t_u_hash.exchange(0, std::memory_order_relaxed);
+                const u64 t_issue = Ps4Stats::t_u_issue.exchange(0, std::memory_order_relaxed);
+                const u64 t_det = Ps4Stats::t_u_detile.exchange(0, std::memory_order_relaxed);
+                const u64 t_rec = Ps4Stats::t_u_record.exchange(0, std::memory_order_relaxed);
+                std::printf("       Uploads: %llu frames, burst(>3MB) %llu, max %.1f MB | hist "
+                            "<1 %llu 1-3 %llu 3-10 %llu 10-30 %llu >30 %llu | refresh new %llu "
+                            "repeat %llu (same-frame %llu id-same %llu near %llu) skip %llu mipskip %llu | "
+                            "staging %llu (%llu big) detile %llu | ms: hash %.1f issue %.1f "
+                            "detile %.1f record %.1f\n",
+                            u_fr, burst, mx / 1048576.0, h1, h3, h10, h30, hb,
+                            f_new, f_rep, r_same, r_id, r_near, f_skip, f_mskip, stg, stg_b, det,
+                            t_hash / 1e6, t_issue / 1e6, t_det / 1e6, t_rec / 1e6);
+            }
+            // Stage-B draw attribution: mean microseconds per draw in each DrawRecord section
+            // (driver call time is measured inside the record closure, on the recording thread).
+            if (Ps4Stats::enabled) {
+                const u64 n_b_draws = Ps4Stats::b_draws.exchange(0, std::memory_order_relaxed);
+                if (n_b_draws > 0) {
+                    const auto per = [n_b_draws](std::atomic<std::uint64_t>& total) {
+                        return total.exchange(0, std::memory_order_relaxed) / double(n_b_draws * 1000);
+                    };
+                    std::printf("       Stage B draw us/draw: total %.2f prep %.2f bind %.2f rt %.2f "
+                                "vb %.2f bar %.2f desc %.2f state %.2f enq %.2f | driver(rec thread) %.2f\n",
+                                per(Ps4Stats::t_b_draw), per(Ps4Stats::t_b_prep), per(Ps4Stats::t_b_bind),
+                                per(Ps4Stats::t_b_rt), per(Ps4Stats::t_b_vb), per(Ps4Stats::t_b_bar),
+                                per(Ps4Stats::t_b_desc), per(Ps4Stats::t_b_state), per(Ps4Stats::t_b_enq),
+                                per(Ps4Stats::t_drv_draw));
+                    const u64 n_disp = Ps4Stats::b_dispatches.exchange(0, std::memory_order_relaxed);
+                    const auto per_draw = [&](std::atomic<std::uint64_t>& total) {
+                        return total.exchange(0, std::memory_order_relaxed) /
+                               double(n_b_draws * 1000);
+                    };
+                    const u64 disp_ns =
+                        Ps4Stats::t_b_disp.exchange(0, std::memory_order_relaxed);
+                    std::printf("       Stage B loop us/draw: pre %.2f spec %.2f ind %.2f stamp %.2f "
+                                "flush %.2f | dispatches %.1f/s %.2f us each\n",
+                                per_draw(Ps4Stats::t_b_pre), per_draw(Ps4Stats::t_b_spec),
+                                per_draw(Ps4Stats::t_b_ind), per_draw(Ps4Stats::t_b_stamp),
+                                per_draw(Ps4Stats::t_b_flush),
+                                n_disp / window, n_disp ? disp_ns / double(n_disp * 1000) : 0.0);
+                    if (n_disp > 0) { // per-dispatch microseconds inside DispatchRecord
+                        const auto per_d = [n_disp](std::atomic<std::uint64_t>& total) {
+                            return total.exchange(0, std::memory_order_relaxed) /
+                                   double(n_disp * 1000);
+                        };
+                        std::printf("       Dispatch us: poll %.2f watch %.2f bind %.2f desc %.2f\n",
+                                    per_d(Ps4Stats::t_d_poll), per_d(Ps4Stats::t_d_watch),
+                                    per_d(Ps4Stats::t_d_bind), per_d(Ps4Stats::t_d_desc));
+                    }
+                    const u64 flushes = Ps4Stats::b_flushes.exchange(0, std::memory_order_relaxed);
+                    const u64 flush_items =
+                        Ps4Stats::b_flush_items.exchange(0, std::memory_order_relaxed);
+                    std::printf("       Copy flushes: %.1f/s, %.1f items each\n",
+                                flushes / window, flushes ? double(flush_items) / flushes : 0.0);
+                    std::printf("       Bind split us/draw: buf %.2f tex %.2f ud %.2f\n",
+                                per(Ps4Stats::t_b_buf), per(Ps4Stats::t_b_tex), per(Ps4Stats::t_b_ud));
+                    const u64 imgs = Ps4Stats::x_images.exchange(0, std::memory_order_relaxed);
+                    const u64 memo_hits = Ps4Stats::x_memo_hit.exchange(0, std::memory_order_relaxed);
+                    if (imgs > 0) {
+                        const auto per_img = [imgs](std::atomic<std::uint64_t>& total) {
+                            return total.exchange(0, std::memory_order_relaxed) / double(imgs * 1000);
+                        };
+                        std::printf("       Texture us/image: sharp %.3f contract %.3f entry %.3f "
+                                    "find %.3f pass2 %.3f descw %.3f samp %.3f | %.0f img/s memo %.0f%%\n",
+                                    per_img(Ps4Stats::t_x_sharp), per_img(Ps4Stats::t_x_contract),
+                                    per_img(Ps4Stats::t_x_entry),
+                                    per_img(Ps4Stats::t_x_find), per_img(Ps4Stats::t_x_pass2),
+                                    per_img(Ps4Stats::t_x_descw), per_img(Ps4Stats::t_x_samp),
+                                    imgs / window, 100.0 * memo_hits / imgs);
+                        const u64 bufs = Ps4Stats::x_buffers.exchange(0, std::memory_order_relaxed);
+                        if (bufs > 0) {
+                            const auto per_buf = [bufs](std::atomic<std::uint64_t>& total) {
+                                return total.exchange(0, std::memory_order_relaxed) / double(bufs * 1000);
+                            };
+                            std::printf("       Buffer us/buffer: sharp %.3f check %.3f obtain %.3f "
+                                        "emit %.3f | %.0f buf/s\n",
+                                        per_buf(Ps4Stats::t_xb_sharp), per_buf(Ps4Stats::t_xb_check),
+                                        per_buf(Ps4Stats::t_xb_obtain), per_buf(Ps4Stats::t_xb_emit),
+                                        bufs / window);
+                            const u64 calls = Ps4Stats::x_ob_calls.exchange(0, std::memory_order_relaxed);
+                            const u64 streams =
+                                Ps4Stats::x_o_stream.exchange(0, std::memory_order_relaxed);
+                            const u64 arenas =
+                                Ps4Stats::x_o_arena.exchange(0, std::memory_order_relaxed);
+                            if (calls > 0) {
+                                const auto per_call = [calls](std::atomic<std::uint64_t>& tot) {
+                                    return tot.exchange(0, std::memory_order_relaxed) /
+                                           double(calls * 1000);
+                                };
+                                std::printf("       Obtain us/buffer: pre %.3f unaligned %.3f "
+                                            "call %.3f inval %.3f hazard %.3f | call us: prelude "
+                                            "%.3f stream %.3f arena %.3f (%.0f%% stream, "
+                                            "%.0f%% arena, %.0f calls/s)\n",
+                                            per_buf(Ps4Stats::t_xb_pre), per_buf(Ps4Stats::t_xb_unal),
+                                            per_buf(Ps4Stats::t_xb_call), per_buf(Ps4Stats::t_xb_inval),
+                                            per_buf(Ps4Stats::t_xb_hazard),
+                                            per_call(Ps4Stats::t_o_pre), per_call(Ps4Stats::t_o_stream),
+                                            per_call(Ps4Stats::t_o_arena), 100.0 * streams / calls,
+                                            100.0 * arenas / calls, calls / window);
+                            }
+                    const u64 br = Ps4Stats::br_calls.exchange(0, std::memory_order_relaxed);
+                    const u64 br_w = Ps4Stats::br_writes.exchange(0, std::memory_order_relaxed);
+                    if (br > 0) {
+                        const auto per_br = [br](std::atomic<std::uint64_t>& tot) {
+                            return tot.exchange(0, std::memory_order_relaxed) / double(br * 1000);
+                        };
+                        std::printf("       BindResources us: push-stage %.3f update %.3f inline %.3f"
+                                    " | %.0f/s, %.1f writes each\n",
+                                    per_br(Ps4Stats::t_br_push), per_br(Ps4Stats::t_br_update),
+                                    per_br(Ps4Stats::t_br_inline), br / window, double(br_w) / br);
+                    }                        }
+                    }
+                }
+            }
             presenter->GetRasterizer().GetPipelineCache().ReportCompilerStats();
             Vulkan::WaitDiagnostics::Report();
             // Frame pacing: spread of the guest flip intervals (judder that the mean hides).
