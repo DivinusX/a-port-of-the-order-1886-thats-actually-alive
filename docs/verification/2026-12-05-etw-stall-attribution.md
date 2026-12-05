@@ -105,3 +105,23 @@ and the unusable etw-stall-1 CSV were deleted after analysis; the ETLs and every
 analysis input/output are under `C:\Projects\order1886-perf-evidence\etw-stall-3\`
 (`stall_analysis.json`, `analyzer_console.txt`, `fileio_deep2.txt`, `pid_tids.txt`,
 `calibrate.py`, probe scripts) and `etw-stall-1\stalls.etl` kept as raw.
+
+## fmt::format flag — RESOLVED (2026-12-05, bounded disassembly, final consolidation)
+
+The flagged ~18% "fmt::format" samples were checked against the binary. Disassembly of
+`sceGnmSetGsShader` (objdump, image base `0x140000000`, load `0x7FF78AE00000`) shows the
+`fmt::v12::vformat` call sits **behind the logger gate**:
+```
+callq Common::Log::ShouldLog(spdlog::level)
+testb %al, %al
+je    <skip all formatting>          ; not-taken only if the level passes the gate
+... fmt::v12::vformat setup ...       ; the flagged IP lives here
+```
+`ShouldLog(level) { return level >= threshold(); }` with the shim default `threshold() = warn`
+(`gpu/shim/common/logging/log.cpp:9-20`, `ORDER1886_GPU_LOG` unset in the capture). `LOG_TRACE`
+is level `trace` (0); `0 >= 3` is false, so the `je` skips the formatting entirely — the flagged
+code is **unreachable at the runtime's log level**. `native.log` correspondingly has zero GnmDriver
+trace lines. **Verdict: the samples are -O2 debug-line/skid attribution on the hot GNM-setter
+region, not genuine `fmt::format` execution overhead.** No optimization is warranted; the flag is
+closed without code change. (Disassembly performed on the current candidate build; the
+`LOG_TRACE`→gate macro structure is identical to the capture build `0c3b0536`.)
