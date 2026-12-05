@@ -88,6 +88,10 @@ public:
     /// Invalidates any buffer in the logical page range.
     void InvalidateMemory(VAddr device_addr, u64 size, bool assume_locks = false);
 
+    /// Drops staging-coalescing memo entries overlapping [addr,end): any CPU write (fault,
+    /// backing write) makes a previously copied staging block stale for reuse.
+    void InvalidateStagingMemo(VAddr addr, u64 size);
+
     /// a guest write fault at `device_addr` was handled; unprotect its neighbourhood.
     void ExtendWriteFault(VAddr device_addr);
 
@@ -196,6 +200,21 @@ private:
         u64 generation = ~0ULL;
     };
     std::array<ImageMiss, 256> image_miss_cache{};
+    // Staging coalescing memo (ORDER1886_STAGING_COALESCE=1): aliased images sharing one
+    // guest range upload the identical bytes twice in the same frame (measured: 300 same-frame
+    // duplicates per 5 s window while moving; ImageId-keyed discriminator proved aliasing, not
+    // double-writes). A hit reuses the tick's guest->staging copy; any CPU-write invalidation
+    // overlapping the range drops entries, and entries are only valid within the tick that
+    // created them (the same rule that keeps the staging block alive until submit completes).
+    struct StagingMemo {
+        VAddr address = 0;
+        u64 size = 0;
+        u64 tick = ~0ULL;
+        const Buffer* buffer = nullptr;
+        u64 offset = 0;
+    };
+    std::array<StagingMemo, 64> staging_memo{};
+    u32 staging_memo_next = 0;
     Vulkan::Runtime& runtime;
     Vulkan::StagingBufferPool& staging_pool;
     AmdGpu::Liverpool* liverpool;

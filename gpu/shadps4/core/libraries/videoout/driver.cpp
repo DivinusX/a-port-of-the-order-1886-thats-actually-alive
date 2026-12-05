@@ -596,14 +596,17 @@ void VideoOutDriver::Flip(const Request& req) {
                 const u64 t_issue = Ps4Stats::t_u_issue.exchange(0, std::memory_order_relaxed);
                 const u64 t_det = Ps4Stats::t_u_detile.exchange(0, std::memory_order_relaxed);
                 const u64 t_rec = Ps4Stats::t_u_record.exchange(0, std::memory_order_relaxed);
+                const u64 coal = Ps4Stats::u_coalesce_n.exchange(0, std::memory_order_relaxed);
+                const u64 coal_mb =
+                    Ps4Stats::u_coalesce_bytes.exchange(0, std::memory_order_relaxed) / 1048576;
                 std::printf("       Uploads: %llu frames, burst(>3MB) %llu, max %.1f MB | hist "
                             "<1 %llu 1-3 %llu 3-10 %llu 10-30 %llu >30 %llu | refresh new %llu "
                             "repeat %llu (same-frame %llu id-same %llu near %llu) skip %llu mipskip %llu | "
-                            "staging %llu (%llu big) detile %llu | ms: hash %.1f issue %.1f "
-                            "detile %.1f record %.1f\n",
+                            "staging %llu (%llu big) detile %llu coalesce %llu (%llu MB) | "
+                            "ms: hash %.1f issue %.1f detile %.1f record %.1f\n",
                             u_fr, burst, mx / 1048576.0, h1, h3, h10, h30, hb,
                             f_new, f_rep, r_same, r_id, r_near, f_skip, f_mskip, stg, stg_b, det,
-                            t_hash / 1e6, t_issue / 1e6, t_det / 1e6, t_rec / 1e6);
+                            coal, coal_mb, t_hash / 1e6, t_issue / 1e6, t_det / 1e6, t_rec / 1e6);
             }
             // Stage-B draw attribution: mean microseconds per draw in each DrawRecord section
             // (driver call time is measured inside the record closure, on the recording thread).

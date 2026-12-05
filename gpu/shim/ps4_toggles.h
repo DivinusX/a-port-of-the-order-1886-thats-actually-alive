@@ -216,6 +216,8 @@ inline std::atomic<std::uint64_t> u_rep_same_frame{0}, u_rep_recent{0};
 /// candidate); matching counts mean the guest genuinely rewrote the texture twice.
 inline std::atomic<std::uint64_t> u_last_frame_id[1024]{};
 inline std::atomic<std::uint64_t> u_idrep_same_frame{0};
+/// Staging coalescing (ORDER1886_STAGING_COALESCE=1): reused same-tick guest->staging copies.
+inline std::atomic<std::uint64_t> u_coalesce_n{0}, u_coalesce_bytes{0};
 /// Manual elapsed timing for regions a scoped Timer cannot close cleanly (multiple returns,
 /// results used later). Zero cost unless ORDER1886_FRAME_STATS=1.
 inline auto StatNow() {
