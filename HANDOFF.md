@@ -1,5 +1,21 @@
 # Handoff
 
+## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
+
+Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS
+catastrophe window is a CHECKPOINT LOAD (`save data 'Playthrough01' mounted` at that position;
+zero guest flips for 4 s while CPU busy and GPU starved/downclocked) - guest-side streaming,
+not a renderer defect; its 17-stall aftermath is cold-cache re-upload. The 46 in-gameplay
+stalls could not be localized with old telemetry (all stages stop together), so a bounded
+`submit_gfx` frame-trace event was added (228a88c: submit timestamp + pipe backlog; no new
+threads) and the report localizes spikes automatically (86fafc7). Validation run clean
+(stall-decomp-2: 52.5 FPS, 1 stall >50 ms on the scripted route). §3: display is 60 Hz FIFO,
+frames_queued=1, no VRR - the 24-29 ms mixed zones are queue-depth-1 quantization at the
+16.67 ms throughput boundary; frames_queued 1-vs-2 controlled A/B in flight. §4: ACCELERATE
+prompt crops inconclusive (route-phase confound); harness gained F10 in-session frame capture.
+Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
+F1/shadow/#91/accepted optimizations untouched; nothing pushed.
+
 ## Windows performance overhaul (branch `perf/windows-runtime-optimization`, in progress)
 
 Live gameplay validation complete (2026-12-04i): developer-controlled 182 s window (25 F7

@@ -645,6 +645,55 @@ from the measured section split: 3-4 recording threads -> ~40-50% stage-B reduct
 pinned-30 areas to ~45-55, mixed areas mostly to 60. This is an architectural change and
 requires an owner decision before starting; the storefront micro-win path is exhausted.
 
+## Stutter & pacing phase (2026-12-04l, branch `perf/stutter-frame-pacing` from 2083ef0)
+
+### §2 Transient GPU starvation — catastrophe window RESOLVED as guest-side checkpoint load
+
+Correlated the existing timestamped evidence (frame-trace QPC + markers wall-clock + hw CSVs +
+log ordering) around the 13.9 FPS catastrophe bucket — no new data needed:
+
+- The 4344 ms interval (window+105 s) shows **guest production at ZERO flips for ~4 s** and
+  host_present at 0-1: forward progress stopped upstream of the renderer.
+- During it the CPU was BUSY (max-logical-core utility 133-164%, boost active) while the GPU
+  starved (util 0%, clock 225 MHz, power 3.7 W) — the command supply, not the consumer, stalled.
+- `native.log` at that position: `save data 'Playthrough01' mounted` — the developer LOADED A
+  CHECKPOINT mid-session. The 17 borderline stalls (63-251 ms) all sit in the same
+  window+105-107 s cluster = the load's cold-cache aftermath (upload burst lines: resident
+  13.5 ms, protect 7.8 ms, image create 4.9 ms).
+- Classification: **resource streaming / guest execution during a load transition**, per the
+  §2 cause list. Not a renderer defect; excluded from gameplay statistics per the brief's own
+  rule. No renderer-side fix is evidence-supported for it.
+
+The remaining 46 in-gameplay stalls (>60 ms, production continuing around them) could not be
+localized with the old telemetry — every stage stopped together, waits attributed ~0. Fix:
+**bounded `submit_gfx` frame-trace event** (228a88c): guest submit timestamp + draw-pipe
+published/consumed backlog per submission; ~125k rows/5 min, 1 s flushes, no new threads.
+Validation (stall-decomp-2, clean 52.5 FPS run): entry-load stalls classify renderer-side with
+uploads continuing (correct), and the steady route shows only 1 stall >50 ms — the developer's
+route is where the 46 live. Report generator now localizes every spike automatically
+(86fafc7): "guest kept submitting" (renderer-side, with backlog bytes) vs
+"submissions stopped" (guest-side).
+
+### §3 Presentation pacing — facts first
+
+Display: 1920x1080 @ **60 Hz** (empirically: 30 FPS zones quantize at 33.3 ms = 2 vblanks;
+120 Hz would give 40 ms), presenter `Swapchain: VSync on (Fifo)`, `frames_queued 1`, VRR:
+none exposed by the Optimus internal panel (swapchain offers fifo; mailbox only with
+vsync off). The mixed 24-29 ms zones are therefore FIFO quantization of stage-B frame times
+straddling 16.67 ms: with queue depth 1 the engine cadence hard-locks to 1-or-2-vblank
+steps. The judder is a throughput-boundary artifact, not a presentation defect — the only
+pacing lever is queue depth. Controlled A/B `frames_queued=1/2`, two pairs, same route/snapshot/
+seed, heavy storefront (in flight; results appended below).
+
+### §4 ACCELERATE prompt — bounded comparison inconclusive, targeted capture added
+
+Prompt-region crops (x 55-100%, y 28-55%) across v0.2.71 / 2083ef0-era / blit-era screenshots
+are confounded by scene luminance and prompt fade timing (the prompt is timed to the W-key
+segment): bright_frac 0.006-0.099 varies by route phase, not by build. No regression signal,
+no glitch signal. Method fix: the live harness gained **F10 = capture this frame** (client-area
+shot via the established window_shot, status box auto-hides for the shot, no focus dance);
+the developer can capture the glitch in-session for pixel-level classification.
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a
