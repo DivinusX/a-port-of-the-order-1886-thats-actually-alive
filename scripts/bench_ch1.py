@@ -93,6 +93,8 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--cache-seed', type=Path)
     ap.add_argument('--env', action='append', default=[])
+    ap.add_argument('--setting', action='append', default=[],
+                    help='launcher graphics setting KEY=VALUE, passed to the probe, repeatable')
     ap.add_argument('--vsync', default='1')
     ap.add_argument('--frame-rate', default='60')
     ap.add_argument('--render-width', default='1920')
@@ -141,6 +143,8 @@ def main():
         cmd += ['--cache-seed', str(args.cache_seed.resolve())]
     for item in args.env:
         cmd += ['--env', item]
+    for item in args.setting:
+        cmd += ['--setting', item]
     t0 = time.time()
     probe = subprocess.Popen(cmd, cwd=tree)
     base = [sys.executable, str(driver_path), str(args.runtime.resolve())]
