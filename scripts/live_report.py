@@ -168,18 +168,17 @@ def main():
     head, rows = [], []
     if cf.is_file():
         with open(cf, encoding='utf-8', errors='replace') as f:
-            lines = f.read().splitlines()
-        if lines:
-            head = [h.strip('"') for h in lines[0].split(',')]
-            rows = lines[1:]
+            all_rows = list(csv.reader(f))
+        if len(all_rows) > 1:
+            head = all_rows[0]
+            rows = all_rows[1:]
     if head:
         idx = [i for i, h in enumerate(head) if 'Processor Utility' in h and '_Total' not in h]
         proc = next((i for i, h in enumerate(head) if 'order1886' in h
                      and 'Processor Time' in h), None)
         lim = [i for i, h in enumerate(head) if 'Performance Limit Reasons' in h]
         vals, pvals, lims = [], [], set()
-        for line in rows:
-            p = [x.strip('"') for x in line.split(',')]
+        for p in rows:
             if len(p) < len(head):
                 continue
             try:
@@ -224,13 +223,16 @@ def main():
         if stall and stall['compiles']:
             cause = 'Shader translation / pipeline creation'
         elif stall:
-            dom = max((k for k in stall if k.startswith('wait')),
-                      key=lambda k: stall[k])
-            cause = {'wait_readback_ms': 'Synchronization (readback)',
-                     'wait_gpu_ticks_ms': 'GPU saturation (tick wait)',
-                     'wait_recorder_ms': 'Recorder queue backpressure',
-                     'wait_host_copies_ms': 'Synchronization (host copies)'}[dom] \
-                if stall[dom] > 0.5 else 'Unknown'
+            waits = {k: stall[k] for k in stall if k.startswith('wait')}
+            dom = max(waits, key=waits.get)
+            # attribution needs a real wait: >5 ms AND >10% of the frame, else unattributed
+            if waits[dom] > 5.0 and waits[dom] > 0.1 * v:
+                cause = {'wait_readback_ms': 'Synchronization (readback)',
+                         'wait_gpu_ticks_ms': 'GPU saturation (tick wait)',
+                         'wait_recorder_ms': 'Recorder queue backpressure',
+                         'wait_host_copies_ms': 'Synchronization (host copies)'}[dom]
+            else:
+                cause = 'Unknown (no wait attribution - busy work, see copy-burst check)'
         elif v > 100 and engine and engine.get('gpu_idle_pct', 0) > 5:
             cause = 'CPU saturation / command supply (unknown co-timing)'
         else:

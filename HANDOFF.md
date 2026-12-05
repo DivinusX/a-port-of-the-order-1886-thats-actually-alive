@@ -17,6 +17,18 @@ and +17 ms latency by construction -> REJECTED, default unchanged, no code chang
 the exit-3 boot family again - 6th occurrence, fault.dmp kept, owner stability item.) §4:
 ACCELERATE prompt crops inconclusive (route-phase confound); F10 in-session capture added.
 Next: developer-controlled live session with submit_gfx localization + F10 capture.
+
+Session #2 COMPLETE (2026-12-04m, live-20261205T020239Z, build d75a0d1b): 156.8 s window,
+mean 49.3 / median 58.4 FPS, 32.4% within budget, 87 F7 marks. ALL 40 spikes >50 ms localized
+RENDERER-SIDE (guest kept submitting; waits ~0) and root-caused to STREAMING UPLOAD BURSTS:
+12/85 windows with 112-166 MB image + 39-83 MB buffer uploads and 140-203 ms GPU-thread CPU
+(vs 15-46 steady); the 2 s+ frames are checkpoint loads (excluded). §2 CLOSED with evidence.
+§3 CLOSED (q2 rejected, q1 kept). §4 open (no F10 capture taken this session). Report fixes:
+honest wait-attribution threshold + quoted-CSV CPU parsing (this commit). NEXT (owner
+decision): upload-burst budgeting on stage B (bounded per-frame upload bytes) - reopens the
+closed buffer/texture paths ONLY on this new evidence; first step is one instrumentation
+round on the per-frame upload distribution inside burst windows. Session evidence outside
+Git; game left running; nothing pushed; multiplayer isolation intact.
 Parallel Draw Recording findings preserved on `perf/parallel-draw-recording` (f348fa2, CLOSED).
 F1/shadow/#91/accepted optimizations untouched; nothing pushed.
 

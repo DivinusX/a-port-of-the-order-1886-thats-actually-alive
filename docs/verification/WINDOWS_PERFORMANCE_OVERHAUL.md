@@ -716,6 +716,47 @@ no glitch signal. Method fix: the live harness gained **F10 = capture this frame
 shot via the established window_shot, status box auto-hides for the shot, no focus dance);
 the developer can capture the glitch in-session for pixel-level classification.
 
+### §2 verdict (2026-12-04m): in-gameplay stalls ROOT-CAUSED to streaming upload bursts
+
+Live session #2 (developer-controlled, `live-20261205T020239Z`, build `d75a0d1b` = 2083ef0 +
+submit_gfx trace only). One F8 window, 156.8 s of active gameplay, 87 F7 stutter marks, no F10
+capture taken (prompt classification still open).
+
+Window stats: mean 49.3 / median 58.4 FPS, p50 17.13, p95 29.61, p99 35.15, p99.9 132.37,
+1% low 28.4, 0.1% low 7.6, 32.4% within 16.67 ms, 122 frames >33.33 ms, 40 >50 ms, 15 >100 ms.
+
+Every spike localized with the new submit_gfx evidence: **all 40 spikes >50 ms are RENDERER-side
+(guest kept submitting throughout)** with waits ~0 — busy work, not synchronization. The busy
+work is identified in the same log: 12 of 85 five-second windows are upload bursts
+(image uploads 112-166 MB + buffer uploads 39-83 MB vs ~5 MB steady; GPU-thread CPU time in
+those windows 140-203 ms vs 15-46 ms), and the copy-flush rate runs 108/s on menus vs
+1070-1357/s (22-33 items each) during gameplay windows. The log lines lack timestamps, so
+burst-to-spike correlation is by window order, not exact co-timing — the upload volumes and
+the GPU-thread CPU spikes in the same windows are the evidence. The two multi-second frames
+(2190/2457 ms) coincide with `save data 'Playthrough01' mounted` — checkpoint loads, excluded
+from gameplay stats per protocol.
+
+Classification per the §2 cause list: **resource streaming** (texture/buffer re-upload work
+issued from stage B when new areas enter view). This is the same family parallel_gpu.md:79-102
+reduced from 60-170 ms to 40-50 ms on the dev machine; this machine's route shows larger bursts
+(130-650 ms). GPU average 33% (peak 65%), one logical core >93% in 83.8% of samples —
+consistent with everything before it: the upload work lands on the saturated stage-B thread.
+
+Perception note: 87 marks vs 40 spikes >50 ms — the perceived jank also includes the 122
+frames >33 ms (the 16.7/33.3 quantization holds documented in §3), i.e. both the throughput
+boundary AND the streaming bursts contribute; they are different problems with different fixes.
+
+### Next highest-impact optimization (identified, not started — owner decision)
+
+**Upload-burst budgeting**: cap the image/buffer upload bytes issued from stage B per frame
+(or spread RefreshImage/arena re-upload across N frames) so streaming bursts cost a bounded
+slice of one frame instead of 130-650 ms. This reopens the buffer/texture paths ONLY on the
+concrete new evidence above (the 12 burst windows with 140-203 ms GPU-thread CPU), which the
+closure rule requires. Bounded first step: measure the per-frame upload distribution inside
+burst windows (one instrumentation round), then a budget switch A/B. Expected effect targets
+the 40 renderer-side spikes and the p99.9 132 ms; it does NOT address the 33 ms quantization
+(throughput boundary, closed) and must preserve the shadow guard and readback ordering.
+
 ## Remaining work (updated after Wave 12)
 
 - Mandatory Ch II "Evidence", VI "To Humanity", IX "A Case of Arson" at 60 FPS: BLOCKED on a
