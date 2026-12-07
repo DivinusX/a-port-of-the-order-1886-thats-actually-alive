@@ -151,7 +151,7 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
     out/gpu/pipeline-binary-cache-test
@@ -162,6 +162,7 @@ if [[ ${1:-} == --test ]]; then
     out/gpu/draw-pipe-copies-test
     out/gpu/texture-cache-budget-test
     out/gpu/blob-index-test
+    out/gpu/artifact-capture-test
     out/gpu/image-rejection-test
     "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread "${includes[@]}" -I. -Isrc tests/test_pad.c "${libraries[@]}" -o out/pad-test
     out/pad-test

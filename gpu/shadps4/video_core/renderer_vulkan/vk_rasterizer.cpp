@@ -14,6 +14,7 @@
 #include "video_core/renderer_vulkan/ui_composition.h"
 #include "ps4_toggles.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
+#include "video_core/renderer_vulkan/vk_artifact_capture.h"
 #include "video_core/renderer_vulkan/vk_pass_census.h"
 #include "common/debug.h"
 #include "core/debug_state.h"
@@ -1174,6 +1175,23 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     const u32 num_instances = regs.num_instances.NumInstances();
     const u32 first_vertex = vertex_offset;
     const u32 first_instance = instance_offset;
+    { // Issue #27 diagnostics ring (plain integers; no GPU work).
+        const auto depth = GetEffectiveDepthStencilState(regs);
+        ArtifactCapture::NoteDraw(vs_info.pgm_hash, FragmentHash(*pipeline), num_indices,
+                                  num_instances, is_indexed, false,
+                                  pipeline->GetGraphicsKey().num_samples, depth.depth_test_enable,
+                                  depth.depth_write_enable, u32(regs.depth_control.depth_func),
+                                  regs.polygon_control.NeedsBias(), state.width, state.height,
+                                  state.depth_stencil_attachment.image_layout ==
+                                      vk::ImageLayout::eDepthReadOnlyOptimal,
+                                  regs.index_base_address.Address<VAddr>(), first_vertex,
+                                  first_instance, u32(regs.mode_control.vport_scissor_enable
+                                                          ? regs.viewport_scissors[0].top_left_x
+                                                          : 0),
+                                  u32(regs.mode_control.vport_scissor_enable
+                                          ? regs.viewport_scissors[0].top_left_y
+                                          : 0));
+    }
     auto* const crumbs = Breadcrumbs::Get();
     const u32 crumb = crumbs ? crumbs->Note("draw", vs_info.pgm_hash, FragmentHash(*pipeline),
                                             num_indices, num_instances, is_indexed)
@@ -1332,6 +1350,18 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     }
     UpdateDynamicState(pipeline, is_indexed);
     MarkPass(pipeline, state);
+    { // Issue #27 diagnostics ring: indirect arguments are GPU-owned; count is max_count.
+        const auto& ind_regs = Regs();
+        const auto depth = GetEffectiveDepthStencilState(ind_regs);
+        ArtifactCapture::NoteDraw(pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash,
+                                  FragmentHash(*pipeline), max_count, 0, is_indexed, true,
+                                  pipeline->GetGraphicsKey().num_samples, depth.depth_test_enable,
+                                  depth.depth_write_enable, u32(ind_regs.depth_control.depth_func),
+                                  ind_regs.polygon_control.NeedsBias(), state.width, state.height,
+                                  state.depth_stencil_attachment.image_layout ==
+                                      vk::ImageLayout::eDepthReadOnlyOptimal,
+                                  indirect.args, 0, 0, 0, 0);
+    }
     scheduler.BeginRendering(state);
 
     ASSERT(stride == (is_indexed ? sizeof(VkDrawIndexedIndirectCommand)

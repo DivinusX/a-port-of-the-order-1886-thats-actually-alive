@@ -535,6 +535,12 @@ if (WIN32)
     # on Linux that code path is the mmap branch, so no onecore (and no link failure).
     target_link_libraries(blob-index-test PRIVATE onecore)
 endif()
+# Issue #27 (v0.2.73): artifact-capture rings, burst accounting and manifest (CPU-only).
+add_executable(artifact-capture-test EXCLUDE_FROM_ALL
+    ../tests/test_artifact_capture.cpp
+    shadps4/video_core/renderer_vulkan/vk_artifact_capture.cpp)
+target_include_directories(artifact-capture-test PRIVATE shadps4)
+target_compile_options(artifact-capture-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(selective-readbacks-test PRIVATE shim shadps4)
 target_link_libraries(selective-readbacks-test PRIVATE Boost::headers fmt::fmt)
 target_compile_options(selective-readbacks-test PRIVATE -UNDEBUG -Wall -Wextra -Werror -Wno-sign-compare)

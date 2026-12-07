@@ -21,6 +21,7 @@
 #include "video_core/renderer_vulkan/vk_upscale_providers.h"
 #include "video_core/renderer_vulkan/vk_warmup_inbox.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
+#include "video_core/renderer_vulkan/vk_artifact_capture.h"
 #include "video_core/texture_cache/image.h"
 
 #include <miniz.h>
@@ -595,7 +596,7 @@ static vk::Format GetFrameViewFormat(const Libraries::VideoOut::PixelFormat form
 // raw copy of an image for ORDER1886_FRAME_DUMP_TRIGGER, written once the GPU is done.
 static void DumpRaw(const Instance& instance, Scheduler& scheduler, vk::CommandBuffer cmdbuf,
                     vk::Image image, vk::ImageLayout layout, u32 w, u32 h, const char* name,
-                    int index) {
+                    int index, const std::string& dir_override = {}) {
     const VkBufferCreateInfo buffer_ci{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                                        .size = VkDeviceSize(w) * h * 4,
                                        .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
@@ -612,10 +613,13 @@ static void DumpRaw(const Instance& instance, Scheduler& scheduler, vk::CommandB
     cmdbuf.copyImageToBuffer(image, layout, buffer,
                              vk::BufferImageCopy{.imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
                                                  .imageExtent = {w, h, 1}});
-    const char* dir = std::getenv("ORDER1886_DUMP_DIR");
+    const std::string dir = !dir_override.empty()
+                                ? dir_override
+                                : (std::getenv("ORDER1886_DUMP_DIR") && *std::getenv("ORDER1886_DUMP_DIR")
+                                       ? std::getenv("ORDER1886_DUMP_DIR")
+                                       : "out/dump");
     char path[512];
-    std::snprintf(path, sizeof(path), "%s/%s_%03d_%ux%u.raw", dir && *dir ? dir : "out/dump", name,
-                  index, w, h);
+    std::snprintf(path, sizeof(path), "%s/%s_%03d_%ux%u.raw", dir.c_str(), name, index, w, h);
     scheduler.DeferPriorityOperation([allocator = instance.GetAllocator(), buffer, allocation, info,
                                       size = buffer_ci.size, file = std::string{path}] {
         vmaInvalidateAllocation(allocator, allocation, 0, VK_WHOLE_SIZE);
@@ -639,7 +643,17 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // as raw 32-bit pixels (menus and movies included; the upscaler dumps scene frames only).
     static const char* frame_dump_trigger = std::getenv("ORDER1886_FRAME_DUMP_TRIGGER");
     static int frame_dump_index = 0;
-    const bool frame_dump = frame_dump_trigger && std::remove(frame_dump_trigger) == 0;
+    const bool env_dump = frame_dump_trigger && std::remove(frame_dump_trigger) == 0;
+    // Issue #27 (v0.2.73): F7/F8/F10 player-facing artifact capture burst (bounded; only
+    // while a burst is active).
+    const bool artifact_dump = ArtifactCapture::WantDump();
+    const bool frame_dump = env_dump || artifact_dump;
+    const std::string artifact_dir = artifact_dump ? ArtifactCapture::DumpDir() : std::string{};
+    ArtifactCapture::NotePresent(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::system_clock::now().time_since_epoch())
+            .count(),
+        cpu_address, false);
     // scaled upscaler presets: the output-size display buffer drawn by the port.
     TemporalUpscaler::Display display{};
     const bool upscaled = rasterizer->GetUpscaler().DisplayOverride(cpu_address, display);
@@ -716,7 +730,8 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
             runtime.FlushBarriers();
             DumpRaw(instance, draw_scheduler, cmdbuf, image.GetImage(),
                     vk::ImageLayout::eTransferSrcOptimal, image.info.size.width,
-                    image.info.size.height, "display", frame_dump_index);
+                    image.info.size.height, "display",
+                    artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
         }
         image_view = *image.FindView(view_info).image_view;
         image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
@@ -774,8 +789,13 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
                                       .dstAccessMask = vk::AccessFlagBits2::eTransferRead};
         cmdbuf.pipelineBarrier2({.memoryBarrierCount = 1, .pMemoryBarriers = &done});
         DumpRaw(instance, draw_scheduler, cmdbuf, frame->image, vk::ImageLayout::eGeneral,
-                frame->width, frame->height, "output", frame_dump_index);
-        ++frame_dump_index;
+                frame->width, frame->height, "output",
+                artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
+        if (artifact_dump) {
+            ArtifactCapture::FrameDumped(cpu_address);
+        } else {
+            ++frame_dump_index;
+        }
     }
 
     // Flush frame creation commands.

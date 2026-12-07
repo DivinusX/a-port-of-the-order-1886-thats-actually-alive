@@ -28,6 +28,7 @@ extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
+#include "video_core/renderer_vulkan/vk_artifact_capture.h"
 #include "video_core/renderdoc.h"
 
 // DejaVu Sans (Cyrillic), embedded (third_party/fonts, Bitstream Vera license).
@@ -74,9 +75,9 @@ std::atomic<s64> notice_until{0}; // steady_clock milliseconds
 // still open (SaveChangedSettings, window thread).
 std::atomic<bool> dirty{false};
 int requested_tab = -1; // switch on the next frame (L1/R1, Q/E, menu opened)
-int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods
-constexpr int TabCount = 2;
-const char* const TabNames[TabCount] = {"Graphics", "Mods"};
+int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods, 2 Debugging
+constexpr int TabCount = 3;
+const char* const TabNames[TabCount] = {"Graphics", "Mods", "Debugging"};
 // The game's text dialog (SetTextEntry), guarded by imgui_mutex.
 bool text_entry_active = false;
 std::string text_entry_prompt, text_entry_text;
@@ -1152,9 +1153,69 @@ std::vector<Row> BuildModsRows() {
     return rows;
 }
 
+// Debugging tab (v0.2.73, Issue #27): player-facing diagnostic capture marks. Each row is an
+// action toggle: flipping it fires the same request as the keyboard shortcut of the same name,
+// and the switch snaps back to Off on the next frame - nothing here is stored or persisted.
+// Captures are written locally under the game-data captures directory and never uploaded.
+void MarkArtifactAction(int index) {
+    if (index == 1) {
+        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Artifact);
+        ShowNotice("Visual issue marked. Diagnostic capture requested.", 2500);
+    }
+}
+void MarkCleanAction(int index) {
+    if (index == 1) {
+        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Clean);
+        ShowNotice("Clean reference marked. Diagnostic capture requested.", 2500);
+    }
+}
+void MarkNowAction(int index) {
+    if (index == 1) {
+        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Now);
+        ShowNotice("Diagnostic capture requested.", 2500);
+    }
+}
+
+std::vector<Row> BuildDebuggingRows() {
+    const bool available = Vulkan::ArtifactCapture::Enabled();
+    std::string status;
+    if (Vulkan::ArtifactCapture::WantDump()) {
+        status = "Status: saving...";
+    } else if (const int done = Vulkan::ArtifactCapture::CompletedPackages(); done > 0) {
+        status = "Status: " + std::to_string(done) + " capture(s) completed. Saved locally in: " +
+                 Vulkan::ArtifactCapture::DumpDir() + " (not uploaded)";
+    } else {
+        status = "Captures are saved locally and are not automatically uploaded. Folder: " +
+                 Vulkan::ArtifactCapture::DumpDir();
+    }
+    return {
+        {"Debugging", "Mark Visual Issue (F7)", Kind::Toggle, {"Off", "Mark"}, 0, available,
+         "Mark Visual Issue",
+         "Use this when you notice a graphical problem, such as black spots on characters' "
+         "faces, flickering textures, incorrect shadows, broken lighting or visual corruption. "
+         "This records diagnostic information around the affected moment. These tools do not "
+         "fix problems - they give developers evidence to find the cause.",
+         status, MarkArtifactAction},
+        {nullptr, "Mark Clean Reference (F8)", Kind::Toggle, {"Off", "Mark"}, 0, available,
+         "Mark Clean Reference",
+         "Use this when the scene looks correct. A clean reference helps developers compare "
+         "normal rendering against a graphical problem. It is useful even when nothing looks "
+         "wrong right now.",
+         "", MarkCleanAction},
+        {nullptr, "Capture Diagnostics (F10)", Kind::Toggle, {"Off", "Mark"}, 0, available,
+         "Capture Diagnostics",
+         "Immediately request a diagnostic capture of the current scene. Use this when "
+         "developers ask for additional information or when investigating a graphical problem.",
+         "", MarkNowAction},
+    };
+}
+
 std::vector<Row> BuildRows(int tab) {
     if (tab == 1) {
         return BuildModsRows();
+    }
+    if (tab == 2) {
+        return BuildDebuggingRows();
     }
     auto& s = Ps4Settings::Get();
     std::vector<Row> rows;
@@ -1671,6 +1732,22 @@ void Draw() {
         top = b.y + 26.0f * s;
     }
 
+    // Debugging: plain-language intro banner (v0.2.73).
+    if (active_tab == 2) {
+        const char* head = "Help developers investigate graphical issues";
+        const char* body = "Use these tools to help developers investigate graphical issues. "
+                           "Captures are saved locally and are not automatically uploaded.";
+        const float wrap = list_w - 110.0f * s;
+        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
+        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
+        const ImVec2 a(left, top), b(left + list_w, top + bh);
+        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
+        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
+        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
+        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
+        top = b.y + 26.0f * s;
+    }
+
     const float row_h = 62.0f * s, gap = 10.0f * s, rr = 12.0f * s;
     const float label_w = list_w * 0.52f;
     const float text = 25.0f * s;
@@ -1898,7 +1975,9 @@ void Draw() {
     const float hy = p1.y - 60.0f * s;
     dl->AddLine(ImVec2(p0.x + 24.0f * s, hy - 16.0f * s), ImVec2(p1.x - 24.0f * s, hy - 16.0f * s), Line);
     Text(dl, 19.0f * s, ImVec2(p0.x + 40.0f * s, hy + 7.0f * s), Dim,
-         active_tab == 1 ? "Mods are saved as soon as you switch them." : "Settings are saved when you close the menu.");
+                   active_tab == 1 ? "Mods are saved as soon as you switch them."
+          : active_tab == 2 ? "Debugging buttons act at once; nothing here is saved."
+                            : "Settings are saved when you close the menu.");
     struct Hint { const char* label; const char* keys[2]; };
     const Hint hints[] = {{"Choose", {"\xe2\x96\xb2", "\xe2\x96\xbc"}}, {"Change", {"\xe2\x97\x80", "\xe2\x96\xb6"}},
                           {"Close", {"F1", "Esc"}}};
@@ -2194,6 +2273,27 @@ bool HandleEvent(const SDL_Event& event) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP: {
         const bool down = event.type == SDL_EVENT_KEY_DOWN;
+        // v0.2.73 (Issue #27) diagnostics (F7/F8/F10): player-facing artifact capture marks.
+        // Consumed here; never forwarded to the guest, and independent of the F1 settings menu.
+        // The Debugging tab buttons invoke exactly these same requests.
+        if (down && !event.key.repeat) {
+            using Vulkan::ArtifactCapture::Mark;
+            if (event.key.key == SDLK_F7) {
+                Vulkan::ArtifactCapture::Request(Mark::Artifact);
+                ShowNotice("Visual issue marked. Diagnostic capture requested.", 2500);
+                return true;
+            }
+            if (event.key.key == SDLK_F8) {
+                Vulkan::ArtifactCapture::Request(Mark::Clean);
+                ShowNotice("Clean reference marked. Diagnostic capture requested.", 2500);
+                return true;
+            }
+            if (event.key.key == SDLK_F10) {
+                Vulkan::ArtifactCapture::Request(Mark::Now);
+                ShowNotice("Diagnostic capture requested.", 2500);
+                return true;
+            }
+        }
         if (event.key.key == SDLK_F9) {
             if (down && !event.key.repeat) {
                 auto& settings = Ps4Settings::Get();
