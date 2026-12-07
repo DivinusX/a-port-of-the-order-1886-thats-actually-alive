@@ -4084,6 +4084,26 @@ constexpr ProgramPair kFaceRedraws[] = {
     {0x527b7ca4, 0x3fec8179},
     {0xe0ec7fe0, 0x244bbb5e},
     {0x0e4fee1c, 0x0a54a188},
+#ifdef _WIN32
+    // Issue #27 v0.2.73 (Windows only): the B5 candidate set, validated on NVIDIA RTX 5050
+    // against the Tesla lift/basement close-ups (owner-validated partial reduction; results
+    // vary between sessions, angles and drivers - issue #27 stays open). Eleven pairs from
+    // the frozen B5 snapshot (c98dd6b, b5-frozen-preservation), cross-checked against the
+    // archived redraw logs; the full-screen composite a8792bbb:c74df487 is deliberately
+    // excluded (B5 removed it with no loss). Linux keeps the four-pair v0.2.72 behaviour.
+    // ORDER1886_REDRAW_SLOPE_PAIRS still overrides this list unchanged.
+    {0xca23f108, 0xbf34f95d},
+    {0xca23f108, 0x6f514a79},
+    {0xaf467d85, 0x179adff9},
+    {0x86d3f798, 0x19684394},
+    {0xe3aa1a95, 0x81356f45},
+    {0xf049dbf2, 0xd5df0cdc},
+    {0xd93b3515, 0x5a95843f},
+    {0xd93b3515, 0x4712630c},
+    {0xe0ec7fe0, 0x2f350546},
+    {0xe0ec7fe0, 0xb6911fd4},
+    {0x0e4fee1c, 0x26e1bc43},
+#endif
 };
 
 struct SlopeSelection {
