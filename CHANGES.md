@@ -2,6 +2,20 @@
 
 Newest first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.73 — Windows Facial Rendering & Visual Stability Update (prepared; publication pending gates)
+
+- **Windows-only facial-artifact mitigation (Issue #27, frozen B5 candidate):** eleven additional
+  shader-pair slope-bias entries joined the Windows redraw pair list (constant 16 / slope 0.25
+  unchanged; full-screen composite excluded as validated unnecessary). Owner-validated partial
+  reduction on Tesla cinematic faces; session-dependent; Issue #27 remains open. Linux keeps the
+  v0.2.72 four-pair default.
+- **New F1 Debugging tab (public):** Mark Visual Issue (F7), Mark Clean Reference (F8), Capture
+  Diagnostics (F10) as buttons and keyboard shortcuts, with plain-language descriptions, capture
+  status and output folder. Captures are local, explicit-user-action only, never uploaded.
+- **Performance preserved:** matched-route warm-window comparison vs v0.2.72: Atrium +0.52% FPS
+  (P99 20.11→17.99 ms), Tesla lift +0.09% FPS (P99 26.73→26.01 ms); no regression, diagnostic
+  idle overhead within noise. All v0.2.72 optimizations retained.
+
 ## v0.2.72 — Performance & Stability Update (prepared; publication pending mandatory gates)
 
 - Accepted performance optimizations: Deferred Copy-Batch Flush, Recorder Thread (small guest

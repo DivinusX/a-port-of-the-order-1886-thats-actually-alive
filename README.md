@@ -104,6 +104,16 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.73 — Windows Facial Rendering & Visual Stability Update.** Reduced severity of
+intermittent black facial artifacts in selected Windows cinematic sequences (notably Nikola
+Tesla): eleven validated shader-pair slope-bias entries joined the Windows redraw list; Linux
+behavior unchanged. New **F1 → Debugging tab**: Mark Visual Issue (F7), Mark Clean Reference
+(F8) and Capture Diagnostics (F10), as shortcuts and as buttons with plain-language help —
+captures stay local and are never uploaded. v0.2.72 performance fully preserved (matched-route
+comparison: +0.52% / +0.09% FPS, slightly better P99). This reduces but does not resolve the
+facial artifacts — issue #27 remains open.
+[Release notes](docs/releases/v0.2.73.md)
+
 **v0.2.72 — Performance & Stability Update.** Accepted performance optimizations (Deferred
 Copy-Batch Flush, Recorder Thread, Blit Deferral) plus pipeline-cache reliability: an in-memory
 blob index (R1) and bounded, drain-on-shutdown cache persistence (R2). Preliminary local Windows
@@ -276,6 +286,14 @@ See [issue #54](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actua
 | Low or varying frame rate | Include the scene, settings, GPU/driver and matching log. Shader compilation and compatibility work remain in progress. |
 | Runtime missing or identity rejected | Keep the complete package together, or build a matching runtime. Use System for an explicit runtime override. |
 | Experimental 60/90 FPS or Unlocked timing problems | Return to 30 FPS and report the chapter and reproduction steps. |
+| Black spots / flickering on faces in cinematics (Windows) | Partially reduced since v0.2.73; still varies by scene, angle and driver. Use the Debugging tools below to capture evidence. |
+
+**Debugging tools (v0.2.73):** press **F1 → Debugging** (or the keys directly): **F7** marks a
+visual issue, **F8** marks a clean reference, **F10** captures the current scene immediately.
+Captures are saved locally under the game-data `captures/artifact` folder (the Debugging tab
+shows the exact path and status), are created only when you ask, and are **never uploaded
+automatically**. When reporting a graphical issue, attach the capture folder together with
+chapter, character/scene, OS, GPU model and driver version. Do not attach saves or game files.
 
 Open **System → Open logs**. When
 [reporting a problem](https://github.com/JulioCacko/The-Order-1886_pc/issues), include
@@ -320,6 +338,14 @@ separate from graphics and gameplay acceptance.
 | Runtime | Reimplements the PS4 system interfaces used by this title |
 | Video | Translates PS4 GPU commands and shaders to Vulkan/SPIR-V |
 | Launcher | Configures the dedicated backend and manages sessions, logs and save backups |
+
+## Support the Project
+
+The Order: 1886 — Actually Alive is a free, unofficial community project. If you enjoy it and
+would like to support the time and resources behind development and testing, voluntary
+donations are appreciated: **[Support via PayPal](https://www.paypal.me/javimanu)**. Donations
+are entirely optional; all releases, updates, fixes and features remain freely available to
+everyone.
 
 ## Credits and license
 
