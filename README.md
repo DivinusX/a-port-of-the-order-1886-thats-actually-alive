@@ -292,8 +292,11 @@ See [issue #54](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actua
 visual issue, **F8** marks a clean reference, **F10** captures the current scene immediately.
 Captures are saved locally under the game-data `captures/artifact` folder (the Debugging tab
 shows the exact path and status), are created only when you ask, and are **never uploaded
-automatically**. When reporting a graphical issue, attach the capture folder together with
-chapter, character/scene, OS, GPU model and driver version. Do not attach saves or game files.
+automatically**. Each capture package contains short frame recordings and technical logs, and
+the manifest lists your local folder paths - review the folder before sharing it and remove
+anything personal. Never attach saves or game files. When reporting a graphical issue, include
+the chapter, affected character or scene, your operating system, GPU model and driver version,
+together with the capture folder.
 
 Open **System → Open logs**. When
 [reporting a problem](https://github.com/JulioCacko/The-Order-1886_pc/issues), include

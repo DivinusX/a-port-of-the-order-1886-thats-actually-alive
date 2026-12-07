@@ -1157,22 +1157,37 @@ std::vector<Row> BuildModsRows() {
 // action toggle: flipping it fires the same request as the keyboard shortcut of the same name,
 // and the switch snaps back to Off on the next frame - nothing here is stored or persisted.
 // Captures are written locally under the game-data captures directory and never uploaded.
+// Storage is bounded per session (kDebugCaptureCap completed packages); a repeat press while a
+// burst is still saving re-arms it, so accidental double presses cannot queue unbounded
+// captures.
+constexpr int kDebugCaptureCap = 24;
+
+void DebugCaptureRequest(Vulkan::ArtifactCapture::Mark mark, const char* ok_message) {
+    if (Vulkan::ArtifactCapture::CompletedPackages() >= kDebugCaptureCap) {
+        ShowNotice("Capture storage limit reached for this session. Ask a developer, or free "
+                   "space in the captures folder, then try again.", 4000);
+        return;
+    }
+    Vulkan::ArtifactCapture::Request(mark);
+    ShowNotice(ok_message, 2500);
+}
+
 void MarkArtifactAction(int index) {
     if (index == 1) {
-        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Artifact);
-        ShowNotice("Visual issue marked. Diagnostic capture requested.", 2500);
+        DebugCaptureRequest(Vulkan::ArtifactCapture::Mark::Artifact,
+                            "Visual issue marked. Diagnostic capture requested.");
     }
 }
 void MarkCleanAction(int index) {
     if (index == 1) {
-        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Clean);
-        ShowNotice("Clean reference marked. Diagnostic capture requested.", 2500);
+        DebugCaptureRequest(Vulkan::ArtifactCapture::Mark::Clean,
+                            "Clean reference marked. Diagnostic capture requested.");
     }
 }
 void MarkNowAction(int index) {
     if (index == 1) {
-        Vulkan::ArtifactCapture::Request(Vulkan::ArtifactCapture::Mark::Now);
-        ShowNotice("Diagnostic capture requested.", 2500);
+        DebugCaptureRequest(Vulkan::ArtifactCapture::Mark::Now,
+                           "Diagnostic capture requested.");
     }
 }
 
@@ -2279,18 +2294,15 @@ bool HandleEvent(const SDL_Event& event) {
         if (down && !event.key.repeat) {
             using Vulkan::ArtifactCapture::Mark;
             if (event.key.key == SDLK_F7) {
-                Vulkan::ArtifactCapture::Request(Mark::Artifact);
-                ShowNotice("Visual issue marked. Diagnostic capture requested.", 2500);
+                Menu::DebugCaptureRequest(Mark::Artifact, "Visual issue marked. Diagnostic capture requested.");
                 return true;
             }
             if (event.key.key == SDLK_F8) {
-                Vulkan::ArtifactCapture::Request(Mark::Clean);
-                ShowNotice("Clean reference marked. Diagnostic capture requested.", 2500);
+                Menu::DebugCaptureRequest(Mark::Clean, "Clean reference marked. Diagnostic capture requested.");
                 return true;
             }
             if (event.key.key == SDLK_F10) {
-                Vulkan::ArtifactCapture::Request(Mark::Now);
-                ShowNotice("Diagnostic capture requested.", 2500);
+                Menu::DebugCaptureRequest(Mark::Now, "Diagnostic capture requested.");
                 return true;
             }
         }
