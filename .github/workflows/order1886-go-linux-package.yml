@@ -105,6 +105,7 @@ jobs:
           fi
       - name: Build the Order native runtime and run CPU checks
         run: |
+          set -euo pipefail
           mkdir -p out
           bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
           ls -l out/order1886-runtime out/gpu/libps4gpu.so
@@ -158,6 +159,14 @@ jobs:
             test_order1886_release_receipt.py test_order1886_recomplauncher.py; do
             python -m unittest discover -s tests -p "$pattern"
           done
+      - name: Verify runtime build receipt
+        run: |
+          set -euo pipefail
+          test -f out/runtime-build.json || { echo "::error::runtime-build.json missing after the native build"; exit 1; }
+          actual=$(sha256sum out/order1886-runtime | cut -d' ' -f1)
+          expected=$(python3 -c "import json; print(json.load(open('out/runtime-build.json'))['runtime_sha256'])")
+          if [ "$actual" != "$expected" ]; then echo "::error::receipt runtime_sha256 does not match the built binary"; exit 1; fi
+          echo "receipt verified against built runtime: $actual"
       - name: Build the Linux package and smoke-test it
         id: package
         run: |

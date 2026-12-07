@@ -35,7 +35,11 @@ int main() {
     const auto dir = std::filesystem::temp_directory_path() / "order1886-artifact-test";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
+#ifdef _WIN32
     _putenv_s("ORDER1886_GPU_USER_DIR", dir.string().c_str());
+#else
+    setenv("ORDER1886_GPU_USER_DIR", dir.string().c_str(), 1);
+#endif
     int failures = 0;
     // A burst of draws and presents before the mark: the ring must retain them.
     for (int i = 0; i < 2000; ++i) {
