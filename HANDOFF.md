@@ -531,3 +531,12 @@ owner's v0.2.72 Linux package (src/ and worker identical between v0.2.72 and v0.
 .bin bc8dfb18, libps4gpu.so d8b11cf8, + libZydis.so.4.1/libZycore.so.1.5 in bin/gpu; wrapper
 unchanged (launcher check passes), ldd -r clean, --runtime-info OK. Originals + restore.sh in
 `The Order 1886/backup-v0.2.72-runtime-20261208/`. Awaiting owner's in-game test.
+
+## v0.2.74 Cheat Stability Hotfix (2026-12-08)
+Release branch release/v0.2.74 from production tip 0949253 (published v0.2.73) + merge of
+fix/issue-104-hospital-crash (b70ebda) + release docs (563ce8f: wails 0.2.74, docs/releases/v0.2.74.md,
+CHANGES, README What's new). Gates on Linux: build.sh --test exit 0 (dirty false), cheats-test pass,
+Python 728 run = v0.2.73 baseline failure set (no new). Owner confirmed #104 fixed in play.
+Record: docs/verification/2026-12-08-v0.2.74-release.md. Publication = annotated tag v0.2.74 on the
+release commit -> order1886-release.yml (both packages, receipt, GitHub release, Latest). Checkpoint
+tag checkpoint/v0.2.74-release-start (local). Tag push awaits explicit owner publish approval.
