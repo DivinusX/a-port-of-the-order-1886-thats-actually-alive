@@ -104,6 +104,11 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.74 — Cheat Stability Hotfix.** Fixes a crash to desktop when firing with Infinite
+Health enabled (for example in the hospital basement, issue #104); Enemy One-Hit Kill gets the
+same fix. Nothing changes with cheats off.
+[Release notes](docs/releases/v0.2.74.md)
+
 **v0.2.73 — Windows Facial Rendering & Visual Stability Update.** Reduced severity of
 intermittent black facial artifacts in selected Windows cinematic sequences (notably Nikola
 Tesla): eleven validated shader-pair slope-bias entries joined the Windows redraw list; Linux

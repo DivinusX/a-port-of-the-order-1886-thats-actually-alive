@@ -2,7 +2,15 @@
 
 Newest first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
-## v0.2.73 — Windows Facial Rendering & Visual Stability Update (prepared; publication pending gates)
+## v0.2.74 — Cheat Stability Hotfix
+
+- **Fixed a crash to desktop with Infinite Health enabled (Issue #104):** firing at certain
+  enemies (for example the hospital-basement half-breed) closed the game with exit code 3. The
+  cheat followed a pointer on the damaged character that can be `-1`; it now follows it only
+  when it is a valid address. Enemy One-Hit Kill received the same guard. No change with cheats
+  off. Owner-confirmed in play on Linux (CUSA00785 1.02); Windows packages built by CI.
+
+## v0.2.73 — Windows Facial Rendering & Visual Stability Update (published 2026-12-07)
 
 - **Windows-only facial-artifact mitigation (Issue #27, frozen B5 candidate):** eleven additional
   shader-pair slope-bias entries joined the Windows redraw pair list (constant 16 / slope 0.25
