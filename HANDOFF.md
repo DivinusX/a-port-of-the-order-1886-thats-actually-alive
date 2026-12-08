@@ -505,3 +505,29 @@ v0.2.73 CI attempt 1 failed and was diagnosed (2026-12-07): release run #22 fail
 Linux CI root cause fixed (2026-12-07, owner-retrieved logs): my ported artifact-capture test used the Windows-only CRT _putenv_s -> Linux native compile died AT that test (last in build.sh), so the receipt line was never reached; step 8 masked it (no pipefail; tee/ls exit codes). Fix 3448230 (release/v0.2.73) = cherry-pick 6344324 (integration/v73-production): (1) portable #ifdef _WIN32/_putenv_s else setenv (repo pattern from test_blob_index.cpp; test NOT disabled); (2) set -euo pipefail on Linux package step 8 (Windows workflow already had it); (3) new pre-packaging gate: runtime-build.json must exist and its runtime_sha256 must equal sha256sum of the built binary. Windows regression: build.sh --test 62 checks pass with the guarded test. Receipt chain was never the fault; packaging step 15 was the messenger. Release tag v0.2.73 still points at 44c4948 (failed tree) - NOT moved, nothing published; awaiting owner authorization to re-tag on the fixed integration tip (6344324) and let CI run to completion. Recovery checkpoint: local tag v0.2.73-attempt3-checkpoint at 6344324.
 
 v0.2.73 PUBLISHED & VERIFIED (2026-12-07, attempt #25): release https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.73 - stable (prerelease=false, draft=false), published 12:31:12Z, tag v0.2.73 -> 6b9fed47 (annotated b41391e; failed targets 44c4948/earlier preserved in reflog + checkpoint tags). Runs: release #25 (47817537242) SUCCESS, Linux package #95 SUCCESS, preview #91 SUCCESS. Assets 7/7; checksums re-downloaded and recomputed locally (evidence/v73-release-verification/verify-report.json): go-windows.zip 7433a241... 200,115,096 B MATCH + NO root recomplauncher.json (legacy rule held); win-x86_64-v0.2.73.zip 12950022... MATCH + carries The Order 1886/recomplauncher.json (RecompLauncher); linux tar.gz 70fe55d6... MATCH. Receipt: source_revision 6b9fed47d06128785cf2220e94a31222f1ca51f8 EXACT, source_dirty false, update_abi order1886-update-2 (updater channel semantics unchanged), windows runtime_sha256 014493cbcbb2f5265b1d3b93dbbfc16851f5805c0cc76396c5f214b25c32a4f1, CI run ids recorded. This commit is documentation-only AFTER the tag - published runtime identity untouched. REMAINING LIMITATIONS (stated in notes): Linux CI = host/package smoke only, gameplay validation on CachyOS/RADV still owed by owner; Windows AMD hardware untested; mixed-case main fixes deferred (decision: next cycle); Atrium facial artifacts NOT fixed (known limitation); Issue #27 comment remains DRAFT for owner review; #27 stays open, investigation paused at frozen checkpoints; next major priority: Runtime Stability (not merged here).
+## Issue #104 Phase 1A (2026-12-08, read-only)
+
+Worktree `~/Projects/order1886-issue104`, branch `fix/issue-104-hospital-crash` from `6b9fed4`
+(start checkpoint tag `checkpoint/issue104-phase1a-start`). Report:
+`docs/verification/2026-12-08-issue104-phase1a.md`. The fault at `0xef9d44` is
+`mov r11,[r11]` inside the runtime's Unlimited Health cave (`0xef9d30`, `ps4_cheats.cpp`), not game
+code: the damage victim's `[rdi+0x100]` listener is `-1`, and the cave rejects only NULL. The cheat
+was validated on CUSA00785 01.02 only and has no edition gate; the cave is unchanged in v0.2.73.
+APP_VER 01.00 binary unavailable locally (blocker for the cause of the `-1` value only).
+Phase 1B GO: Unlimited Health off/on A/B at the hospital-basement half-blood (approval required).
+PHASE2_STATUS.md absent at 6b9fed4: not applicable. Nothing pushed; no GitHub comment.
+Issue #104 FIX (2026-12-08, owner confirmed cheat as cause): `f4b2fae` guards the listener
+dereference in the Infinite-health (65 B, size unchanged) and One-hit (73->78 B) caves with
+`lea r10,[r11-1]; shr r10,47; jnz` (NULL/-1/non-user = not the player). Verified without a game:
+objdump, native cave harness (old caves SIGSEGV on -1, new caves don't; valid-listener results
+identical), cheats-test + new regression assertion (g++/clang++, -Werror). NOT built/played:
+acceptance = Windows build, hospital-basement half-breed with Unlimited Health on (01.00 + 01.02).
+Docs `bf8bf7b`. Nothing pushed.
+Issue #104 LINUX TEST BUILD (2026-12-08): built from 4a2fae4 (clean) with clang 23, deps from
+~/Projects/order1886-deps/install (CMAKE_PREFIX_PATH, ORDER1886_DEPS_LIB, LIBRARY_PATH;
+LD_LIBRARY_PATH for tests). build.sh --test exit 0; cheats-test (not in the Linux test list) built
+and passed separately. libps4gpu.so carries the new caves (old ones absent). Installed into the
+owner's v0.2.72 Linux package (src/ and worker identical between v0.2.72 and v0.2.73): runtime
+.bin bc8dfb18, libps4gpu.so d8b11cf8, + libZydis.so.4.1/libZycore.so.1.5 in bin/gpu; wrapper
+unchanged (launcher check passes), ldd -r clean, --runtime-info OK. Originals + restore.sh in
+`The Order 1886/backup-v0.2.72-runtime-20261208/`. Awaiting owner's in-game test.

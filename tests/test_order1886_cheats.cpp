@@ -7,6 +7,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -69,6 +70,36 @@ int main() {
         for (size_t j = i + 1; j < Ps4Cheats::Count(); ++j) {
             assert(std::strcmp(table[i].id, table[j].id) != 0);
         }
+    }
+
+    // Issue #104: the health and one-hit caves read the victim's first health listener and
+    // dereference it. The listener can be -1, so every `mov r11,[r11]` must be preceded by the
+    // user-space guard `lea r10,[r11-1]; shr r10,47; jnz` (rejects NULL, -1 and non-user values).
+    // Contiguous edits are joined first, so a guard split across two edits is still seen.
+    {
+        const unsigned char deref[] = {0x4d, 0x8b, 0x1b};
+        const unsigned char guard[] = {0x4d, 0x8d, 0x53, 0xff, 0x49, 0xc1, 0xea, 0x2f, 0x75};
+        size_t derefs = 0;
+        for (size_t i = 0; i < Ps4Cheats::Count(); ++i) {
+            std::string code;
+            uint64_t next = 0;
+            for (size_t e = 0; e < table[i].edit_count; ++e) {
+                const Ps4Cheats::Edit& edit = table[i].edits[e];
+                if (edit.rva != next) {
+                    code.push_back('\0');  // a gap: patterns never span unrelated sites
+                }
+                code.append(reinterpret_cast<const char*>(edit.replacement), edit.length);
+                next = edit.rva + edit.length;
+            }
+            for (size_t at = code.find(reinterpret_cast<const char*>(deref), 0, sizeof(deref));
+                 at != std::string::npos;
+                 at = code.find(reinterpret_cast<const char*>(deref), at + 1, sizeof(deref))) {
+                ++derefs;
+                assert(at >= sizeof(guard) + 1);
+                assert(std::memcmp(code.data() + at - sizeof(guard) - 1, guard, sizeof(guard)) == 0);
+            }
+        }
+        assert(derefs == 2);  // infinite health and one-hit kill
     }
 
     // With no image loaded, nothing is available and nothing changes.
