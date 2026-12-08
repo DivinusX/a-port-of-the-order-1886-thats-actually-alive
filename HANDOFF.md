@@ -540,3 +540,6 @@ Python 728 run = v0.2.73 baseline failure set (no new). Owner confirmed #104 fix
 Record: docs/verification/2026-12-08-v0.2.74-release.md. Publication = annotated tag v0.2.74 on the
 release commit -> order1886-release.yml (both packages, receipt, GitHub release, Latest). Checkpoint
 tag checkpoint/v0.2.74-release-start (local). Tag push awaits explicit owner publish approval.
+v0.2.74 PUBLISHED (2026-12-08T20:24:35Z): tag v0.2.74 (annotated) on 7cc2bb3, release run 48147125740
+green; Latest; 7 assets, checksums verified, receipt source_revision 7cc2bb3 dirty false, ABI unchanged.
+Live updater go test not run (no Go here). Issue #104 comment drafted, not posted; issue stays open.
