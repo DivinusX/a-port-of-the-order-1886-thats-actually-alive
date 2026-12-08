@@ -503,3 +503,15 @@ v0.2.73 PUBLICATION STARTED (2026-12-07): owner approved release. Tag v0.2.73 (a
 v0.2.73 CI attempt 1 failed and was diagnosed (2026-12-07): release run #22 failed at child Linux-package step 'Build the Go launcher for Linux' (23 s) and preview checks #86 failed; native runtime build + CPU checks PASSED on Linux. Forensics: launcher-go, workflows, go configs are byte-identical to the release lineage that built v0.2.72 successfully; merge added only 111 doc/legacy files + 1 modified - no build-input change. Conclusion: transient CI/infra failure (precedent: run #20 failed, #21 succeeded on v0.2.72). Nothing was published (release job never reached the publish step; no GitHub release exists for v0.2.73). Re-triggered by tag re-push: release run #23 + Linux #91 + preview #87 in progress on the same verified commit 17eca4c (2026-12-07T05:07Z). If #23 fails at the same step, the transient theory is dead and the launcher build needs a real fix (no blind retries).
 
 Linux CI root cause fixed (2026-12-07, owner-retrieved logs): my ported artifact-capture test used the Windows-only CRT _putenv_s -> Linux native compile died AT that test (last in build.sh), so the receipt line was never reached; step 8 masked it (no pipefail; tee/ls exit codes). Fix 3448230 (release/v0.2.73) = cherry-pick 6344324 (integration/v73-production): (1) portable #ifdef _WIN32/_putenv_s else setenv (repo pattern from test_blob_index.cpp; test NOT disabled); (2) set -euo pipefail on Linux package step 8 (Windows workflow already had it); (3) new pre-packaging gate: runtime-build.json must exist and its runtime_sha256 must equal sha256sum of the built binary. Windows regression: build.sh --test 62 checks pass with the guarded test. Receipt chain was never the fault; packaging step 15 was the messenger. Release tag v0.2.73 still points at 44c4948 (failed tree) - NOT moved, nothing published; awaiting owner authorization to re-tag on the fixed integration tip (6344324) and let CI run to completion. Recovery checkpoint: local tag v0.2.73-attempt3-checkpoint at 6344324.
+
+## Issue #104 Phase 1A (2026-12-08, read-only)
+
+Worktree `~/Projects/order1886-issue104`, branch `fix/issue-104-hospital-crash` from `6b9fed4`
+(start checkpoint tag `checkpoint/issue104-phase1a-start`). Report:
+`docs/verification/2026-12-08-issue104-phase1a.md`. The fault at `0xef9d44` is
+`mov r11,[r11]` inside the runtime's Unlimited Health cave (`0xef9d30`, `ps4_cheats.cpp`), not game
+code: the damage victim's `[rdi+0x100]` listener is `-1`, and the cave rejects only NULL. The cheat
+was validated on CUSA00785 01.02 only and has no edition gate; the cave is unchanged in v0.2.73.
+APP_VER 01.00 binary unavailable locally (blocker for the cause of the `-1` value only).
+Phase 1B GO: Unlimited Health off/on A/B at the hospital-basement half-blood (approval required).
+PHASE2_STATUS.md absent at 6b9fed4: not applicable. Nothing pushed; no GitHub comment.
