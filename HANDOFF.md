@@ -522,3 +522,11 @@ objdump, native cave harness (old caves SIGSEGV on -1, new caves don't; valid-li
 identical), cheats-test + new regression assertion (g++/clang++, -Werror). NOT built/played:
 acceptance = Windows build, hospital-basement half-breed with Unlimited Health on (01.00 + 01.02).
 Docs `bf8bf7b`. Nothing pushed.
+Issue #104 LINUX TEST BUILD (2026-12-08): built from 4a2fae4 (clean) with clang 23, deps from
+~/Projects/order1886-deps/install (CMAKE_PREFIX_PATH, ORDER1886_DEPS_LIB, LIBRARY_PATH;
+LD_LIBRARY_PATH for tests). build.sh --test exit 0; cheats-test (not in the Linux test list) built
+and passed separately. libps4gpu.so carries the new caves (old ones absent). Installed into the
+owner's v0.2.72 Linux package (src/ and worker identical between v0.2.72 and v0.2.73): runtime
+.bin bc8dfb18, libps4gpu.so d8b11cf8, + libZydis.so.4.1/libZycore.so.1.5 in bin/gpu; wrapper
+unchanged (launcher check passes), ldd -r clean, --runtime-info OK. Originals + restore.sh in
+`The Order 1886/backup-v0.2.72-runtime-20261208/`. Awaiting owner's in-game test.
