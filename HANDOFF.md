@@ -515,3 +515,10 @@ was validated on CUSA00785 01.02 only and has no edition gate; the cave is uncha
 APP_VER 01.00 binary unavailable locally (blocker for the cause of the `-1` value only).
 Phase 1B GO: Unlimited Health off/on A/B at the hospital-basement half-blood (approval required).
 PHASE2_STATUS.md absent at 6b9fed4: not applicable. Nothing pushed; no GitHub comment.
+Issue #104 FIX (2026-12-08, owner confirmed cheat as cause): `f4b2fae` guards the listener
+dereference in the Infinite-health (65 B, size unchanged) and One-hit (73->78 B) caves with
+`lea r10,[r11-1]; shr r10,47; jnz` (NULL/-1/non-user = not the player). Verified without a game:
+objdump, native cave harness (old caves SIGSEGV on -1, new caves don't; valid-listener results
+identical), cheats-test + new regression assertion (g++/clang++, -Werror). NOT built/played:
+acceptance = Windows build, hospital-basement half-breed with Unlimited Health on (01.00 + 01.02).
+Docs `bf8bf7b`. Nothing pushed.
