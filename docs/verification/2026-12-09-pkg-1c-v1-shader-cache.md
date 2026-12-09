@@ -1,6 +1,6 @@
 # Pkg-1C-V1: shader-cache compatibility closure
 
-Status: VERSIONED (`0794f8f`); PRE-RUNTIME CHECKPOINT, no Pkg-1C-V1 launch yet.
+Status: VERSIONED (`0794f8f`); PRE-RUNTIME CHECKPOINT `fcf9916`; runtime evidence recorded (2 of 2 launches).
 
 | | |
 |---|---|
@@ -118,3 +118,51 @@ absolute.
    - no "binary version" refusal for any entry run 1 rewrote;
    - no SPIR-V content changes against run 1;
    - startup (warm-up line) and frame pacing are recorded.
+
+## Runtime results (2 of 2 launches; RX 9070 XT, Mesa 26.3.1 RADV, CachyOS; candidate `0794f8f`)
+
+Evidence (outside Git): `~/Projects/order1886-pkg1c-evidence/v1/`. It holds
+`runs/m1-v17-migrate*`, `runs/m2-v18-reuse*` (native logs, frame traces, game-only screenshots,
+`m1-sheet.png`), the summaries `m1-summary.json` and `m2-summary.json`, and the seed manifest.
+Both launches started the runtime and ran the full script to SIGTERM at 267 s.
+
+| | Run 1: v17 seed, validation | Run 2: run 1's cache, no validation |
+|---|---|---|
+| Seed metas | 451, all `(meta 11, binary 17)` | 451, all `(11, 18)` |
+| Warm-up | `0 of 347 pipelines in 0.03 s`; **refusals: binary version 347** | `216 of 361 pipelines in 0.06 s`; refusals: **SRT fallback 145 only**, **0 binary version** |
+| Resulting metas | 451, all `(11, 18)` | 451, all `(11, 18)` |
+| spirv-val vulkan1.3 on the resulting cache | **0 / 451** fail (seed: 29 `Flat-06202`) | 0 / 451 |
+| Validation messages | **no `Flat-06202`**; `VkRenderingInfo-09429` ×20 and `vkCreateDevice-01387` ×2, as in the Pkg-1C candidate run | (layer off) |
+| Wave sizes | 64 in every stage; same histogram as the Pkg-1C runs | 64 in every stage |
+| Frame pacing (non-loading presents, last two thirds) | median 16.70 ms, p95 29.95, p99 32.16, 8 over 50 ms (validation, recompiling) | **median 16.67 ms, p95 16.73, p99 16.83, 1 over 50 ms** |
+| Device loss, `VK_ERROR`, pipeline failures | 0 | 0 |
+| `SRT offset failure` | 3,369 (unchanged, pre-existing) | 3,369 |
+
+**Rejection and regeneration** (run 1 against its own seed, content pairing):
+- 422 modules are byte-identical (Fragment 238, Vertex 134, GLCompute 46, tessellation 4).
+- **29 vertex modules differ only by the removed `Flat`.** These are exactly the seed's 29 failing
+  modules.
+- Against the Pkg-1C cold candidate run: 450 of 451 are identical. The exception is compute
+  `efaaab2b_0`, whose content already varied between earlier runs. So the version-18 store holds
+  the corrected generation, whether it starts from a v17 store or from nothing.
+
+**Reuse** (run 2 against run 1):
+- Every module's content is identical and nothing was refused for its version.
+- The 145 SRT-fallback refusals are the existing policy with Enhanced Replay off (Pkg-1C warm run:
+  132).
+- 185 metas, 4 permutation-renumbered modules and a few keys are rewritten on a warm start. A
+  cold-to-warm pair before the bump (Pkg-1C runs 3 → 4) rewrote the same 185 metas: refused
+  SRT-fallback variants are recompiled every session (issue #79). This is not recurring migration.
+
+**Seed safety.** The v17 source directory's SHA-256 manifest (1,251 files) was unchanged after both
+launches; the probe ran on a copy.
+
+**Screens** (`m1-sheet.png`, game-only):
+- Title, F1 on the title and in gameplay, the cinematic (faces, skin, lighting, shadows) and the QTE
+  with its "Turning Point" prompt and button glyphs match the Pkg-1C screenshots.
+- F1 opens and closes in both launches.
+
+**Startup.** On a migration start the warm-up builds nothing (0 of 347); those pipelines compile
+on first use, as on a cold cache. The run reached the same scripted moments at the same times. On
+the next start, warm-up preloads 216 pipelines in 0.06 s, and pacing holds 60 FPS with a single
+interval over 50 ms.
