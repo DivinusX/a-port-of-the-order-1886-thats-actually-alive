@@ -7,11 +7,12 @@ device), G6-F07 (swapchain acquire/present/destroy stop without breadcrumbs on a
 G6-F02 (swapchain recreation outside `Scheduler::submit_mutex`) only. Record, lock-order contract,
 progress table, evidence paths and rollback: `docs/verification/2026-12-08-pkg-1a-vulkan-stability.md`.
 Start tag `pkg-1a-start`; raw evidence `~/Projects/order1886-pkg1a-evidence/` (not in Git).
-State: STEPS 1-5 DONE: G6-F01 `372195e`, G6-F07 `6b8acd5`, G6-F02 `6e92ed6`; native checks incl. #91 and
-the new `vk-device-loss-test` pass, Python matches the v0.2.74 record; pre-runtime tag `pkg-1a-pre-runtime`.
-Runtime (4/4 launches): candidate resize storm 180 recreations, 0 threading errors; F1 open/close,
-live toggle, exit-with-menu-open and restart persistence pass; injected device loss -> breadcrumbs + exit 23.
-Run 1 (baseline) invalid for the resize comparison (driver PID bug, recorded).
+State: COMPLETE on Linux/RADV, tag `pkg-1a-final`. Commits 814332f (analysis), 372195e (G6-F01),
+6b8acd5 (G6-F07), 6e92ed6 (G6-F02), cc43beb (pre-runtime + fault layer), e51ded9 (runtime results).
+Native + #91 + new vk-device-loss-test pass; Python = v0.2.74 record. Runtime 4/4 launches: 180 recreations,
+0 threading errors; F1/persistence pass; injected device loss -> breadcrumbs + exit 23. Run 1 (baseline
+resize) invalid (driver PID bug). Recommendation: GO as v0.2.75 candidate pending the Windows handoff in
+the record (RTX 5050; not in C:/Projects/order1886-perf-p0). Awaiting owner authorization.
 No push, merge or release is authorized; Pkg-1B is not started.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)

@@ -1,6 +1,6 @@
 # Pkg-1A: Vulkan stability and device-loss handling (G6-F01, G6-F07, G6-F02)
 
-Status: RUNTIME VALIDATED (Linux/RADV); final review pending. Branch `fix/pkg-1a-vulkan-stability` (worktree `~/Projects/order1886-pkg1a`),
+Status: COMPLETE on Linux/RADV (tag `pkg-1a-final`); Windows validation pending; not released. Branch `fix/pkg-1a-vulkan-stability` (worktree `~/Projects/order1886-pkg1a`),
 from production `cbf8f7e` (v0.2.74 release tip; `origin/release/v0.2.74` has not moved since the
 audit). Start tag `pkg-1a-start` = `cbf8f7e`. Audit source: `research/gpu-rendering-architecture-audit`
 at `gpu-audit-g8-final` (`8f860ae`), `docs/research/gpu-audit/engineering-backlog.md` and
@@ -168,6 +168,42 @@ What runtime validation did not cover:
 - `Swapchain::SetHDR` recreation was not exercised (the game did not change HDR mode).
 - Linux / RADV only. No Windows, NVIDIA or Intel result is claimed.
 
+## Regression gates
+
+| Gate | Result |
+|---|---|
+| #91 Stage A/B host copies | `draw-pipe-copies-test` ok (baseline and candidate); DrawPipe untouched |
+| #27 Linux/Windows facial bias, SunUploadPieces, solar snapshot placement, HTILE, ClampIndexedIndirect, shadows | untouched (no file in those paths changed); run 3 log: `sun sync 1, htile expand 1` |
+| F1 menu, live settings, persistence, exit with menu open, restart | pass (runs 3–4); `gpu/shim` untouched; known G3-F16 gaps left for Pkg-1B |
+| F7/F8/F10 diagnostics, saves, cinematics/QTEs, HDR/SDR | code untouched; cinematic + QTE ran in runs 3–4; saves only in copied state dirs; HDR off (SDR) path ran; HDR10 not exercised |
+| Shader-cache versions | unchanged (`ShaderBinaryVersion = 17`); no recompiler file changed |
+| Launcher, auto-updater, RecompLauncher, `order1886.py` | untouched; Python suite equals the v0.2.74 record |
+| Enhanced Replay / persistent `VkPipelineCache` / multiplayer | defaults unchanged (`SRT fallback replay off`); no P3-E code; `docs/PHASE2_STATUS.md` untouched |
+| Performance | resize run 59.85 fps vs 59.82 fps baseline reference; no new idle wait on any hot path |
+
+## Windows validation handoff (RTX 5050 Laptop / Windows 11)
+
+Do not run in `C:\Projects\order1886-perf-p0` (Qwen's P3-E work); use a separate worktree of
+`fix/pkg-1a-vulkan-stability` at `pkg-1a-final`.
+1. `bash build.sh --test`: expect all checks, including `vk device loss: ok` and `draw pipe copies: ok`.
+2. Resize storm, windowed, `ORDER1886_VK_VALIDATION=1` (+ `_SYNC=1` if affordable): drag/resize the
+   window repeatedly and toggle Window/Borderless in F1; expect no `UNASSIGNED-Threading` error, no
+   crash, no new validation category against a v0.2.74 run with the same settings.
+3. F1: open/close ×3 (F1, Insert, R3+L2), a live toggle, exit with the menu open, Play again:
+   setting kept.
+4. Optional device-loss check: build `tools/vk_fault_layer` as a DLL (the source is Linux-only as
+   written: `stat`, `__attribute__`; a Windows port needs `_stat` and `__declspec(dllexport)`), or
+   skip and rely on the native test. Expected: breadcrumbs (`ORDER1886_GPU_BREADCRUMBS=1`; NVIDIA has no
+   `VK_AMD_buffer_marker`, so the report may be empty) and exit 23.
+Cross-platform correctness is not claimed until this is done.
+
+## Recommendation
+
+**GO (Linux/RADV) for Pkg-1A as a v0.2.75 candidate, pending Windows validation.** All three findings are
+fixed in a reviewable 4-file runtime change; native, #91 and Python gates match the baseline; F1 and
+persistence pass; the G6-F01 exit-23/breadcrumb contract is proven at the API boundary. Not
+publishable before the Windows handoff above and the owner's decision.
+
 ## Progress
 
 | Step | Commit | State |
@@ -178,10 +214,14 @@ What runtime validation did not cover:
 | 4. G6-F02 + tests | `6e92ed6` | done |
 | 5. Pre-runtime checkpoint | this commit (tag `pkg-1a-pre-runtime`) | done |
 | 6. Runtime validation (4 launches) | this commit | done |
-| 7. Final | | pending |
+| 7. Final | this commit (tag `pkg-1a-final`) | done |
 
 ## Rollback
 
+Tags: `pkg-1a-start` (= `cbf8f7e`), `pkg-1a-pre-runtime` (`cc43beb`), `pkg-1a-final`. Staged binaries
+`out/baseline-cbf8f7e/` and `out/candidate-6e92ed6/` (not in Git). Revert per finding:
+`git revert 6e92ed6` (G6-F02), `6b8acd5` (G6-F07), `372195e` (G6-F01; also removes the shared header,
+so revert in that order). `cc43beb` adds only the test layer.
 Every runtime change is confined to `vk_semaphore.cpp`, `vk_swapchain.cpp`, `vk_presenter.{h,cpp}` and the
 new `vk_device_loss.h`; tests and the fault-layer tool add files only. `git revert` of the Pkg-1A commits, or building `pkg-1a-start`,
 restores v0.2.74 behaviour exactly. No settings, shader-cache versions, saves or defaults change.
