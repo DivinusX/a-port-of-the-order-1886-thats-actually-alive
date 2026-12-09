@@ -13,6 +13,11 @@ Native + #91 + new vk-device-loss-test pass; Python = v0.2.74 record. Runtime 4/
 0 threading errors; F1/persistence pass; injected device loss -> breadcrumbs + exit 23. Run 1 (baseline
 resize) invalid (driver PID bug). Recommendation: GO as v0.2.75 candidate pending the Windows handoff in
 the record (RTX 5050; not in C:/Projects/order1886-perf-p0). Awaiting owner authorization.
+V1 closure (tag `pkg-1a-v1-final`, 4 more launches): resize A/B baseline = candidate (180/180 recreations,
+0 threading errors, same validation set and pacing; race not reproduced on baseline). F7/F8/F10 packages and
+HDR10 output OK; live HDR switching BLOCKED (title never switches, HDR10 pinned). Present device loss ->
+breadcrumbs + exit 23; acquire injection is hidden by implicit layers (use VK_LOADER_LAYERS_DISABLE=~implicit~).
+Python failures = baseline by ID and signature. Windows/NVIDIA diagnostics note corrected. Pkg-1B not started.
 No push, merge or release is authorized; Pkg-1B is not started.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)

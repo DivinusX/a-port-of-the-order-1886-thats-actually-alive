@@ -298,6 +298,34 @@ vkGetQueueCheckpointDataNV) and `VK_NV_device_diagnostics_config`. Recent driver
 (`GPU breadcrumbs: off (VK_AMD_buffer_marker unavailable)`) with exit 23 still. Adding an NVIDIA
 breadcrumb backend is out of Pkg-1A scope.
 
+### V1 launch accounting (4 of 4; the Pkg-1A original count stays 4/4)
+
+| # | Arm | Purpose | Valid for |
+|---|---|---|---|
+| V1-1 | baseline | resize A/B | resize, validation, pacing |
+| V1-2 | candidate | resize A/B | resize, validation, pacing |
+| V1-3 | candidate | HDR10, F7/F8/F10, acquire fault | HDR10 output, F1 HDR row, diagnostics. **Not** acquire (injection hidden by implicit layers; ended at the probe timeout) |
+| V1-4 | candidate | present fault | present device loss → breadcrumbs, exit 23 |
+
+### V1 regression gates
+
+#91 `draw pipe copies: ok` (baseline tree and candidate); #27, SunUploadPieces, solar snapshot,
+HTILE, ClampIndexedIndirect, shadows, shader recompiler (`ShaderBinaryVersion = 17`), `gpu/shim`
+(F1), launcher and `docs/PHASE2_STATUS.md` untouched since `pkg-1a-start`. Every V1 run logs
+`sun sync 1, htile expand 1, frames queued 1` and `SRT fallback replay off`. Saves were copied
+into per-run states. Cinematics and QTEs ran in V1-3 and V1-4. F1 opened in HDR mode in V1-3.
+
+### V1 status
+
+**Linux validation closed, with these remaining items:**
+- **BLOCKED:** live HDR switching. The title never changes output colorimetry, and HDR10 is pinned.
+  HDR picture quality is also unchecked: there is no HDR display.
+- **Not covered at runtime:** acquire and destroy device loss (unit test and review only). The
+  baseline G6-F02 race was not reproduced, so the fix is preventive.
+- Windows/NVIDIA: pending the handoff.
+
+Recommendation: **GO as a Linux development candidate; the Windows gate remains before any release.**
+
 ## Progress
 
 | Step | Commit | State |
@@ -308,7 +336,8 @@ breadcrumb backend is out of Pkg-1A scope.
 | 4. G6-F02 + tests | `6e92ed6` | done |
 | 5. Pre-runtime checkpoint | this commit (tag `pkg-1a-pre-runtime`) | done |
 | 6. Runtime validation (4 launches) | this commit | done |
-| 7. Final | this commit (tag `pkg-1a-final`) | done |
+| 7. Final | `7c6dbcb` (tag `pkg-1a-final`) | done |
+| V1. Targeted validation closure | `8d72f67`, `e3a2cf5`, `7ea0605`, this commit (tag `pkg-1a-v1-final`) | done (HDR switching BLOCKED) |
 
 ## Rollback
 
