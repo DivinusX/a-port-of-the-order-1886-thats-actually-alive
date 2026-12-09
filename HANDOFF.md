@@ -48,6 +48,25 @@ rejected the Royal Archives launcher interface redesign.
     in `The Order 1886.exe` (0 `royal/` assets), `order1886-win-x86_64.zip` (`68ad82b3...`,
     149,061,191 bytes, 339 members, 0 backslashes, `recomplauncher.json` absent for updater).
   - Next: Milestone 5 regression suites, packaged original UI & live verification, updater gate.
+- **Milestone 5 (Regression, UI, updater & runtime verification):**
+  - Go: `go vet ./...` PASS, `go test ./...` PASS (`launcher-go`, `internal/pkgpath`,
+    `internal/updatehost`, `internal/updates`), `go test -tags noui .` PASS.
+  - Python: `756` tests run (`2` fail, `3` error — exact 5 W1 baseline IDs, `0` new); targeted
+    suites `71/71` + `test_game_update.py` `5/5` + `test_order1886_trophies.py` `11/11` +
+    `test_order1886_trophy_history.py` `5/5` (under `order1886-pyenv`) PASS.
+  - Packaged original UI: cold `656.23 ms`, warm `435.48 ms`, `WM_CLOSE` `exit 0`, screenshot
+    `ui-check/baseline-wails-home.png` confirms restored original launcher UI.
+  - Windows updater gate (`validate_windows_update.py`, `v0.2.74` `20261209T143042Z` →
+    `v0.2.75` `68ad82b3...` against `b20b84b`): `TestPackagedHelperBinaryApplies` + `14/14`
+    contract tests PASS (`0` skips), byte-exact rollback restored `v0.2.74`.
+  - Cross-platform workflow audit: `docs/releases/v0.2.75.platforms` absent so `order1886-release.yml`
+    builds BOTH Windows & Linux from tag; Linux updater intentionally off (`update.go`), Linux
+    upgrades via `order1886-linux-x86_64-v0.2.75.tar.gz` / `recomplauncher.json`.
+  - Post-rebuild live smoke (`db835ea0...` + `c4ecf291...`): prepared boot image, preserved 5
+    runtime-owned keys, imported v18 seed, initialized Vulkan/FSR3/overlay/modules, stopped at
+    host OS `error 1455` (`ERROR_COMMITMENT_LIMIT`, `7.78 GB` free OS virtual commit); W1/W2
+    physical RTX 5050 evidence (`8bfd3110...`) applies directly (`source_files_sha256` identical).
+  - Next: Milestone 6 parity matrix update, Linux handoff doc, final report, and Linux bundle.
 
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 
