@@ -1,5 +1,17 @@
 # Handoff
 
+## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
+
+Started Windows/NVIDIA validation of v0.2.75 integrated candidate (`pkg1-int-final` `b2afe21`,
+base `cbf8f7e` v0.2.74) in isolated worktree `C:\Projects\order1886-int-v0.2.75` (`pkg1-int-win-start`
+at `b2afe21`; P3-E worktree `C:\Projects\order1886-perf-p0` preserved at `perf-p3e-v2-win-final`
+`61a61bd`). Record: `docs/verification/2026-12-09-pkg1-w1-windows-validation.md`.
+- Commit 1 (bundle import & baseline): verified SHA-256 `b71e44b2...`, fetched prerequisite
+  `origin/release/v0.2.74` (`cbf8f7e`), verified bundle (`is okay`), imported all 8 refs cleanly,
+  initialized all 6 submodules, verified RTX 5050 Laptop / driver `621.47` / Vulkan SDK `1.4.363.1`
+  (`VK_LAYER_KHRONOS_validation`, `maxSubgroupSize=32`, `VK_AMD_buffer_marker`/`VK_EXT_device_fault`/
+  `VK_NV_device_diagnostic_checkpoints`). 0/4 game launches used; proceeding to build & test suites.
+
 ## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
 
 Integrated Pkg-1A (`f2793fd`), Pkg-1B (`d042192`), and Pkg-1C/V1 (`3f383a3`) at `8bd60af` (conflicts in
