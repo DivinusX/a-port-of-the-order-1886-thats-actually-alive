@@ -3,9 +3,9 @@
 ## Pkg-1C: SPIR-V decorations and required subgroup size (G3-F01, G3-F02), branch `fix/pkg-1c-spirv-correctness`
 
 Base `cbf8f7e` (tag `pkg-1c-start`); record `docs/verification/2026-12-09-pkg-1c-spirv-subgroup.md`.
-State: BASELINE REPRODUCED. spirv-val (vulkan1.3): 39/690 and 124/2,917 fail, all Vertex, all
-Flat-06202. RADV requiredSubgroupSizeStages = FRAGMENT|COMPUTE|TASK|MESH, so the vertex request
-breaks 02755; VVL 1.4.363 does not report it. No push, merge or release.
+State: CORRECTED: 3ed39ca G3-F01 (no Flat on vertex subgroup built-ins), 5707b7a G3-F02 (64 only on
+listed stages). Native suite ok. Cache: ShaderBinaryVersion 17 unchanged; the launcher isolates caches per
+build ABI. A bump to 18 is REQUIRED BEFORE RELEASE INTEGRATION (owner approval). No push, merge or release.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 

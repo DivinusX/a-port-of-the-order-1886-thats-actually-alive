@@ -1,6 +1,6 @@
 # Pkg-1C: SPIR-V decorations (G3-F01) and required subgroup size (G3-F02)
 
-Status: BASELINE REPRODUCED, SOURCE ANALYSED; corrections pending.
+Status: CORRECTED (`3ed39ca` G3-F01, `5707b7a` G3-F02); cache assessment below; runtime pending.
 
 | | |
 |---|---|
@@ -105,3 +105,38 @@ remain the Pkg-3 lowering question (G3-F03), unchanged.
   with a shared `ORDER1886_GPU_USER_DIR`. Pkg-1C validation uses cold, isolated caches for both arms.
 - The required subgroup size is not part of SPIR-V or of a cached key; pipelines are created every
   run (pipeline binary cache disabled by default), so G3-F02 takes effect without any cache change.
+
+## Corrections
+
+| Finding | Commit | Change |
+|---|---|---|
+| G3-F01 | `3ed39ca` | `spirv_emit_context.cpp` `DefineInputs`: `Flat` on `SubgroupLocalInvocationId` / `SubgroupLtMask` only when `sw_stage != SwStage::Vertex` |
+| G3-F02 | `5707b7a` | new `vk_subgroup_size.h` (`SubgroupSize::CanRequire`); `Instance::CanRequireSubgroupSize64(stage)`; `vk_graphics_pipeline.cpp` chains the 64 request only when it returns true. Compute (`vk_compute_pipeline.cpp`) unchanged. |
+
+Tests:
+- `spirv-stage-builtins-test` builds real `EmitContext` modules for vertex, fragment and compute.
+  It checks `Flat` per built-in and stage, and its modules pass `spirv-val --target-env vulkan1.3`.
+- `vk-subgroup-size-test` covers RADV's measured properties, all-stage devices, no
+  `subgroupSizeControl`, 32-lane and 8–32-lane devices, a minimum above 64, a non-power-of-two size,
+  and stage masks.
+- `tests/test_order1886_subgroup_stage_policy.py` pins the graphics and compute call sites, the
+  compute-only Wave64 lowering, and the vertex-only `Flat` exception.
+- Native suite `build.sh --test`: exit 0 after each commit, with `draw pipe copies: ok` (#91).
+
+## Shader-cache compatibility assessment
+
+| Item | Finding |
+|---|---|
+| `ShaderBinaryVersion` | 17, unchanged on this branch. It is written to every `.meta`; a different value refuses the cached module. |
+| What G3-F01 changes in the cache | Only vertex `.spv` modules that use the lane ID (124 of 2,917 in the audit corpus) lose one `OpDecorate … Flat`. Fragment, compute, geometry and tessellation modules are byte-identical (the decoration is kept there). |
+| What G3-F02 changes | Nothing cached: the request is not part of SPIR-V, `.meta` or the pipeline key (`PipelineKeyVersion` 8 unchanged). Pipelines are created every run; the pipeline-binary cache and persistent `VkPipelineCache` are default-off. |
+| Pipeline keys | Unchanged; no key field depends on either fix. |
+| Launcher (Play, RecompLauncher) | Safe without a version change. Each build's cache lives in `gpu/native-ps4-v1-<SHA-256 of runtime + libps4gpu.so>`; a Pkg-1C build gets a new directory, older ones stay for rollback, and seeds for another ABI are refused (`tests/test_order1886_shader_cache_abi_pkg1c.py`). |
+| Paths that **would** replay old modules | A runtime started directly with a shared `ORDER1886_GPU_USER_DIR`; `tools/order1886_graphics_probe.py --cache-seed` with an older cache; a cache copied by hand. Those would load v17 vertex modules with the invalid `Flat`. That is functionally harmless (drivers ignore it), but it keeps the 06202 validation error and makes the fix look ineffective. |
+| Validation in this package | Cold, isolated caches for both arms; no `--cache-seed`. |
+
+**Requirement before release integration (owner approval needed):** bump `ShaderBinaryVersion`
+17 → 18 together with this change, so that no path can mix old and new vertex modules. Cost for
+launcher users: none beyond what the per-build ABI directory already does (a new build already
+starts its own cache). Cost on the replay paths above: one recompilation. No production cache is
+deleted or migrated by this branch, and the version is not changed here.
