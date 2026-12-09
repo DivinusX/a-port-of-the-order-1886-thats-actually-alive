@@ -18,6 +18,11 @@ Continued on 2026-12-09 on the Linux host from the verified transfer bundle. Ful
   running") after an F1 change, because `menu_settings_import` writes `settings.json` under the
   session lock. Pre-existing when `settings.json` exists; Pkg-1B extends it to fresh installs.
   The launcher only polls during a session on the Achievements page.
+- **Published 2026-12-09 21:43 UTC**: tag `v0.2.75` → `a3b27d4`, release run 48408337634, assets
+  and checksums re-verified, published Linux package smoke-played on the RX 9070 XT, Windows
+  updater staging PASS (test built for Windows, run under Wine). Record:
+  `docs/verification/V0275_CROSS_PLATFORM_RELEASE_REPORT.md`. Open item: docs PR to `main` (README
+  Release history v0.2.73–v0.2.75), owner merges.
 - An unrelated Wine/vkd3d workload on the host caused one amdgpu ring timeout + MODE1 reset during
   an R4 attempt (runtime "innocent"); that attempt is excluded and was re-run clean.
 

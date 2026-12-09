@@ -22,4 +22,4 @@
 | L4. Linux: RX 9070 XT runtime & performance | **DONE** | R1 (VVL, v17 → v18), R4 (60 resizes + device-loss injection), perf/memory equal to v0.2.74 |
 | L5. Linux: package, upgrade, F1 persistence, captures, launcher UI | **DONE** | Local package smoke; tarball upgrade from v0.2.74; R2/R3 packaged worker; F7/F8/F10; WebKitGTK Home page |
 | L6. Gates & release docs | **DONE** | All gates PASS (`RELEASE_INTEGRITY_FINAL_REPORT.md` §5); release notes, CHANGES, README updated |
-| L7. Publication | **IN PROGRESS** | Push `release/v0.2.75`, tag `v0.2.75`, CI both platforms, verify public assets (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`) |
+| L7. Publication | **DONE** | Tag `v0.2.75` → `a3b27d4`; run 48408337634 built both platforms; public release verified 2026-12-09 21:43 UTC (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`); docs PR to `main` for the Release history table awaits owner merge |
