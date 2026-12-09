@@ -4,7 +4,11 @@
  * ORDER1886_FAULT_TRIGGER exists. From then on the selected entry points return
  * VK_ERROR_DEVICE_LOST without calling the driver. ORDER1886_FAULT_FUNCS picks them, comma
  * separated: wait (vkWaitSemaphores and its KHR alias, the default), acquire
- * (vkAcquireNextImageKHR), present (vkQueuePresentKHR). That is which is what the application sees on a real
+ * (vkAcquireNextImageKHR), present (vkQueuePresentKHR).
+ * Implicit layers load above this explicit one. If one of them implements acquire or present
+ * itself (gamescope's WSI layer resolves vkAcquireNextImageKHR; a frame-generation layer may own
+ * vkQueuePresentKHR), the call never reaches this layer: set VK_LOADER_LAYERS_DISABLE=~implicit~
+ * for acquire/present runs (check with vkGetDeviceProcAddr which library answers). That is which is what the application sees on a real
  * device loss. Nothing touches the GPU or the driver: the device stays healthy, so the
  * application's own handling (breadcrumbs, exit 23) is tested without hanging the hardware.
  * ORDER1886_FAULT_LOG=<file> records each injected result (the count shows whether the caller
