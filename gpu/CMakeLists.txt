@@ -401,6 +401,11 @@ add_executable(draw-pipe-copies-test EXCLUDE_FROM_ALL ../tests/test_draw_pipe_co
 target_compile_options(draw-pipe-copies-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(draw-pipe-copies-test PRIVATE shim shadps4)
 target_link_libraries(draw-pipe-copies-test PRIVATE ps4gpu)
+# Pkg-1A (G6-F01/F07/F02): device-loss classification and the swapchain recreation lock.
+add_executable(vk-device-loss-test EXCLUDE_FROM_ALL ../tests/test_vk_device_loss.cpp)
+target_compile_options(vk-device-loss-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(vk-device-loss-test PRIVATE shadps4)
+target_link_libraries(vk-device-loss-test PRIVATE Vulkan::Headers)
 add_executable(wave-stats-test EXCLUDE_FROM_ALL ../tests/test_wave_stats.cpp)
 target_compile_options(wave-stats-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(wave-stats-test PRIVATE shadps4)
