@@ -1,6 +1,6 @@
 # Pkg-1C: SPIR-V decorations (G3-F01) and required subgroup size (G3-F02)
 
-Status: CORRECTED (`3ed39ca` G3-F01, `5707b7a` G3-F02); cache assessed (`0e13614`); PRE-RUNTIME CHECKPOINT, no game launched yet.
+Status: CORRECTED (`3ed39ca` G3-F01, `5707b7a` G3-F02); cache assessed (`0e13614`); runtime evidence recorded (4 of 4 launches used).
 
 | | |
 |---|---|
@@ -194,3 +194,66 @@ Pass criteria:
 - Screens: no visual difference in matched scenes; F1 opens and closes; glyphs readable; no
   pipeline creation errors, device loss or `SRT offset failure`.
 - Runs 3/4: frame-time distributions comparable.
+
+## Runtime results (RX 9070 XT, Mesa 26.3.1 RADV, CachyOS; 4 of 4 launches used)
+
+Evidence (outside Git): `~/Projects/order1886-pkg1c-evidence/runs/`. It holds `native.log`,
+`run.json`, `frame-trace.csv`, driver logs, game-only gamescope screenshots, the per-run summaries
+`l*-summary.json` (from `analyze_run.py`) and the contact sheets `l2-l3-sheet.png` and `l4-sheet.png`.
+
+Every launch used the same input script (`runs/ops-validation.txt`): title, F1 open and close, Continue
+into the Chapter "Turning Point" cinematic and QTE, F1 open and close in gameplay, SIGTERM at 267 s.
+The script, timings and screenshot moments were identical in all valid runs.
+
+| # | Arm | Result |
+|---|---|---|
+| 1 | Baseline, cold, validation | **Invalid.** `LD_LIBRARY_PATH` was not exported. The runtime (PID 376418) exited 127 on `libZydis.so.4.1` before its first frame. Counted as a launch. Per the plan, run 4 became the repeat and the warm-cache baseline/candidate performance pair was dropped. |
+| 2 | Baseline `cbf8f7e`, cold, validation, wave stats | **Valid.** `Flat-06202` ×20 (the layer's duplicate limit), `VkRenderingInfo-imageView-09429` ×20, `vkCreateDevice-01387` ×2. No 02755 (the layer does not detect it, as measured in the static analysis). Its own cache: 29 of 451 modules fail spirv-val, all `Flat-06202`. |
+| 3 | Candidate `0e13614`, identical to 2 | **Pass.** **No `Flat-06202`.** The other messages are unchanged (09429 ×20, 01387 ×2); no new message ID. Its own cache: **0 of 451** fail. |
+| — | Rejected invocation | Candidate cache reload with a **relative** `--cache-seed`. The probe (which runs from the tree's directory) raised `FileNotFoundError` in `copytree` and exited 1 before starting a runtime: no "Runtime started" line, no game process, no `native.log`. Preserved as `rejected-l4-relative-seed*`. Not a launch, by the Pkg-1A and Pkg-1B precedent. |
+| 4 | Candidate, warm cache seeded **only** from run 3's own cache (absolute path), no validation, wave stats | **Pass.** All 451 cached modules were replayed unchanged (content-identical to run 3's, 0 recompiled into a different module), and spirv-val fails 0. Frame pacing at 60 FPS: median 16.67 ms, p95 16.79, p99 16.93, one interval over 50 ms. |
+
+**Module comparison, run 2 against run 3** (same scene, cold caches, pairing by content because
+permutation suffixes `_N` are assigned in compile order and differ between runs):
+
+| Pairing | Count |
+|---|---|
+| Byte-identical | 421: Fragment 238, Vertex 134, GLCompute 45, tessellation 4 |
+| Identical after removing only `OpDecorate %x Flat` from a vertex module | **29**, exactly the 29 baseline modules failing 06202 |
+| Unpaired | 1: compute `0x00000000efaaab2b_0`. It has no `Flat` and no lane ID. It differs in constant ordering and NoContraction/bitcast counts, and the same module already has five different contents across earlier runs of older builds (G2-V1, Pkg-1A, #91 evidence: 385 copies of one 85,724-byte variant, others of 82,764 and 82,444 bytes). This is existing run-to-run variation in that module, not an effect of either correction. |
+
+**Wave sizes** (`ORDER1886_WAVE_STATS=1`): runs 2 and 3 report the same final histogram after
+256 pipelines: `Compute@64 ×39, Fragment@64 ×196, TessellationEvaluation@64 ×9,
+Vertex|TessellationControl@64 ×9, Vertex@64 ×208`. Every stage compiled at 64 in both arms, so
+dropping the vertex/tessellation request changed no wave width on RADV. Run 4 also has 64 everywhere.
+
+**Frames, run 2 against run 3** (both under validation with cold caches, the last two thirds of
+non-loading presents): median 17.24 / 17.07 ms, p95 31.42 / 31.43, p99 33.64 / 33.73, intervals
+over 50 ms 8 / 18. Both runs were dominated by cold shader compilation and validation; that small
+spike count is not a performance claim either way. The warm-cache candidate (run 4) paces at 60 FPS.
+
+**Screens** (`l2-l3-sheet.png`, game-only):
+- Matched pairs show the same content: title, F1 over the title, cinematic close-ups (faces, skin,
+  uniforms, lighting), the QTE scene with its "Turning Point" prompt and button glyphs, F1 over
+  gameplay, and black fade frames at the same moments.
+- Pixel differences come from animation timing: `gameplay-2`, `ingame-f1` and `ingame-closed` are
+  identical (mean 0.0), the others 0.01–6.4 of 255.
+- No missing geometry, lighting, shadow or face artifact appears in either arm.
+
+**Markers** (runs 2, 3, 4): no device loss, `VK_ERROR`, pipeline creation failure or swapchain
+recreation. `SRT offset failure` is 3,369 in every run, the same as Pkg-1A's run 3 (pre-existing,
+unchanged).
+
+**F1**: opens and closes on the title and in gameplay in every valid run. Glyphs render. Persistence
+across a restart was not re-run. The overlay, input, settings and launcher code are untouched by
+this branch (`git diff cbf8f7e` touches only the SPIR-V emitter, the graphics pipeline,
+`vk_instance.h`, a new header, tests and build lists).
+
+Not covered:
+- NVIDIA and Intel. Their `requiredSubgroupSizeStages` may include vertex, in which case the request
+  is still made, as before. No correctness claim is made for them.
+- Windows.
+- HDR output.
+- Geometry shaders (none appeared).
+- The 02755 fix has no runtime-visible marker on RADV: the layer does not report it and the wave size
+  is unchanged. It rests on the spec rule, the device properties and the unit tests.
