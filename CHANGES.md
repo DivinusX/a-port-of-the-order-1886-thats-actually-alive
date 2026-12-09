@@ -1,5 +1,36 @@
 # Changes Made - November 18, 2026
 
+## v0.2.75 — December 9, 2026 (Windows and Linux)
+
+- **Vulkan Stability, Shader Correctness & Settings Persistence Update.** Device-loss handling with
+  breadcrumbs in timeline-semaphore waits and swapchain acquire/present/destroy (exit 23 instead
+  of a hang or a recreation loop); swapchain recreation synchronized under the scheduler's submit
+  lock (PKG-1A). Invalid SPIR-V `Flat` decorations removed from vertex-stage subgroup built-ins,
+  `subgroupSize=64` requested only on stages the device supports, and `ShaderBinaryVersion` 18
+  (50 with `shaderext`) so older shader caches are refused and rebuilt once (PKG-1C / PKG-1C-V1).
+  F1 menu changes import on fresh installs and the five runtime-owned settings survive Play
+  (PKG-1B). Windows ZIP member paths and Linux packager library bundling fixed.
+- Original Go/Wails launcher unchanged. Windows updates in the launcher; Linux by extracting the
+  tarball over the existing folder (the `user` folder is kept).
+- Validated on Linux (RX 9070 XT, RADV) including a v17 → v18 cache migration under Vulkan
+  validation, a tarball upgrade from v0.2.74 and F1 persistence across a restart; frame pacing and
+  memory equal to v0.2.74 (no performance change claimed). Windows checks on an RTX 5050 Laptop.
+  ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.75))
+
+## v0.2.74 — December 8, 2026 (Windows and Linux)
+
+- **Cheat Stability Hotfix.** Fixes a crash to desktop when firing with Infinite Health enabled
+  (for example the hospital-basement half-breed, issue #104); Enemy One-Hit Kill received the same
+  guard. No change with cheats off. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.74))
+
+## v0.2.73 — December 7, 2026 (Windows and Linux)
+
+- **Windows Facial Rendering & Visual Stability Update.** Eleven additional shader-pair slope-bias
+  entries for the Windows redraw list reduce the intermittent black facial artifacts in some
+  cinematics (issue #27 remains open; Linux keeps the v0.2.72 default). New F1 Debugging tab: Mark
+  Visual Issue (F7), Mark Clean Reference (F8), Capture Diagnostics (F10); captures stay local.
+  v0.2.72 performance preserved. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.73))
+
 ## v0.2.72 — December 5, 2026 (Windows and Linux)
 
 - **Performance & Stability Update.** Dedicated recorder thread; deferred copy-batch flush; small
