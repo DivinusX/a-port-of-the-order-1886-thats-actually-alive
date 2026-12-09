@@ -87,17 +87,18 @@ def bundle_libraries(binaries: list[Path], target: Path) -> list[str]:
             if not match:
                 continue
             name, resolved = match.groups()
-            if name in seen or SYSTEM_LIBRARY.match(name):
+            lib_name = Path(name).name
+            if lib_name in seen or SYSTEM_LIBRARY.match(lib_name):
                 continue
-            seen.add(name)
+            seen.add(lib_name)
             if resolved == 'not found':
                 fail(f'{binary.name} needs {name}, which is not installed on the build machine')
             source = Path(resolved)
             if source.parent == target:
                 continue  # libps4gpu.so itself
-            shutil.copy2(source.resolve(), target / name)
-            bundled.append(name)
-            pending.append(target / name)
+            shutil.copy2(source.resolve(), target / lib_name)
+            bundled.append(lib_name)
+            pending.append(target / lib_name)
     for library in (*[target / name for name in bundled], target / 'libps4gpu.so'):
         subprocess.run(['patchelf', '--set-rpath', '$ORIGIN', str(library)], check=True)
     return sorted(bundled)
