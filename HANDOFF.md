@@ -19,6 +19,13 @@ rejected the Royal Archives launcher interface redesign.
   - Submodules initialized locally (`6/6` pinned commits match `v0.2.74`); experimental
     multiplayer verified absent.
   - Recovery checkpoint tag: `v0.2.75-rc-recovery-start`. Next: Milestone 2 traceability matrix.
+- **Milestone 2 (Implementation inventory & traceability matrix):**
+  - Created `docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md` auditing all 25 items from
+    `v0.2.69..v0.2.74` baselines, PKG-1A/B/C/V1, D1 supersession, P3-E / Issue #27 Atrium /
+    boot-fault / parallel-recording / Royal Archives / experimental multiplayer exclusions, and
+    identifying 3 missing non-UI items on `feat/royal-archives-launcher` queued for Milestone 3
+    (`36f6a46` POSIX ZIP packaging, `703209b` optional `--windows-only` receipt/workflow, and
+    `0.2.75` version metadata + accurate original-launcher release docs).
 
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 

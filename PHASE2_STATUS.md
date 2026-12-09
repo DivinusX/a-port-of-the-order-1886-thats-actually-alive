@@ -11,8 +11,8 @@
 | Milestone | Status | Notes |
 |---|---|---|
 | 1. Recovery and candidate identification | **DONE** | Worktree created from `6432a55`, submodules initialized, no active builds, prior worktrees preserved |
-| 2. Complete implementation inventory and traceability matrix | **PENDING** | Create `docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md` |
-| 3. Resolution of verified integration discrepancies & release prep | **PENDING** | Preserve non-UI POSIX ZIP fix (`36f6a46`), release-receipt `--windows-only` support (`703209b`), `wails.json` `0.2.75`, and accurate original-launcher docs |
+| 2. Complete implementation inventory and traceability matrix | **DONE** | Created `docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md` (25 items audited) |
+| 3. Resolution of verified integration discrepancies & release prep | **IN PROGRESS** | Integrate non-UI POSIX ZIP fix (`36f6a46`), `--windows-only` support (`703209b`), `wails.json` `0.2.75`, and accurate original-launcher release docs |
 | 4. Clean rebuild and source-to-binary verification | **PENDING** | Clean `build.sh --test`, clean Go/Wails Windows package, SHA-256 and embedded frontend checks |
 | 5. Regression testing, runtime and package verification | **PENDING** | Go tests, Python suite, `spirv-val`, packaged original UI check, `validate_windows_update.py` gate |
 | 6. Final release candidate report | **PENDING** | `docs/verification/RELEASE_INTEGRITY_FINAL_REPORT.md` and GO/NO-GO recommendation; stop before publish |
