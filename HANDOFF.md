@@ -1,5 +1,25 @@
 # Handoff
 
+## v0.2.75 Release Recovery & Integrity Audit (branch `release/v0.2.75`, worktree `C:\Projects\order1886-v75-rc`)
+
+Taken over on 2026-12-09 after the prior Claude session stopped at `feat/royal-archives-launcher`
+(`ac48d36`, package `20261209T171842Z`) due to usage limits, and after the project owner explicitly
+rejected the Royal Archives launcher interface redesign.
+
+- **Milestone 1 (Recovery & candidate identification):**
+  - Confirmed zero active build processes (`preview_server.py` PID 34540 only).
+  - Identified last published stable release: `v0.2.74` (`ba61e28`, `origin/release/v0.2.74`
+    tip `cbf8f7e`).
+  - Preserved all existing branches and worktrees untouched (`C:\Projects\order1886-royal-archives`
+    at `ac48d36`, `C:\Projects\order1886-int-v0.2.75` at `6432a55` / `pkg1-int-w2-final`,
+    `C:\Projects\order1886-perf-p0` at `61a61bd` / `perf-p3e-v2-win-final`).
+  - Branched `release/v0.2.75` in clean LF worktree `C:\Projects\order1886-v75-rc` from `6432a55`
+    (`pkg1-int-w2-final`), which integrates `pkg1-int-final` (`b2afe21`: Pkg-1A/B/C/V1) + W1
+    (`2fe4582`) + W2 (`6432a55`) while keeping the original launcher interface intact.
+  - Submodules initialized locally (`6/6` pinned commits match `v0.2.74`); experimental
+    multiplayer verified absent.
+  - Recovery checkpoint tag: `v0.2.75-rc-recovery-start`. Next: Milestone 2 traceability matrix.
+
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 
 Started Windows/NVIDIA validation of v0.2.75 integrated candidate (`pkg1-int-final` `b2afe21`,
