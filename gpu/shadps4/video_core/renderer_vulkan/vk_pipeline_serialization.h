@@ -8,6 +8,7 @@
 #include <span>
 
 #include "shader_recompiler/frontend/fetch_shader.h"
+#include "common/serdes.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 #include "video_core/renderer_vulkan/vk_shader_util.h"
 
@@ -49,5 +50,20 @@ void RegisterShaderMeta(const Shader::Info& info, const Shader::Info& effective_
                         const std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
                         const Shader::StageSpecialization& spec, size_t perm_hash, size_t perm_idx);
 void RegisterShaderBinary(std::vector<u32>&& spv, u64 pgm_hash, size_t perm_idx);
+
+/// The shader binary version written into each meta: ShaderBinaryVersion, +32 when the shaderext
+/// AMD path is off (its SPIR-V differs). A meta with another value is refused at replay.
+u32 CurrentShaderBinaryVersion();
+/// The bytes RegisterShaderMeta stores (exposed so tests round-trip the exact layout).
+Serialization::Archive SerializeShaderMeta(
+    const Shader::Info& info, const Shader::Info& effective_info,
+    const std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
+    const Shader::StageSpecialization& spec, size_t perm_hash, size_t perm_idx);
+/// False (and counted as a replay refusal) for a short, foreign-version or undecodable meta.
+bool LoadShaderMeta(Serialization::Archive& ar, Shader::Info& info, Shader::Info& effective_info,
+                    std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
+                    Shader::StageSpecialization& spec, size_t& perm_idx);
+/// The replay refusals counted since the last call, e.g. "binary version 3" (issue #79 format).
+std::string TakeReplayRefusals();
 
 } // namespace Vulkan

@@ -310,15 +310,23 @@ void EmitContext::DefineWorkgroupIndex() {
 }
 
 void EmitContext::DefineInputs() {
+    // G3-F01: integer fragment inputs must be Flat (VUID-StandaloneSpirv-Flat-04744), and vertex
+    // inputs must not be (VUID-StandaloneSpirv-Flat-06202). Other stages ignore it and keep it,
+    // so their SPIR-V is unchanged.
+    const bool flat_builtins = sw_stage != SwStage::Vertex;
     if (info.uses_lane_id) {
         subgroup_local_invocation_id = DefineVariable(
             U32[1], spv::BuiltIn::SubgroupLocalInvocationId, spv::StorageClass::Input);
-        Decorate(subgroup_local_invocation_id, spv::Decoration::Flat);
+        if (flat_builtins) {
+            Decorate(subgroup_local_invocation_id, spv::Decoration::Flat);
+        }
     }
     if (info.loads.GetAny(IR::Attribute::SubgroupLtMask)) {
         subgroup_lt_mask =
             DefineVariable(U32[4], spv::BuiltIn::SubgroupLtMask, spv::StorageClass::Input);
-        Decorate(subgroup_lt_mask, spv::Decoration::Flat);
+        if (flat_builtins) {
+            Decorate(subgroup_lt_mask, spv::Decoration::Flat);
+        }
     }
     switch (sw_stage) {
     case SwStage::Vertex: {

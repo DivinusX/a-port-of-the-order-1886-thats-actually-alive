@@ -337,8 +337,11 @@ GraphicsPipeline::GraphicsPipeline(
     const vk::PipelineShaderStageRequiredSubgroupSizeCreateInfo subgroup_size_ci = {
         .requiredSubgroupSize = 64,
     };
+    // G3-F02: only stages the device lists in requiredSubgroupSizeStages may require a size
+    // (VUID-VkPipelineShaderStageCreateInfo-pNext-02755). On RADV that keeps fragment at 64 and
+    // leaves vertex, tessellation and geometry to the driver (RADV compiles those at 64 anyway).
     for (auto& stage : shader_stages) {
-        stage.pNext = instance.IsSubgroupSize64Supported() ? &subgroup_size_ci : nullptr;
+        stage.pNext = instance.CanRequireSubgroupSize64(stage.stage) ? &subgroup_size_ci : nullptr;
     }
 
     const auto depth_format =

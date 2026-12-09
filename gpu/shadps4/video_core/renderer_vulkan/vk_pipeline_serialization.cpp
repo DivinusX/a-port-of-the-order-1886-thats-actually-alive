@@ -34,7 +34,7 @@
 
 namespace Serialization {
 /* You should increment versions below once corresponding serialization scheme is changed. */
-static constexpr u32 ShaderBinaryVersion = 17u; // unflattened ReadConst uses the page table
+static constexpr u32 ShaderBinaryVersion = 18u; // Pkg-1C: no Flat on vertex-stage subgroup built-ins
 static constexpr u32 ShaderMetaVersion = 11u; // SRT offset-fallback flag (replay-refused variants)
 static constexpr u32 PipelineKeyVersion = 8u; // explicit inactive/active image specialization state
 } // namespace Serialization
@@ -43,12 +43,13 @@ namespace Vulkan {
 
 extern std::atomic<u64> g_ps4_pipeline_driver_ns;
 
-namespace {
 // Shader extension selection changes emitted SPIR-V.
 u32 CurrentShaderBinaryVersion() {
     return Serialization::ShaderBinaryVersion +
            (AmdPathsOff::Current().shaderext ? 32u : 0u);
 }
+
+namespace {
 
 // Issue #79: refused stage loads are counted and printed with each warm-up summary.
 ReplayPolicy::Counters replay_refusals;
@@ -63,6 +64,10 @@ bool Refuse(ReplayPolicy::Refusal refusal) {
     return false;
 }
 } // namespace
+
+std::string TakeReplayRefusals() {
+    return replay_refusals.Take();
+}
 
 namespace PipelineBinaryCache {
 bool ValidKey(const Key& key) {
@@ -633,14 +638,10 @@ void RegisterPipelineData(const GraphicsPipelineKey& key, u64 hash,
                                        fmt::format("g_{:#018x}", hash), ar.TakeOff());
 }
 
-void RegisterShaderMeta(const Shader::Info& info, const Shader::Info& effective_info,
-                        const std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
-                        const Shader::StageSpecialization& spec, size_t perm_hash,
-                        size_t perm_idx) {
-    if (!Storage::DataBase::Instance().IsOpened()) {
-        return;
-    }
-
+Serialization::Archive SerializeShaderMeta(
+    const Shader::Info& info, const Shader::Info& effective_info,
+    const std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
+    const Shader::StageSpecialization& spec, size_t perm_hash, size_t perm_idx) {
     Serialization::Archive ar;
     Serialization::Writer meta{ar};
 
@@ -653,7 +654,18 @@ void RegisterShaderMeta(const Shader::Info& info, const Shader::Info& effective_
     spec.Serialize(ar);
     info.Serialize(ar);
     effective_info.Serialize(ar);
+    return ar;
+}
 
+void RegisterShaderMeta(const Shader::Info& info, const Shader::Info& effective_info,
+                        const std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
+                        const Shader::StageSpecialization& spec, size_t perm_hash,
+                        size_t perm_idx) {
+    if (!Storage::DataBase::Instance().IsOpened()) {
+        return;
+    }
+
+    auto ar = SerializeShaderMeta(info, effective_info, fetch_shader_data, spec, perm_hash, perm_idx);
     Storage::DataBase::Instance().Save(Storage::BlobType::ShaderMeta,
                                        fmt::format("{:#018x}", perm_hash), ar.TakeOff());
 }
@@ -671,18 +683,22 @@ void RegisterShaderBinary(std::vector<u32>&& spv, u64 pgm_hash, size_t perm_idx)
 bool LoadShaderMeta(Serialization::Archive& ar, Shader::Info& info, Shader::Info& effective_info,
                     std::optional<Shader::Gcn::FetchShaderData>& fetch_shader_data,
                     Shader::StageSpecialization& spec, size_t& perm_idx) {
+    // A meta shorter than its two version words is refused before the asserting reader sees it.
+    const size_t size = ar.Remaining();
+    if (size < ReplayPolicy::MetaHeaderSize) {
+        return Refuse(ReplayPolicy::Refusal::MetaCorrupt);
+    }
     Serialization::Reader meta{ar};
 
     u32 meta_version{};
     meta.Read(meta_version);
-    if (meta_version != Serialization::ShaderMetaVersion) {
-        return Refuse(ReplayPolicy::Refusal::MetaVersion);
-    }
-
     u32 binary_version{};
     meta.Read(binary_version);
-    if (binary_version != CurrentShaderBinaryVersion()) {
-        return Refuse(ReplayPolicy::Refusal::BinaryVersion);
+    const auto header = ReplayPolicy::ClassifyMetaHeader(
+        size, meta_version, binary_version,
+        Serialization::ShaderMetaVersion, CurrentShaderBinaryVersion());
+    if (header != ReplayPolicy::Refusal::None) {
+        return Refuse(header);
     }
 
     u64 perm_hash_ar{};
