@@ -16,3 +16,10 @@
 | 4. Clean rebuild and source-to-binary verification | **DONE** | `66/66` native PASS (`db835ea0...`), `spirv-val` `3/3` PASS, clean package `20261209T175942Z` (`68ad82b3...`, `source_dirty: false`), 10/10 original frontend files embedded verbatim |
 | 5. Regression testing, runtime and package verification | **DONE** | Go suites PASS, Python `756` (0 new fails) + `92/92` targeted PASS, packaged original UI PASS, `v0.2.74->v0.2.75` updater gate PASS; live smoke hit host `error 1455` (`ERROR_COMMITMENT_LIMIT`), W1/W2 RTX 5050 evidence identical (`source_files_sha256`) |
 | 6. Final release candidate report | **DONE** | Updated `RELEASE_IMPLEMENTATION_MATRIX.md`, created `V0275_LINUX_VALIDATION_HANDOFF.md` & `RELEASE_INTEGRITY_FINAL_REPORT.md`, tagged `v0.2.75-rc-final`, verified Linux transfer bundle; awaiting CachyOS validation & owner authorization |
+| L1. Linux: bundle, source identity, worktree (CachyOS) | **DONE** | Bundle 154,377 B / `e7333dee…` verified; `release/v0.2.75` at `/home/pixel/Projects/order1886-v75-rc-linux`; tag `v0.2.75-linux-validation-start` |
+| L2. Linux: clean native build | **DONE** | `619cfd2` (Linux packager fix), runtime `aac9f823…`, `source_dirty: false`, reproducible |
+| L3. Linux: regression suites | **DONE** | 30/30 native, `spirv-val` 3/3, Go, Python 756 (0 new failures vs v0.2.74) |
+| L4. Linux: RX 9070 XT runtime & performance | **DONE** | R1 (VVL, v17 → v18), R4 (60 resizes + device-loss injection), perf/memory equal to v0.2.74 |
+| L5. Linux: package, upgrade, F1 persistence, captures, launcher UI | **DONE** | Local package smoke; tarball upgrade from v0.2.74; R2/R3 packaged worker; F7/F8/F10; WebKitGTK Home page |
+| L6. Gates & release docs | **DONE** | All gates PASS (`RELEASE_INTEGRITY_FINAL_REPORT.md` §5); release notes, CHANGES, README updated |
+| L7. Publication | **IN PROGRESS** | Push `release/v0.2.75`, tag `v0.2.75`, CI both platforms, verify public assets (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`) |

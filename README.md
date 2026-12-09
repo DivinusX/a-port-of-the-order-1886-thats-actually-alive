@@ -109,7 +109,9 @@ device-loss handling and swapchain synchronization (PKG-1A), eliminates invalid 
 decorations on vertex subgroup built-ins and gates `subgroupSize=64` by stage (PKG-1C), bumps
 `ShaderBinaryVersion` to 18/50 for automatic cache migration (PKG-1C-V1), preserves runtime-owned
 keys and fresh-install F1 menu edits across Play (PKG-1B), retains the original Go/Wails launcher
-interface, and fixes Windows PowerShell 5.1 ZIP path separators.
+interface, and fixes Windows PowerShell 5.1 ZIP path separators. Windows updates in the
+launcher; on Linux, extract the new tarball over the existing folder (your `user` folder is kept).
+No performance change: frame pacing and memory measured equal to v0.2.74.
 [Release notes](docs/releases/v0.2.75.md)
 
 **v0.2.74 — Cheat Stability Hotfix.** Fixes a crash to desktop when firing with Infinite

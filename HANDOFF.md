@@ -1,5 +1,26 @@
 # Handoff
 
+## v0.2.75 Linux final validation (CachyOS, worktree `/home/pixel/Projects/order1886-v75-rc-linux`)
+
+Continued on 2026-12-09 on the Linux host from the verified transfer bundle. Full record:
+`docs/verification/V0275_LINUX_FINAL_VALIDATION.md`; evidence (outside Git) under
+`/home/pixel/Projects/order1886-v75-linux-evidence/`.
+
+- Code change: `619cfd2` — the Linux packager bundles by soname when `ldd` prints a path as the
+  library name (CachyOS ld.so line); CI on Ubuntu unaffected. No native/launcher change.
+- Local packaging needs a Python whose prefix holds `LICENSE.txt` (uv's standalone CPython keeps it
+  in `lib/python3.13`); the evidence `pyenv` uses a private copy with the notice at its root.
+- Runtime runs go through headless gamescope with `WAYLAND_DISPLAY` unset (never the desktop);
+  `gamescopectl screenshot` for shots. R4 needs a KDE window for KWin resizes.
+- The game folder beside a test install must be a real directory (v0.2.74+ refuse symlinks); a
+  btrfs `cp --reflink=always` costs no space.
+- Known minor issue for a follow-up: while a session runs, `state.get` is refused ("already
+  running") after an F1 change, because `menu_settings_import` writes `settings.json` under the
+  session lock. Pre-existing when `settings.json` exists; Pkg-1B extends it to fresh installs.
+  The launcher only polls during a session on the Achievements page.
+- An unrelated Wine/vkd3d workload on the host caused one amdgpu ring timeout + MODE1 reset during
+  an R4 attempt (runtime "innocent"); that attempt is excluded and was re-run clean.
+
 ## v0.2.75 Release Recovery & Integrity Audit (branch `release/v0.2.75`, worktree `C:\Projects\order1886-v75-rc`)
 
 Taken over on 2026-12-09 after the prior Claude session stopped at `feat/royal-archives-launcher`

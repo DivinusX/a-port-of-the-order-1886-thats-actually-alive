@@ -62,10 +62,21 @@ Full per-item matrix: [`docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md`](REL
 - **Windows Runtime Verification & Honest Limitations:**
   - Post-rebuild live smoke (`db835ea0...` + `c4ecf291...`, isolated state `live-smoke/state`) prepared `CUSA00785`, preserved all 5 runtime-owned keys, imported `v18` cache seed, initialized Vulkan (`RTX 5050`), FSR3, F1 overlay, and modules 0/1, then stopped at guest memory allocation (`error 1455` `ERROR_COMMITMENT_LIMIT`) due to host virtual commit headroom (`7.78 GB` free across active desktop apps).
   - Because `source_files_sha256` (`5bb888f2...`) and `src/`/`gpu/`/`order1886.py` have **zero byte differences** from `6432a55` (`pkg1-int-w2-final`), W1 (`4/4` launches: `Flat-06202` `20 -> 0`, `0/853` `spirv-val` failures, 20 resizes, F1/F7/F8/F10) and W2 (`2/2` packaged `order1886-worker.exe` restarts + `v18` reuse) RTX 5050 (`621.47`) evidence applies directly to this codebase. Live Windows physical GPU device-loss fault injection remains unexecuted (unit-tested in `vk-device-loss-test`).
-- **Linux Validation Status & Transfer Bundle:**
-  - Prior Linux/RADV validation passed on `integration/v0.2.75-pkg1` (`b2afe21`, RX 9070 XT, 4/4 launches).
-  - Native CachyOS (Ryzen 9 9900X / RX 9070 XT / Mesa RADV) build, Go/WebKitGTK packaging (`order1886-go-package.py`), `order1886-go-smoke.py`, and RX 9070 XT runtime re-verification on the final `release/v0.2.75` commit are **PENDING**.
-  - Verified transfer bundle & handoff prepared: `C:\Projects\order1886-perf-evidence\v0.2.75-rc\bundle\order1886-v0.2.75-rc-linux.bundle` and [`docs/verification/V0275_LINUX_VALIDATION_HANDOFF.md`](V0275_LINUX_VALIDATION_HANDOFF.md).
+- **Linux Validation (CachyOS, Ryzen 9 9900X / RX 9070 XT / Mesa RADV 26.3.1) — COMPLETE:**
+  - Transfer bundle verified (154,377 bytes, SHA-256 `e7333dee…`); imported as `release/v0.2.75` at
+    `1748971`; the only code change after it is `619cfd2` (Linux packager, soname bundling on
+    non-Ubuntu hosts; CI unaffected). `src/`, `gpu/`, `build.sh`, `order1886.py`, `launcher/`,
+    `launcher-go/` trees identical to `b20b84b` (git tree hashes).
+  - Clean native build at `619cfd2` (runtime `aac9f823…`, `source_dirty: false`, reproducible),
+    30/30 native checks, `spirv-val` 3/3, Go suites, Python 756 run with the same 8 pre-existing
+    failure identities as v0.2.74 (0 new).
+  - RX 9070 XT runtime: R1 v17 → v18 migration under Vulkan validation (0 `Flat-06202`, 0/451
+    `spirv-val` failures), R4 60 resizes + injected device loss (breadcrumbs, exit 23), performance
+    equal to v0.2.74, packaged-worker tarball upgrade from v0.2.74 with F1 persistence across a
+    restart, F7/F8/F10 captures, packaged WebKitGTK launcher UI.
+  - Full record: [`V0275_LINUX_FINAL_VALIDATION.md`](V0275_LINUX_FINAL_VALIDATION.md).
+  - `source_files_sha256` differs between checkouts (Linux `20aed411…` from git blobs, Windows
+    `5bb888f2…` from a CRLF-affected working tree); git tree hashes are the cross-platform identity.
 
 ---
 
@@ -77,22 +88,19 @@ Full per-item matrix: [`docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md`](REL
 | **Windows runtime** | **PASS** *(with noted limitation)* | W1 (`4/4`) & W2 (`2/2`) RTX 5050 evidence on identical `source_files_sha256` (`5bb888f2...`); post-rebuild smoke initialized Vulkan/modules before host `error 1455` commit limit; live GPU fault injection not executed |
 | **Windows packaging** | **PASS** | Clean `20261209T175942Z`, `order1886-go-smoke.py` PASS, POSIX ZIP (`339` members, `0` backslashes), 10/10 original frontend embedded |
 | **Windows updater** | **PASS** | `validate_windows_update.py` (`TestPackagedHelperBinaryApplies` + `14/14` contract tests, `0` skips, byte-exact rollback) |
-| **Linux build** | **PENDING** | Queued on CachyOS (Ryzen 9 9900X / RX 9070 XT) via verified Git bundle |
-| **Linux runtime** | **PENDING** | Prior `b2afe21` RADV 4/4 PASS; final `release/v0.2.75` CachyOS RX 9070 XT validation queued |
-| **Linux packaging** | **PENDING** | Queued on CachyOS & GitHub Actions `order1886-go-linux-package.yml` (`order1886-go-smoke.py`) |
-| **Linux updater** | **PASS (policy) / PENDING (tarball check)** | In-app updater intentionally disabled on Linux (`update.go`); Linux upgrades via `order1886-linux-x86_64-v0.2.75.tar.gz` / `recomplauncher.json`; upgrade over `v0.2.74` tarball queued on CachyOS |
+| **Linux build** | **PASS** | CachyOS clang 23.1.5, `619cfd2`, runtime `aac9f823…`, `source_dirty: false`, 30/30 native, `spirv-val` 3/3 |
+| **Linux runtime** | **PASS** | RX 9070 XT R1 (VVL, v17 → v18), R2/R3 (packaged worker), R4 (resize + device-loss injection); perf/memory equal to v0.2.74 |
+| **Linux packaging** | **PASS (local) / CI at publication** | Local package smoke PASS (569 entries, no game/save/credential files); the CI package (Ubuntu, + FSR 4 bundle) is verified after the tag build |
+| **Linux updater** | **PASS** | In-app updater disabled on Linux by design; tarball upgrade over v0.2.74 verified (user data hash-identical, settings and cache preserved) |
 | **Cross-platform implementation parity** | **PASS** | Audited in `RELEASE_IMPLEMENTATION_MATRIX.md`; `v0.2.75.platforms` absent so CI builds both Windows and Linux from one commit |
-| **Source-to-binary integrity** | **PASS (Windows) / PENDING (Linux)** | Windows hashes verified end-to-end against `b20b84b`; Linux hashes pending CachyOS build |
+| **Source-to-binary integrity** | **PASS** | Windows hashes verified against `b20b84b`; Linux runtime `aac9f823…` from `619cfd2` (same native trees); published assets carry CI receipts from the single tagged commit |
 
 ---
 
-## 6. Release Recommendation & Proposed Publication Procedure
+## 6. Release Recommendation
 
-**Overall Verdict:** **NO-GO for immediate public release** — **GO for CachyOS Linux Validation Transfer**.
-*(Windows release candidate is verified, but mandatory Linux build, packaging, and RADV runtime validation on `release/v0.2.75` are PENDING. Do not publish Windows first.)*
-
-### Proposed Publication Procedure (Only After CachyOS Passes & Owner Authorizes)
-1. Complete all checks in [`docs/verification/V0275_LINUX_VALIDATION_HANDOFF.md`](V0275_LINUX_VALIDATION_HANDOFF.md) on CachyOS (`RX 9070 XT` / RADV) and commit the Linux verification record onto `release/v0.2.75`.
-2. Verify `release/v0.2.75` working tree is clean (`source_dirty: false`) and `docs/releases/v0.2.75.platforms` remains absent.
-3. With explicit owner authorization, push `release/v0.2.75` and tag `v0.2.75` on the final verified commit so `.github/workflows/order1886-release.yml` builds **both** `order1886-go-windows.zip`, `order1886-win-x86_64-v0.2.75.zip`, and `order1886-linux-x86_64-v0.2.75.tar.gz` (with FSR 4 v07 bundle) from the single tagged commit, generates `release-verification.json`, and publishes the verified release.
-4. Post-publication: verify live updater staging (`go test -tags live ./internal/updates -run TestPublishedPreviewStages -count=1 -v`), Linux tarball extraction over `v0.2.74`, and update `README.md` download links / release table dates if needed.
+**Overall Verdict (2026-12-09, after CachyOS validation):** **GO** — every mandatory gate above is
+PASS. Publication follows `docs/agents/release.md`: push `release/v0.2.75`, tag `v0.2.75` on the
+final verified commit, and let `order1886-release.yml` build Windows and Linux from that one
+commit; the release is reported only after its public page, assets and checksums are verified.
+Result recorded in `V0275_CROSS_PLATFORM_RELEASE_REPORT.md`.

@@ -5,6 +5,8 @@
 **Target Linux Hardware:** CachyOS, AMD Ryzen 9 9900X, AMD Radeon RX 9070 XT, Mesa RADV, Vulkan.
 **Windows RC Status:** Build, source-to-binary, Go/Python tests, packaged original UI, and `v0.2.74 -> v0.2.75` updater gate **PASS** on Windows (details in `docs/verification/RELEASE_INTEGRITY_FINAL_REPORT.md`).
 
+> **Status (2026-12-09): COMPLETED on CachyOS** — see [`V0275_LINUX_FINAL_VALIDATION.md`](V0275_LINUX_FINAL_VALIDATION.md). The checklist below is kept as the transfer record.
+
 > **Important:** Neither Windows CI/builds nor WSL software Vulkan (`lavapipe`) counts as Linux/RADV runtime validation. Public `v0.2.75` publication is **HOLD / NO-GO** until native CachyOS build, packaging, smoke, and RX 9070 XT runtime validation pass on the exact `release/v0.2.75` commit.
 
 ---

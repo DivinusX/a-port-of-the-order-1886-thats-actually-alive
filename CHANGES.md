@@ -14,7 +14,16 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 - **Settings persistence (PKG-1B):** F1 in-game menu edits now import into `settings.json` on
   fresh installs; runtime-owned overlay and vibration keys survive launcher writes across Play.
 - **Launcher & packaging:** original Go/Wails launcher interface preserved; Windows ZIP packaging
-  now writes POSIX `/` member paths on any PowerShell host (`order1886_zip.py`).
+  now writes POSIX `/` member paths on any PowerShell host (`order1886_zip.py`); the Linux packager
+  bundles libraries by soname when `ldd` prints a path as the name (non-Ubuntu hosts).
+- **Upgrading:** Windows through the in-app updater or by extracting the ZIP; Linux by extracting
+  the tarball over the existing folder (the `user` folder is kept; no in-app updater on Linux).
+  The shader cache is rebuilt once at version 18.
+- **Validated** on Linux (RX 9070 XT, RADV) on the release source, including the v17 → v18 cache
+  migration, a tarball upgrade from v0.2.74 and F1 persistence across a restart; frame pacing and
+  memory equal to v0.2.74 (no performance change claimed). Windows checks on the same native code
+  on an RTX 5050 Laptop. Evidence: `docs/verification/V0275_LINUX_FINAL_VALIDATION.md`,
+  `docs/verification/RELEASE_INTEGRITY_FINAL_REPORT.md`.
 
 ## v0.2.74 — Cheat Stability Hotfix
 
