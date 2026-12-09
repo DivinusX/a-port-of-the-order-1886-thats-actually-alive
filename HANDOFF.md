@@ -1,5 +1,15 @@
 # Handoff
 
+## Pkg-1A Vulkan stability (branch `fix/pkg-1a-vulkan-stability`, from v0.2.74 `cbf8f7e`)
+
+Owner-authorized implementation of audit findings G6-F01 (`Semaphore::Wait` spins forever on a lost
+device), G6-F07 (swapchain acquire/present/destroy stop without breadcrumbs on a lost device) and
+G6-F02 (swapchain recreation outside `Scheduler::submit_mutex`) only. Record, lock-order contract,
+progress table, evidence paths and rollback: `docs/verification/2026-12-08-pkg-1a-vulkan-stability.md`.
+Start tag `pkg-1a-start`; raw evidence `~/Projects/order1886-pkg1a-evidence/` (not in Git).
+State: STEP 1 DONE (baseline builds, all native checks incl. #91 pass; lock-order analysis written).
+No push, merge or release is authorized; Pkg-1B is not started.
+
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
 Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS

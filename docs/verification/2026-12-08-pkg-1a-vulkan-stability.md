@@ -1,0 +1,117 @@
+# Pkg-1A: Vulkan stability and device-loss handling (G6-F01, G6-F07, G6-F02)
+
+Status: IN PROGRESS. Branch `fix/pkg-1a-vulkan-stability` (worktree `~/Projects/order1886-pkg1a`),
+from production `cbf8f7e` (v0.2.74 release tip; `origin/release/v0.2.74` has not moved since the
+audit). Start tag `pkg-1a-start` = `cbf8f7e`. Audit source: `research/gpu-rendering-architecture-audit`
+at `gpu-audit-g8-final` (`8f860ae`), `docs/research/gpu-audit/engineering-backlog.md` and
+`finding-dependency-map.md`. Scope is exactly G6-F01, G6-F07, G6-F02; nothing else from G3–G7.
+
+## Baseline
+
+| Item | Value |
+|---|---|
+| Source | `cbf8f7e`, clean, submodules from the local release checkout |
+| Build | `bash build.sh --test`, clang, deps `~/Projects/order1886-deps/install` (CMAKE_PREFIX_PATH, ORDER1886_DEPS_LIB, LIBRARY_PATH, LD_LIBRARY_PATH), LTO on, PGO off |
+| Result | exit 0, every native check passes, incl. `draw pipe copies: ok` (#91) |
+| Runtime | `out/order1886-runtime` SHA256 `eaa37c0f93fc146cead9c07ba9694842e7fdc3b360344f868511fb859c13d052`, `source_dirty false` |
+| GPU library | `out/gpu/libps4gpu.so` SHA256 `912d28bc263364afbc7fdc9b72383a60dae6d7339587fbfd2e207ce1fe2d1c9d` |
+| Copies | `~/Projects/order1886-pkg1a-evidence/baseline-cbf8f7e/` (outside Git) |
+
+## Established device-loss policy (reused, not replaced)
+
+Every existing device-loss site does `Breadcrumbs::ReportDeviceLost()` and then asserts:
+queue submit (`vk_scheduler.cpp:525–528`), sparse bind (`buffer_cache.cpp:1424–1428`), semaphore
+counter read (`vk_semaphore.cpp:36–41`), frame and present fences (`vk_presenter.cpp:530–541,
+1165–1171`). `ReportDeviceLost` prints the breadcrumbs once (first thread; others wait for it) and
+does nothing when `ORDER1886_GPU_BREADCRUMBS` is off. The GPU library's `assert_fail_impl`
+(`gpu/shim/common/assert.cpp`) flushes stdout, prints `STOP: GPU library assertion failed` and
+calls `std::_Exit(23)`. Exit 23 is therefore the device-loss contract; Pkg-1A routes the three
+uncovered paths into it and adds no second policy. `RunSemaphoreWait` appears only in the audit
+documents, in no commit on any local ref, so there is no historical handler to reconcile.
+
+## G6-F01 — `Semaphore::Wait`
+
+`vk_semaphore.cpp:69–70` repeated `waitSemaphores(UINT64_MAX)` until `eSuccess`. A lost device
+returns immediately each time: a 100 % CPU spin, no breadcrumbs, no exit. Callers
+(`Scheduler::Wait` `vk_scheduler.cpp:411`, retirement `:555`, `vk_resource_pool.cpp:116`) and, through
+`Scheduler::Wait`, the buffer/texture/fault/constant-ring/presenter waits all assume the tick has
+completed when the call returns; returning early would hand freed GPU memory back for reuse.
+Policy: `eSuccess` completes; `eTimeout` waits again (blocking, `UINT64_MAX`, as before);
+`eErrorDeviceLost` reports breadcrumbs then stops with exit 23; any other error stops with exit 23.
+No path returns without the tick being reached.
+
+## G6-F07 — swapchain acquire and present
+
+- `AcquireNextImage` (`vk_swapchain.cpp:123–146`): success; suboptimal, surface lost, out of date and
+  `eErrorUnknown` set `needs_recreation` (unchanged). Everything else, including
+  `eErrorDeviceLost`, reached `UNREACHABLE()` without breadcrumbs.
+- `Present` (`:148–167`): out of date and suboptimal set `needs_recreation` (unchanged); anything
+  else asserted without breadcrumbs.
+- `Destroy` (`:279–284`, used by every recreation): a failed `waitIdle` only logged a warning, so a
+  lost device went on into `vkCreateSwapchainKHR` and failed there, again without breadcrumbs.
+
+Policy: device loss on all three reports breadcrumbs and stops with exit 23; the recoverable sets
+are unchanged, so a lost device can neither loop through recreation nor count as presented.
+
+## G6-F02 — lock-order contract for swapchain recreation
+
+`Swapchain::Recreate` → `Create` → `Destroy` → `vkDeviceWaitIdle`, which requires every queue of the
+device to be externally synchronized.
+
+| Queue use | Where | Lock held |
+|---|---|---|
+| Graphics submit | `Scheduler::SubmitExecution` (`vk_scheduler.cpp:467`, submit at `:525`) | `Scheduler::submit_mutex` |
+| Sparse bind | `BufferCache::SubmitPendingArenaBinds` via the submit callback (`vk_rasterizer.cpp:117–120`, called at `vk_scheduler.cpp:478`) | `submit_mutex` (inside `SubmitExecution`) |
+| Present | `Presenter::Present` `:1131`, `PresentLoadingFrame` `:952` | `submit_mutex` |
+| Overlay uploads | `ps4_overlay.cpp:2592` | `submit_mutex` |
+| `waitIdle` | `UpdateVsync` (`vk_swapchain.cpp:237`) | `submit_mutex` |
+
+Graphics and present are the same `VkQueue` (`vk_instance.cpp:788–790`); the sparse queue may be
+another family but is only used inside the submit lock. `Liverpool::submit_mutex` and
+`cache_storage.cpp`'s `submit_mutex` are different mutexes and are never taken around queue calls.
+
+Recreate callers:
+
+| Site | Thread | Lock before Pkg-1A |
+|---|---|---|
+| `PresentLoadingFrame` `vk_presenter.cpp:908` | presenter | none |
+| `Present` `:981` (size changed) | presenter (swap thread) | none |
+| `Present` `:985` (acquire failed) | presenter | none |
+| `Present` `:1134` (present failed) | presenter | `submit_mutex` (already) |
+| `Swapchain::SetHDR` `vk_swapchain.cpp:106–121` (from `Presenter::SetHDR`, `driver.cpp:314`, swap thread) | presenter | none, and its own `waitIdle` too |
+
+Contract:
+1. `submit_mutex` is the only lock held across `vkDeviceWaitIdle` and swapchain destruction or
+   creation. It is a plain `std::mutex`: never taken recursively.
+2. `UpdateVsync` takes and releases it before returning, so `UpdateVsync(); Recreate()` must lock
+   twice in sequence, never nested; `:1134` stays inside its existing scope unchanged.
+3. Nothing inside `Recreate`/`Create`/`Destroy`/`SetupImages`/`RefreshSemaphores`/
+   `SetSurfaceProperties` takes `submit_mutex`, `free_mutex` or calls ImGui. `SetHDR`'s
+   `ImGui::Core::OnSurfaceFormatChange` stays outside the lock.
+4. `free_mutex` is taken only in `free_frame` (`:965`) and `GetRenderFrame` (`:1149`), neither of
+   which holds or takes `submit_mutex`; the two never nest, so no lock-order cycle is possible.
+5. Holding `submit_mutex` over `vkDeviceWaitIdle` cannot wait on work that needs the lock: every
+   submitted batch has all its waits already submitted (the existing `UpdateVsync` and `:1134`
+   paths have done exactly this since before v0.2.74). No new idle wait is added: the waits are
+   the ones `Destroy` and `SetHDR` already perform.
+
+Correction: `:908`, `:981`, `:985` and `Swapchain::SetHDR` (wait + recreate) run under
+`submit_mutex` via one helper; `:1134` is untouched.
+
+## Progress
+
+| Step | Commit | State |
+|---|---|---|
+| 1. Baseline, scope, lock-order analysis | this document | done |
+| 2. G6-F01 + tests | | pending |
+| 3. G6-F07 + tests | | pending |
+| 4. G6-F02 + tests | | pending |
+| 5. Pre-runtime checkpoint | | pending |
+| 6. Runtime validation (≤ 4 launches) | | pending |
+| 7. Final | | pending |
+
+## Rollback
+
+Every change is confined to `vk_semaphore.cpp`, `vk_swapchain.cpp`, `vk_presenter.{h,cpp}`, the new
+`vk_device_loss.h` and its test. `git revert` of the Pkg-1A commits, or building `pkg-1a-start`,
+restores v0.2.74 behaviour exactly. No settings, shader-cache versions, saves or defaults change.
