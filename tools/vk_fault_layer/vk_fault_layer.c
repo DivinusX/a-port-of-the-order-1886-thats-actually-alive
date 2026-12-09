@@ -1,8 +1,10 @@
 /* VK_LAYER_ORDER1886_fault: a pass-through Vulkan layer for controlled device-loss tests (Pkg-1A).
  *
  * Every call goes to the next layer or the driver unchanged, until the file named by
- * ORDER1886_FAULT_TRIGGER exists. From then on vkWaitSemaphores (and its KHR alias) returns
- * VK_ERROR_DEVICE_LOST without calling the driver, which is what the application sees on a real
+ * ORDER1886_FAULT_TRIGGER exists. From then on the selected entry points return
+ * VK_ERROR_DEVICE_LOST without calling the driver. ORDER1886_FAULT_FUNCS picks them, comma
+ * separated: wait (vkWaitSemaphores and its KHR alias, the default), acquire
+ * (vkAcquireNextImageKHR), present (vkQueuePresentKHR). That is which is what the application sees on a real
  * device loss. Nothing touches the GPU or the driver: the device stays healthy, so the
  * application's own handling (breadcrumbs, exit 23) is tested without hanging the hardware.
  * ORDER1886_FAULT_LOG=<file> records each injected result (the count shows whether the caller
@@ -24,7 +26,23 @@ static PFN_vkGetInstanceProcAddr next_gipa;
 static PFN_vkGetDeviceProcAddr next_gdpa;
 static PFN_vkWaitSemaphores next_wait;
 static PFN_vkWaitSemaphoresKHR next_wait_khr;
+static PFN_vkAcquireNextImageKHR next_acquire;
+static PFN_vkQueuePresentKHR next_present;
 static atomic_ulong injected;
+
+static int selected(const char *func) {
+    const char *list = getenv("ORDER1886_FAULT_FUNCS");
+    if (!list || !*list) list = "wait";
+    const size_t n = strlen(func);
+    for (const char *p = list; *p;) {
+        const char *end = strchr(p, ',');
+        const size_t len = end ? (size_t)(end - p) : strlen(p);
+        if (len == n && !strncmp(p, func, n)) return 1;
+        if (!end) break;
+        p = end + 1;
+    }
+    return 0;
+}
 
 static int armed(void) {
     const char *path = getenv("ORDER1886_FAULT_TRIGGER");
@@ -49,15 +67,27 @@ static VkResult inject(const char *name) {
 
 static VKAPI_ATTR VkResult VKAPI_CALL WaitSemaphores(VkDevice device, const VkSemaphoreWaitInfo *info,
                                                      uint64_t timeout) {
-    if (armed()) return inject("vkWaitSemaphores");
+    if (selected("wait") && armed()) return inject("vkWaitSemaphores");
     return next_wait(device, info, timeout);
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL WaitSemaphoresKHR(VkDevice device,
                                                         const VkSemaphoreWaitInfo *info,
                                                         uint64_t timeout) {
-    if (armed()) return inject("vkWaitSemaphoresKHR");
+    if (selected("wait") && armed()) return inject("vkWaitSemaphoresKHR");
     return next_wait_khr(device, info, timeout);
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL AcquireNextImageKHR(VkDevice device, VkSwapchainKHR swapchain,
+                                                          uint64_t timeout, VkSemaphore semaphore,
+                                                          VkFence fence, uint32_t *index) {
+    if (selected("acquire") && armed()) return inject("vkAcquireNextImageKHR");
+    return next_acquire(device, swapchain, timeout, semaphore, fence, index);
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR *info) {
+    if (selected("present") && armed()) return inject("vkQueuePresentKHR");
+    return next_present(queue, info);
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo *info,
@@ -93,6 +123,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical,
     if (result == VK_SUCCESS) {
         next_wait = (PFN_vkWaitSemaphores)next_gdpa(*device, "vkWaitSemaphores");
         next_wait_khr = (PFN_vkWaitSemaphoresKHR)next_gdpa(*device, "vkWaitSemaphoresKHR");
+        next_acquire = (PFN_vkAcquireNextImageKHR)next_gdpa(*device, "vkAcquireNextImageKHR");
+        next_present = (PFN_vkQueuePresentKHR)next_gdpa(*device, "vkQueuePresentKHR");
     }
     return result;
 }
@@ -105,6 +137,10 @@ static PFN_vkVoidFunction device_hook(const char *name) {
     if (!strcmp(name, "vkWaitSemaphores")) return next_wait ? (PFN_vkVoidFunction)WaitSemaphores : NULL;
     if (!strcmp(name, "vkWaitSemaphoresKHR"))
         return next_wait_khr ? (PFN_vkVoidFunction)WaitSemaphoresKHR : NULL;
+    if (!strcmp(name, "vkAcquireNextImageKHR"))
+        return next_acquire ? (PFN_vkVoidFunction)AcquireNextImageKHR : NULL;
+    if (!strcmp(name, "vkQueuePresentKHR"))
+        return next_present ? (PFN_vkVoidFunction)QueuePresentKHR : NULL;
     return NULL;
 }
 

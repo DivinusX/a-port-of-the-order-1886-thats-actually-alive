@@ -6,6 +6,6 @@
     "library_path": "./libVkLayer_order1886_fault.so",
     "api_version": "1.4.0",
     "implementation_version": "1",
-    "description": "Pkg-1A test tool: injects VK_ERROR_DEVICE_LOST into vkWaitSemaphores once ORDER1886_FAULT_TRIGGER exists"
+    "description": "Pkg-1A test tool: injects VK_ERROR_DEVICE_LOST into vkWaitSemaphores, vkAcquireNextImageKHR or vkQueuePresentKHR (ORDER1886_FAULT_FUNCS) once ORDER1886_FAULT_TRIGGER exists"
   }
 }
