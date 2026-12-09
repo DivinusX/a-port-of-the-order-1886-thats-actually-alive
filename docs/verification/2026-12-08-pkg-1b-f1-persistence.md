@@ -132,6 +132,49 @@ Not changed:
 The binaries differ from the baseline tree's only through embedded absolute source paths (the
 worktree path lengths differ); the source is identical.
 
+## Runtime validation (Linux, RX 9070 XT / RADV; 2 of 2 launches)
+
+Setup:
+- **Launcher:** the real launcher backend, `launcher.order1886_worker` (the one the Go launcher
+  runs). `tools/pkg1b_validation/drive_pkg1b.py` drives it inside gamescope headless
+  1920×1080: XTest keys, and `gamescopectl` game-only screenshots.
+- **State:** isolated `~/Projects/order1886-pkg1b-evidence/states/b1`, with savedata copied in
+  and no `settings.json`, as for a default install.
+- **Seeded keys:** `runtime.ini` was seeded by hand with `overlay_scale=150`,
+  `overlay_corner=3`, `overlay_opacity=80`, `overlay_layout=0` and `vibration=40`. Editing the
+  file is the only route that sets them.
+- **Game folder:** the default game folder had to resolve without `settings.json`, so the game
+  folder was reflink-copied (btrfs, no extra space, independent files) into the worktree as
+  `pkg1b-test-game`. It was never committed and was deleted afterwards. The owner's
+  `~/Documents/PS4` copy and `user/order1886` were not touched.
+- **Runtime:** `out/order1886-runtime`, SHA-256 `635e703f…` (built from `d1be661`).
+
+| # | What | Result |
+|---|---|---|
+| — | rejected invocation | A symlinked game folder was refused by the backend's link check (`Links and reparse points are not supported`), exit 2 before any game process. Not a launch. |
+| 1 | Play (no `settings.json`) | **Partially valid.** The runtime started (PID 359786), but my driver received its operations as one zsh word and sent no input; the game ran about 120 s at the title and ended with the driver. It still shows that Play in a state without `settings.json` wrote all five keys into `runtime.ini` (`runs/b1-launch1/runtime.ini.after`). No F1 evidence. |
+| 2 | Play again (same state, still no `settings.json`) | **Pass.** Title: the FPS card sits bottom-right, single row, larger, against the default top-right multi-line card, so the runtime loaded the carried keys live. F1 opens, closes and reopens. In F1, V-Sync On→Off, Upscaling FSR 1→Linear (live), Highlight start 80→85 % and FPS counter On→Off (the card disappears live). The launcher's stop (SIGTERM, menu open): `Settings: menu changes saved on exit`, `Shutdown: graceful`, runtime exit 130 (its close-request code; C++ unchanged). `runtime.ini` after exit: `vsync=0`, `presentation_filter=linear`, `hdr_knee=85`, `show_fps=0`, and the five keys unchanged. Sheet: `runs/b1-launch2-sheet.png`. |
+
+**Restart without a third launch** (`runs/restart-without-game.log`). After launch 2, the launcher's
+own next-Play steps ran three times: `state.get` (what the Go launcher does after the game exits),
+`settings()`, the exact Play argument vector from `backend_command`, and `write_runtime_config`.
+Cycle 1 created `settings.json` from the menu import (finding B fixed). Every cycle's `runtime.ini`
+kept `vsync=0`, `linear`, `hdr_knee=85`, `show_fps=0` and all five runtime-owned keys.
+`settings.json` holds none of the runtime-owned keys.
+
+**The same steps with v0.2.74's launcher code** on a copy of the same post-session state
+(`runs/restart-without-game-baseline-code.log`) create no `settings.json`. They write `vsync=1`,
+`fsr1`, `hdr_knee=80`, `show_fps=1` and none of the five keys: every F1 change and every
+runtime-owned value is lost.
+
+**Restore** (`runs/restore-settings.log`): the launcher API (`settings.set`) set V-Sync On, FSR 1,
+85→80 % and the FPS counter On; the Play writer then produced `runtime.ini` with those values.
+
+Not verified in game: the second in-game restart and F1 after it. The launch for it was spent by
+the driver error in launch 1. F1 open/close was verified in launch 2, the runtime's reading of the
+carried keys was verified live, and the launcher side of the restart was verified without the
+game. Vibration strength needs a controller with motors and was checked only as persistence.
+
 ## Pkg-1A-V1 bookkeeping (section 8)
 
 The V1-1 and V1-2 frame traces came from independent runs. Evidence:

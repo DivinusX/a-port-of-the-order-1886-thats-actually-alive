@@ -5,7 +5,9 @@
 Base `cbf8f7e` (tag `pkg-1b-start`); record `docs/verification/2026-12-08-pkg-1b-f1-persistence.md`.
 State: CORRECTED (d1be661, order1886.py only) and TESTED: 15 new tests; Python = baseline by ID and signature.
 A: the five runtime-owned keys are carried across Play. B: a missing settings.json no longer blocks the F1
-import. Pre-runtime checkpoint: tag pkg-1b-pre-runtime. No push, merge or release.
+import. Pre-runtime checkpoint: tag pkg-1b-pre-runtime. Runtime 2/2 launches via the real launcher worker (launch 1
+partially valid: driver sent no input). Launch 2: carried keys live, F1 open/close, 4 changes saved on exit with
+menu open; launcher restart x3 keeps them (baseline code loses them). No push, merge or release.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
