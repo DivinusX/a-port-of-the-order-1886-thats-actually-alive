@@ -104,7 +104,7 @@ remain the Pkg-3 lowering question (G3-F03), unchanged.
 - Paths that can replay old modules: the probe's `--cache-seed`, and a runtime started directly
   with a shared `ORDER1886_GPU_USER_DIR`. Pkg-1C validation uses cold, isolated caches for both arms.
 - The required subgroup size is not part of SPIR-V or of a cached key; pipelines are created every
-  run (pipeline binary cache disabled by default), so G3-F02 takes effect without any cache change.
+  run, so G3-F02 takes effect without any cache change. (Corrected in Pkg-1C-V1: the pipeline-binary cache is off on Play but on by default for a direct runtime; it is keyed by the driver over the full create info, so a changed stage chain or SPIR-V misses it.)
 
 ## Corrections
 
@@ -129,7 +129,7 @@ Tests:
 |---|---|
 | `ShaderBinaryVersion` | 17, unchanged on this branch. It is written to every `.meta`; a different value refuses the cached module. |
 | What G3-F01 changes in the cache | Only vertex `.spv` modules that use the lane ID (124 of 2,917 in the audit corpus) lose one `OpDecorate … Flat`. Fragment, compute, geometry and tessellation modules are byte-identical (the decoration is kept there). |
-| What G3-F02 changes | Nothing cached: the request is not part of SPIR-V, `.meta` or the pipeline key (`PipelineKeyVersion` 8 unchanged). Pipelines are created every run; the pipeline-binary cache and persistent `VkPipelineCache` are default-off. |
+| What G3-F02 changes | Nothing cached: the request is not part of SPIR-V, `.meta` or the pipeline key (`PipelineKeyVersion` 8 unchanged). Pipelines are created every run; the pipeline-binary cache is forced off by the launcher and keyed by the driver over the full create info when on (corrected in Pkg-1C-V1); no classic `VkPipelineCache` is persisted on this branch. |
 | Pipeline keys | Unchanged; no key field depends on either fix. |
 | Launcher (Play, RecompLauncher) | Safe without a version change. Each build's cache lives in `gpu/native-ps4-v1-<SHA-256 of runtime + libps4gpu.so>`; a Pkg-1C build gets a new directory, older ones stay for rollback, and seeds for another ABI are refused (`tests/test_order1886_shader_cache_abi_pkg1c.py`). |
 | Paths that **would** replay old modules | A runtime started directly with a shared `ORDER1886_GPU_USER_DIR`; `tools/order1886_graphics_probe.py --cache-seed` with an older cache; a cache copied by hand. Those would load v17 vertex modules with the invalid `Flat`. That is functionally harmless (drivers ignore it), but it keeps the 06202 validation error and makes the fix look ineffective. |
