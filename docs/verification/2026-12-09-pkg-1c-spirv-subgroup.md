@@ -1,6 +1,6 @@
 # Pkg-1C: SPIR-V decorations (G3-F01) and required subgroup size (G3-F02)
 
-Status: CORRECTED (`3ed39ca` G3-F01, `5707b7a` G3-F02); cache assessed (`0e13614`); runtime evidence recorded (4 of 4 launches used).
+Status: CORRECTED (`3ed39ca` G3-F01, `5707b7a` G3-F02); cache assessed (`0e13614`); **COMPLETE: GO for Linux/RADV** (tag `pkg-1c-final`). The `ShaderBinaryVersion` bump awaits owner approval before release integration.
 
 | | |
 |---|---|
@@ -257,3 +257,19 @@ Not covered:
 - Geometry shaders (none appeared).
 - The 02755 fix has no runtime-visible marker on RADV: the layer does not report it and the wave size
   is unchanged. It rests on the spec rule, the device properties and the unit tests.
+
+## Verdict
+
+| Finding | Status |
+|---|---|
+| G3-F01 `Flat` on vertex inputs | **Fixed and verified**: 0 `Flat-06202` at runtime and in the candidate cache; fragment `Flat` kept (04744); other stages byte-identical |
+| G3-F02 required subgroup size on unlisted stages | **Fixed** per spec and device properties. No runtime marker on RADV: the layer does not detect it, and wave width is unchanged at 64 |
+| Cache compatibility | Safe through the launcher (per-build ABI directory). **Owner decision needed:** bump `ShaderBinaryVersion` 17 → 18 before release integration |
+| Regressions | None found: native suite, #91 Stage A/B, Python parity, visuals, F1, pacing |
+
+Remaining for Pkg-3 (untouched here): Wave64 assumptions in shaders whose stage cannot be pinned on a
+device (G3-F03 and the rest of the lowering findings).
+
+Rollback: `git revert 5707b7a 3ed39ca`. No file format, setting, cache version or default changed.
+Tags: `pkg-1c-start` (`cbf8f7e`), `pkg-1c-pre-runtime` (`9cff4c9`, before the first launch),
+`pkg-1c-final`.

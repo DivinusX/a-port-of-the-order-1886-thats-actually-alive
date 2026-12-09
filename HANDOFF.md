@@ -3,7 +3,7 @@
 ## Pkg-1C: SPIR-V decorations and required subgroup size (G3-F01, G3-F02), branch `fix/pkg-1c-spirv-correctness`
 
 Base `cbf8f7e` (tag `pkg-1c-start`); record `docs/verification/2026-12-09-pkg-1c-spirv-subgroup.md`.
-State: CORRECTED: 3ed39ca G3-F01 (no Flat on vertex subgroup built-ins), 5707b7a G3-F02 (64 only on
+State: COMPLETE, GO for Linux/RADV (tag `pkg-1c-final`). CORRECTED: 3ed39ca G3-F01 (no Flat on vertex subgroup built-ins), 5707b7a G3-F02 (64 only on
 listed stages). Native suite ok. Cache: ShaderBinaryVersion 17 unchanged; the launcher isolates caches per
 build ABI. A bump to 18 is REQUIRED BEFORE RELEASE INTEGRATION (owner approval). Pre-runtime checkpoint tagged `pkg-1c-pre-runtime` before any launch (plan in the record). Runtime: Flat-06202 gone in the candidate run and cache (0/451 vs 29/451), no new validation ID, wave sizes 64 in both arms, visuals matched, warm reload 60 FPS. Run 1 was invalid (missing LD_LIBRARY_PATH). No push, merge or release.
 
