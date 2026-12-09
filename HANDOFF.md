@@ -3,7 +3,8 @@
 ## Pkg-1C-V1: shader-cache compatibility closure (owner-authorised ShaderBinaryVersion 17 → 18)
 
 Tag `pkg-1c-v1-start` = `3abc807`; record `docs/verification/2026-12-09-pkg-1c-v1-shader-cache.md`.
-State: ANALYSIS. Only `.meta` needs a version (every replay passes LoadShaderMeta); keys, profile,
+State: VERSIONED `0794f8f` (ShaderBinaryVersion 18, short-meta guard, shader-cache-version-test);
+pre-runtime checkpoint tagged `pkg-1c-v1-pre-runtime` before any launch. Only `.meta` needs a version (every replay passes LoadShaderMeta); keys, profile,
 pipeline binaries (driver-keyed), and Enhanced Replay need none. Found: a 1–7 byte `.meta` aborts the
 runtime (asserting reader).
 

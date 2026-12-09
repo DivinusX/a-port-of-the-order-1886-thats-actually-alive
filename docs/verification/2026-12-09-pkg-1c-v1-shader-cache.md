@@ -1,6 +1,6 @@
 # Pkg-1C-V1: shader-cache compatibility closure
 
-Status: ANALYSIS; versioning change pending.
+Status: VERSIONED (`0794f8f`); PRE-RUNTIME CHECKPOINT, no Pkg-1C-V1 launch yet.
 
 | | |
 |---|---|
@@ -65,3 +65,56 @@ version words, therefore aborts the runtime at replay. A 0-byte file is already 
 The smallest guard is a size check before the version words. A meta with valid version words but a
 truncated body still reaches the asserting deserializers. Atomic writes only produce one through
 outside corruption; this pre-existing limitation is left as is.
+
+## Versioning change (`0794f8f`)
+
+- `ShaderBinaryVersion` 17 → 18 (`vk_pipeline_serialization.cpp`). The shaderext-off twin moves
+  49 → 50. No other version changed: `ShaderMetaVersion` 11, `PipelineKeyVersion` 8, the profile
+  and the meta layout are the same.
+- `ReplayPolicy::ClassifyMetaHeader` (`vk_replay_policy.h`) decides a meta's header: corrupt when
+  shorter than 8 bytes, then meta version, then binary version. `LoadShaderMeta` checks the size
+  (`Archive::Remaining`, new in `common/serdes.h`) before reading. The guard only turns an abort
+  into a refusal.
+- `RegisterShaderMeta` now builds its bytes in `SerializeShaderMeta`, with the same layout and the
+  same writes. That function, `LoadShaderMeta`, `CurrentShaderBinaryVersion` and
+  `TakeReplayRefusals` are declared in `vk_pipeline_serialization.h` for tests.
+
+Tests:
+
+| Test | Covers |
+|---|---|
+| `shader-cache-version-test` (new, links `ps4gpu`) | Writes a real fragment and compute meta through `SerializeShaderMeta`, then checks with `LoadShaderMeta`: <br>• the current version (18) is accepted on 3 consecutive loads, permutation index kept, 0 refusals (repeated restart) <br>• the same bytes at version 17 are refused, counted as "binary version 1" <br>• a foreign meta scheme is refused as "meta version" <br>• 0–7 byte metas are refused, "meta corrupt 8", without aborting <br>• static checks of the header policy, including 49/50 and an AMD-path switch |
+| `tests/test_order1886_shader_cache_abi_pkg1c.py` (6) | Launcher-managed caches: <br>• per-build ABI directory, same binaries reuse it, foreign seed refused <br>• Play sets the runtime's `ORDER1886_GPU_USER_DIR` to the build directory, and keeps pipeline binaries off <br>Version pins: binary 18, meta 11, key 8, header classified before other reads |
+| `spirv-stage-builtins-test`, `vk-subgroup-size-test`, policy tests | Vertex correction intact; fragment `Flat` preserved (modules valid under `spirv-val --target-env vulkan1.3`); subgroup policy unchanged |
+
+Gate results before any launch:
+- `build.sh --test` exit 0, including `draw-pipe-copies-test` (#91 Stage A/B) and
+  `blob-index-test`.
+- Python 738 tests: the same 3 failures and 5 errors as the v0.2.74 baseline (same IDs).
+
+Direct-runtime compatibility needs no separate test: the refusal lives in `LoadShaderMeta`, which is
+independent of the directory a runtime is pointed at.
+
+Binary: candidate `0794f8f`, `source_dirty: false`, runtime `13b01b3e1408aa05…`,
+`gpu/libps4gpu.so` `8fa5012ff7a13352…`.
+
+## Runtime plan (at most 2 launches; RX 9070 XT, RADV)
+
+Same harness, game, settings and input script as the Pkg-1C runs (`drive_pkg1c.py`, gamescope
+headless, fresh state with copied savedata, 60 FPS, FSR1, `in_game_menu=1`,
+`runs/ops-validation.txt`). `LD_LIBRARY_PATH` is exported and passed with `--env`; seed paths are
+absolute.
+
+1. **v17 → v18 migration under validation.** Seeded with an isolated copy (the probe copies it into
+   the run) of the v17 baseline cache from Pkg-1C run 2: 451 metas, all `(11, 17)`, 29 modules
+   failing `Flat-06202`. Source manifest: `v1/seed-l2-baseline.sha256`, rechecked after the
+   launches. `ORDER1886_VK_VALIDATION=1`, `ORDER1886_WAVE_STATS=1`, `ORDER1886_GPU_LOG=debug`.
+   Pass when:
+   - warm-up refuses the v17 metas as "binary version";
+   - no `Flat-06202` in the log, and no new validation ID compared with Pkg-1C run 3;
+   - the resulting cache holds v18 metas whose modules pass spirv-val with 0 failures;
+   - F1, lighting, shadows and glyphs match the Pkg-1C screenshots.
+2. **v18 reuse.** Seeded only from run 1's resulting cache. No validation; wave stats on. Pass when:
+   - no "binary version" refusal for any entry run 1 rewrote;
+   - no SPIR-V content changes against run 1;
+   - startup (warm-up line) and frame pacing are recorded.
