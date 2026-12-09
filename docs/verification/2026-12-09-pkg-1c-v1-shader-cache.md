@@ -1,6 +1,6 @@
 # Pkg-1C-V1: shader-cache compatibility closure
 
-Status: VERSIONED (`0794f8f`); PRE-RUNTIME CHECKPOINT `fcf9916`; runtime evidence recorded (2 of 2 launches).
+Status: **COMPLETE: GO for Linux/RADV** (tag `pkg-1c-v1-final`).
 
 | | |
 |---|---|
@@ -166,3 +166,57 @@ launches; the probe ran on a copy.
 on first use, as on a cold cache. The run reached the same scripted moments at the same times. On
 the next start, warm-up preloads 216 pipelines in 0.06 s, and pacing holds 60 FPS with a single
 interval over 50 ms.
+
+## Verdict and handoff
+
+| Item | Result |
+|---|---|
+| Versions changed | `ShaderBinaryVersion` 17 → 18 (written as 18, or 50 with the shaderext AMD path off; was 17/49). Nothing else. |
+| Old cache | Refused per meta as "binary version". Nothing deleted. Each refused stage is recompiled on first use, and its `.spv`/`.meta` are overwritten atomically (an interrupted write keeps the old file). |
+| New cache | Reused on later starts with no version refusal. |
+| Malformed metas | 0–7 bytes: refused ("meta corrupt") instead of aborting. A valid header with a truncated body still asserts (pre-existing; only outside corruption produces one). |
+| Rollback | A pre-V1 build refuses v18 metas in a shared directory (and rewrites them at v17). The launcher gives every build its own ABI directory, so older builds keep their own caches. Revert: `git revert 0794f8f`. |
+
+**Expected user impact.**
+- Launcher users (Play, RecompLauncher, Precompile): none beyond any new build. A new build already
+  starts its own cache directory, compiles shaders on first sight, and keeps old directories for
+  rollback.
+- Direct-runtime and copied-cache users: one recompilation pass with the usual first-visit
+  shader-compile stutter, after which the cache warms as before.
+- No save, setting or configuration file is touched.
+- A release's bundled shader-cache seeds must be produced by the v18 build, as for every build: the
+  ABI check already refuses foreign seeds.
+
+**P3-E (external Windows classic `VkPipelineCache`, default-off) implications.**
+- No conflict. Driver pipeline caches are keyed by the driver over the shader code and create info,
+  so P3-E entries created from v17 modules simply never match v18 modules or the new stage `pNext`
+  chain. Stale entries cost disk space only.
+- If P3-E stores its blob inside the per-build cache directory, it inherits the ABI isolation.
+- If it keeps a blob across builds, it may want to fold `CurrentShaderBinaryVersion()` (now exported)
+  into its own header to drop stale entries. That is an optimisation, not a correctness requirement.
+- This branch adds nothing to P3-E's files and does not depend on it.
+
+**Windows validation handoff** (not run here).
+- `build.sh --test` must pass, including `shader-cache-version-test`, `spirv-stage-builtins-test`,
+  `vk-subgroup-size-test` and `draw-pipe-copies-test`.
+- Then two runs with `tools/order1886_step1_evidence.py` or the probe:
+  1. seed with a copy of an existing v0.2.74 cache; `native.log` must show
+     `Pipeline warm-up refusals: binary version N` and, under validation, no
+     `VUID-StandaloneSpirv-Flat-06202`;
+  2. restart on the resulting cache: no binary-version refusals.
+- On NVIDIA/Intel, also confirm that the required-subgroup-size request still appears only for the
+  stages the device lists (`vulkaninfo`: `requiredSubgroupSizeStages`) and that validation stays
+  clean.
+- Check F1 open/close and persistence, as the protected list requires.
+
+**Remaining limitations.**
+- Linux, RADV, RX 9070 XT only.
+- One scene (the Chapter "Turning Point" cinematic and QTE); v17 entries for content not visited
+  stay on disk and are refused cheaply until visited.
+- Driver pipeline binaries (direct-runtime default) and P3-E were assessed from code and the
+  Vulkan key semantics, not exercised.
+- The truncated-body assert remains.
+- Release documentation (README release history, CHANGES) is untouched; this is not a release.
+
+Tags: `pkg-1c-v1-start` (`3abc807`), `pkg-1c-v1-pre-runtime` (`fcf9916`, before both launches),
+`pkg-1c-v1-final`.

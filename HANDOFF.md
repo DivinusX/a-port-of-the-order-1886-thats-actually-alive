@@ -3,7 +3,7 @@
 ## Pkg-1C-V1: shader-cache compatibility closure (owner-authorised ShaderBinaryVersion 17 → 18)
 
 Tag `pkg-1c-v1-start` = `3abc807`; record `docs/verification/2026-12-09-pkg-1c-v1-shader-cache.md`.
-State: VERSIONED `0794f8f` (ShaderBinaryVersion 18, short-meta guard, shader-cache-version-test);
+State: COMPLETE, GO for Linux/RADV (tag `pkg-1c-v1-final`). VERSIONED `0794f8f` (ShaderBinaryVersion 18, short-meta guard, shader-cache-version-test);
 pre-runtime checkpoint tagged `pkg-1c-v1-pre-runtime` before any launch. Runtime: v17 seed → 347 binary-version refusals, 451 metas rewritten as v18, 0 spirv-val failures, no Flat-06202; restart reused it (0 version refusals, 60 FPS). Only `.meta` needs a version (every replay passes LoadShaderMeta); keys, profile,
 pipeline binaries (driver-keyed), and Enhanced Replay need none. Found: a 1–7 byte `.meta` aborts the
 runtime (asserting reader).
@@ -13,7 +13,7 @@ runtime (asserting reader).
 Base `cbf8f7e` (tag `pkg-1c-start`); record `docs/verification/2026-12-09-pkg-1c-spirv-subgroup.md`.
 State: COMPLETE, GO for Linux/RADV (tag `pkg-1c-final`). CORRECTED: 3ed39ca G3-F01 (no Flat on vertex subgroup built-ins), 5707b7a G3-F02 (64 only on
 listed stages). Native suite ok. Cache: ShaderBinaryVersion 17 unchanged; the launcher isolates caches per
-build ABI. A bump to 18 is REQUIRED BEFORE RELEASE INTEGRATION (owner approval). Pre-runtime checkpoint tagged `pkg-1c-pre-runtime` before any launch (plan in the record). Runtime: Flat-06202 gone in the candidate run and cache (0/451 vs 29/451), no new validation ID, wave sizes 64 in both arms, visuals matched, warm reload 60 FPS. Run 1 was invalid (missing LD_LIBRARY_PATH). No push, merge or release.
+build ABI. A bump to 18 was required before release integration: done in Pkg-1C-V1 (`0794f8f`). Pre-runtime checkpoint tagged `pkg-1c-pre-runtime` before any launch (plan in the record). Runtime: Flat-06202 gone in the candidate run and cache (0/451 vs 29/451), no new validation ID, wave sizes 64 in both arms, visuals matched, warm reload 60 FPS. Run 1 was invalid (missing LD_LIBRARY_PATH). No push, merge or release.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 

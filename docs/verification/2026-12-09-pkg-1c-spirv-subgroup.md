@@ -135,7 +135,7 @@ Tests:
 | Paths that **would** replay old modules | A runtime started directly with a shared `ORDER1886_GPU_USER_DIR`; `tools/order1886_graphics_probe.py --cache-seed` with an older cache; a cache copied by hand. Those would load v17 vertex modules with the invalid `Flat`. That is functionally harmless (drivers ignore it), but it keeps the 06202 validation error and makes the fix look ineffective. |
 | Validation in this package | Cold, isolated caches for both arms; no `--cache-seed`. |
 
-**Requirement before release integration (owner approval needed):** bump `ShaderBinaryVersion`
+**Requirement before release integration (owner approval needed; DONE in Pkg-1C-V1 `0794f8f`, see `2026-12-09-pkg-1c-v1-shader-cache.md`):** bump `ShaderBinaryVersion`
 17 → 18 together with this change, so that no path can mix old and new vertex modules. Cost for
 launcher users: none beyond what the per-build ABI directory already does (a new build already
 starts its own cache). Cost on the replay paths above: one recompilation. No production cache is
