@@ -54,6 +54,21 @@ class ReleaseReceiptTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 receipt_module.receipt('v1.0', windows, linux, '42', {})
 
+    def test_windows_only_release_claims_no_linux_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            windows, _ = make_packages(Path(tmp))
+            data = receipt_module.receipt('v0.2.0', windows, None, '42', {})
+            self.assertIsNone(data['linux'])
+            self.assertEqual(data['platforms'], ['windows'])
+            self.assertEqual(data['archive'], 'order1886-go-windows.zip')
+            out = Path(tmp) / 'r.json'
+            receipt_module.main(['--tag', 'v0.2.0', '--windows', str(windows), '--windows-only',
+                                 '--workflow-run', '42', '--out', str(out)])
+            self.assertIsNone(json.loads(out.read_text())['linux'])
+            with self.assertRaises(SystemExit):  # neither --linux nor --windows-only
+                receipt_module.main(['--tag', 'v0.2.0', '--windows', str(windows),
+                                     '--workflow-run', '42', '--out', str(out)])
+
 
 if __name__ == '__main__':
     unittest.main()

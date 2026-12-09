@@ -56,14 +56,10 @@ def receipt(tag, windows, linux, workflow_run, checks, now=None):
     runtime = zip_json(windows, 'bin/runtime-build.json')
     if runtime.get('source_dirty') is not False:
         raise SystemExit('Windows runtime was built from a dirty tree; build from an LF checkout')
-    linux_manifest = tar_json(linux, 'package-manifest.json')
-    linux_revision = linux_manifest.get('source_revision') or linux_manifest.get(
-        'runtime_build', {}).get('source_revision')
-    if linux_revision != runtime['source_revision']:
-        raise SystemExit(f'revisions differ: Windows {runtime["source_revision"]}, '
-                         f'Linux {linux_revision}')
-    linux_runtime = linux_manifest.get('runtime_sha256') or linux_manifest.get(
-        'runtime_build', {}).get('runtime_sha256')
+    if linux is None:
+        linux_entry = None  # Windows-only release: no Linux package is published (or claimed)
+    else:
+        linux_entry = linux_receipt(linux, runtime, workflow_run)
     archive_sha, archive_bytes = sha256(windows), Path(windows).stat().st_size
     return {
         'tag': tag,
@@ -75,16 +71,29 @@ def receipt(tag, windows, linux, workflow_run, checks, now=None):
         'archive_bytes': archive_bytes,
         'runtime_sha256': runtime['runtime_sha256'],
         'runtime_build': runtime,
+        'platforms': ['windows'] if linux is None else ['windows', 'linux'],
         'windows': {'asset': Path(windows).name, 'sha256': archive_sha, 'bytes': archive_bytes},
-        'linux': {
-            'asset': Path(linux).name,
-            'sha256': sha256(linux),
-            'bytes': Path(linux).stat().st_size,
-            'source_revision': linux_revision,
-            'runtime_sha256': linux_runtime,
-            'workflow_run': workflow_run,
-        },
+        'linux': linux_entry,
         'checks': checks,
+    }
+
+
+def linux_receipt(linux, runtime, workflow_run):
+    linux_manifest = tar_json(linux, 'package-manifest.json')
+    linux_revision = linux_manifest.get('source_revision') or linux_manifest.get(
+        'runtime_build', {}).get('source_revision')
+    if linux_revision != runtime['source_revision']:
+        raise SystemExit(f'revisions differ: Windows {runtime["source_revision"]}, '
+                         f'Linux {linux_revision}')
+    linux_runtime = linux_manifest.get('runtime_sha256') or linux_manifest.get(
+        'runtime_build', {}).get('runtime_sha256')
+    return {
+        'asset': Path(linux).name,
+        'sha256': sha256(linux),
+        'bytes': Path(linux).stat().st_size,
+        'source_revision': linux_revision,
+        'runtime_sha256': linux_runtime,
+        'workflow_run': workflow_run,
     }
 
 
@@ -92,11 +101,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--tag', required=True)
     parser.add_argument('--windows', required=True, type=Path)
-    parser.add_argument('--linux', required=True, type=Path)
-    parser.add_argument('--workflow-run', required=True, help='run id of the Linux package build')
+    parser.add_argument('--linux', type=Path, help='Linux tarball (omit only with --windows-only)')
+    parser.add_argument('--windows-only', action='store_true',
+                        help='release without a Linux package; the receipt records linux: null')
+    parser.add_argument('--workflow-run', required=True, help='run id of the package build')
     parser.add_argument('--check', action='append', default=[], metavar='NAME=RESULT')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args(argv)
+    if (args.linux is None) != args.windows_only:
+        parser.error('give either --linux or --windows-only')
     checks = dict(item.split('=', 1) for item in args.check)
     data = receipt(args.tag, args.windows, args.linux, args.workflow_run, checks)
     args.out.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

@@ -11,6 +11,9 @@
 #  - assets as in v0.2.56: order1886-go-windows.zip (the updater's archive), the versioned
 #    Windows zip (the same files plus recomplauncher.json), the versioned Linux tarball, a .sha256
 #    for each, the receipt.
+#  - a Windows-only release: commit docs/releases/<tag>.platforms containing only "windows". The
+#    Linux package is then not built, staged or claimed (the receipt records linux: null), and
+#    Linux users stay on their last release; the in-app updater runs on Windows only.
 name: The Order 1886 release
 
 on:
@@ -31,6 +34,22 @@ env:
   FSR4_SOURCE: https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.56/order1886-linux-x86_64-v0.2.56.tar.gz
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      linux: ${{ steps.platforms.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          sparse-checkout: docs/releases
+      - id: platforms
+        run: |
+          f="docs/releases/${GITHUB_REF_NAME}.platforms"
+          if [ -f "$f" ] && ! grep -qx 'linux' "$f"; then linux=false; else linux=true; fi
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          echo "Linux package for ${GITHUB_REF_NAME}: $linux" >> "$GITHUB_STEP_SUMMARY"
+
   windows:
     uses: ./.github/workflows/order1886-go-package.yml
     with:
@@ -38,10 +57,16 @@ jobs:
       fsr4_bundle_url: https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.56/order1886-linux-x86_64-v0.2.56.tar.gz
 
   linux:
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     uses: ./.github/workflows/order1886-go-linux-package.yml
 
   publish:
-    needs: [windows, linux]
+    needs: [plan, windows, linux]
+    if: >-
+      always() && needs.windows.result == 'success' &&
+      (needs.linux.result == 'success' ||
+       (needs.plan.outputs.linux == 'false' && needs.linux.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -49,6 +74,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
+      LINUX: ${{ needs.plan.outputs.linux }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,6 +86,7 @@ jobs:
           name: order1886-win-zip
           path: dl/windows
       - uses: actions/download-artifact@v4
+        if: env.LINUX == 'true'
         with:
           name: order1886-go-linux-package
           path: dl/linux
@@ -67,6 +94,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Runtime libraries for the Linux smoke (ldd must resolve what the package does not bundle)
+        if: env.LINUX == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -76,6 +104,7 @@ jobs:
             libfmt-dev libxxhash-dev libzydis-dev \
             libasound2t64 libpulse0 libudev1 zlib1g libssl3t64 binutils
       - name: Finalize the Linux package with the FSR 4 bundle and re-run its smoke
+        if: env.LINUX == 'true'
         run: |
           set -euo pipefail
           mkdir -p work/fsr4 work/linux assets
@@ -115,6 +144,7 @@ jobs:
       - name: Windows assets
         run: |
           set -euo pipefail
+          mkdir -p assets work
           zip=$(ls dl/windows/order1886-win-x86_64*.zip | head -1)
           test -n "$zip"
           cp "$zip" "assets/order1886-win-x86_64-$TAG.zip"
@@ -142,16 +172,25 @@ jobs:
       - name: Receipt and checksums
         run: |
           set -euo pipefail
+          if [ "$LINUX" = true ]; then
+            platform=(--linux "assets/order1886-linux-x86_64-$TAG.tar.gz"
+              --check native_tests="Windows and Linux native checks and portable smoke passed (CI, release run); Linux smoke re-run on the finalized folder and archive"
+              --check linux_bundle="FSR 4 v07 bundle from the v0.2.56 release package")
+            packages=(order1886-go-windows.zip "order1886-win-x86_64-$TAG.zip" "order1886-linux-x86_64-$TAG.tar.gz")
+          else
+            platform=(--windows-only
+              --check native_tests="Windows native checks and portable smoke passed (CI, release run)"
+              --check linux="not published in this release; Linux validation pending")
+            packages=(order1886-go-windows.zip "order1886-win-x86_64-$TAG.zip")
+          fi
           python packaging/order1886_release_receipt.py --tag "$TAG" \
             --windows assets/order1886-go-windows.zip \
-            --linux "assets/order1886-linux-x86_64-$TAG.tar.gz" \
             --workflow-run "${{ github.run_id }}" \
             --check windows_package_run="${{ github.run_id }}" \
-            --check native_tests="Windows and Linux native checks and portable smoke passed (CI, release run); Linux smoke re-run on the finalized folder and archive" \
-            --check linux_bundle="FSR 4 v07 bundle from the v0.2.56 release package" \
+            "${platform[@]}" \
             --out assets/release-verification.json
           cd assets
-          for f in order1886-go-windows.zip "order1886-win-x86_64-$TAG.zip" "order1886-linux-x86_64-$TAG.tar.gz"; do
+          for f in "${packages[@]}"; do
             sha256sum "$f" | sed 's/ \*/  /' > "$f.sha256"
           done
           ls -l
@@ -163,11 +202,13 @@ jobs:
           flags=()
           case "$TAG" in *-go-preview.*) flags+=(--prerelease) ;; esac
           tail -n +2 "docs/releases/$TAG.md" > work/notes.md
+          files=(assets/order1886-go-windows.zip assets/order1886-go-windows.zip.sha256
+            "assets/order1886-win-x86_64-$TAG.zip" "assets/order1886-win-x86_64-$TAG.zip.sha256")
+          if [ "$LINUX" = true ]; then
+            files+=("assets/order1886-linux-x86_64-$TAG.tar.gz" "assets/order1886-linux-x86_64-$TAG.tar.gz.sha256")
+          fi
           gh release create "$TAG" --verify-tag --draft --title "$title" --notes-file work/notes.md "${flags[@]}" \
-            assets/order1886-go-windows.zip assets/order1886-go-windows.zip.sha256 \
-            "assets/order1886-win-x86_64-$TAG.zip" "assets/order1886-win-x86_64-$TAG.zip.sha256" \
-            "assets/order1886-linux-x86_64-$TAG.tar.gz" "assets/order1886-linux-x86_64-$TAG.tar.gz.sha256" \
-            assets/release-verification.json
+            "${files[@]}" assets/release-verification.json
       - name: Verify uploaded draft assets before publication
         run: |
           set -euo pipefail
@@ -177,7 +218,7 @@ jobs:
             cd work/remote-assets
             sha256sum -c order1886-go-windows.zip.sha256
             sha256sum -c "order1886-win-x86_64-$TAG.zip.sha256"
-            sha256sum -c "order1886-linux-x86_64-$TAG.tar.gz.sha256"
+            if [ "$LINUX" = true ]; then sha256sum -c "order1886-linux-x86_64-$TAG.tar.gz.sha256"; fi
           )
           python - <<'PY'
           import hashlib, os
