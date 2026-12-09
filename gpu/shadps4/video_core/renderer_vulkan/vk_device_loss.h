@@ -52,4 +52,44 @@ template <std::invocable Wait>
     }
 }
 
+enum class SwapchainOutcome {
+    Ok,         ///< Acquired or presented.
+    Recreate,   ///< Recoverable: the swapchain must be recreated.
+    DeviceLost, ///< Terminal: report breadcrumbs, then stop.
+    Fatal,      ///< Terminal: any other result.
+};
+
+/// vkAcquireNextImageKHR. The recoverable set is the one the acquire path has always recreated
+/// on; only the lost device leaves the former catch-all.
+[[nodiscard]] constexpr SwapchainOutcome ClassifyAcquire(vk::Result result) noexcept {
+    switch (result) {
+    case vk::Result::eSuccess:
+        return SwapchainOutcome::Ok;
+    case vk::Result::eSuboptimalKHR:
+    case vk::Result::eErrorSurfaceLostKHR:
+    case vk::Result::eErrorOutOfDateKHR:
+    case vk::Result::eErrorUnknown:
+        return SwapchainOutcome::Recreate;
+    case vk::Result::eErrorDeviceLost:
+        return SwapchainOutcome::DeviceLost;
+    default:
+        return SwapchainOutcome::Fatal;
+    }
+}
+
+/// vkQueuePresentKHR. Out-of-date and suboptimal recreate, as before.
+[[nodiscard]] constexpr SwapchainOutcome ClassifyPresent(vk::Result result) noexcept {
+    switch (result) {
+    case vk::Result::eSuccess:
+        return SwapchainOutcome::Ok;
+    case vk::Result::eErrorOutOfDateKHR:
+    case vk::Result::eSuboptimalKHR:
+        return SwapchainOutcome::Recreate;
+    case vk::Result::eErrorDeviceLost:
+        return SwapchainOutcome::DeviceLost;
+    default:
+        return SwapchainOutcome::Fatal;
+    }
+}
+
 } // namespace Vulkan::DeviceLoss

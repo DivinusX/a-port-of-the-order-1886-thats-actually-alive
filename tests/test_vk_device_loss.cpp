@@ -59,10 +59,40 @@ void TestWait() {
     assert(oom.calls == 1);
 }
 
+void TestSwapchain() {
+    using O = SwapchainOutcome;
+    // Acquire: the recoverable set is the one the acquire path always recreated on.
+    assert(ClassifyAcquire(vk::Result::eSuccess) == O::Ok);
+    for (const auto recreate : {vk::Result::eSuboptimalKHR, vk::Result::eErrorSurfaceLostKHR,
+                                vk::Result::eErrorOutOfDateKHR, vk::Result::eErrorUnknown}) {
+        assert(ClassifyAcquire(recreate) == O::Recreate);
+    }
+    assert(ClassifyAcquire(vk::Result::eErrorDeviceLost) == O::DeviceLost);
+    for (const auto other : {vk::Result::eTimeout, vk::Result::eNotReady,
+                             vk::Result::eErrorOutOfHostMemory, vk::Result::eErrorOutOfDeviceMemory}) {
+        assert(ClassifyAcquire(other) == O::Fatal);
+    }
+
+    // Present: out of date and suboptimal recreate; a lost device is neither "presented" nor
+    // "recreate" (which would loop through recreation on a dead device).
+    assert(ClassifyPresent(vk::Result::eSuccess) == O::Ok);
+    assert(ClassifyPresent(vk::Result::eErrorOutOfDateKHR) == O::Recreate);
+    assert(ClassifyPresent(vk::Result::eSuboptimalKHR) == O::Recreate);
+    assert(ClassifyPresent(vk::Result::eErrorDeviceLost) == O::DeviceLost);
+    for (const auto other : {vk::Result::eErrorSurfaceLostKHR, vk::Result::eErrorUnknown,
+                             vk::Result::eErrorOutOfHostMemory}) {
+        assert(ClassifyPresent(other) == O::Fatal); // asserted before Pkg-1A too
+    }
+
+    // The destroy-time device wait uses the wait classification.
+    assert(ClassifyWait(vk::Result::eErrorDeviceLost) == WaitOutcome::DeviceLost);
+}
+
 } // namespace
 
 int main() {
     TestWait();
+    TestSwapchain();
     std::puts("vk device loss: ok");
     return 0;
 }

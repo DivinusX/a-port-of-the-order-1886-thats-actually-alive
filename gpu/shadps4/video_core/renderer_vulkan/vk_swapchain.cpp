@@ -11,6 +11,8 @@
 #include "ps4_settings.h"
 #include "imgui/renderer/imgui_core.h"
 #include "sdl_window.h"
+#include "video_core/renderer_vulkan/vk_breadcrumbs.h"
+#include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_order_hdr.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
@@ -126,16 +128,19 @@ bool Swapchain::AcquireNextImage() {
         device.acquireNextImageKHR(swapchain, std::numeric_limits<u64>::max(),
                                    image_acquired[frame_index], VK_NULL_HANDLE, &image_index);
 
-    switch (result) {
-    case vk::Result::eSuccess:
+    // G6-F07: the recoverable results recreate as before; a lost device is terminal and reports
+    // breadcrumbs first instead of falling into the unknown-result stop.
+    switch (DeviceLoss::ClassifyAcquire(result)) {
+    case DeviceLoss::SwapchainOutcome::Ok:
         break;
-    case vk::Result::eSuboptimalKHR:
-    case vk::Result::eErrorSurfaceLostKHR:
-    case vk::Result::eErrorOutOfDateKHR:
-    case vk::Result::eErrorUnknown:
+    case DeviceLoss::SwapchainOutcome::Recreate:
         needs_recreation = true;
         break;
-    default:
+    case DeviceLoss::SwapchainOutcome::DeviceLost:
+        Breadcrumbs::ReportDeviceLost();
+        UNREACHABLE_MSG("Device lost during swapchain image acquisition");
+        break;
+    case DeviceLoss::SwapchainOutcome::Fatal:
         LOG_CRITICAL(Render_Vulkan, "Swapchain acquire returned unknown result {}",
                      vk::to_string(result));
         UNREACHABLE();
@@ -155,10 +160,16 @@ bool Swapchain::Present() {
     };
 
     auto result = instance.GetPresentQueue().presentKHR(present_info);
-    if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR) {
+    // G6-F07: out of date and suboptimal recreate as before; a lost device reports breadcrumbs
+    // before the stop, so it is never counted as presented or recreated in a loop.
+    const auto outcome = DeviceLoss::ClassifyPresent(result);
+    if (outcome == DeviceLoss::SwapchainOutcome::Recreate) {
         needs_recreation = true;
     } else {
-        ASSERT_MSG(result == vk::Result::eSuccess, "Swapchain presentation failed: {}",
+        if (outcome == DeviceLoss::SwapchainOutcome::DeviceLost) {
+            Breadcrumbs::ReportDeviceLost();
+        }
+        ASSERT_MSG(outcome == DeviceLoss::SwapchainOutcome::Ok, "Swapchain presentation failed: {}",
                    vk::to_string(result));
     }
 
@@ -279,6 +290,12 @@ void Swapchain::SetSurfaceProperties() {
 void Swapchain::Destroy() {
     vk::Device device = instance.GetDevice();
     const auto wait_result = device.waitIdle();
+    // G6-F07: recreation on a lost device would fail later in vkCreateSwapchainKHR without
+    // breadcrumbs; stop here with them (exit 23). Other failures keep the old warning.
+    if (DeviceLoss::ClassifyWait(wait_result) == DeviceLoss::WaitOutcome::DeviceLost) {
+        Breadcrumbs::ReportDeviceLost();
+        UNREACHABLE_MSG("Device lost while destroying the swapchain");
+    }
     if (wait_result != vk::Result::eSuccess) {
         LOG_WARNING(Render_Vulkan, "Failed to wait for device to become idle: {}",
                     vk::to_string(wait_result));
