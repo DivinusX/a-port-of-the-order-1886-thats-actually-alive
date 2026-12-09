@@ -1,6 +1,6 @@
 # Pkg-1A: Vulkan stability and device-loss handling (G6-F01, G6-F07, G6-F02)
 
-Status: IN PROGRESS. Branch `fix/pkg-1a-vulkan-stability` (worktree `~/Projects/order1886-pkg1a`),
+Status: RUNTIME VALIDATED (Linux/RADV); final review pending. Branch `fix/pkg-1a-vulkan-stability` (worktree `~/Projects/order1886-pkg1a`),
 from production `cbf8f7e` (v0.2.74 release tip; `origin/release/v0.2.74` has not moved since the
 audit). Start tag `pkg-1a-start` = `cbf8f7e`. Audit source: `research/gpu-rendering-architecture-audit`
 at `gpu-audit-g8-final` (`8f860ae`), `docs/research/gpu-audit/engineering-backlog.md` and
@@ -142,6 +142,32 @@ copy of the G2-V1 v0.2.74 cache, 60 FPS, launcher defaults otherwise.
    setting persisted, then `VK_LAYER_ORDER1886_fault` + `ORDER1886_GPU_BREADCRUMBS=1`: touch the
    trigger in gameplay, expect breadcrumbs and exit 23.
 
+## Runtime results (RX 9070 XT, RADV, CachyOS; 4 of 4 launches used)
+
+Evidence: `~/Projects/order1886-pkg1a-evidence/runs/` (`native.log`, `run.json`, `frame-trace.csv`,
+driver logs, `runtime.ini` snapshots, game-only gamescope screenshots, contact sheets `r3-sheet.png`,
+`r4-sheet.png`). Driver: `~/Projects/order1886-pkg1a-evidence/drive_pkg1a.py`. Validation layer:
+Khronos 1.4.363.1 extracted at `~/Projects/order1886-issue91-evidence/vvl/` (core + threading +
+`validate_sync` through `ORDER1886_VK_VALIDATION=1`, `ORDER1886_VK_VALIDATION_SYNC=1`).
+
+| # | Arm | Result |
+|---|---|---|
+| 1 | Baseline `912d28bc`, KDE windowed, validation, `ORDER1886_GPU_LOG=debug`, resize storm | **Invalid for the resize comparison.** The driver located the window by `pgrep -f`, which matched the probe (PID 334671), not the runtime (334679): no KWin resize reached the game (0 `Recreate the swapchain` lines). Its `quit` step's `pkill -f` also ended the probe and driver, so no exit code was recorded. Kept as the baseline's validation reference without resizes: 59.82 fps, p99 16.89 ms, worst 163 ms over 107 s. Driver fixed to match `/proc/<pid>/exe` and verified on a throwaway `kdialog` window before run 2. |
+| 2 | Candidate `adbfe458`, same configuration, 120 resizes at 0.35 s then 60 at 0.1 s | **Pass.** 180 KWin resizes, **180 `Recreate the swapchain`** (8 sizes, 22–23 each), **0 threading errors**, 0 `Skipping frame`, 0 device loss. The validation messages are the same categories run 1 produced without resizes (each hit the layer's duplicate limit): `VUID-StandaloneSpirv-Flat` (G3-F01), `VUID-VkRenderingInfo-imageView`, `SYNC-HAZARD-WRITE-AFTER-WRITE/-WRITE-AFTER-PRESENT/-READ-AFTER-WRITE`. No new category. 59.85 fps, p99 18.02 ms, worst 154 ms over 113 s. SIGTERM → clean exit 0. |
+| 3 | Candidate, gamescope headless 1920×1080, F1 flow | **Pass.** F1 open/close ×3 on the title screen, Insert opens/closes, FPS counter toggled Off→On live (`runtime.ini` rewritten at once: `show_fps=1`, `menu_settings=2`), gameplay reached (cinematic + QTE prompt), F1 open/close in gameplay, game pause menu then resume (input returns), F9 hides/shows the counter, exit with the menu open (SIGTERM) → exit 0, `show_fps=1` kept. Log: `sun sync 1, htile expand 1, frames queued 1`, `SRT fallback replay off`, no assertion, no device loss. |
+| — | (rejected invocation) | The first run-4 call passed `--setting show_fps=1`, which the probe rejects during argument parsing; it exited 2 before starting any runtime (no game process, no output directory). Preserved as `rejected-r4-argparse*`; not a game launch. |
+| 4 | Candidate, same state, launcher-equivalent restart + injected device loss | **Pass.** The launcher's own `menu_settings_import` on the run-3 state returned `show_fps: True` (`r4-menu-import.json`); the restart passed it as Play does (`--show-fps`). The FPS counter is visible from the title screen and F1 opens. In gameplay `VK_LAYER_ORDER1886_fault` was armed: **one** injected `vkWaitSemaphores → VK_ERROR_DEVICE_LOST` (no retry), then `GPU breadcrumbs: device lost; last started #1495347, last completed #1495346, last recorded #1496167`, `vk_semaphore.cpp:79 Wait: Assertion Failed! Failed to wait for GPU tick 6617: ErrorDeviceLost`, `STOP: GPU library assertion failed`, **exit 23** about 10 s after the trigger. No timeout, no hang. |
+
+What runtime validation did not cover:
+- No **real** device loss was produced (deliberately: no GPU or driver destabilisation). Run 4 proves
+  the application's G6-F01 path end to end at the API boundary; G6-F07's acquire/present/destroy
+  device-loss branches are covered by `vk-device-loss-test` and code review only.
+- The resize race (G6-F02) is timing-dependent; the baseline arm with resizes was lost (run 1), so
+  there is no baseline-vs-candidate threading comparison. The candidate showed no threading error
+  over 180 recreations; the fix rests on the lock-order contract above.
+- `Swapchain::SetHDR` recreation was not exercised (the game did not change HDR mode).
+- Linux / RADV only. No Windows, NVIDIA or Intel result is claimed.
+
 ## Progress
 
 | Step | Commit | State |
@@ -151,7 +177,7 @@ copy of the G2-V1 v0.2.74 cache, 60 FPS, launcher defaults otherwise.
 | 3. G6-F07 + tests | `6b8acd5` | done |
 | 4. G6-F02 + tests | `6e92ed6` | done |
 | 5. Pre-runtime checkpoint | this commit (tag `pkg-1a-pre-runtime`) | done |
-| 6. Runtime validation (≤ 4 launches) | | pending |
+| 6. Runtime validation (4 launches) | this commit | done |
 | 7. Final | | pending |
 
 ## Rollback

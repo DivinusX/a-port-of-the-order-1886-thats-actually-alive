@@ -9,7 +9,9 @@ progress table, evidence paths and rollback: `docs/verification/2026-12-08-pkg-1
 Start tag `pkg-1a-start`; raw evidence `~/Projects/order1886-pkg1a-evidence/` (not in Git).
 State: STEPS 1-5 DONE: G6-F01 `372195e`, G6-F07 `6b8acd5`, G6-F02 `6e92ed6`; native checks incl. #91 and
 the new `vk-device-loss-test` pass, Python matches the v0.2.74 record; pre-runtime tag `pkg-1a-pre-runtime`.
-Next: at most four runtime launches (plan in the record).
+Runtime (4/4 launches): candidate resize storm 180 recreations, 0 threading errors; F1 open/close,
+live toggle, exit-with-menu-open and restart persistence pass; injected device loss -> breadcrumbs + exit 23.
+Run 1 (baseline) invalid for the resize comparison (driver PID bug, recorded).
 No push, merge or release is authorized; Pkg-1B is not started.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
