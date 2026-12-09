@@ -98,20 +98,64 @@ Contract:
 Correction: `:908`, `:981`, `:985` and `Swapchain::SetHDR` (wait + recreate) run under
 `submit_mutex` via one helper; `:1134` is untouched.
 
+## Changes
+
+| Finding | Change |
+|---|---|
+| G6-F01 | `vk_semaphore.cpp`: the wait loop goes through `DeviceLoss::WaitUntilSettled`; only `eTimeout` waits again; `eErrorDeviceLost` → `Breadcrumbs::ReportDeviceLost()` → assert (exit 23); any other error → assert. Never returns before the tick. |
+| G6-F07 | `vk_swapchain.cpp`: acquire and present classify through `DeviceLoss::ClassifyAcquire/ClassifyPresent` (recoverable sets unchanged); device loss reports breadcrumbs then stops; `Destroy` stops with breadcrumbs when its device wait reports device loss (other failures keep the warning). |
+| G6-F02 | `vk_presenter.{h,cpp}`: `Presenter::RecreateSwapchain()` recreates under `Scheduler::submit_mutex` at the loading-frame, size-change and failed-acquire sites; `:1135` unchanged. `Swapchain::SetHDR` runs its device wait and recreation under the same lock, ImGui format change outside. |
+| Shared | `vk_device_loss.h` (header-only policy + `RecreateUnderSubmitLock`), `tests/test_vk_device_loss.cpp` (`vk-device-loss-test`, in both `build.sh --test` lists). |
+| Test tool | `tools/vk_fault_layer/`: explicit pass-through Vulkan layer; once `ORDER1886_FAULT_TRIGGER` exists, `vkWaitSemaphores` returns `VK_ERROR_DEVICE_LOST` without calling the driver. Never packaged or loaded unless requested. |
+
+## Native and Python gates (pre-runtime)
+
+| Gate | Baseline `cbf8f7e` | Candidate `6e92ed6` |
+|---|---|---|
+| `bash build.sh --test` | exit 0 | exit 0, same checks plus `vk device loss: ok` |
+| #91 `draw-pipe-copies-test` | `draw pipe copies: ok` | `draw pipe copies: ok` |
+| `vk-device-loss-test` | n/a | ok: wait success, timeout retry, device loss (direct and after timeout), other error; acquire/present classification incl. unchanged out-of-date/suboptimal/surface-lost/unknown; recreation lock held against another thread, released after, sequential with an `UpdateVsync`-style lock |
+| `python3 -m unittest discover -s tests` (deps `LD_LIBRARY_PATH`) | v0.2.74 record: 728 run, 3 failures + 5 errors | 728 run, 3 failures + 5 errors (same tests: glyph keyboard labels, image-mode contract, HTILE read-backing; 5 setup errors) |
+| Compiler warnings in changed files | — | none (20 pre-existing `-Wformat` in unchanged `driver.cpp`, rebuilt because `vk_presenter.h` changed) |
+
+A first Python run without the deps `LD_LIBRARY_PATH` showed 36 failures: the runtime test binaries could not load `libZydis`. Environment only; kept as `python-unittest-candidate.log` beside the valid `-env` log.
+
+Staged runtimes (under `out/`, not in Git):
+
+| Arm | `order1886-runtime` | `gpu/libps4gpu.so` |
+|---|---|---|
+| `out/baseline-cbf8f7e/` | `eaa37c0f…3d052` | `912d28bc…d1c9d` |
+| `out/candidate-6e92ed6/` | `eaa37c0f…3d052` (runtime unchanged) | `adbfe458…7a32a` |
+
+## Runtime plan (≤ 4 launches, RX 9070 XT / RADV, CachyOS)
+
+All runs: `tools/order1886_graphics_probe.py` through `~/Projects/order1886-pkg1a-evidence/drive_pkg1a.py`,
+game `~/Documents/PS4/CUSA00785`, own state directories with copied savedata, cache seeded from a
+copy of the G2-V1 v0.2.74 cache, 60 FPS, launcher defaults otherwise.
+
+1. Baseline: KDE windowed, Khronos validation 1.4.363 (core + threading + synchronization),
+   `ORDER1886_GPU_LOG=debug`, a scripted KWin resize storm of the runtime window, SIGTERM.
+2. Candidate: identical.
+3. Candidate: gamescope headless, F1 menu open/close ×3, Insert alias, one setting toggled, F9,
+   gameplay, exit with the menu open.
+4. Candidate: launcher-equivalent restart of the same state (`menu_settings_import`), check the
+   setting persisted, then `VK_LAYER_ORDER1886_fault` + `ORDER1886_GPU_BREADCRUMBS=1`: touch the
+   trigger in gameplay, expect breadcrumbs and exit 23.
+
 ## Progress
 
 | Step | Commit | State |
 |---|---|---|
 | 1. Baseline, scope, lock-order analysis | this document | done |
-| 2. G6-F01 + tests | | pending |
-| 3. G6-F07 + tests | | pending |
-| 4. G6-F02 + tests | | pending |
-| 5. Pre-runtime checkpoint | | pending |
+| 2. G6-F01 + tests | `372195e` | done |
+| 3. G6-F07 + tests | `6b8acd5` | done |
+| 4. G6-F02 + tests | `6e92ed6` | done |
+| 5. Pre-runtime checkpoint | this commit (tag `pkg-1a-pre-runtime`) | done |
 | 6. Runtime validation (≤ 4 launches) | | pending |
 | 7. Final | | pending |
 
 ## Rollback
 
-Every change is confined to `vk_semaphore.cpp`, `vk_swapchain.cpp`, `vk_presenter.{h,cpp}`, the new
-`vk_device_loss.h` and its test. `git revert` of the Pkg-1A commits, or building `pkg-1a-start`,
+Every runtime change is confined to `vk_semaphore.cpp`, `vk_swapchain.cpp`, `vk_presenter.{h,cpp}` and the
+new `vk_device_loss.h`; tests and the fault-layer tool add files only. `git revert` of the Pkg-1A commits, or building `pkg-1a-start`,
 restores v0.2.74 behaviour exactly. No settings, shader-cache versions, saves or defaults change.
