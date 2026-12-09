@@ -67,6 +67,16 @@ rejected the Royal Archives launcher interface redesign.
     host OS `error 1455` (`ERROR_COMMITMENT_LIMIT`, `7.78 GB` free OS virtual commit); W1/W2
     physical RTX 5050 evidence (`8bfd3110...`) applies directly (`source_files_sha256` identical).
   - Next: Milestone 6 parity matrix update, Linux handoff doc, final report, and Linux bundle.
+- **Milestone 6 (Final integrity report & CachyOS Linux handoff):**
+  - Updated `docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md` with explicit Windows and
+    Linux verification columns and cross-platform parity audit (`19` verified/included items, `0`
+    missing/regressed, `6` intentionally excluded).
+  - Created `docs/verification/V0275_LINUX_VALIDATION_HANDOFF.md` and
+    `docs/verification/RELEASE_INTEGRITY_FINAL_REPORT.md`.
+  - Overall Verdict: **NO-GO for immediate public release** (mandatory CachyOS RX 9070 XT /
+    RADV build, packaging, and runtime validation PENDING); **GO for CachyOS Linux transfer** via
+    verified bundle `C:\Projects\order1886-perf-evidence\v0.2.75-rc\bundle\order1886-v0.2.75-rc-linux.bundle`.
+  - Final recovery tag: `v0.2.75-rc-final`. Stopped awaiting owner review and CachyOS validation.
 
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 
