@@ -1,6 +1,6 @@
 # Pkg-1B: F1 settings persistence (G3-F16)
 
-Status: ROOT CAUSE VERIFIED; correction pending.
+Status: CORRECTED AND TESTED (Python only); runtime validation recorded below.
 
 | | |
 |---|---|
@@ -94,6 +94,43 @@ launcher keeps owning; and graphics.ini rows, which the launcher never touches.
 across three consecutive restarts; launcher-owned keys not replaced by the runtime's echo; a legacy
 `runtime.ini` without `menu_settings`; malformed menu values ignored; fresh-state defaults. All
 pass on v0.2.74.
+
+## Correction (commit `d1be661`, `order1886.py` only)
+
+- `RUNTIME_OWNED_SETTINGS` and `runtime_owned_settings(user)` read the five keys from the existing
+  `runtime.ini`. A key is kept only when its value is a whole number, normalised as in
+  `Ps4Settings::Set`:
+  - `overlay_scale`: clamped to 50–300;
+  - `overlay_corner`: 0–3, otherwise left out;
+  - `overlay_opacity`: clamped to 0–100;
+  - `overlay_layout`: 1 stays 1, anything else becomes 0;
+  - `vibration`: clamped to 0–100.
+
+  The last line wins, as in the runtime's Load. Malformed, absent or unreadable values are left
+  out, so the runtime default applies. `write_runtime_config` appends the kept keys after the
+  unchanged launcher keys.
+- `menu_settings_import` treats a missing `settings.json` as never saved.
+
+Not changed:
+- `MENU_SETTING_MAP` and `settings.json`'s schema;
+- defaults when nothing is stored;
+- the newest-file-wins precedence (a launcher change made after the session still wins);
+- the legacy `fps_limit` path;
+- runtime C++ (`git diff cbf8f7e -- gpu src` is empty).
+
+## Automated results
+
+| Check | Baseline `cbf8f7e` | Candidate `d1be661` |
+|---|---|---|
+| `build.sh --test` (Linux) | exit 0, `draw pipe copies: ok` | exit 0, `draw pipe copies: ok`, same checks |
+| Python suite (same machine, environment and built `out/`) | 728 run, 3 F, 5 E, 28 skipped | 743 run (+15 new), 3 F, 5 E, 28 skipped |
+| Failure identities | 8 IDs | the same 8 IDs (`python-*.ids`) |
+| Failure signatures (first exception line, random `/tmp` names normalised) | — | identical to baseline and to the Pkg-1A-V1 record (`python-*.norm`) |
+| `tests/test_order1886_f1_persistence.py` | baseline class 5/5 pass; correction tests fail (3 F) or error (18, no helper) | 15/15 pass |
+| `tests/test_order1886_menu_settings.py` (existing) | pass | pass, unchanged |
+
+The binaries differ from the baseline tree's only through embedded absolute source paths (the
+worktree path lengths differ); the source is identical.
 
 ## Pkg-1A-V1 bookkeeping (section 8)
 

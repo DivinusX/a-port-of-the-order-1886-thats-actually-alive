@@ -3,9 +3,9 @@
 ## Pkg-1B: F1 settings persistence (G3-F16), branch `fix/pkg-1b-f1-persistence`
 
 Base `cbf8f7e` (tag `pkg-1b-start`); record `docs/verification/2026-12-08-pkg-1b-f1-persistence.md`.
-State: ROOT CAUSE VERIFIED. The five G3-F16 keys are runtime-owned and reset by Play, but no F1 control
-changes them. Related defect B: F1 changes are not imported while settings.json is absent. Python-only
-correction planned. No push, merge or release.
+State: CORRECTED (d1be661, order1886.py only) and TESTED: 15 new tests; Python = baseline by ID and signature.
+A: the five runtime-owned keys are carried across Play. B: a missing settings.json no longer blocks the F1
+import. Pre-runtime checkpoint: tag pkg-1b-pre-runtime. No push, merge or release.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
