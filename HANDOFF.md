@@ -5,7 +5,7 @@
 Base `cbf8f7e` (tag `pkg-1c-start`); record `docs/verification/2026-12-09-pkg-1c-spirv-subgroup.md`.
 State: CORRECTED: 3ed39ca G3-F01 (no Flat on vertex subgroup built-ins), 5707b7a G3-F02 (64 only on
 listed stages). Native suite ok. Cache: ShaderBinaryVersion 17 unchanged; the launcher isolates caches per
-build ABI. A bump to 18 is REQUIRED BEFORE RELEASE INTEGRATION (owner approval). No push, merge or release.
+build ABI. A bump to 18 is REQUIRED BEFORE RELEASE INTEGRATION (owner approval). Pre-runtime checkpoint tagged `pkg-1c-pre-runtime` before any launch (plan in the record). No push, merge or release.
 
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
