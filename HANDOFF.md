@@ -1,5 +1,31 @@
 # Handoff
 
+## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
+
+Integrated Pkg-1A (`f2793fd`), Pkg-1B (`d042192`), and Pkg-1C/V1 (`3f383a3`) at `8bd60af` (conflicts in
+`HANDOFF.md` and `build.sh` resolved by keeping all package records and test targets). Record:
+`docs/verification/2026-12-09-pkg-1-integration.md`. Tags: `pkg1-int-start` (`cbf8f7e`),
+`pkg1-int-pre-runtime` (`8bd60af`), `pkg1-int-final`. Raw evidence: `~/Projects/order1886-int-evidence/`
+(not in Git).
+State: COMPLETE on Linux/RADV, **GO for Windows validation**.
+- Native (`bash build.sh --test`): exit 0 (`33befe8a…` runtime, `fe730531…` `libps4gpu.so`, `source_dirty: false`);
+  includes `draw-pipe-copies-test` (#91), `vk-device-loss-test`, `shader-cache-version-test` (18 / shaderext 50),
+  `spirv-stage-builtins-test`, `vk-subgroup-size-test`, `blob-index-test` (after 1 pre-existing under-load flake).
+- Python: 753 tests match `cbf8f7e` baseline (728) by normalized ID and signature; 30/30 targeted Pkg-1/RecompLauncher
+  and 19/19 menu/layout tests pass.
+- Runtime (4/4 launches; 0 used before takeover):
+  1. v17 seed + validation (`r1-v17-migrate`): 347 binary-version refusals, 451 `(11, 18)` metas, 0/451 `spirv-val`
+     failures, 0 `Flat-06202`, wave 64, QTE/cinematics/F1 OK, `sun sync 1, htile expand 1, frames queued 1`.
+  2. Launcher Play 1 (`r2-launcher-play1`, no `settings.json`, 5 runtime-owned keys): live scaled bottom-right overlay,
+     F1 saved `vsync=0`, `linear`, `hdr_knee=85`, `show_fps=0`, kept all 5 runtime-owned keys.
+  3. Launcher Play 2 after real worker restart (`r3-launcher-play2-restart`): `settings.json` created from F1 import,
+     all F1 + runtime-owned keys persisted live in F1 UI, v18 cache reused (0 binary-version refusals, 0/150 `spirv-val`
+     failures), F7/F8/F10 captures written.
+  4. Probe v18 reuse + 60 KWin resizes + `present` device loss (`r4-v18-reuse-resize-fault`): 0 binary-version refusals,
+     0/795 `spirv-val` failures, 60/60 `Recreate the swapchain` (0 `Skipping frame`), injected fault -> breadcrumbs + exit 23.
+- Windows validation bundle: `~/Projects/order1886-int-evidence/v0.2.75-pkg1-windows.bundle` (verified).
+No push, public merge, release, or Pkg-2 work performed.
+
 ## Pkg-1A Vulkan stability (branch `fix/pkg-1a-vulkan-stability`, from v0.2.74 `cbf8f7e`)
 
 Owner-authorized implementation of audit findings G6-F01 (`Semaphore::Wait` spins forever on a lost
