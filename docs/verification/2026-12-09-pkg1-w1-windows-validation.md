@@ -136,5 +136,41 @@ Harmless-window dry-run (`dryrun-01`, `0/4` game launches consumed) passed **9/9
   - **F1 edits & normal `WM_CLOSE` with F1 open verified:** Opened F1 (`Overlay: menu ready`, `f1-tab0-edited.png` visibly shows `V-Sync: Off` and `Upscaling: Linear`), closed via real `WM_CLOSE` (`1203.0 ms`, `last_exit = 0`) with F1 open -> logged `Window: closed by user` and `Settings: menu changes saved on exit`; `runtime.ini` persisted `vsync=0`, `presentation_filter=linear`, `sun_sync=1`, `htile_expand=1`, `menu_settings=2`, AND all 5 runtime-owned keys (`overlay_scale=150`, `overlay_corner=3`, `overlay_opacity=75`, `overlay_layout=0`, `vibration=80`).
   - **Restarted `Worker` import & next-Play round-trip verified (without exceeding 4-launch cap):** Brand-new `Worker(launcher-state, V75_ROOT)` `state.get` imported `vsync: false` and `presentation_filter: "linear"` into `settings.json`, and `write_runtime_config()` preserved both F1 changes, `sun_sync=1`, `htile_expand=1`, and all 5 runtime-owned keys in the next-Play `runtime.ini`.
 
+---
+
+## 5. Protected Functionality & Visual Regression Observations
+
+- **Visual inspection (`L1` vs `L2` and `L4` screenshots):**
+  - `L2/steady-0s.png` (`1920x1080`, Whitechapel courtyard): shadows, lighting, textures, flags, fountain, Galahad's coat, and `ACCELERATE` PlayStation `L`/`L3` prompt glyphs render crisply and match `L1` (`38.38` vs `38.36` luma, `mean_abs_diff = 3.58`).
+  - `L2/post-resize.png`: clean, undistorted image after 20 `SetWindowPos` resizes across 5 client dimensions.
+  - `L4/f1-tab0-edited.png`: clean F1 overlay (`Graphics`, `Mods`, `Debugging` tabs) showing live `V-Sync: Off` and `Upscaling: Linear` states.
+  - **Explicit non-claim:** Existing facial black-dot (Issue `#27`) and interaction-glyph edge defects were **not** specifically reproduced on this Chapter I courtyard route and are **not** declared resolved by Pkg-1.
+- **Protected subsystems verified intact:**
+  - `sun_sync=1`, `htile_expand=1`, `frames_queued=1`, `SRT fallback replay off`, `HDR off (200/1000/80)` logged on all runs.
+  - F1 menu + settings persistence (`L4` + `test_order1886_f1_persistence.py` 15/15 + `test_order1886_menu_settings.py` 12/12).
+  - `F7`/`F8`/`F10` diagnostics (`L4`: all 3 capture packages written under `captures/artifact/`).
+  - Issue `#91` / cache / SPIR-V / subgroup / device-loss native regression checks (`66/66` PASS).
+  - Launcher (`test_order1886_launcher_layout.py` 7/7), `RecompLauncher` (`test_order1886_recomplauncher.py` 5/5), cache ABI (`test_order1886_cache.py` 21/21), and game updater (`test_game_update.py` 5/5).
+  - **Experimental isolation preserved:** P3-E (`C:\Projects\order1886-perf-p0` untouched at `perf-p3e-v2-win-final` `61a61bd`), Enhanced Replay, classic pipeline cache persistence, and local multiplayer remain excluded/default-OFF; Pkg-2 not started; `PHASE2_STATUS.md` absent on `v0.2.74` base.
+
+---
+
+## 6. Remaining Limitations & Unverified Coverage
+
+1. **Windows runtime device-loss fault injection not executed:** Per charter, the physical NVIDIA RTX 5050 GPU/driver was not deliberately destabilized. Device-loss state-machine logic (`WaitUntilSettled`, `ClassifyAcquire`, `ClassifyPresent`, `RecreateUnderSubmitLock`) is verified natively on Windows via `vk-device-loss-test` (`66/66` pass) and runtime fault injection (`VK_LAYER_ORDER1886_fault` -> breadcrumbs + exit 23) was verified on Linux/RADV (`r4-v18-reuse-resize-fault`); Windows runtime fault injection (including NVIDIA `VK_AMD_buffer_marker`/`VK_EXT_device_fault` breadcrumb output on live device loss) remains unverified.
+2. **Second live Windows launcher restart launch constrained by 4-launch cap:** Because Launch 3/4 hit the pre-existing intermittent Windows `exit-3` (`lock.c`) boot fault at 11 s, Launch 4/4 executed the full launcher Play + v18 reuse + F7/F8/F10 + F1 open-menu `WM_CLOSE` cycle, and the subsequent launcher restart (`state.get` -> `menu_settings_import()` -> `settings.json` + next-Play `runtime.ini`) was verified directly via a brand-new `launcher.order1886_worker.Worker` instance without consuming a 5th game launch. Live second-launch rendering of persisted F1 choices was already verified on Linux (`r3-launcher-play2-restart`).
+3. **Host-platform test exclusions:** `go` toolchain is not installed on this Windows host (Go launcher/updater tests not run); `draw-pipe-copies-test` is Linux-only in `build.sh`; `test_order1886_shader_cache_abi_pkg1c.py` (6 tests) skips on Windows (`libps4gpu.so` Linux ABI).
+4. **`ShaderBinaryVersion` 50 (`ORDER1886_AMD_PATHS_OFF=shaderext`):** Verified via native unit test (`shader-cache-version-test`), not a separate Windows runtime launch.
+5. **Pre-existing baseline defects remain open (outside Pkg-1 scope):** 3 pre-existing baseline Vulkan syncval hazards (`SYNC-HAZARD-WRITE-AFTER-PRESENT`, `SYNC-HAZARD-WRITE-AFTER-WRITE`, `SYNC-HAZARD-READ-AFTER-WRITE`), the intermittent Windows `exit-3` (`lock.c`) boot fault observed in Launch 3, and any pre-existing Issue `#27` facial black-dot/glyph defects.
+
+---
+
+## 7. Final Recommendation for v0.2.75
+
+**Recommendation: `GO`** for v0.2.75 candidate progression (`pkg1-int-final` `b2afe21` / `pkg1-int-win-final`).
+
+All four integrated packages (Pkg-1A swapchain/device-loss hardening, Pkg-1B F1 + runtime-owned settings persistence across Windows launcher Play, Pkg-1C `VUID-StandaloneSpirv-Flat-06202` elimination & subgroup-size stage gating, and Pkg-1C-V1 `ShaderBinaryVersion 18/50` + v17->v18 cache migration and reuse) passed Windows 11 / NVIDIA RTX 5050 (`621.47`) / Vulkan SDK `1.4.363.1` validation with `66/66` native checks, exact Python suite parity (`0` new failures/errors across `753` tests), `0` new Vulkan validation errors (`Flat-06202` `20 -> 0`; `0/853` v18 `spirv-val` failures), clean 20-resize stress, clean `F7`/`F8`/`F10` captures, and verified F1/launcher persistence. Explicit remaining limitations above are documented; no pushes, production merges, releases, or issue closures have been performed.
+
+
 
 

@@ -35,6 +35,13 @@ at `b2afe21`; P3-E worktree `C:\Projects\order1886-perf-p0` preserved at `perf-p
     `manual`), saved F1 `vsync=0` + `presentation_filter=linear` + all 5 runtime-owned keys on
     `WM_CLOSE` with F1 open; fresh restarted `Worker` imported both F1 edits into `settings.json`
     and preserved all keys into next-Play `runtime.ini`. Finalizing report & `pkg1-int-win-final`.
+- Commit 5 (FINAL, tag `pkg1-int-win-final`): **VERDICT: GO** for v0.2.75 candidate progression.
+  Remaining limitations explicitly recorded: no Windows live GPU fault injection (unit-tested in
+  `vk-device-loss-test`, Linux runtime-verified); 2nd live launcher Play restart verified via fresh
+  `Worker` import/round-trip without exceeding 4-launch cap after L3 hit pre-existing `exit-3`
+  (`lock.c`) boot fault; no Go toolchain on host; `draw-pipe-copies-test` & 6 Linux ABI Python
+  tests Linux-only; `ShaderBinaryVersion` 50 unit-tested; facial black-dot/glyph defects not
+  declared resolved. No pushes, production merges, releases, or issue closures. Stopped awaiting owner.
 
 ## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
 
