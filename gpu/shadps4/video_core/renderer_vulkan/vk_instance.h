@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "video_core/renderer_vulkan/vk_platform.h"
+#include "video_core/renderer_vulkan/vk_subgroup_size.h"
 
 #define TRACY_VK_USE_SYMBOL_TABLE
 #include <tracy/TracyVulkan.hpp>
@@ -267,6 +268,15 @@ public:
     /// Returns true if the subgroup size can be set to match guest subgroup size
     bool IsSubgroupSize64Supported() const {
         return vk13_features.subgroupSizeControl && vk13_props.maxSubgroupSize >= 64;
+    }
+
+    /// True if a pipeline stage may require the guest subgroup size (G3-F02): the device lists
+    /// the stage in requiredSubgroupSizeStages (RADV: fragment, compute, task, mesh).
+    bool CanRequireSubgroupSize64(vk::ShaderStageFlagBits stage) const {
+        return Vulkan::SubgroupSize::CanRequire(vk13_features.subgroupSizeControl,
+                                        vk13_props.minSubgroupSize, vk13_props.maxSubgroupSize,
+                                        static_cast<u32>(vk13_props.requiredSubgroupSizeStages),
+                                        static_cast<u32>(stage));
     }
 
     /// VK_KHR_pipeline_executable_properties is on (ORDER1886_WAVE_STATS=1, vk_wave_stats.h).
