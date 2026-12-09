@@ -26,6 +26,28 @@ enum class Refusal : std::uint8_t {
     Count,
 };
 
+/// Bytes before a meta's body: ShaderMetaVersion, then the shader binary version (u32 each).
+inline constexpr std::size_t MetaHeaderSize = 2 * sizeof(std::uint32_t);
+
+/// The policy for a meta's header, checked before anything else is read (Pkg-1C-V1). A meta too
+/// short for both words is corrupt: the archive reader would assert on it and end the process.
+/// Any other scheme or binary version is refused, so stale SPIR-V (for example version-17 vertex
+/// shaders with Flat inputs) is compiled again and overwritten instead of replayed.
+constexpr Refusal ClassifyMetaHeader(std::size_t size, std::uint32_t meta_version,
+                                     std::uint32_t binary_version, std::uint32_t expected_meta,
+                                     std::uint32_t expected_binary) {
+    if (size < MetaHeaderSize) {
+        return Refusal::MetaCorrupt;
+    }
+    if (meta_version != expected_meta) {
+        return Refusal::MetaVersion;
+    }
+    if (binary_version != expected_binary) {
+        return Refusal::BinaryVersion;
+    }
+    return Refusal::None;
+}
+
 /// The policy for a meta that deserialized. Motion-vector vertex shaders never replay. SRT
 /// fallback variants are refused unless the opt-in replay switch is set
 /// (ORDER1886_REPLAY_SRT_FALLBACK=1): since ShaderBinaryVersion 17 their unflattened reads go

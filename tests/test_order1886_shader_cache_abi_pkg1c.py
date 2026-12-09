@@ -48,12 +48,36 @@ class ShaderCacheAbiTests(unittest.TestCase):
                                                        abi=order1886.SHADER_CACHE_ABI + '-' + '1' * 24)
             self.assertTrue(receipts and all('skipped' in receipt for receipt in receipts), receipts)
 
-    def test_the_cached_spirv_is_versioned_but_the_version_is_unchanged_here(self):
+    def test_only_the_shader_binary_version_moves_to_18(self):
         source = (ROOT / 'gpu' / 'shadps4' / 'video_core' / 'renderer_vulkan' /
                   'vk_pipeline_serialization.cpp').read_text(encoding='utf-8')
-        # The .meta check that would refuse an older module: present.
-        self.assertIn('if (binary_version != CurrentShaderBinaryVersion())', source)
+        # Pkg-1C-V1: refuses version-17 metas and the SPIR-V they name, on every path.
+        self.assertIn('ShaderBinaryVersion = 18u;', source)
+        # Unrelated formats stay: no SPIR-V in pipeline keys, no new meta layout.
+        self.assertIn('ShaderMetaVersion = 11u;', source)
+        self.assertIn('PipelineKeyVersion = 8u;', source)
+        # The header is classified (short metas included) before any other read.
+        body = source[source.index('bool LoadShaderMeta('):]
+        body = body[:body.index('meta.Read(perm_hash_ar)')]
+        self.assertIn('ReplayPolicy::MetaHeaderSize', body)
+        self.assertIn('ReplayPolicy::ClassifyMetaHeader(', body)
+        self.assertIn('CurrentShaderBinaryVersion()', body)
 
+    def test_the_launcher_keeps_driver_pipeline_binaries_off(self):
+        source = (ROOT / 'order1886.py').read_text(encoding='utf-8')
+        self.assertIn("'ORDER1886_PIPELINE_BINARIES': '0',", source)
+
+    def test_the_launcher_points_the_runtime_at_its_build_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            runtime = Path(folder) / 'order1886-runtime'
+            runtime.write_bytes(b'runtime')
+            (Path(folder) / 'gpu').mkdir()
+            (Path(folder) / 'gpu' / 'libps4gpu.so').write_bytes(b'pkg-1c-v1 emitter')
+            user = Path(folder) / 'user'
+            user.mkdir()
+            env = order1886.runtime_environment(runtime, user)
+            self.assertEqual(Path(env['ORDER1886_GPU_USER_DIR']),
+                             user / 'gpu' / order1886._shader_cache_abi(runtime))
 
 if __name__ == '__main__':
     unittest.main()
