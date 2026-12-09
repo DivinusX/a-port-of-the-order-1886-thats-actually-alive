@@ -193,8 +193,12 @@ Do not run in `C:\Projects\order1886-perf-p0` (Qwen's P3-E work); use a separate
    setting kept.
 4. Optional device-loss check: build `tools/vk_fault_layer` as a DLL (the source is Linux-only as
    written: `stat`, `__attribute__`; a Windows port needs `_stat` and `__declspec(dllexport)`), or
-   skip and rely on the native test. Expected: breadcrumbs (`ORDER1886_GPU_BREADCRUMBS=1`; NVIDIA has no
-   `VK_AMD_buffer_marker`, so the report may be empty) and exit 23.
+   skip and rely on the native test. Set `ORDER1886_FAULT_FUNCS` (wait/acquire/present) and, for
+   acquire/present, `VK_LOADER_LAYERS_DISABLE=~implicit~` (overlay layers such as Steam, RTSS or
+   NVIDIA's own may sit above it). Expected: exit 23. The breadcrumb report is empty on NVIDIA
+   (no `VK_AMD_buffer_marker`); list which NVIDIA mechanisms the driver offers
+   (`VK_NV_device_diagnostic_checkpoints`, `VK_NV_device_diagnostics_config`, `VK_EXT_device_fault`;
+   see "Windows handoff correction" above).
 Cross-platform correctness is not claimed until this is done.
 
 ## Recommendation
@@ -203,6 +207,96 @@ Cross-platform correctness is not claimed until this is done.
 fixed in a reviewable 4-file runtime change; native, #91 and Python gates match the baseline; F1 and
 persistence pass; the G6-F01 exit-23/breadcrumb contract is proven at the API boundary. Not
 publishable before the Windows handoff above and the owner's decision.
+
+## V1 targeted validation closure (2026-12-08, 4 additional launches)
+
+Separate campaign; the original Pkg-1A accounting stays 4/4. No runtime file changed after
+`pkg-1a-final` (`git diff pkg-1a-final` touches only `tools/`). Evidence:
+`~/Projects/order1886-pkg1a-evidence/v1/` (`runs/`, `compare.py`, `gdpa.c`, Python logs and
+signature files, `runs/v1-3-sheet.png`). Binaries as staged: baseline GPU library `912d28bc…`,
+candidate `adbfe458…`, same runtime `eaa37c0f…`.
+
+### Resize A/B (V1-1 baseline, V1-2 candidate)
+
+Identical conditions: KDE Wayland window, fresh state and copied saves, same cache seed, 60 FPS,
+Khronos validation 1.4.363.1 (core, sync with submit-time validation, thread safety at the layer
+default: on), `ORDER1886_GPU_LOG=debug`; driver ops `wait 50, resize 120 @0.35 s, resize 60 @0.1 s,
+wait 15, quit`; the KWin resizes found the runtime by `/proc/<pid>/exe`.
+
+| | V1-1 baseline | V1-2 candidate |
+|---|---|---|
+| Swapchain recreations | 180 (8 sizes, 22–23 each) | 180 (same sizes and counts) |
+| Threading errors | 0 | 0 |
+| Validation categories (count, duplicate limit 10) | RAW 3, WRITE_AFTER_PRESENT 10, WAW 10, StandaloneSpirv-Flat 10, RenderingInfo-imageView 10 | identical |
+| Skipped frames / device lost / assert | 0 / 0 / 0 | 0 / 0 / 0 |
+| Pacing (113.4 s) | 59.84 fps, p99 17.96 ms, worst 155.8 ms | 59.84 fps, p99 17.96 ms, worst 165.0 ms |
+| `SRT offset failure` lines | 448 | 448 |
+| Exit | SIGTERM → 0 | SIGTERM → 0 |
+
+No regression. The G6-F02 race was **not reproduced on the baseline** either (0 threading errors
+there): on this machine the unlocked recreation did not collide with a concurrent queue user within
+180 recreations. The fix is supported by the lock-order analysis and the native lock test, not by
+an observed baseline failure. The single worst-frame difference is one shader-compile stall.
+
+### F7/F8/F10 and HDR10 (V1-3, candidate, gamescope headless with `--hdr-enabled --hdr-debug-force-support`)
+
+- The surface offered `HDR10_ST2084`; with `hdr=1` the runtime printed `HDR: HDR10 output on
+  (paper white 200 nits, peak 1000 nits, highlights from 80%)`, created an
+  `A2B10G10R10` swapchain, and F1 shows "HDR10 output: On". Title, F1 and gameplay (QTE) ran
+  for 259 s at 59.81 fps, p99 16.79 ms, with no assertion.
+- F7 → `artifact` package, F8 → `clean` package, F10 → `manual` package, each with
+  `manifest.json` and display/output raw frames under the run's `gpu/captures/artifact/`.
+  The diagnostics behave as in v0.2.73; their code is untouched.
+- **HDR switching: BLOCKED for this title.** HDR output is chosen at start (`hdr` applies at the
+  next launch); while HDR10 is on, `Presenter::SetHDR` returns early (pinned swapchain). The only
+  live switch, `Swapchain::SetHDR`, runs when the guest changes `sceVideoOutSetOutputMode`
+  colorimetry and the surface supports HDR; The Order never did in any run. The locked
+  `SetHDR` path is covered by the native lock test and review only. Gamescope's forced HDR also
+  sends SDR to the (headless) output, so no HDR picture quality is claimed; there is no physical
+  HDR display on this machine.
+- The acquire injection in this run did **not fire** (`fault.log` absent); the runtime ran to the
+  probe's 260 s timeout (killed, -9), with the frame rate steady. That is not a hang. Cause, shown
+  with `gdpa.c`: under gamescope, `vkGetDeviceProcAddr` resolves `vkAcquireNextImageKHR` to the
+  implicit gamescope WSI layer and `vkQueuePresentKHR` to an implicit user layer
+  (`libopenfg-layer.so`), both above the explicit fault layer. With
+  `VK_LOADER_LAYERS_DISABLE=~implicit~` all three resolve to the fault layer (documented in the layer
+  source, commit `e3a2cf5`).
+
+### Present device loss (V1-4, candidate, KDE window, implicit layers disabled for the test process)
+
+`ORDER1886_FAULT_FUNCS=present`, armed 25 s into gameplay: **one** injected
+`vkQueuePresentKHR → VK_ERROR_DEVICE_LOST`, `GPU breadcrumbs: device lost; last started #3114817,
+last completed #3114817, last recorded #3115867`, `vk_swapchain.cpp:177 Present: Assertion Failed!
+Swapchain presentation failed: ErrorDeviceLost`, `STOP`, **exit 23** within a second (log closes
+at the trigger time). No deadlock although present runs under `submit_mutex`:
+`Breadcrumbs::ReportDeviceLost` takes no lock.
+A `manual` capture package appears about 18 s before the fault although the driver sent no key on
+KDE; the window had desktop focus, so a local F10 key press is the likely source. Origin not proven;
+it does not affect the result.
+
+Device-loss coverage now: wait (Pkg-1A run 4) and present (V1-4) end to end at the API boundary;
+acquire and destroy through `vk-device-loss-test` and review only. No physical device loss.
+
+### Python suite by identity
+
+Baseline tree at `cbf8f7e` (`~/Projects/order1886-pkg1a-baseline-tree`, build exit 0) and the
+candidate, same environment: 728 run, 3 failures, 5 errors, 28 skipped each. The same 8 test IDs;
+the first exception line of each is identical after replacing random `/tmp` names
+(`python-*.ids`, `python-*.norm`). All 8 are pre-existing Linux-harness issues (clang compile helpers, a
+missing `Ps4Stats` declaration in a test shim, temp-file paths, a keyboard-glyph label),
+unrelated to Pkg-1A.
+
+### Windows handoff correction (NVIDIA diagnostics)
+
+The breadcrumbs need `VK_AMD_buffer_marker`, which NVIDIA does not expose, but that is not the
+only crash diagnostic: NVIDIA offers `VK_NV_device_diagnostic_checkpoints` (vkCmdSetCheckpointNV /
+vkGetQueueCheckpointDataNV) and `VK_NV_device_diagnostics_config`. Recent drivers also offer
+`VK_EXT_device_fault` (vkGetDeviceFaultInfoEXT), and Nsight Aftermath crash dumps are available.
+`VK_LAYER_LUNARG_crash_diagnostic` is wired in `vk_platform.cpp`, but
+`IsVkCrashDiagnosticEnabled()` returns false in this build. On the RTX 5050, check with
+`vulkaninfo` which of these the driver exposes. Expect an empty breadcrumb report
+(`GPU breadcrumbs: off (VK_AMD_buffer_marker unavailable)`) with exit 23 still. Adding an NVIDIA
+breadcrumb backend is out of Pkg-1A scope.
 
 ## Progress
 
