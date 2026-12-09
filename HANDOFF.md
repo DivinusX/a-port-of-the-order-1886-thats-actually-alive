@@ -20,6 +20,16 @@ breadcrumbs + exit 23; acquire injection is hidden by implicit layers (use VK_LO
 Python failures = baseline by ID and signature. Windows/NVIDIA diagnostics note corrected. Pkg-1B not started.
 No push, merge or release is authorized; Pkg-1B is not started.
 
+## Pkg-1B: F1 settings persistence (G3-F16), branch `fix/pkg-1b-f1-persistence`
+
+Base `cbf8f7e` (tag `pkg-1b-start`); record `docs/verification/2026-12-08-pkg-1b-f1-persistence.md`.
+State: COMPLETE on Linux, tag `pkg-1b-final`. Python-only fix in order1886.py (d1be661):
+A, the five runtime-owned keys (overlay_scale/corner/opacity/layout, vibration) are carried across Play
+(no F1 control sets them); B, F1 changes are imported when settings.json does not exist yet (a default
+install lost them). 15 new tests; Python = baseline by ID and signature. Runtime 2/2 launches (launch 1
+partially valid). Restart verified on the launcher side without the game. Recommendation: GO (Linux dev
+candidate); Windows round trip pending. Pkg-1C not started; no push, merge or release.
+
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
 Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS
