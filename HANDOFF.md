@@ -1,5 +1,12 @@
 # Handoff
 
+## Pkg-1B: F1 settings persistence (G3-F16), branch `fix/pkg-1b-f1-persistence`
+
+Base `cbf8f7e` (tag `pkg-1b-start`); record `docs/verification/2026-12-08-pkg-1b-f1-persistence.md`.
+State: ROOT CAUSE VERIFIED. The five G3-F16 keys are runtime-owned and reset by Play, but no F1 control
+changes them. Related defect B: F1 changes are not imported while settings.json is absent. Python-only
+correction planned. No push, merge or release.
+
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
 Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS

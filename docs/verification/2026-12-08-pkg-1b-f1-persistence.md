@@ -1,0 +1,109 @@
+# Pkg-1B: F1 settings persistence (G3-F16)
+
+Status: ROOT CAUSE VERIFIED; correction pending.
+
+| | |
+|---|---|
+| Baseline | v0.2.74, `cbf8f7e` (tag `pkg-1b-start`) |
+| Branch / worktree | `fix/pkg-1b-f1-persistence`, `~/Projects/order1886-pkg1b` |
+| Audit source | `research/gpu-audit-g8-final` (`8f860ae`), G3-F16, gate GV10 |
+| Evidence (outside Git) | `~/Projects/order1886-pkg1b-evidence/` |
+
+Scope: the launcher half of G3-F16 (settings persistence). The `gpu/VENDOR.txt` half is out of scope.
+No runtime C++, renderer, Vulkan, shader, performance or multiplayer change.
+
+## Round trip (source, v0.2.74)
+
+1. **Runtime start.** `Ps4Settings::Load` (`gpu/shim/ps4_settings.cpp:170`) reads `runtime.ini`.
+   Each key is parsed by `Set` (`:28`); absent keys keep the defaults in `ps4_settings.h`.
+   `ORDER1886_*` variables override afterwards, but the launcher strips inherited ones.
+2. **F1.** A widget change marks the menu dirty. Closing F1 (`ps4_overlay.cpp:118`), the exit path
+   (`SaveChangedSettings`, `:2436`) and restart confirmation (`:2431`) call `Ps4Settings::Save`
+   (`ps4_settings.cpp:306`). Save rewrites `runtime.ini` with every key it knows (list below).
+   Some F1 rows write elsewhere: `graphics.ini` (`SaveQuality`) and the launcher's
+   `settings.json` (`StoreForNextLaunch` / `StoreLauncherNumber`, which edit numbers in place).
+3. **Launcher read.** `Worker.settings` (`launcher/order1886_worker.py:113`) merges the defaults
+   (`order1886_common.load_launch_settings`) with `settings.json`. It then calls
+   `order1886.menu_settings_import` (`order1886.py:643`). That function adopts the keys in
+   `MENU_SETTING_MAP`, plus `output_res` and `menu_frame_rate`, but only when `runtime.ini` is
+   newer than `settings.json`. If anything is adopted, it saves `settings.json`. The Go launcher
+   triggers this read after each game exit (`launcher-go/main.go:401`).
+4. **Play.** `order1886.py:1199` calls `write_runtime_config`, which **regenerates `runtime.ini`
+   from the launcher settings alone**. The graphics probe uses the same function.
+
+## Ownership of every F1 setting
+
+| F1 row / key | Stored in | Owner | Survives Play (v0.2.74) |
+|---|---|---|---|
+| Game frame rate (`menu_frame_rate`) | runtime.ini → imported as `frame_rate`/`fps_cap` | launcher | yes* |
+| Window mode, V-Sync, FPS counter, Upscaling (`display_mode`, `vsync`, `show_fps`, `presentation_filter`/`upscaler`) | runtime.ini → `MENU_SETTING_MAP` | launcher | yes* |
+| Output resolution (`output_res`) | runtime.ini → imported | launcher | yes* |
+| HDR10, paper white, peak, highlight start (`hdr*`) | runtime.ini → `MENU_SETTING_MAP` | launcher | yes* |
+| Render resolution, Sharpening | settings.json, edited by the runtime | launcher | yes |
+| Quality preset, Temporal AA, Shadows, Anisotropic filtering, Cinematic fill, Cheats | graphics.ini (also settings.json for preset width/rate/anisotropy) | runtime | yes (the launcher never writes graphics.ini) |
+| F7/F8/F10, Debugging tab | actions, no setting | none | n/a |
+| F9 (show/hide counter) | memory only; not marked dirty | session | intentionally session-only (`docs/order1886-launcher-recovery.md`, Performance overlay) |
+| Last tab (`menu_tab`) | memory; Save does not write it | session | session-only by design (parsed if present, never written) |
+| `overlay_scale`, `overlay_corner`, `overlay_opacity`, `overlay_layout`, `vibration` | runtime.ini (written by Save, read by Load) | **runtime** | **no: reset to the runtime defaults** |
+
+`*` Only when `settings.json` exists (finding B below).
+
+## Findings
+
+**A. G3-F16, confirmed, with a correction to the audit's description.** The five keys are
+read and re-saved by the runtime, have no launcher setting, and are dropped by
+`write_runtime_config`. Every Play therefore resets them to `overlay_scale=100`, `overlay_corner=1`,
+`overlay_opacity=50`, `overlay_layout=1` and `vibration=100`. **However, no F1 control changes them
+in v0.2.74, and none ever has.** `git log -G` on `ps4_overlay.cpp` finds no assignment; the overlay
+only reads them (`ps4_overlay.cpp:596–616`; `runtime_pad.c:509` for vibration). The launcher's own
+"Controller vibration" field is unavailable (`order1886_options.py:221`, reason `RENDERER`).
+A non-default value can only come from editing `runtime.ini` by hand, or from
+`ORDER1886_VIBRATION`, which the runtime then saves into the file. So the loss is real but
+reachable only by those routes, not by any F1 change. The audit's phrase "saved by F1" means that
+Save writes them, not that F1 can change them. Classification: latent persistence defect, Low.
+
+**B. Directly related, found in this package: F1 changes are lost when `settings.json` does not
+exist.** `menu_settings_import` compares `runtime.ini` against `settings.json`'s mtime. A missing
+`settings.json` raises `OSError` and the import returns `{}`. The next Play then regenerates
+`runtime.ini` from the launcher defaults, discarding the menu's changes. The case is reachable: a
+player who keeps the default game folder and never changes a launcher setting has no
+`settings.json`. The Go launcher only creates it on a settings change or a direct-play folder
+switch (`main.go:433`, `frontend/src/main.ts:264`). Affected: every `MENU_SETTING_MAP` key,
+`output_res` and `menu_frame_rate`. Reproduced in `tests/test_order1886_f1_persistence.py`
+(Pkg-1B correction tests). Severity: Medium (silent loss of F1 choices for a default install).
+
+**Not defects:** F9 and `menu_tab` (session-only by design); the runtime's echo of launcher-owned
+keys (`anisotropy`, `frames_queued`, `fps_limit`, `sun_sync`, `htile_expand`, `rcas`), which the
+launcher keeps owning; and graphics.ini rows, which the launcher never touches.
+
+## Planned correction (Python only)
+
+1. `write_runtime_config` carries the five runtime-owned keys forward from the existing
+   `runtime.ini`. It keeps a stored value only when it is a whole number, normalised exactly as
+   `Ps4Settings::Set` does. Absent or malformed values are left out, so the runtime defaults
+   apply. Launcher keys and their order are unchanged, and nothing is added to `settings.json`.
+   This keeps `runtime.ini` as the owner, which is smaller than G8's suggestion of adding the keys
+   to `MENU_SETTING_MAP` (that would give `settings.json` five keys with no launcher meaning).
+2. `menu_settings_import` treats a missing `settings.json` as never saved, so a newer
+   `runtime.ini` is imported once. The import then creates `settings.json`, and the existing
+   newest-file-wins precedence applies from then on.
+
+## Baseline tests (commit 1)
+
+`tests/test_order1886_f1_persistence.py`, `LauncherRoundTripBaselineTests`: mapped menu settings
+across three consecutive restarts; launcher-owned keys not replaced by the runtime's echo; a legacy
+`runtime.ini` without `menu_settings`; malformed menu values ignored; fresh-state defaults. All
+pass on v0.2.74.
+
+## Pkg-1A-V1 bookkeeping (section 8)
+
+The V1-1 and V1-2 frame traces came from independent runs. Evidence:
+- different files (SHA-256 `5a0d0175…` vs `325a4087…`) and row counts (75,187 vs 75,178);
+- different runtime PIDs (346452 vs 348022);
+- different staged GPU libraries (`out/baseline-cbf8f7e/` vs `out/candidate-6e92ed6/`, both
+  logged);
+- monotonic first timestamps about 122 s apart, matching the sequential launch times.
+
+At full precision the guest-flip pacing differs: mean 16.7106 vs 16.7122 ms, p99 17.958 vs
+17.962 ms, worst 155.75 vs 164.97 ms. Both runs are 60 Hz V-Sync-locked, so they agree to two
+decimals. No limitation remains; the existing tags are unchanged.
