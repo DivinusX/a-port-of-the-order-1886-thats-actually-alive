@@ -11,6 +11,13 @@ at `b2afe21`; P3-E worktree `C:\Projects\order1886-perf-p0` preserved at `perf-p
   initialized all 6 submodules, verified RTX 5050 Laptop / driver `621.47` / Vulkan SDK `1.4.363.1`
   (`VK_LAYER_KHRONOS_validation`, `maxSubgroupSize=32`, `VK_AMD_buffer_marker`/`VK_EXT_device_fault`/
   `VK_NV_device_diagnostic_checkpoints`). 0/4 game launches used; proceeding to build & test suites.
+- Commit 2 (build & automated tests): built v0.2.75 (`8bfd3110...`, `source_dirty: false`, `66/66`
+  native checks pass incl. `vk-device-loss`, `spirv-stage-builtins`, `vk-subgroup-size`,
+  `shader-cache-version` 18/50, `blob-index-test`) and v0.2.74 baseline (`2feb7651...`, `62/62`
+  native pass); `spirv-val --target-env vulkan1.3` passed 3/3 dumped stage modules; Python suite
+  `753` run (`2` fail, `3` error) matches v0.2.74 (`728` run, exact same 5 pre-existing IDs/sigs,
+  `0` new); targeted F1/subgroup/RecompLauncher/menu/layout/cache/updater suites all green (`69/69`,
+  6 Linux-only ABI tests skipped; no Go toolchain). 0/4 game launches used; preparing harness.
 
 ## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
 
