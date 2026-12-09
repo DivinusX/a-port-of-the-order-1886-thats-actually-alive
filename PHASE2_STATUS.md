@@ -13,6 +13,6 @@
 | 1. Recovery and candidate identification | **DONE** | Worktree created from `6432a55`, submodules initialized, no active builds, prior worktrees preserved |
 | 2. Complete implementation inventory and traceability matrix | **DONE** | Created `docs/verification/RELEASE_IMPLEMENTATION_MATRIX.md` (25 items audited) |
 | 3. Resolution of verified integration discrepancies & release prep | **DONE** | Integrated `36f6a46` (`order1886_zip.py`), `703209b` (`--windows-only` support), `wails.json` `0.2.75`, and accurate release docs; original frontend 0 diff vs `v0.2.74`; tagged `v0.2.75-rc-prebuild` |
-| 4. Clean rebuild and source-to-binary verification | **IN PROGRESS** | Clean `build.sh --test`, clean Go/Wails Windows package, SHA-256 and embedded frontend checks |
-| 5. Regression testing, runtime and package verification | **PENDING** | Go tests, Python suite, `spirv-val`, packaged original UI check, `validate_windows_update.py` gate |
+| 4. Clean rebuild and source-to-binary verification | **DONE** | `66/66` native PASS (`db835ea0...`), `spirv-val` `3/3` PASS, clean package `20261209T175942Z` (`68ad82b3...`, `source_dirty: false`), 10/10 original frontend files embedded verbatim |
+| 5. Regression testing, runtime and package verification | **IN PROGRESS** | Running Go tests, full Python suite, packaged UI check, and `validate_windows_update.py` gate |
 | 6. Final release candidate report | **PENDING** | `docs/verification/RELEASE_INTEGRITY_FINAL_REPORT.md` and GO/NO-GO recommendation; stop before publish |

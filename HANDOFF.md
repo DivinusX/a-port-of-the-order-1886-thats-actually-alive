@@ -35,6 +35,19 @@ rejected the Royal Archives launcher interface redesign.
     Royal Archives or unverified feature claims; verified `launcher-go/order1886-frontend/` and
     `launcher/` have zero diff vs `6432a55` / `cbf8f7e`.
   - Pre-build recovery tag: `v0.2.75-rc-prebuild`. Next: Milestone 4 clean build & source-to-binary.
+- **Milestone 4 (Clean rebuild & source-to-binary verification):**
+  - Clean native build (`bash build.sh --test`): **66/66 native checks PASS**; `order1886-runtime.exe`
+    SHA-256 `db835ea0a4d0d722b8f8c30dd8df2b533d936920c3f07670cd9692ad1b9985ca`,
+    `source_revision: b20b84b2e7899779504f79b86f5a42de65f950d0`, `source_dirty: false`,
+    `source_files_sha256: 5bb888f20a68148e5600220d780df58a188ada0dc156ce40f8fb9e116cda3123` (identical
+    native source hash to W1/W2 `f3f3922`). `spirv-val --target-env vulkan1.3` **3/3 PASS**.
+  - Clean Go/Wails package (`20261209T175942Z`): `The Order 1886.exe` (`2e387270...`, `ProductVersion`
+    `0.2.75`), `order1886-worker.exe` (`c4ecf291...`, CFG cleared), `order1886_fsr3.dll`
+    (`c505358e...`), `order1886_fsr4.dll` (`88afead9...`), portable smoke PASS.
+  - Verified verbatim embedding of all 10 original frontend files (`launcher-go/order1886-frontend/`)
+    in `The Order 1886.exe` (0 `royal/` assets), `order1886-win-x86_64.zip` (`68ad82b3...`,
+    149,061,191 bytes, 339 members, 0 backslashes, `recomplauncher.json` absent for updater).
+  - Next: Milestone 5 regression suites, packaged original UI & live verification, updater gate.
 
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 
