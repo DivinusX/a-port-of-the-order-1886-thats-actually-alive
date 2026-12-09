@@ -18,6 +18,10 @@ at `b2afe21`; P3-E worktree `C:\Projects\order1886-perf-p0` preserved at `perf-p
   `753` run (`2` fail, `3` error) matches v0.2.74 (`728` run, exact same 5 pre-existing IDs/sigs,
   `0` new); targeted F1/subgroup/RecompLauncher/menu/layout/cache/updater suites all green (`69/69`,
   6 Linux-only ABI tests skipped; no Go toolchain). 0/4 game launches used; preparing harness.
+- Commit 3 (pre-runtime checkpoint, tag `pkg1-int-win-pre-runtime`): harness `pkg1_w1_run.py`
+  passed 9/9 dry-run checks (both binary SHA-256/receipts, `VK_LAYER_KHRONOS_validation`,
+  `spirv-val.exe`, v17 seed 871 `(11, 17)` metas, `launcher.order1886_worker.Worker`, `SetWindowPos`
+  resize stress, `PrintWindow` capture, real `WM_CLOSE` exit 0). 0/4 launches used; starting L1..L4.
 
 ## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
 

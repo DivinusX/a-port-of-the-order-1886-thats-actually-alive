@@ -73,3 +73,27 @@ Full comparison recorded at `C:\Projects\order1886-perf-evidence\pkg1-w1\python-
   - `test_order1886_shader_cache_abi_pkg1c.py`: `6` Linux-specific ABI tests cleanly skipped on Windows (`the Linux ABI covers the separate GPU library`).
   - Go launcher/updater unit tests: `go` toolchain not installed on this Windows host (recorded as limitation).
 
+---
+
+## 3. Pre-Runtime Checkpoint & Harness Verification (Commit 3 — 0/4 Launches)
+
+Harness created outside Git at `C:\Projects\order1886-perf-evidence\pkg1-w1\pkg1_w1_run.py`.
+Harmless-window dry-run (`dryrun-01`, `0/4` game launches consumed) passed **9/9** gates:
+
+- `v0.2.74_build_ok = true` (`2feb7651...`, `source_dirty: false`)
+- `v0.2.75_build_ok = true` (`8bfd3110...`, `source_dirty: false`)
+- `validation_layer_ok = true` (`VK_LAYER_KHRONOS_validation 1.4.363`)
+- `spirv_val_exists = true` (`C:\VulkanSDK\1.4.363.1\Bin\spirv-val.exe`)
+- `v17_seed_exists = true` (`P3E-V2-MASTER`, `871` `.meta` files verified `(11, 17)`)
+- `worker_state_get_ok = true` (`launcher.order1886_worker.Worker` verified on isolated state)
+- `resize_stress_ok = true` (`SetWindowPos` verified `4` distinct client sizes)
+- `shot_ok = true` (`PrintWindow` capture valid after resize)
+- `wm_close_rc0 = true` (`94.0 ms`)
+
+### Planned 4-Launch Bounded Matrix
+1. **Launch 1/4 (`L1-v0274-val-resize`):** v0.2.74 (`2feb7651...`), Core+Sync Vulkan validation ON (`VK_LOADER_DEBUG=layer`), isolated v17 seed copy, Chapter I gameplay + 20-step window-resize stress, real `WM_CLOSE`.
+2. **Launch 2/4 (`L2-v0275-val-migrate-resize`):** v0.2.75 (`8bfd3110...`) under matched conditions, identical isolated v17 seed copy, Core+Sync Vulkan validation ON, verify v17 -> v18 migration (`binary version` refusals, `(11, 18)` metas, `0` `Flat-06202`, `0/N` `spirv-val` failures), 20-step window-resize stress, real `WM_CLOSE`.
+3. **Launch 3/4 (`L3-v0275-launcher-play1`):** v0.2.75 via actual Windows launcher backend (`launcher.order1886_worker.Worker`) with fresh isolated state, pre-seeded 5 runtime-owned keys, and Launch 2's v18 cache; open F1, change `vsync` (Off), `presentation_filter` (Linear), and `mouse_look` (On), close normally via `WM_CLOSE` **with F1 open**, verify saved settings.
+4. **Launch 4/4 (`L4-v0275-launcher-play2`):** Brand-new `Worker` process restart on Launch 3's state, verify F1 settings imported to `settings.json` and active live + all 5 runtime-owned keys preserved, verify v18 cache reuse (`0` `binary version` refusals), trigger and verify `F7`/`F8`/`F10` diagnostic capture packages, real `WM_CLOSE`.
+
+
