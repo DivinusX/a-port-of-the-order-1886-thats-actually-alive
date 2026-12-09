@@ -110,14 +110,18 @@ void Swapchain::SetHDR(bool hdr) {
         return;
     }
 
-    auto result = instance.GetDevice().waitIdle();
-    if (result != vk::Result::eSuccess) {
-        LOG_WARNING(ImGui, "Failed to wait for Vulkan device idle on mode change: {}",
-                    vk::to_string(result));
-    }
+    // G6-F02: the device wait and the recreation need every queue externally synchronized, as
+    // in UpdateVsync. The ImGui format change below stays outside the lock.
+    DeviceLoss::RecreateUnderSubmitLock(Scheduler::submit_mutex, [&] {
+        auto result = instance.GetDevice().waitIdle();
+        if (result != vk::Result::eSuccess) {
+            LOG_WARNING(ImGui, "Failed to wait for Vulkan device idle on mode change: {}",
+                        vk::to_string(result));
+        }
 
-    needs_hdr = hdr;
-    Recreate(width, height);
+        needs_hdr = hdr;
+        Recreate(width, height);
+    });
     ImGui::Core::OnSurfaceFormatChange(needs_hdr ? SURFACE_FORMAT_HDR.format
                                                  : surface_format.format);
 }

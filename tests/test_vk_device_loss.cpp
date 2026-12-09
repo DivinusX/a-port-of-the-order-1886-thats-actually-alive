@@ -4,6 +4,8 @@
 #undef NDEBUG
 #include <cassert>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 #include <vector>
 #include "video_core/renderer_vulkan/vk_device_loss.h"
 
@@ -88,11 +90,45 @@ void TestSwapchain() {
     assert(ClassifyWait(vk::Result::eErrorDeviceLost) == WaitOutcome::DeviceLost);
 }
 
+void TestRecreateLock() {
+    std::mutex submit_mutex;
+    // Another thread (the command thread submitting) cannot take the lock while recreation runs.
+    bool ran = false;
+    RecreateUnderSubmitLock(submit_mutex, [&] {
+        bool other_got_it = true;
+        std::thread submitter([&] {
+            other_got_it = submit_mutex.try_lock();
+            if (other_got_it) {
+                submit_mutex.unlock();
+            }
+        });
+        submitter.join();
+        assert(!other_got_it);
+        ran = true;
+    });
+    assert(ran);
+    // Released afterwards.
+    assert(submit_mutex.try_lock());
+    submit_mutex.unlock();
+
+    // The presenter's sequence: UpdateVsync takes and releases the lock, then recreation takes it
+    // again. Sequential, never nested, so a plain mutex cannot self-deadlock.
+    const auto update_vsync = [&] { std::scoped_lock lock{submit_mutex}; };
+    update_vsync();
+    int recreations = 0;
+    RecreateUnderSubmitLock(submit_mutex, [&] { ++recreations; });
+    RecreateUnderSubmitLock(submit_mutex, [&] { ++recreations; }); // acquire failed: again
+    assert(recreations == 2);
+    assert(submit_mutex.try_lock());
+    submit_mutex.unlock();
+}
+
 } // namespace
 
 int main() {
     TestWait();
     TestSwapchain();
+    TestRecreateLock();
     std::puts("vk device loss: ok");
     return 0;
 }

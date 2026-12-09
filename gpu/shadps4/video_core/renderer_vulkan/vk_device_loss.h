@@ -10,6 +10,8 @@
 #pragma once
 
 #include <concepts>
+#include <mutex>
+#include <utility>
 #include "video_core/renderer_vulkan/vk_common.h"
 
 namespace Vulkan::DeviceLoss {
@@ -90,6 +92,17 @@ enum class SwapchainOutcome {
     default:
         return SwapchainOutcome::Fatal;
     }
+}
+
+/// Runs a swapchain recreation under the queue-submission lock. Recreation calls
+/// vkDeviceWaitIdle (Swapchain::Destroy), which needs every queue of the device externally
+/// synchronized; every queue user (graphics submit with its sparse binds, present, overlay
+/// uploads) holds Scheduler::submit_mutex. The mutex is not recursive: the caller must not hold
+/// it, and `recreate` must not take it.
+template <typename Mutex, std::invocable Recreate>
+void RecreateUnderSubmitLock(Mutex& submit_mutex, Recreate&& recreate) {
+    std::scoped_lock lock{submit_mutex};
+    std::forward<Recreate>(recreate)();
 }
 
 } // namespace Vulkan::DeviceLoss

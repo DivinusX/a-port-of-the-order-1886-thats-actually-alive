@@ -116,6 +116,10 @@ public:
 private:
     Frame* GetRenderFrame();
 
+    /// Recreates the swapchain at the window size under Scheduler::submit_mutex (G6-F02). The
+    /// caller must not hold that mutex.
+    void RecreateSwapchain();
+
     void RecreateFrame(Frame* frame, u32 width, u32 height);
 
     void SetExpectedGameSize(s32 width, s32 height);
