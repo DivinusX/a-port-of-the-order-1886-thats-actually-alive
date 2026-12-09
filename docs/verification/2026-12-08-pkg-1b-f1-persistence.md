@@ -1,6 +1,6 @@
 # Pkg-1B: F1 settings persistence (G3-F16)
 
-Status: CORRECTED AND TESTED (Python only); runtime validation recorded below.
+Status: COMPLETE on Linux (tag `pkg-1b-final`); Windows not run; not released.
 
 | | |
 |---|---|
@@ -174,6 +174,50 @@ Not verified in game: the second in-game restart and F1 after it. The launch for
 the driver error in launch 1. F1 open/close was verified in launch 2, the runtime's reading of the
 carried keys was verified live, and the launcher side of the restart was verified without the
 game. Vibration strength needs a controller with motors and was checked only as persistence.
+
+## Protected mechanisms
+
+Only `order1886.py` changed in product code. `gpu/`, `src/`, `launcher/`, `launcher-go/`, the probe and
+`docs/PHASE2_STATUS.md` are unchanged since `pkg-1b-start`, so the following are untouched:
+- F1 tabs, controls and shortcuts; F7/F8/F10;
+- #91, #27, SunUploadPieces and solar snapshot;
+- HTILE, ClampIndexedIndirect and shadows;
+- shader caches, HDR/SDR, cinematics, QTEs and saves;
+- the updater and RecompLauncher;
+- Enhanced Replay (still default-off), the pipeline cache and multiplayer.
+
+Launch 2's log shows `sun sync 1, htile expand 1, frames queued 1`. The launcher's `runtime.ini`
+lines and their order are unchanged (a test pins this); the carried keys are only appended.
+
+## Remaining limitations
+
+- Launch 1 sent no input because of the driver error, so the second in-game restart (F1 after
+  restart, settings visible after restart) was verified on the launcher side without the game, not
+  in game.
+- Vibration strength persists, but its effect needs a controller with motors; it was not felt.
+- The five keys still have no F1 or launcher control: this package keeps them; it adds no menu
+  feature.
+- Not fixed, by design or out of scope: F9 and `menu_tab` are session-only. While F1 is dirty, an F9
+  toggle made in the same session is saved with the other changes, because Save writes the current
+  `show_fps`; that is runtime behaviour and unchanged. The `gpu/VENDOR.txt` half of G3-F16 is left
+  out, as instructed.
+- Linux only. The change is plain Python path and file handling with no platform branch, but a
+  Windows run has not been made.
+
+## Recommendation
+
+**GO as a Linux development candidate** for both corrections (A: runtime-owned keys; B: the import
+without `settings.json`). Before any release: a Windows launcher round trip (F1 change → exit → Play
+→ setting kept) and the owner's decision.
+
+## Commands and rollback
+
+- Build and tests: `bash build.sh --test` (with the deps environment); `python3 -m unittest discover -s tests`.
+- Launches: `gamescope --backend headless -W 1920 -H 1080 -w 1920 -h 1080 -r 60 -- env -u WAYLAND_DISPLAY
+  SDL_VIDEO_DRIVER=x11 python3 tools/pkg1b_validation/drive_pkg1b.py STATE WORK OPS...` (OPS as words).
+- Rollback: `git revert d1be661` restores v0.2.74 behaviour; no file format or default changed, and a
+  `runtime.ini` that carries the five keys stays valid for the old launcher (it drops them again).
+  Tags: `pkg-1b-start` (= `cbf8f7e`), `pkg-1b-pre-runtime` (`35242dc`), `pkg-1b-final`.
 
 ## Pkg-1A-V1 bookkeeping (section 8)
 
