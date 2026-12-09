@@ -1,6 +1,20 @@
 # Changelog
 
-Newest first. Full per-release notes live in [`docs/releases/`](docs/releases/).
+New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
+
+## v0.2.75 — Vulkan Stability, Shader Correctness & Settings Persistence Update
+
+- **Vulkan stability (PKG-1A):** device-loss handling and breadcrumbs across `Semaphore::Wait` and
+  swapchain acquire/present/destroy; swapchain recreation synchronized under
+  `Scheduler::submit_mutex`.
+- **Shader & SPIR-V correctness (PKG-1C / PKG-1C-V1):** eliminated invalid `Flat` decorations on
+  vertex-stage subgroup built-ins (`VUID-StandaloneSpirv-Flat-06202`), gated `subgroupSize=64` by
+  supported device stages, and bumped `ShaderBinaryVersion` to 18 (50 with `shaderext`) with
+  short-meta validation so pre-v18 caches regenerate cleanly.
+- **Settings persistence (PKG-1B):** F1 in-game menu edits now import into `settings.json` on
+  fresh installs; runtime-owned overlay and vibration keys survive launcher writes across Play.
+- **Launcher & packaging:** original Go/Wails launcher interface preserved; Windows ZIP packaging
+  now writes POSIX `/` member paths on any PowerShell host (`order1886_zip.py`).
 
 ## v0.2.74 — Cheat Stability Hotfix
 

@@ -26,6 +26,15 @@ rejected the Royal Archives launcher interface redesign.
     identifying 3 missing non-UI items on `feat/royal-archives-launcher` queued for Milestone 3
     (`36f6a46` POSIX ZIP packaging, `703209b` optional `--windows-only` receipt/workflow, and
     `0.2.75` version metadata + accurate original-launcher release docs).
+- **Milestone 3 (Integration discrepancy resolution & release prep):**
+  - Cherry-picked `36f6a46` (Windows PS 5.1 POSIX ZIP packaging `order1886_zip.py` + test) and
+    `703209b` (optional `--windows-only` release workflow/receipt support; dual-platform CI
+    unchanged when `.platforms` is absent).
+  - Updated `launcher-go/wails.json` `productVersion` to `0.2.75` (no BOM).
+  - Authored accurate `docs/releases/v0.2.75.md`, `CHANGES.md`, and `README.md` entries with zero
+    Royal Archives or unverified feature claims; verified `launcher-go/order1886-frontend/` and
+    `launcher/` have zero diff vs `6432a55` / `cbf8f7e`.
+  - Pre-build recovery tag: `v0.2.75-rc-prebuild`. Next: Milestone 4 clean build & source-to-binary.
 
 ## PKG-1-W1 Windows Integration Validation (branch `validation/v0.2.75-pkg1-windows`, from `b2afe21`)
 

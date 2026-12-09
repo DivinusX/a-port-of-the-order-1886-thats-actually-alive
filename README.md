@@ -104,6 +104,14 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.75 — Vulkan Stability, Shader Correctness & Settings Persistence Update.** Hardens Vulkan
+device-loss handling and swapchain synchronization (PKG-1A), eliminates invalid SPIR-V `Flat`
+decorations on vertex subgroup built-ins and gates `subgroupSize=64` by stage (PKG-1C), bumps
+`ShaderBinaryVersion` to 18/50 for automatic cache migration (PKG-1C-V1), preserves runtime-owned
+keys and fresh-install F1 menu edits across Play (PKG-1B), retains the original Go/Wails launcher
+interface, and fixes Windows PowerShell 5.1 ZIP path separators.
+[Release notes](docs/releases/v0.2.75.md)
+
 **v0.2.74 — Cheat Stability Hotfix.** Fixes a crash to desktop when firing with Infinite
 Health enabled (for example in the hospital basement, issue #104); Enemy One-Hit Kill gets the
 same fix. Nothing changes with cheats off.
