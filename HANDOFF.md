@@ -1,5 +1,25 @@
 # Handoff
 
+## Pkg-1A Vulkan stability (branch `fix/pkg-1a-vulkan-stability`, from v0.2.74 `cbf8f7e`)
+
+Owner-authorized implementation of audit findings G6-F01 (`Semaphore::Wait` spins forever on a lost
+device), G6-F07 (swapchain acquire/present/destroy stop without breadcrumbs on a lost device) and
+G6-F02 (swapchain recreation outside `Scheduler::submit_mutex`) only. Record, lock-order contract,
+progress table, evidence paths and rollback: `docs/verification/2026-12-08-pkg-1a-vulkan-stability.md`.
+Start tag `pkg-1a-start`; raw evidence `~/Projects/order1886-pkg1a-evidence/` (not in Git).
+State: COMPLETE on Linux/RADV, tag `pkg-1a-final`. Commits 814332f (analysis), 372195e (G6-F01),
+6b8acd5 (G6-F07), 6e92ed6 (G6-F02), cc43beb (pre-runtime + fault layer), e51ded9 (runtime results).
+Native + #91 + new vk-device-loss-test pass; Python = v0.2.74 record. Runtime 4/4 launches: 180 recreations,
+0 threading errors; F1/persistence pass; injected device loss -> breadcrumbs + exit 23. Run 1 (baseline
+resize) invalid (driver PID bug). Recommendation: GO as v0.2.75 candidate pending the Windows handoff in
+the record (RTX 5050; not in C:/Projects/order1886-perf-p0). Awaiting owner authorization.
+V1 closure (tag `pkg-1a-v1-final`, 4 more launches): resize A/B baseline = candidate (180/180 recreations,
+0 threading errors, same validation set and pacing; race not reproduced on baseline). F7/F8/F10 packages and
+HDR10 output OK; live HDR switching BLOCKED (title never switches, HDR10 pinned). Present device loss ->
+breadcrumbs + exit 23; acquire injection is hidden by implicit layers (use VK_LOADER_LAYERS_DISABLE=~implicit~).
+Python failures = baseline by ID and signature. Windows/NVIDIA diagnostics note corrected. Pkg-1B not started.
+No push, merge or release is authorized; Pkg-1B is not started.
+
 ## Windows performance overhaul (branch `perf/stutter-frame-pacing`, from verified 2083ef0)
 
 Stutter & pacing phase started (2026-12-04l). §2 RESOLVED with existing evidence: the 13.9 FPS

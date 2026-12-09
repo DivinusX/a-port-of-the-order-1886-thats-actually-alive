@@ -3,6 +3,7 @@
 
 #include <limits>
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
+#include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_semaphore.h"
 
@@ -66,8 +67,16 @@ void Semaphore::Wait(u64 tick) {
         .pValues = &tick,
     };
 
-    while (instance.GetDevice().waitSemaphores(&wait_info, WAIT_TIMEOUT) != vk::Result::eSuccess) {
+    // G6-F01: a lost device fails every wait at once; retrying it spun forever without breadcrumbs.
+    // Only a timeout is waited out again. Callers rely on the tick being done when this returns, so
+    // a terminal error never returns: it stops the process (exit 23) like the submit paths.
+    const auto [outcome, result] = DeviceLoss::WaitUntilSettled(
+        [&] { return instance.GetDevice().waitSemaphores(&wait_info, WAIT_TIMEOUT); });
+    if (outcome == DeviceLoss::WaitOutcome::DeviceLost) {
+        Breadcrumbs::ReportDeviceLost();
     }
+    ASSERT_MSG(outcome == DeviceLoss::WaitOutcome::Complete,
+               "Failed to wait for GPU tick {}: {}", tick, vk::to_string(result));
     Refresh();
 }
 

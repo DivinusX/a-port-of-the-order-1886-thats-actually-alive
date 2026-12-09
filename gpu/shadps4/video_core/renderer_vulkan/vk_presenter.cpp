@@ -13,6 +13,7 @@
 #include "video_core/renderdoc.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
+#include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "ps4_overlay.h"
 #include "ps4_settings.h"
 #include "ps4_graphics.h"
@@ -905,7 +906,7 @@ void Presenter::PresentLoadingFrame() {
     }
     swapchain.UpdateVsync();
     if (window.GetWidth() != swapchain.GetWidth() || window.GetHeight() != swapchain.GetHeight()) {
-        swapchain.Recreate(window.GetWidth(), window.GetHeight());
+        RecreateSwapchain();
     }
     if (!swapchain.AcquireNextImage()) {
         return;
@@ -978,11 +979,11 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
     // Recreate the swapchain if the window was resized.
     swapchain.UpdateVsync();
     if (window.GetWidth() != swapchain.GetWidth() || window.GetHeight() != swapchain.GetHeight()) {
-        swapchain.Recreate(window.GetWidth(), window.GetHeight());
+        RecreateSwapchain();
     }
 
     if (!swapchain.AcquireNextImage()) {
-        swapchain.Recreate(window.GetWidth(), window.GetHeight());
+        RecreateSwapchain();
         if (!swapchain.AcquireNextImage()) {
             // User resizes the window too fast and GPU can't keep up. Skip this frame.
             LOG_WARNING(Render_Vulkan, "Skipping frame!");
@@ -1140,6 +1141,15 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
     if (!is_reusing_frame && is_game_frame) {
         DebugState.IncFlipFrameNum();
     }
+}
+
+void Presenter::RecreateSwapchain() {
+    // G6-F02: recreation waits for the device to idle (Swapchain::Destroy), which needs every
+    // queue externally synchronized; all queue users submit under submit_mutex. UpdateVsync has
+    // released it by now, and the post-present recreation keeps its own scope in Present.
+    DeviceLoss::RecreateUnderSubmitLock(Scheduler::submit_mutex, [this] {
+        swapchain.Recreate(window.GetWidth(), window.GetHeight());
+    });
 }
 
 Frame* Presenter::GetRenderFrame() {
