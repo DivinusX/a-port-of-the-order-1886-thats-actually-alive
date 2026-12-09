@@ -269,7 +269,10 @@ Remove-Item -LiteralPath $incomplete
 $suffix = if ($PackageVersion) { "-$PackageVersion" } else { '' }
 $zip = Join-Path $stage "order1886-win-x86_64$suffix.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
-Compress-Archive -LiteralPath $destination -DestinationPath $zip
+# POSIX member names on every host: Windows PowerShell 5.1's Compress-Archive writes "\" separators,
+# which the updater's StageArchive does not accept (order1886_zip.py explains).
+& $buildPython (Join-Path $PSScriptRoot 'order1886_zip.py') $destination $zip
+if ($LASTEXITCODE) { throw 'Package ZIP creation failed.' }
 $zipHash = Get-SHA256 $zip
 "$zipHash  $(Split-Path -Leaf $zip)" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
 Write-Output "zip: $zip"
