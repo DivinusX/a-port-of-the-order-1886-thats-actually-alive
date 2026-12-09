@@ -49,7 +49,7 @@ MINGW*|MSYS*)
     if [[ ${1:-} == --test ]]; then
         tests=(runtime sema runtime-keys event-flag memory-hooks memory-read-backing memory-ownership memory-output-publication services content cutscene
                order-render-baseline srt-descriptor-validation pad pad-map frame-trace
-               perf-overlay cheats order-shader-math order-spirv addr64-readconst pipeline-binary-cache
+               perf-overlay cheats order-shader-math order-spirv spirv-stage-builtins addr64-readconst pipeline-binary-cache
                pipeline-binary-initialization amd-paths mouse-look mp3 videodec
                trophy-history audio-downmix cpu-check isa-emulate isa-stub tsc-clock
                png-decode aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
@@ -151,9 +151,10 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
+    out/gpu/spirv-stage-builtins-test
     out/gpu/pipeline-binary-cache-test
     out/gpu/amd-paths-test
     out/gpu/mouse-look-test

@@ -328,6 +328,18 @@ if(WIN32)
         -include ${CMAKE_CURRENT_SOURCE_DIR}/../src/compat_win.h)
     target_link_libraries(order-spirv-test PRIVATE onecore)
 endif()
+add_executable(spirv-stage-builtins-test EXCLUDE_FROM_ALL
+    ../tests/test_spirv_stage_builtins.cpp ../tests/test_gpu_runtime_stubs.cpp)
+target_include_directories(spirv-stage-builtins-test PRIVATE shim shadps4 third_party/gcn/include)
+target_compile_definitions(spirv-stage-builtins-test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(spirv-stage-builtins-test PRIVATE ps4gpu)
+if(WIN32)
+    target_sources(spirv-stage-builtins-test PRIVATE ../src/compat_win.c)
+    target_compile_definitions(spirv-stage-builtins-test PRIVATE sigjmp_buf=ps4_jmp_buf)
+    target_compile_options(spirv-stage-builtins-test PRIVATE
+        -include ${CMAKE_CURRENT_SOURCE_DIR}/../src/compat_win.h)
+    target_link_libraries(spirv-stage-builtins-test PRIVATE onecore)
+endif()
 add_executable(addr64-readconst-test EXCLUDE_FROM_ALL
     ../tests/test_addr64_readconst.cpp ../tests/test_gpu_runtime_stubs.cpp)
 target_include_directories(addr64-readconst-test PRIVATE shim shadps4 third_party/gcn/include)
