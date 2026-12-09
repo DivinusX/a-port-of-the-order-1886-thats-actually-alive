@@ -638,6 +638,46 @@ MENU_SETTING_MAP = {
 }
 # Integer menu settings and their accepted ranges; every other entry without choices is on/off.
 MENU_INTEGER_RANGES = {'mouse_sensitivity': (10, 500), **HDR_RANGES}
+# Keys only the runtime owns (G3-F16): no launcher setting holds them, but the runtime reads them
+# from runtime.ini and its own Save writes them back. Play regenerates that file, so a stored value
+# is carried forward instead of silently reset. Each normaliser mirrors Ps4Settings::Set
+# (gpu/shim/ps4_settings.cpp); None leaves the key out, so the runtime default applies.
+RUNTIME_OWNED_SETTINGS = {
+    'overlay_scale': lambda n: min(max(n, 50), 300),
+    'overlay_corner': lambda n: n if 0 <= n <= 3 else None,
+    'overlay_opacity': lambda n: min(max(n, 0), 100),
+    'overlay_layout': lambda n: 1 if n == 1 else 0,
+    'vibration': lambda n: min(max(n, 0), 100),
+}
+
+
+def runtime_owned_settings(user):
+    """The runtime-owned keys stored in user/runtime.ini, normalised; {} without a readable file.
+
+    Text that is not a whole number is left out (the runtime default then applies) rather than
+    read the way the runtime's atoi would, which turns a typo into 0 (vibration off).
+    """
+    try:
+        lines = (Path(user) / 'runtime.ini').read_text(encoding='utf-8', errors='replace').splitlines()
+    except (OSError, ValueError):
+        return {}
+    kept = {}
+    for line in lines:
+        key, separator, text = line.strip().partition('=')
+        key = key.strip()
+        normalise = RUNTIME_OWNED_SETTINGS.get(key) if separator else None
+        if normalise is None:
+            continue
+        # The last line wins, as in the runtime's Load; an unusable last value means the default.
+        try:
+            value = normalise(int(text.strip()))
+        except ValueError:
+            value = None
+        if value is None:
+            kept.pop(key, None)
+        else:
+            kept[key] = value
+    return kept
 
 
 def menu_settings_import(state, values):
@@ -652,7 +692,10 @@ def menu_settings_import(state, values):
     ini, saved = state / 'runtime.ini', state / 'settings.json'
     # A corrupt file must never block the launcher: unparsable lines are skipped.
     try:
-        if ini.stat().st_mtime <= saved.stat().st_mtime:
+        # No settings.json yet (a default install never saved one): the launcher has made no
+        # change the menu could be newer than, so the menu's choices are adopted (Pkg-1B).
+        saved_at = saved.stat().st_mtime if saved.exists() else float('-inf')
+        if ini.stat().st_mtime <= saved_at:
             return {}
         with ini.open('r', encoding='utf-8', errors='replace') as handle:
             lines = handle.read().splitlines()
@@ -814,6 +857,8 @@ def write_runtime_config(user, settings):
               'mouse_look': int(bool(settings.get('mouse_look', True))),
               'mouse_sensitivity': sensitivity,
               'mouse_invert_y': int(bool(settings.get('mouse_invert_y', False)))}
+    # Runtime-owned keys (G3-F16) stay as the runtime last saved them; read before overwriting.
+    values.update(runtime_owned_settings(user))
     Path(user).mkdir(parents=True, exist_ok=True)
     (Path(user) / 'runtime.ini').write_text(
         '# The Order: 1886 requested settings; applied timing recipe is recorded in prepared.json.\n'

@@ -136,5 +136,127 @@ class LauncherRoundTripBaselineTests(unittest.TestCase):
                              ('borderless', '1', '1', '0'))
 
 
+RUNTIME_OWNED = {'overlay_scale': '150', 'overlay_corner': '3', 'overlay_opacity': '80',
+                 'overlay_layout': '0', 'vibration': '40'}
+
+
+class RuntimeOwnedSettingsTests(unittest.TestCase):
+    """Pkg-1B correction A: the five runtime-owned keys (G3-F16) survive Play."""
+
+    def test_every_runtime_owned_key_survives_consecutive_restarts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            app = worker.Worker(state, ROOT)
+            play(app, state)
+            runtime_session(state, **RUNTIME_OWNED)
+            for _ in range(3):
+                play(app, state)
+                ini = read_ini(state)
+                self.assertEqual({key: ini.get(key) for key in RUNTIME_OWNED}, RUNTIME_OWNED)
+                runtime_session(state)
+            saved = state / 'settings.json'
+            launcher = json.loads(saved.read_text(encoding='utf-8')) if saved.exists() else {}
+            self.assertFalse(set(RUNTIME_OWNED) & set(launcher),
+                             'runtime-owned keys must not become launcher settings')
+
+    def test_values_are_normalised_exactly_as_the_runtime_reads_them(self):
+        cases = {'overlay_scale': [('10', 50), ('999', 300), ('75', 75)],
+                 'overlay_corner': [('0', 0), ('3', 3), ('4', None), ('-1', None)],
+                 'overlay_opacity': [('-5', 0), ('101', 100), ('0', 0)],
+                 'overlay_layout': [('1', 1), ('0', 0), ('7', 0)],
+                 'vibration': [('0', 0), ('150', 100), ('-3', 0)]}
+        for key, pairs in cases.items():
+            for text, expected in pairs:
+                with self.subTest(key=key, text=text), tempfile.TemporaryDirectory() as temporary:
+                    (Path(temporary) / 'runtime.ini').write_text(f'{key}={text}\n', encoding='utf-8')
+                    self.assertEqual(order1886.runtime_owned_settings(temporary).get(key), expected)
+
+    def test_malformed_absent_or_unreadable_values_fall_back_to_the_runtime_defaults(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            self.assertEqual(order1886.runtime_owned_settings(state), {})  # no file
+            (state / 'runtime.ini').write_text(
+                'overlay_scale=abc\noverlay_corner=\noverlay_opacity=1.5\nvibration\n'
+                '=40\n\x00\xff\noverlay_layout = 1 \n', encoding='utf-8')
+            self.assertEqual(order1886.runtime_owned_settings(state), {'overlay_layout': 1})
+            (state / 'runtime.ini').write_bytes(b'\xff\xfe\x00\noverlay_scale=120\n\x80\x81')
+            self.assertEqual(order1886.runtime_owned_settings(state), {'overlay_scale': 120})
+            (state / 'runtime.ini').unlink()
+            (state / 'runtime.ini').mkdir()  # unreadable as a file
+            self.assertEqual(order1886.runtime_owned_settings(state), {})
+
+    def test_the_last_line_wins_as_in_the_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            (Path(temporary) / 'runtime.ini').write_text(
+                'vibration=20\nvibration=60\noverlay_corner=2\noverlay_corner=9\n'
+                'overlay_scale=120\noverlay_scale=x\n', encoding='utf-8')
+            self.assertEqual(order1886.runtime_owned_settings(temporary), {'vibration': 60})
+
+    def test_a_fresh_state_writes_none_of_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            play(worker.Worker(state, ROOT), state)
+            self.assertFalse(set(RUNTIME_OWNED) & set(read_ini(state)))
+
+    def test_a_legacy_runtime_ini_keeps_its_values_and_launcher_lines_are_unchanged(self):
+        with tempfile.TemporaryDirectory() as temporary, tempfile.TemporaryDirectory() as plain:
+            state = Path(temporary)
+            (state / 'runtime.ini').write_text(
+                'display_mode=fullscreen\nvsync=0\nfps_limit=60\noverlay_corner=2\nvibration=0\n',
+                encoding='utf-8')
+            settings = {'display_mode': 'windowed', 'sharpness': 25}
+            order1886.write_runtime_config(state, settings)
+            order1886.write_runtime_config(plain, settings)
+            carried = (state / 'runtime.ini').read_text(encoding='utf-8').splitlines()
+            fresh = (Path(plain) / 'runtime.ini').read_text(encoding='utf-8').splitlines()
+            self.assertEqual(carried[:len(fresh)], fresh)  # launcher keys and order unchanged
+            self.assertEqual(carried[len(fresh):], ['overlay_corner=2', 'vibration=0'])
+
+    def test_the_runtime_still_reads_and_saves_the_carried_keys(self):
+        source = (ROOT / 'gpu' / 'shim' / 'ps4_settings.cpp').read_text(encoding='utf-8')
+        for key in RUNTIME_OWNED:
+            self.assertIn(f'key == "{key}"', source)
+            self.assertIn(f'{key}=%d', source)
+        self.assertIn('v.overlay_scale = std::clamp(i, 50, 300)', source)
+        self.assertIn('v.overlay_corner = i >= 0 && i <= 3 ? i : 1', source)
+        self.assertIn('v.overlay_opacity = std::clamp(i, 0, 100)', source)
+        self.assertIn('v.overlay_layout = i == 1 ? 1 : 0', source)
+        self.assertIn('std::clamp(i, 0, 100)', source)
+
+
+class MissingLauncherSettingsTests(unittest.TestCase):
+    """Pkg-1B correction B: a default install without settings.json keeps its F1 changes."""
+
+    def test_menu_changes_survive_when_the_launcher_never_saved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            app = worker.Worker(state, ROOT)
+            play(app, state)
+            self.assertFalse((state / 'settings.json').exists())
+            runtime_session(state, display_mode='windowed', vsync='0', show_fps='0',
+                            hdr_knee='60', menu_frame_rate='60')
+            for _ in range(3):
+                values = play(app, state)
+                ini = read_ini(state)
+                self.assertEqual((ini['display_mode'], ini['vsync'], ini['show_fps'],
+                                  ini['hdr_knee']), ('windowed', '0', '0', '60'))
+                self.assertEqual(values['frame_rate'], 60)
+            self.assertTrue((state / 'settings.json').exists())
+
+    def test_a_launcher_change_after_the_session_still_wins(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            app = worker.Worker(state, ROOT)
+            runtime_session(state, display_mode='fullscreen')
+            app.dispatch('settings.set', {'values': {'display_mode': 'windowed'}})
+            bump(state / 'settings.json', 10)
+            play(app, state)
+            self.assertEqual(read_ini(state)['display_mode'], 'windowed')
+
+    def test_without_runtime_ini_nothing_is_imported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            self.assertEqual(order1886.menu_settings_import(temporary, {}), {})
+
+
 if __name__ == '__main__':
     unittest.main()
