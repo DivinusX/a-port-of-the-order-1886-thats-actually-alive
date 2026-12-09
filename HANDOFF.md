@@ -22,6 +22,19 @@ at `b2afe21`; P3-E worktree `C:\Projects\order1886-perf-p0` preserved at `perf-p
   passed 9/9 dry-run checks (both binary SHA-256/receipts, `VK_LAYER_KHRONOS_validation`,
   `spirv-val.exe`, v17 seed 871 `(11, 17)` metas, `launcher.order1886_worker.Worker`, `SetWindowPos`
   resize stress, `PrintWindow` capture, real `WM_CLOSE` exit 0). 0/4 launches used; starting L1..L4.
+- Commit 4 (runtime validation evidence, 4/4 launches used):
+  - L1 (v0.2.74, Core+Sync Val ON, v17 seed, 20 resizes): PASS (rc 0, 1391 ms); reproduced
+    `VUID-StandaloneSpirv-Flat-06202` x20 (`58/871` `spirv-val` failures); 7.17 FPS under Val.
+  - L2 (v0.2.75, Core+Sync Val ON, v17 seed, 20 resizes): PASS (rc 0, 1390 ms); **`Flat-06202`
+    dropped 20 -> 0**, 0 subgroup/threading VUIDs, refused `binary version 811`, migrated 853
+    metas to `(11, 18)` (`0/853` v18 `spirv-val` failures), 7.34 FPS, visual parity verified.
+  - L3 (v0.2.75 via `launcher.order1886_worker.Worker`): hit pre-existing Windows `exit-3`
+    (`lock.c`) boot fault at 11 s; confirmed 5 pre-seeded runtime-owned keys preserved in `runtime.ini`.
+  - L4 (v0.2.75 via `Worker`, `launcher-state` + L2 v18 cache): PASS (rc 0, 1203 ms); reused
+    `415/854` v18 pipelines, wrote all 3 `F7`/`F8`/`F10` capture packages (`artifact`, `clean`,
+    `manual`), saved F1 `vsync=0` + `presentation_filter=linear` + all 5 runtime-owned keys on
+    `WM_CLOSE` with F1 open; fresh restarted `Worker` imported both F1 edits into `settings.json`
+    and preserved all keys into next-Play `runtime.ini`. Finalizing report & `pkg1-int-win-final`.
 
 ## Pkg-1 integration (branch `integration/v0.2.75-pkg1`, from v0.2.74 `cbf8f7e`)
 

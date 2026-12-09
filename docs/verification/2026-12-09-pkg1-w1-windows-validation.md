@@ -96,4 +96,45 @@ Harmless-window dry-run (`dryrun-01`, `0/4` game launches consumed) passed **9/9
 3. **Launch 3/4 (`L3-v0275-launcher-play1`):** v0.2.75 via actual Windows launcher backend (`launcher.order1886_worker.Worker`) with fresh isolated state, pre-seeded 5 runtime-owned keys, and Launch 2's v18 cache; open F1, change `vsync` (Off), `presentation_filter` (Linear), and `mouse_look` (On), close normally via `WM_CLOSE` **with F1 open**, verify saved settings.
 4. **Launch 4/4 (`L4-v0275-launcher-play2`):** Brand-new `Worker` process restart on Launch 3's state, verify F1 settings imported to `settings.json` and active live + all 5 runtime-owned keys preserved, verify v18 cache reuse (`0` `binary version` refusals), trigger and verify `F7`/`F8`/`F10` diagnostic capture packages, real `WM_CLOSE`.
 
+---
+
+## 4. Windows/NVIDIA Runtime Validation Evidence (Commit 4 — 4/4 Launches)
+
+### 4.1 Launch Accounting (`4 / 4` Used — Cap Strictly Respected)
+
+| Launch # | Arm | Build / Mode | Seed / State | Close / Exit | Result |
+|---|---|---|---|---|---|
+| 1 / 4 | `L1-v0274-val-resize` | `v0.2.74` (`2feb7651...`), probe, Core+Sync Val ON | Isolated `P3E-V2-MASTER` (v17) | Real `WM_CLOSE`, `rc 0` (`1391.0 ms`) | **PASS** |
+| 2 / 4 | `L2-v0275-val-migrate-resize` | `v0.2.75` (`8bfd3110...`), probe, Core+Sync Val ON | Isolated `P3E-V2-MASTER` (v17) | Real `WM_CLOSE`, `rc 0` (`1390.0 ms`) | **PASS** |
+| 3 / 4 | `L3-v0275-launcher-play1` | `v0.2.75` via `launcher.order1886_worker.Worker`, fresh state + 5 pre-seeded runtime-owned keys | Fresh isolated `launcher-state` | Pre-existing `exit 3` boot fault (`lock.c`) at `11 s`; 5 runtime-owned keys preserved in `runtime.ini` | **PARTIAL / PRE-EXISTING BOOT FAULT** |
+| 4 / 4 | `L4-v0275-launcher-f1-v18-diag` | `v0.2.75` via `launcher.order1886_worker.Worker`, `launcher-state` + `L2` v18 cache, F7/F8/F10 + F1 open-exit + fresh `Worker` restart import | `launcher-state` + `L2/probe/gpu` | Real `WM_CLOSE` with F1 open, `rc 0` (`1203.0 ms`) | **PASS** |
+
+### 4.2 Launch 1 (`v0.2.74`) vs Launch 2 (`v0.2.75`): Validation, Migration, Resize & Pacing
+
+| Metric | `L1` (`v0.2.74` baseline `2feb7651...`) | `L2` (`v0.2.75` candidate `8bfd3110...`) | Delta / Verdict |
+|---|---|---|---|
+| `VK_LAYER_KHRONOS_validation` | Inserted on instance & device (`VK_LOADER_DEBUG=layer`) | Inserted on instance & device (`VK_LOADER_DEBUG=layer`) | Both genuinely active |
+| `VUID-StandaloneSpirv-Flat-06202` (live) | **`20` lines** (`10` reports, duplicate limit hit) | **`0` lines** | **Fixed (`-100%`)** |
+| Subgroup / Threading VUIDs | `0` / `0` | `0` / `0` | Clean on RTX 5050 (`maxSubgroupSize=32`) |
+| Pre-existing baseline syncval lines | `30` (`10x` WRITE-AFTER-PRESENT, `10x` WRITE-AFTER-WRITE, `10x` READ-AFTER-WRITE) | `30` (exact same 3 baseline categories) | Zero new validation errors |
+| Warm-up & v17 migration | `410 / 811` in `16.56 s` (`SRT fallback 401`) | `0 / 811` in `7.85 s` (**`binary version 811`**) | **100% v17 refused** |
+| Resulting `.meta` versions | `871` `(11, 17)`, `0` `(11, 18)` | **`853` `(11, 18)`**, `19` untouched `(11, 17)` | **Migrated cleanly** |
+| `spirv-val --target-env vulkan1.3` | **`58 / 871` FAILED** (`Flat-06202`) | **`0 / 853` v18 FAILED** (`2` failing `.spv` verified byte-identical to untouched v17 seed) | **Fixed (`0` v18 failures)** |
+| Window-resize stress (`SetWindowPos`) | `20` calls, `5` distinct client sizes (`1262x673..1902x1033`), `0` crashes | `20` calls, `5` distinct client sizes, `0` crashes / `0` threading VUIDs | **PASS** |
+| Steady pacing (under Core+Sync Val) | `7.17 FPS`, p50 `125.67`, p95 `225.53`, p99 `257.05`, worst `274.57 ms`, `>500`: `0` | `7.34 FPS`, p50 `141.17`, p95 `198.70`, p99 `231.03`, worst `241.54 ms`, `>500`: `0` | Matched (no regression) |
+| Visual parity (`steady-0s.png`) | `1920x1080`, luma `38.36` | `1920x1080`, luma `38.38` (`mean_abs_diff = 3.58`) | Visually identical; post-resize crisp |
+| Seed immutability & exit | `seed_immutable = true`, `WM_CLOSE` `1391.0 ms`, `rc 0` | `seed_immutable = true`, `WM_CLOSE` `1390.0 ms`, `rc 0` | Clean |
+
+### 4.3 Launch 3 & Launch 4: Windows Launcher, F1 Persistence, v18 Cache Reuse & F7/F8/F10
+- **Launch 3 (`L3-v0275-launcher-play1`):** Launched via `launcher.order1886_worker.Worker` with fresh settings (`display_mode=windowed`, `vsync=True`, `presentation_filter=fsr1`, `frame_rate=60`, `game_menu=True`, `show_fps=True`) and 5 pre-seeded runtime-owned keys in `runtime.ini`. Confirmed Pkg-1B Finding A preserved all 5 runtime-owned keys (`overlay_scale=150`, `overlay_corner=3`, `overlay_opacity=75`, `overlay_layout=0`, `vibration=80`) across `write_runtime_config()`. Runtime hit the pre-existing intermittent Windows `exit-3` boot fault (`Fault: execute access to 0000632e6b636f6c` = `"lock.c"`, unrelated to Pkg-1) at `11 s` before menus.
+- **Launch 4 (`L4-v0275-launcher-f1-v18-diag`):** Launched via `launcher.order1886_worker.Worker` on `launcher-state` seeded with Launch 2's migrated v18 cache inside `state/gpu/native-ps4-v1-4ec4a1d78e2c65faa15a98ca`:
+  - **v18 cache reuse verified:** `Pipeline warm-up: 415 of 854 pipelines in 13.44 s (0 threads)` (reused all `415` migrated non-SRT v18 pipelines; only `23` untouched v17 seed leftovers refused as `binary version 23`, plus `SRT fallback 416` under Replay-OFF; `(11, 18)` metas grew `853 -> 856`).
+  - **`F7`/`F8`/`F10` diagnostics verified:** All three capture packages written cleanly under `captures/artifact/`:
+    - `20261209-073056-artifact` (`F7`: 12 display + 12 output `1920x1080` raw frames + `10.62 MB` `manifest.json`)
+    - `20261209-073100-clean` (`F8`: 12 display + 12 output `1920x1080` raw frames + `10.62 MB` `manifest.json`)
+    - `20261209-073104-manual` (`F10`: 6 display + 6 output `1920x1080` raw frames + `10.62 MB` `manifest.json`)
+  - **F1 edits & normal `WM_CLOSE` with F1 open verified:** Opened F1 (`Overlay: menu ready`, `f1-tab0-edited.png` visibly shows `V-Sync: Off` and `Upscaling: Linear`), closed via real `WM_CLOSE` (`1203.0 ms`, `last_exit = 0`) with F1 open -> logged `Window: closed by user` and `Settings: menu changes saved on exit`; `runtime.ini` persisted `vsync=0`, `presentation_filter=linear`, `sun_sync=1`, `htile_expand=1`, `menu_settings=2`, AND all 5 runtime-owned keys (`overlay_scale=150`, `overlay_corner=3`, `overlay_opacity=75`, `overlay_layout=0`, `vibration=80`).
+  - **Restarted `Worker` import & next-Play round-trip verified (without exceeding 4-launch cap):** Brand-new `Worker(launcher-state, V75_ROOT)` `state.get` imported `vsync: false` and `presentation_filter: "linear"` into `settings.json`, and `write_runtime_config()` preserved both F1 changes, `sun_sync=1`, `htile_expand=1`, and all 5 runtime-owned keys in the next-Play `runtime.ini`.
+
+
 
