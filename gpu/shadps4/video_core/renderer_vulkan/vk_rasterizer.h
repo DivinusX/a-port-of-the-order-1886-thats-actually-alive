@@ -219,6 +219,7 @@ private:
     };
     boost::container::static_vector<PendingTargetTransit, 9> active_target_transits;
     void TransitActiveTargets();
+    void FlushResolveBarriers(bool pass_was_open, u64 pre_resolve_epoch);
     void Resolve();
     void DepthStencilCopy(bool is_depth, bool is_stencil);
     void EliminateFastClear();

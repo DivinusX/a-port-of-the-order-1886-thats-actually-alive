@@ -1120,6 +1120,8 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         Ps4Stats::Timer rt_time{Ps4Stats::t_b_rt};
         return BeginRendering(pipeline);
     }();
+    const bool pass_was_open = scheduler.IsRendering();
+    const u64 pre_resolve_epoch = scheduler.CurrentPassEpoch();
 
     {
         Ps4Stats::Timer vb_time{Ps4Stats::t_b_vb};
@@ -1135,14 +1137,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
     }
 
-    if (needs_barrier) {
-        if (scheduler.IsRendering()) {
-            scheduler.EndRendering();
-            TransitActiveTargets();
-        }
-        Ps4Stats::Timer bar_time{Ps4Stats::t_b_bar};
-        runtime.FlushBarriers();
-    }
+    FlushResolveBarriers(pass_was_open, pre_resolve_epoch);
 
     // screen-space (clip disabled) draws into the upscaler's output-size images.
     push_data.xscale *= target_scale[0];
@@ -1317,6 +1312,8 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
         return;
     }
     const auto state = BeginRendering(pipeline);
+    const bool pass_was_open = scheduler.IsRendering();
+    const u64 pre_resolve_epoch = scheduler.CurrentPassEpoch();
 
     BindVertexBuffers(pipeline);
     if (is_indexed) {
@@ -1342,13 +1339,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
         std::tie(args, args_offset) = ClampIndexedIndirect(buffer, base, max_count, stride);
     }
 
-    if (needs_barrier) {
-        if (scheduler.IsRendering()) {
-            scheduler.EndRendering();
-            TransitActiveTargets();
-        }
-        runtime.FlushBarriers();
-    }
+    FlushResolveBarriers(pass_was_open, pre_resolve_epoch);
 
     // screen-space (clip disabled) draws into the upscaler's output-size images.
     push_data.xscale *= target_scale[0];
@@ -3769,6 +3760,19 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
 void Rasterizer::TransitActiveTargets() {
     for (const auto& t : active_target_transits) {
         needs_barrier |= runtime.Transit(t.image, t.layout, t.stage, t.access, t.range);
+    }
+}
+
+void Rasterizer::FlushResolveBarriers(bool pass_was_open, u64 pre_resolve_epoch) {
+    if (needs_barrier && scheduler.IsRendering()) {
+        scheduler.EndRendering();
+    }
+    if (pass_was_open && scheduler.CurrentPassEpoch() != pre_resolve_epoch) {
+        TransitActiveTargets();
+    }
+    if (needs_barrier) {
+        Ps4Stats::Timer bar_time{Ps4Stats::t_b_bar};
+        runtime.FlushBarriers();
     }
 }
 
