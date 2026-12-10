@@ -3446,7 +3446,7 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
             runtime.FlushBarriers();
         }
         needs_barrier |= runtime.Transit(img, layout, stage, access, range);
-        active_target_transits.push_back({img, layout, stage, access, range, flush_before});
+        active_target_transits.push_back({img, layout, stage, access, range});
     };
     for (auto cb = 0u; cb < state.num_color_attachments; ++cb) {
         auto& [image_id, desc] = cb_descs[cb];

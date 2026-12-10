@@ -215,7 +215,6 @@ private:
         vk::PipelineStageFlags2 stage;
         vk::AccessFlags2 access;
         std::optional<VideoCore::SubresourceRange> range;
-        bool flush_before;
     };
     boost::container::static_vector<PendingTargetTransit, 9> active_target_transits;
     void TransitActiveTargets();

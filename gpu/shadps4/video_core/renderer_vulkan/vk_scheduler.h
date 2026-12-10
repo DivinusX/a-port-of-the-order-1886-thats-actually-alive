@@ -998,12 +998,6 @@ private:
     RenderState render_state;
     bool is_rendering = false;
     u64 render_pass_epoch = 1;
-    struct Pkg2TraceCounters {
-        u64 begin_calls = 0;
-        u64 pass_opened = 0;
-        u64 kept_open = 0;
-        u64 split_pass = 0;
-    } pkg2_trace{};
     std::function<void()> draw_pipe_drain;
     static inline thread_local bool draining = false;
     // threaded recording
