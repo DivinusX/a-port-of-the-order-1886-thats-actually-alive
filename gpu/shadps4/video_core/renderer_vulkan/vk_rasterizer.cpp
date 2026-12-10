@@ -1633,10 +1633,6 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
     }
 
     if (needs_barrier) {
-        if (scheduler.IsRendering()) {
-            scheduler.EndRendering();
-            TransitActiveTargets();
-        }
         runtime.FlushBarriers();
     }
 
@@ -1763,10 +1759,6 @@ void Rasterizer::DispatchIndirectRecord(const ComputePipeline* pipeline, VAddr a
     needs_barrier |= runtime.IsBufferAccessed(buffer, base, size);
 
     if (needs_barrier) {
-        if (scheduler.IsRendering()) {
-            scheduler.EndRendering();
-            TransitActiveTargets();
-        }
         runtime.FlushBarriers();
     }
 
@@ -3447,6 +3439,8 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
         Ps4Stats::reduced_draws.fetch_add(reduced, std::memory_order_relaxed);
         Ps4Stats::scene_draws.fetch_add(scene_started, std::memory_order_relaxed);
     }
+    const bool was_rendering = scheduler.IsRendering();
+    const u64 entry_pass_epoch = scheduler.CurrentPassEpoch();
     RenderState state;
     state.width = instance.GetMaxFramebufferWidth();
     state.height = instance.GetMaxFramebufferHeight();
@@ -3760,11 +3754,13 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     if (key.motion_vectors) {
         object_motion->Attach(state, state.width, state.height);
     }
-    // If an active render pass is about to end (due to pending barriers or a state mismatch), close
-    // it now so pass-epoch tracking observes prior-pass attachment writes before FlushBarriers(),
-    // while keeping intra-pass (IsRenderingWith(state)) draws completely unsplit (G6-F03 / SV-02).
+    // If an active render pass ended (mid-loop via is_bound FlushBarriers() or here via pending
+    // barriers / state mismatch), close if still open and re-transit targets at the new pass
+    // epoch, while keeping intra-pass (IsRenderingWith(state)) draws unsplit (G6-F03 / SV-02).
     if (scheduler.IsRendering() && (needs_barrier || scheduler.WillBeginRendering(state))) {
         scheduler.EndRendering();
+    }
+    if (was_rendering && scheduler.CurrentPassEpoch() != entry_pass_epoch) {
         TransitActiveTargets();
     }
     return state;
@@ -3772,9 +3768,6 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
 
 void Rasterizer::TransitActiveTargets() {
     for (const auto& t : active_target_transits) {
-        if (t.flush_before) {
-            runtime.FlushBarriers();
-        }
         needs_barrier |= runtime.Transit(t.image, t.layout, t.stage, t.access, t.range);
     }
 }
