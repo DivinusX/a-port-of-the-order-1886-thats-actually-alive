@@ -99,6 +99,8 @@ public:
 
     void FlushBarriers();
 
+    [[nodiscard]] u64 CurrentPassEpoch() const noexcept;
+
     /// runs before this thread changes image state (layouts, pending image
     /// barriers): the rasterizer joins its texture binding helper there (BindHelper).
     void SetImageAccessHook(void (*hook)(void*), void* context) {

@@ -294,6 +294,21 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
         (subres_range->base != SubresourceBase{} || subres_range->extent != info.resources);
     const bool partially_transited = !subresource_states.empty();
 
+    const u64 pass_epoch = runtime ? runtime->CurrentPassEpoch() : 0;
+    constexpr auto write_flags = vk::AccessFlagBits2::eTransferWrite |
+                                 vk::AccessFlagBits2::eShaderWrite |
+                                 vk::AccessFlagBits2::eMemoryWrite;
+    constexpr auto attachment_write_flags = vk::AccessFlagBits2::eColorAttachmentWrite |
+                                            vk::AccessFlagBits2::eDepthStencilAttachmentWrite;
+    const auto has_pending_write = [&](const State& s) {
+        if (s.access_mask & write_flags) {
+            return true;
+        }
+        return static_cast<bool>(s.access_mask & attachment_write_flags) &&
+               (pass_epoch == 0 || s.attachment_write_epoch != pass_epoch);
+    };
+    const u64 next_attachment_epoch = (dst_mask & attachment_write_flags) ? pass_epoch : 0;
+
     if (needs_partial_transition || partially_transited) {
         if (!partially_transited) {
             subresource_states.resize(info.resources.levels * info.resources.layers);
@@ -322,10 +337,7 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
                 ASSERT(subres_idx < subresource_states.size());
                 auto& state = subresource_states[subres_idx];
 
-                constexpr auto write_flags = vk::AccessFlagBits2::eTransferWrite |
-                                             vk::AccessFlagBits2::eShaderWrite |
-                                             vk::AccessFlagBits2::eMemoryWrite;
-                const bool is_write = static_cast<bool>(state.access_mask & write_flags);
+                const bool is_write = has_pending_write(state);
                 if (state.layout != dst_layout || state.access_mask != dst_mask || is_write) {
                     barriers.emplace_back(vk::ImageMemoryBarrier2{
                         .srcStageMask = state.pl_stage,
@@ -348,6 +360,7 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
                     state.layout = dst_layout;
                     state.access_mask = dst_mask;
                     state.pl_stage = dst_stage;
+                    state.attachment_write_epoch = next_attachment_epoch;
                 }
             }
         }
@@ -356,10 +369,7 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
             subresource_states.clear();
         }
     } else { // Full resource transition
-        constexpr auto write_flags = vk::AccessFlagBits2::eTransferWrite |
-                                     vk::AccessFlagBits2::eShaderWrite |
-                                     vk::AccessFlagBits2::eMemoryWrite;
-        const bool is_write = static_cast<bool>(last_state.access_mask & write_flags);
+        const bool is_write = has_pending_write(last_state);
         if (last_state.layout == dst_layout && last_state.access_mask == dst_mask && !is_write) {
             return;
         }
@@ -387,6 +397,7 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
     last_state.layout = dst_layout;
     last_state.access_mask = dst_mask;
     last_state.pl_stage = dst_stage;
+    last_state.attachment_write_epoch = next_attachment_epoch;
 }
 
 } // namespace VideoCore

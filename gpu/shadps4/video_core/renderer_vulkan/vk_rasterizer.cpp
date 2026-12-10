@@ -3436,6 +3436,25 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     state.height = instance.GetMaxFramebufferHeight();
     state.num_layers = std::numeric_limits<u16>::max();
     state.num_color_attachments = std::bit_width(key.mrt_mask);
+    struct PendingTargetTransit {
+        VideoCore::Image* image;
+        vk::ImageLayout layout;
+        vk::PipelineStageFlags2 stage;
+        vk::AccessFlags2 access;
+        std::optional<VideoCore::SubresourceRange> range;
+        bool flush_before;
+    };
+    boost::container::static_vector<PendingTargetTransit, 9> target_transits;
+    const auto transit_target = [&](VideoCore::Image* img, vk::ImageLayout layout,
+                                    vk::PipelineStageFlags2 stage, vk::AccessFlags2 access,
+                                    std::optional<VideoCore::SubresourceRange> range,
+                                    bool flush_before) {
+        if (flush_before) {
+            runtime.FlushBarriers();
+        }
+        needs_barrier |= runtime.Transit(img, layout, stage, access, range);
+        target_transits.push_back({img, layout, stage, access, range, flush_before});
+    };
     for (auto cb = 0u; cb < state.num_color_attachments; ++cb) {
         auto& [image_id, desc] = cb_descs[cb];
         if (!image_id) {
@@ -3463,22 +3482,21 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
         } else if (image->binding.is_bound) {
             ASSERT_MSG(!image->binding.force_general,
                        "Having image both as storage and render target is unsupported");
-            runtime.FlushBarriers();
-            needs_barrier |=
-                runtime.Transit(image,
-                                instance.IsAttachmentFeedbackLoopLayoutSupported()
-                                    ? vk::ImageLayout::eAttachmentFeedbackLoopOptimalEXT
-                                    : vk::ImageLayout::eGeneral,
-                                vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-                                vk::AccessFlagBits2::eColorAttachmentWrite |
-                                    vk::AccessFlagBits2::eColorAttachmentRead);
+            transit_target(image,
+                           instance.IsAttachmentFeedbackLoopLayoutSupported()
+                               ? vk::ImageLayout::eAttachmentFeedbackLoopOptimalEXT
+                               : vk::ImageLayout::eGeneral,
+                           vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                           vk::AccessFlagBits2::eColorAttachmentWrite |
+                               vk::AccessFlagBits2::eColorAttachmentRead,
+                           std::nullopt, true);
             attachment_feedback_loop = true;
         } else {
-            needs_barrier |= runtime.Transit(image, vk::ImageLayout::eColorAttachmentOptimal,
-                                             vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-                                             vk::AccessFlagBits2::eColorAttachmentWrite |
-                                                 vk::AccessFlagBits2::eColorAttachmentRead,
-                                             desc.view_info.range);
+            transit_target(image, vk::ImageLayout::eColorAttachmentOptimal,
+                           vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                           vk::AccessFlagBits2::eColorAttachmentWrite |
+                               vk::AccessFlagBits2::eColorAttachmentRead,
+                           desc.view_info.range, false);
         }
 
         state.width = std::min<u32>(state.width, std::max(image->info.size.width >> mip, 1u));
@@ -3587,15 +3605,12 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
             census.depth_size = {image.info.size.width, image.info.size.height};
         }
         if (!reduced) {
-            if (image.binding.is_bound) {
-                runtime.FlushBarriers();
-            }
-            needs_barrier |= runtime.Transit(&image, new_layout,
-                                             vk::PipelineStageFlagBits2::eEarlyFragmentTests |
-                                                 vk::PipelineStageFlagBits2::eLateFragmentTests,
-                                             vk::AccessFlagBits2::eDepthStencilAttachmentWrite |
-                                                 vk::AccessFlagBits2::eDepthStencilAttachmentRead,
-                                             desc.view_info.range);
+            transit_target(&image, new_layout,
+                           vk::PipelineStageFlagBits2::eEarlyFragmentTests |
+                               vk::PipelineStageFlagBits2::eLateFragmentTests,
+                           vk::AccessFlagBits2::eDepthStencilAttachmentWrite |
+                               vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+                           desc.view_info.range, image.binding.is_bound);
         }
 
         state.width = std::min<u32>(state.width, image.info.size.width);
@@ -3736,6 +3751,18 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     // object motion vector attachment of G-buffer pipelines.
     if (key.motion_vectors) {
         object_motion->Attach(state, state.width, state.height);
+    }
+    // If an active render pass is about to end (due to pending barriers or a state mismatch), close
+    // it now so pass-epoch tracking observes prior-pass attachment writes before FlushBarriers(),
+    // while keeping intra-pass (IsRenderingWith(state)) draws completely unsplit (G6-F03 / SV-02).
+    if (scheduler.IsRendering() && (needs_barrier || scheduler.WillBeginRendering(state))) {
+        scheduler.EndRendering();
+        for (const auto& t : target_transits) {
+            if (t.flush_before) {
+                runtime.FlushBarriers();
+            }
+            needs_barrier |= runtime.Transit(t.image, t.layout, t.stage, t.access, t.range);
+        }
     }
     return state;
 }

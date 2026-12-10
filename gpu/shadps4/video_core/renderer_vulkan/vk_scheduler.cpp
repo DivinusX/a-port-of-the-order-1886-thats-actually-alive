@@ -55,6 +55,15 @@ Scheduler::~Scheduler() {
 #if TRACY_GPU_ENABLED
     std::free(profiler_scope);
 #endif
+    if (pkg2_trace.begin_calls > 0) {
+        std::printf("PKG2-TRACE Scheduler summary: begin_calls=%llu opened=%llu kept_open=%llu "
+                    "split_pass=%llu final_epoch=%llu\n",
+                    static_cast<unsigned long long>(pkg2_trace.begin_calls),
+                    static_cast<unsigned long long>(pkg2_trace.pass_opened),
+                    static_cast<unsigned long long>(pkg2_trace.kept_open),
+                    static_cast<unsigned long long>(pkg2_trace.split_pass),
+                    static_cast<unsigned long long>(render_pass_epoch));
+    }
 }
 
 bool Scheduler::FullBarriers() {
@@ -84,8 +93,24 @@ void Scheduler::RecordFullBarrier(vk::CommandBuffer cmdbuf) {
 }
 
 void Scheduler::BeginRendering(const RenderState& new_state) {
+    static const bool pkg2_trace_on = [] {
+        const char* v = std::getenv("ORDER1886_PKG2_TRACE");
+        return v && v[0] == '1';
+    }();
+    if (pkg2_trace_on) {
+        ++pkg2_trace.begin_calls;
+    }
     if (is_rendering && render_state == new_state) {
+        if (pkg2_trace_on) {
+            ++pkg2_trace.kept_open;
+        }
         return;
+    }
+    if (pkg2_trace_on) {
+        if (is_rendering) {
+            ++pkg2_trace.split_pass;
+        }
+        ++pkg2_trace.pass_opened;
     }
     EndRendering();
     is_rendering = true;
@@ -165,6 +190,7 @@ void Scheduler::EndRendering() {
         return;
     }
     is_rendering = false;
+    ++render_pass_epoch;
     Record([](vk::CommandBuffer cmdbuf) {
         cmdbuf.endRendering();
         if (FullBarriers()) {

@@ -179,6 +179,7 @@ public:
         vk::PipelineStageFlags2 pl_stage = vk::PipelineStageFlagBits2::eAllCommands;
         vk::AccessFlags2 access_mask = vk::AccessFlagBits2::eNone;
         vk::ImageLayout layout = vk::ImageLayout::eUndefined;
+        u64 attachment_write_epoch = 0;
     };
     struct BackingImage {
         UniqueImage image;

@@ -913,6 +913,15 @@ public:
         return !(is_rendering && render_state == state);
     }
 
+    [[nodiscard]] bool IsRendering() const noexcept {
+        return is_rendering;
+    }
+
+    /// Monotonic counter advanced every time EndRendering() closes an active pass.
+    [[nodiscard]] u64 CurrentPassEpoch() const noexcept {
+        return render_pass_epoch;
+    }
+
     /// CommandBuffer() calls that waited for a recording thread (ORDER1886_FRAME_STATS).
     static inline std::atomic<u64> direct_recordings{0};
 
@@ -988,6 +997,13 @@ private:
     std::jthread priority_pending_ops_thread;
     RenderState render_state;
     bool is_rendering = false;
+    u64 render_pass_epoch = 1;
+    struct Pkg2TraceCounters {
+        u64 begin_calls = 0;
+        u64 pass_opened = 0;
+        u64 kept_open = 0;
+        u64 split_pass = 0;
+    } pkg2_trace{};
     std::function<void()> draw_pipe_drain;
     static inline thread_local bool draining = false;
     // threaded recording
