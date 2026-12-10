@@ -1182,8 +1182,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                                   pipeline->GetGraphicsKey().num_samples, depth.depth_test_enable,
                                   depth.depth_write_enable, u32(regs.depth_control.depth_func),
                                   regs.polygon_control.NeedsBias(), state.width, state.height,
-                                  state.depth_stencil_attachment.image_layout ==
-                                      vk::ImageLayout::eDepthReadOnlyOptimal,
+                                  (state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthReadOnlyOptimal ||
+                                   state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthStencilReadOnlyOptimal ||
+                                   state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthReadOnlyStencilAttachmentOptimal),
                                   regs.index_base_address.Address<VAddr>(), first_vertex,
                                   first_instance, u32(regs.mode_control.vport_scissor_enable
                                                           ? regs.viewport_scissors[0].top_left_x
@@ -1358,8 +1362,12 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
                                   pipeline->GetGraphicsKey().num_samples, depth.depth_test_enable,
                                   depth.depth_write_enable, u32(ind_regs.depth_control.depth_func),
                                   ind_regs.polygon_control.NeedsBias(), state.width, state.height,
-                                  state.depth_stencil_attachment.image_layout ==
-                                      vk::ImageLayout::eDepthReadOnlyOptimal,
+                                  (state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthReadOnlyOptimal ||
+                                   state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthStencilReadOnlyOptimal ||
+                                   state.depth_stencil_attachment.image_layout ==
+                                       vk::ImageLayout::eDepthReadOnlyStencilAttachmentOptimal),
                                   indirect.args, 0, 0, 0, 0);
     }
     scheduler.BeginRendering(state);
@@ -3557,13 +3565,15 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
         // Stencil writes can be enabled while depth writes are off.
         const bool stencil_write =
             has_stencil && regs.depth_control.stencil_enable && !desc.view_info.is_storage;
+        // BindTextures / BindTexturesFromSet always transition sampled depth images to
+        // eDepthStencilReadOnlyOptimal; match that layout for read-only depth attachments and flush
+        // pending sampled barriers when the same image is also bound in the current draw (SV-01).
         const auto new_layout = desc.view_info.is_storage
                                     ? has_stencil ? vk::ImageLayout::eDepthStencilAttachmentOptimal
                                                   : vk::ImageLayout::eDepthAttachmentOptimal
                                 : stencil_write
                                     ? vk::ImageLayout::eDepthReadOnlyStencilAttachmentOptimal
-                                : has_stencil ? vk::ImageLayout::eDepthStencilReadOnlyOptimal
-                                              : vk::ImageLayout::eDepthReadOnlyOptimal;
+                                    : vk::ImageLayout::eDepthStencilReadOnlyOptimal;
         if (census_on) {
             census.depth_samples = u8(regs.depth_buffer.NumSamples());
             census.stencil_test = regs.depth_control.stencil_enable;
@@ -3576,12 +3586,17 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
             census.depth_layout = vk::to_string(new_layout);
             census.depth_size = {image.info.size.width, image.info.size.height};
         }
-        if (!reduced) needs_barrier |= runtime.Transit(&image, new_layout,
-                                         vk::PipelineStageFlagBits2::eEarlyFragmentTests |
-                                             vk::PipelineStageFlagBits2::eLateFragmentTests,
-                                         vk::AccessFlagBits2::eDepthStencilAttachmentWrite |
-                                             vk::AccessFlagBits2::eDepthStencilAttachmentRead,
-                                         desc.view_info.range);
+        if (!reduced) {
+            if (image.binding.is_bound) {
+                runtime.FlushBarriers();
+            }
+            needs_barrier |= runtime.Transit(&image, new_layout,
+                                             vk::PipelineStageFlagBits2::eEarlyFragmentTests |
+                                                 vk::PipelineStageFlagBits2::eLateFragmentTests,
+                                             vk::AccessFlagBits2::eDepthStencilAttachmentWrite |
+                                                 vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+                                             desc.view_info.range);
+        }
 
         state.width = std::min<u32>(state.width, image.info.size.width);
         state.height = std::min<u32>(state.height, image.info.size.height);
