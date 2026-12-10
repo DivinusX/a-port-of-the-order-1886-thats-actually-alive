@@ -209,6 +209,16 @@ private:
         std::array<float, 2> target_scale{};
     } begin_memo;
     u64 begin_memo_hits = 0, begin_memo_misses = 0;
+    struct PendingTargetTransit {
+        VideoCore::Image* image;
+        vk::ImageLayout layout;
+        vk::PipelineStageFlags2 stage;
+        vk::AccessFlags2 access;
+        std::optional<VideoCore::SubresourceRange> range;
+        bool flush_before;
+    };
+    boost::container::static_vector<PendingTargetTransit, 9> active_target_transits;
+    void TransitActiveTargets();
     void Resolve();
     void DepthStencilCopy(bool is_depth, bool is_stencil);
     void EliminateFastClear();

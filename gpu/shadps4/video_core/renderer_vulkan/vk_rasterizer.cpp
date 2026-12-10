@@ -1136,6 +1136,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     }
 
     if (needs_barrier) {
+        if (scheduler.IsRendering()) {
+            scheduler.EndRendering();
+            TransitActiveTargets();
+        }
         Ps4Stats::Timer bar_time{Ps4Stats::t_b_bar};
         runtime.FlushBarriers();
     }
@@ -1339,6 +1343,10 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     }
 
     if (needs_barrier) {
+        if (scheduler.IsRendering()) {
+            scheduler.EndRendering();
+            TransitActiveTargets();
+        }
         runtime.FlushBarriers();
     }
 
@@ -1625,6 +1633,10 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
     }
 
     if (needs_barrier) {
+        if (scheduler.IsRendering()) {
+            scheduler.EndRendering();
+            TransitActiveTargets();
+        }
         runtime.FlushBarriers();
     }
 
@@ -1751,6 +1763,10 @@ void Rasterizer::DispatchIndirectRecord(const ComputePipeline* pipeline, VAddr a
     needs_barrier |= runtime.IsBufferAccessed(buffer, base, size);
 
     if (needs_barrier) {
+        if (scheduler.IsRendering()) {
+            scheduler.EndRendering();
+            TransitActiveTargets();
+        }
         runtime.FlushBarriers();
     }
 
@@ -3436,15 +3452,7 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     state.height = instance.GetMaxFramebufferHeight();
     state.num_layers = std::numeric_limits<u16>::max();
     state.num_color_attachments = std::bit_width(key.mrt_mask);
-    struct PendingTargetTransit {
-        VideoCore::Image* image;
-        vk::ImageLayout layout;
-        vk::PipelineStageFlags2 stage;
-        vk::AccessFlags2 access;
-        std::optional<VideoCore::SubresourceRange> range;
-        bool flush_before;
-    };
-    boost::container::static_vector<PendingTargetTransit, 9> target_transits;
+    active_target_transits.clear();
     const auto transit_target = [&](VideoCore::Image* img, vk::ImageLayout layout,
                                     vk::PipelineStageFlags2 stage, vk::AccessFlags2 access,
                                     std::optional<VideoCore::SubresourceRange> range,
@@ -3453,7 +3461,7 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
             runtime.FlushBarriers();
         }
         needs_barrier |= runtime.Transit(img, layout, stage, access, range);
-        target_transits.push_back({img, layout, stage, access, range, flush_before});
+        active_target_transits.push_back({img, layout, stage, access, range, flush_before});
     };
     for (auto cb = 0u; cb < state.num_color_attachments; ++cb) {
         auto& [image_id, desc] = cb_descs[cb];
@@ -3757,14 +3765,18 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     // while keeping intra-pass (IsRenderingWith(state)) draws completely unsplit (G6-F03 / SV-02).
     if (scheduler.IsRendering() && (needs_barrier || scheduler.WillBeginRendering(state))) {
         scheduler.EndRendering();
-        for (const auto& t : target_transits) {
-            if (t.flush_before) {
-                runtime.FlushBarriers();
-            }
-            needs_barrier |= runtime.Transit(t.image, t.layout, t.stage, t.access, t.range);
-        }
+        TransitActiveTargets();
     }
     return state;
+}
+
+void Rasterizer::TransitActiveTargets() {
+    for (const auto& t : active_target_transits) {
+        if (t.flush_before) {
+            runtime.FlushBarriers();
+        }
+        needs_barrier |= runtime.Transit(t.image, t.layout, t.stage, t.access, t.range);
+    }
 }
 
 void Rasterizer::Resolve() {

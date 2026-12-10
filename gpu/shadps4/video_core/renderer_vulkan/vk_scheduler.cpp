@@ -99,6 +99,16 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
     }();
     if (pkg2_trace_on) {
         ++pkg2_trace.begin_calls;
+        if ((pkg2_trace.begin_calls & 0xFFFF) == 0xFFFF) {
+            std::printf("PKG2-TRACE Scheduler live: begin_calls=%llu opened=%llu kept_open=%llu "
+                        "split_pass=%llu epoch=%llu\n",
+                        static_cast<unsigned long long>(pkg2_trace.begin_calls),
+                        static_cast<unsigned long long>(pkg2_trace.pass_opened),
+                        static_cast<unsigned long long>(pkg2_trace.kept_open),
+                        static_cast<unsigned long long>(pkg2_trace.split_pass),
+                        static_cast<unsigned long long>(render_pass_epoch));
+            std::fflush(stdout);
+        }
     }
     if (is_rendering && render_state == new_state) {
         if (pkg2_trace_on) {
