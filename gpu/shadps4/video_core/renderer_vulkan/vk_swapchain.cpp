@@ -11,6 +11,7 @@
 #include "ps4_settings.h"
 #include "imgui/renderer/imgui_core.h"
 #include "sdl_window.h"
+#include "video_core/renderer_vulkan/vk_acquire_lifecycle.h"
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -127,49 +128,49 @@ void Swapchain::SetHDR(bool hdr) {
 }
 
 bool Swapchain::AcquireNextImage() {
+    // PKG2W-FU-01: a swapchain already known to need recreation is recreated before anything is
+    // acquired from it; acquiring first would only hold an image the caller throws away.
+    if (needs_recreation) {
+        return false;
+    }
     vk::Device device = instance.GetDevice();
     const vk::Fence acq_fence =
         frame_index < acquire_fences.size() ? acquire_fences[frame_index] : vk::Fence{};
-    vk::Result result =
-        device.acquireNextImageKHR(swapchain, std::numeric_limits<u64>::max(),
-                                   image_acquired[frame_index], acq_fence, &image_index);
 
-    // G6-F07: the recoverable results recreate as before; a lost device is terminal and reports
-    // breadcrumbs first instead of falling into the unknown-result stop.
-    switch (DeviceLoss::ClassifyAcquire(result)) {
-    case DeviceLoss::SwapchainOutcome::Ok:
-        // Wait and reset the acquire fence so SyncVal (and the presentation engine) observe
-        // acquire release completion before re-presenting this swapchain image (SV-04).
-        if (acq_fence) {
-            vk::Result wait_res{};
-            do {
-                wait_res =
-                    device.waitForFences(acq_fence, vk::True, std::numeric_limits<u64>::max());
-            } while (wait_res == vk::Result::eTimeout);
-            if (DeviceLoss::ClassifyWait(wait_res) == DeviceLoss::WaitOutcome::DeviceLost) {
-                Breadcrumbs::ReportDeviceLost();
-                UNREACHABLE_MSG("Device lost while waiting for swapchain acquire fence");
-            }
-            const auto reset_res = device.resetFences(acq_fence);
-            ASSERT_MSG(reset_res == vk::Result::eSuccess,
-                       "Failed to reset swapchain acquire fence: {}", vk::to_string(reset_res));
-        }
-        break;
-    case DeviceLoss::SwapchainOutcome::Recreate:
+    // SV-04: the acquire fence is waited for and reset after every result that acquires an image
+    // (VK_SUCCESS and VK_SUBOPTIMAL_KHR), so SyncVal and the presentation engine see the image
+    // released before it is rendered again, and the fence is never reused or destroyed with its
+    // signal pending. Results that acquire nothing never wait. See vk_acquire_lifecycle.h.
+    const auto step = AcquireLifecycle::Run(
+        static_cast<bool>(acq_fence),
+        [&] {
+            return device.acquireNextImageKHR(swapchain, std::numeric_limits<u64>::max(),
+                                              image_acquired[frame_index], acq_fence,
+                                              &image_index);
+        },
+        [&] { return device.waitForFences(acq_fence, vk::True, std::numeric_limits<u64>::max()); },
+        [&] { return device.resetFences(acq_fence); });
+
+    switch (step.action) {
+    case AcquireLifecycle::AcquireAction::Use:
+        return true;
+    case AcquireLifecycle::AcquireAction::Recreate:
+        // SUBOPTIMAL keeps the existing policy: recreate, then acquire again. Its image is held
+        // until that recreation destroys the swapchain, with the fence already settled.
         needs_recreation = true;
-        break;
-    case DeviceLoss::SwapchainOutcome::DeviceLost:
+        return false;
+    case AcquireLifecycle::AcquireAction::DeviceLost:
         Breadcrumbs::ReportDeviceLost();
-        UNREACHABLE_MSG("Device lost during swapchain image acquisition");
+        UNREACHABLE_MSG("{} (acquire {}, fence {})", step.failure,
+                        vk::to_string(step.acquire_result), vk::to_string(step.fence_result));
         break;
-    case DeviceLoss::SwapchainOutcome::Fatal:
-        LOG_CRITICAL(Render_Vulkan, "Swapchain acquire returned unknown result {}",
-                     vk::to_string(result));
+    case AcquireLifecycle::AcquireAction::Fatal:
+        LOG_CRITICAL(Render_Vulkan, "{} (acquire {}, fence {})", step.failure,
+                     vk::to_string(step.acquire_result), vk::to_string(step.fence_result));
         UNREACHABLE();
         break;
     }
-
-    return !needs_recreation;
+    return false;
 }
 
 bool Swapchain::Present() {

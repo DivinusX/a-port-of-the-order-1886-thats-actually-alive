@@ -433,6 +433,11 @@ add_executable(vk-device-loss-test EXCLUDE_FROM_ALL ../tests/test_vk_device_loss
 target_compile_options(vk-device-loss-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(vk-device-loss-test PRIVATE shadps4)
 target_link_libraries(vk-device-loss-test PRIVATE Vulkan::Headers)
+# PKG-2A (SV-04, PKG2W-FU-01): acquire-fence lifecycle for every acquire result.
+add_executable(vk-acquire-lifecycle-test EXCLUDE_FROM_ALL ../tests/test_vk_acquire_lifecycle.cpp)
+target_compile_options(vk-acquire-lifecycle-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(vk-acquire-lifecycle-test PRIVATE shadps4)
+target_link_libraries(vk-acquire-lifecycle-test PRIVATE Vulkan::Headers)
 add_executable(wave-stats-test EXCLUDE_FROM_ALL ../tests/test_wave_stats.cpp)
 target_compile_options(wave-stats-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(wave-stats-test PRIVATE shadps4)

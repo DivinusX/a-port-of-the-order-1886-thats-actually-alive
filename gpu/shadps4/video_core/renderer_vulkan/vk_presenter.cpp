@@ -909,6 +909,9 @@ void Presenter::PresentLoadingFrame() {
         RecreateSwapchain();
     }
     if (!swapchain.AcquireNextImage()) {
+        // PKG2W-FU-01: recreate here as Present does, or needs_recreation stays set and every
+        // later loading frame skips; this frame is skipped.
+        RecreateSwapchain();
         return;
     }
     const vk::Image image = swapchain.Image();
@@ -953,6 +956,10 @@ void Presenter::PresentLoadingFrame() {
     {
         std::scoped_lock submit_lock{Scheduler::submit_mutex};
         presented = swapchain.Present();
+        // PKG2W-FU-01: an out-of-date or suboptimal present recreates here too, as in Present.
+        if (!presented && window.GetWidth() != 0 && window.GetHeight() != 0) {
+            swapchain.Recreate(window.GetWidth(), window.GetHeight());
+        }
     }
     if (presented) Ps4Overlay::OnPresented(true);
     // A few frames a second during start-up: waiting keeps semaphores and the swapchain simple.
