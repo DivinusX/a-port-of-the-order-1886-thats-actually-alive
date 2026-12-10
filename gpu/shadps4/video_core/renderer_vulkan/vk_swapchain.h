@@ -119,6 +119,10 @@ private:
     /// Creates the image acquired and present ready semaphores
     void RefreshSemaphores();
 
+    /// PKG2W-FU-03: reports the acquire/present result that asked for a recreation. Bounded:
+    /// the first 8 of each kind, then each power of two.
+    void NoteRecreateCause(bool present, vk::Result result);
+
 private:
     const Instance& instance;
     const Frontend::WindowSDL& window;
@@ -146,6 +150,8 @@ private:
     bool needs_hdr = false;    // The game requested HDR swapchain
     bool supports_hdr = false; // SC supports HDR output
     bool pinned_hdr = false;   // HDR10 for the whole session (#66); SetHDR leaves it alone
+    /// Recreation causes (FU-03): [acquire, present] x [suboptimal, out of date, other].
+    u32 recreate_causes[2][3]{};
 };
 
 } // namespace Vulkan

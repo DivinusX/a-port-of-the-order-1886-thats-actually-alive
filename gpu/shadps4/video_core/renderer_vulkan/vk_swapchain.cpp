@@ -158,6 +158,7 @@ bool Swapchain::AcquireNextImage() {
         // SUBOPTIMAL keeps the existing policy: recreate, then acquire again. Its image is held
         // until that recreation destroys the swapchain, with the fence already settled.
         needs_recreation = true;
+        NoteRecreateCause(false, step.acquire_result);
         return false;
     case AcquireLifecycle::AcquireAction::DeviceLost:
         Breadcrumbs::ReportDeviceLost();
@@ -188,6 +189,7 @@ bool Swapchain::Present() {
     const auto outcome = DeviceLoss::ClassifyPresent(result);
     if (outcome == DeviceLoss::SwapchainOutcome::Recreate) {
         needs_recreation = true;
+        NoteRecreateCause(true, result);
     } else {
         if (outcome == DeviceLoss::SwapchainOutcome::DeviceLost) {
             Breadcrumbs::ReportDeviceLost();
@@ -199,6 +201,23 @@ bool Swapchain::Present() {
     frame_index = (frame_index + 1) % image_count;
 
     return !needs_recreation;
+}
+
+void Swapchain::NoteRecreateCause(bool present, vk::Result result) {
+    const int kind = result == vk::Result::eSuboptimalKHR      ? 0
+                     : result == vk::Result::eErrorOutOfDateKHR ? 1
+                                                                : 2;
+    const u32 n = ++recreate_causes[present ? 1 : 0][kind];
+    if (n > 8 && (n & (n - 1)) != 0) {
+        return;
+    }
+    const auto& a = recreate_causes[0];
+    const auto& p = recreate_causes[1];
+    std::printf("Swapchain: %s returned %s, recreating #%u (acquire suboptimal %u, out-of-date %u, "
+                "other %u; present suboptimal %u, out-of-date %u)\n",
+                present ? "present" : "acquire", vk::to_string(result).c_str(), n, a[0], a[1], a[2],
+                p[0], p[1]);
+    std::fflush(stdout);
 }
 
 void Swapchain::FindPresentFormat() {
