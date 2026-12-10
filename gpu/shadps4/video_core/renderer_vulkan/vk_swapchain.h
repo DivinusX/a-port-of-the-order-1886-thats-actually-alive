@@ -136,6 +136,7 @@ private:
     std::vector<vk::ImageView> images_view;
     std::vector<vk::Semaphore> image_acquired;
     std::vector<vk::Semaphore> present_ready;
+    std::vector<vk::Fence> acquire_fences;
     u32 width = 0;
     u32 height = 0;
     u32 image_count = 0;

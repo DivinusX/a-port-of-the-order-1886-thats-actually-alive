@@ -128,14 +128,32 @@ void Swapchain::SetHDR(bool hdr) {
 
 bool Swapchain::AcquireNextImage() {
     vk::Device device = instance.GetDevice();
+    const vk::Fence acq_fence =
+        frame_index < acquire_fences.size() ? acquire_fences[frame_index] : vk::Fence{};
     vk::Result result =
         device.acquireNextImageKHR(swapchain, std::numeric_limits<u64>::max(),
-                                   image_acquired[frame_index], VK_NULL_HANDLE, &image_index);
+                                   image_acquired[frame_index], acq_fence, &image_index);
 
     // G6-F07: the recoverable results recreate as before; a lost device is terminal and reports
     // breadcrumbs first instead of falling into the unknown-result stop.
     switch (DeviceLoss::ClassifyAcquire(result)) {
     case DeviceLoss::SwapchainOutcome::Ok:
+        // Wait and reset the acquire fence so SyncVal (and the presentation engine) observe
+        // acquire release completion before re-presenting this swapchain image (SV-04).
+        if (acq_fence) {
+            vk::Result wait_res{};
+            do {
+                wait_res =
+                    device.waitForFences(acq_fence, vk::True, std::numeric_limits<u64>::max());
+            } while (wait_res == vk::Result::eTimeout);
+            if (DeviceLoss::ClassifyWait(wait_res) == DeviceLoss::WaitOutcome::DeviceLost) {
+                Breadcrumbs::ReportDeviceLost();
+                UNREACHABLE_MSG("Device lost while waiting for swapchain acquire fence");
+            }
+            const auto reset_res = device.resetFences(acq_fence);
+            ASSERT_MSG(reset_res == vk::Result::eSuccess,
+                       "Failed to reset swapchain acquire fence: {}", vk::to_string(reset_res));
+        }
         break;
     case DeviceLoss::SwapchainOutcome::Recreate:
         needs_recreation = true;
@@ -323,12 +341,23 @@ void Swapchain::Destroy() {
 
     image_acquired.clear();
     present_ready.clear();
+    for (const auto& fence : acquire_fences) {
+        device.destroyFence(fence);
+    }
+    acquire_fences.clear();
 }
 
 void Swapchain::RefreshSemaphores() {
     const vk::Device device = instance.GetDevice();
     image_acquired.resize(image_count);
     present_ready.resize(image_count);
+    acquire_fences.resize(image_count);
+    for (vk::Fence& fence : acquire_fences) {
+        auto [fence_res, f] = device.createFence({});
+        ASSERT_MSG(fence_res == vk::Result::eSuccess, "Failed to create acquire fence: {}",
+                   vk::to_string(fence_res));
+        fence = f;
+    }
 
     for (vk::Semaphore& semaphore : image_acquired) {
         auto [semaphore_result, sem] = device.createSemaphore({});
