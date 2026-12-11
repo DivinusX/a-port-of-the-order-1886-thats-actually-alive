@@ -438,6 +438,10 @@ add_executable(vk-acquire-lifecycle-test EXCLUDE_FROM_ALL ../tests/test_vk_acqui
 target_compile_options(vk-acquire-lifecycle-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(vk-acquire-lifecycle-test PRIVATE shadps4)
 target_link_libraries(vk-acquire-lifecycle-test PRIVATE Vulkan::Headers)
+# GAP-17: command-processor GDS ranges limited to the emulated GDS (gds_range.h).
+add_executable(vk-gds-range-test EXCLUDE_FROM_ALL ../tests/test_vk_gds_range.cpp)
+target_compile_options(vk-gds-range-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(vk-gds-range-test PRIVATE shadps4)
 add_executable(wave-stats-test EXCLUDE_FROM_ALL ../tests/test_wave_stats.cpp)
 target_compile_options(wave-stats-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(wave-stats-test PRIVATE shadps4)
