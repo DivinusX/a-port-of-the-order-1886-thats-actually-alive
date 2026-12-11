@@ -25,9 +25,22 @@ MINGW*|MSYS*)
           ! -f gpu/third_party/fsr-vulkan/CMakeLists.txt ]]; then
         git submodule update --init --recursive
     fi
+    lto_request=${ORDER1886_LTO:-OFF}
     cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DORDER1886_PGO=off \
-        -DORDER1886_LTO="${ORDER1886_LTO:-OFF}" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ >/dev/null
-    echo "GPU library and loader: LTO ${ORDER1886_LTO:-OFF}"
+        -DORDER1886_LTO="$lto_request" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ >/dev/null
+    # Report what CMake generated, not what was asked for. A failed check_ipo_supported only
+    # warns (gpu/CMakeLists.txt) and the build silently goes on without LTO. Also, an MSYS2
+    # bash started from Git Bash, or a nested "bash" that resolves to Git's, never receives
+    # ORDER1886_LTO. Use MSYS2's own /usr/bin/bash there. Requested LTO that did not take is fatal.
+    if grep -q -- '-flto' out/gpu/build.ninja; then lto_effective=ON; else lto_effective=OFF; fi
+    echo "GPU library and loader: LTO requested $lto_request, effective $lto_effective"
+    case ${lto_request^^} in
+    ON|TRUE|YES|Y|1)
+        if [[ $lto_effective != ON ]]; then
+            echo "LTO was requested but out/gpu is configured without it (see out/gpu/CMakeFiles/CMakeConfigureLog.yaml)." >&2
+            exit 1
+        fi ;;
+    esac
     if ! ninja -C out/gpu order1886-runtime ps4-gpu-capabilities > out/gpu-build.log 2>&1; then
         grep -v '^\[' out/gpu-build.log | tail -40 >&2
         echo 'Build failed (full log: out/gpu-build.log)' >&2; exit 1

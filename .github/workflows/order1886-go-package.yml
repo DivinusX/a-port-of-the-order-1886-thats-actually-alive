@@ -97,7 +97,10 @@ jobs:
           set -euo pipefail
           export MSYS2_ROOT="$(cygpath -u "$(cygpath -w /)")"
           mkdir -p out
-          bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
+          # Windows releases are built with LTO, as PKG-2A was qualified. build.sh fails when requested
+          # LTO does not take; the grep also catches the request itself never reaching build.sh.
+          ORDER1886_LTO=ON bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
+          grep -q 'LTO requested ON, effective ON' out/order1886-native-build-and-cpu-tests.log
           pacman -Q > out/ci-msys2-packages.txt
           printf 'ORDER_RUNTIME_DLL_ROOT=%s\n' "$(cygpath -w /clang64/bin)" >> "$(cygpath -u "$GITHUB_ENV")"
       - uses: actions/setup-go@v5
