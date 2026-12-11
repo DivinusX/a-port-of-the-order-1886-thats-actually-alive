@@ -104,6 +104,9 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.76 — Vulkan Stability Update.** Fixes device loss at internal render widths above about 3100 (GAP-17: GDS operations limited to the 64 KiB GDS). Adds the PKG-2A Vulkan synchronization corrections and a hardened swapchain acquire lifecycle. Release builds now verify link-time optimization. Launcher, F1, controls and saves are unchanged.
+[Release notes](docs/releases/v0.2.76.md)
+
 **v0.2.75 — Vulkan Stability, Shader Correctness & Settings Persistence Update.** Hardens Vulkan
 device-loss handling and swapchain synchronization (PKG-1A), eliminates invalid SPIR-V `Flat`
 decorations on vertex subgroup built-ins and gates `subgroupSize=64` by stage (PKG-1C), bumps

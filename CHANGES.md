@@ -2,6 +2,24 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.76 — Vulkan Stability Update
+
+- **High render widths (GAP-17):** fixes device loss (exit 23) at internal render widths above about 3100 (3200, 3840). An unbounded per-frame GDS clear overran the emulated 64 KiB GDS. Command-processor GDS fills, copies and reads are now limited to the GDS; the GDS stays 64 KiB.
+- **Vulkan synchronization (PKG-2A):**
+  - unified depth transitions with matching read-only layouts (SV-01);
+  - per-pass attachment write barriers and pass-split re-transitions (SV-02);
+  - loading-frame read access (SV-03);
+  - per-image swapchain acquire fences (SV-04);
+  - a hardened acquire lifecycle with a deterministic test (FU-01);
+  - bounded recreation-cause diagnostics (FU-03).
+- **Builds:** Windows and Linux release builds fail when requested LTO does not take effect. PGO stays off.
+- **Unchanged:** launcher, F1, controls, mods, saves, updater (`order1886-update-2`) and shader cache v18.
+- **Validated:**
+  - Linux, RX 9070 XT: 24 automated sessions; owner 14/14 in a 32-minute 3840×1600 session.
+  - Windows, RTX 5050 Laptop: W1–W8; package and forward update; owner 10/10 at width 3840.
+  - Uncapped frame rate 2.0–2.6 % below v0.2.75 on Windows (RTX 5050 Laptop) and within 0.75 % on Linux (RX 9070 XT), from the added barriers; unchanged with VSync at 60. No performance improvement claimed.
+- **Known limitations:** see [`docs/releases/v0.2.76.md`](docs/releases/v0.2.76.md). They include Issue #27, controller selection with virtual controllers, FU-04/FU-05 and inherited validation messages.
+
 ## v0.2.75 — Vulkan Stability, Shader Correctness & Settings Persistence Update
 
 - **Vulkan stability (PKG-1A):** device-loss handling and breadcrumbs across `Semaphore::Wait` and
