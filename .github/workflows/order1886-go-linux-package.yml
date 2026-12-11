@@ -70,9 +70,16 @@ jobs:
         # The shader compiler uses `auto& f(this Self& self, ...)`. clang and MSVC accept it; GCC 13,
         # which noble ships, does not, so the Linux build uses clang - the same family the Windows
         # build uses - rather than rewriting the source for an older compiler.
+        # llvm supplies llvm-ar and llvm-ranlib. Without them CMake's LTO probe fails and
+        # gpu/CMakeLists.txt only warns, so libps4gpu.so would silently build without LTO; the
+        # runner image happens to ship them, but the build must not depend on that.
         run: |
-          sudo apt-get install -y --no-install-recommends clang lld
+          sudo apt-get install -y --no-install-recommends clang lld llvm
           clang --version
+          for tool in llvm-ar llvm-ranlib; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool not found after installing llvm"; exit 1; }
+            "$tool" --version
+          done
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
       - name: Provide current Vulkan headers
@@ -107,8 +114,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
+          # Release builds are LTO without PGO; say so explicitly instead of relying on defaults.
+          ORDER1886_LTO=ON ORDER1886_PGO=off bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
           ls -l out/order1886-runtime out/gpu/libps4gpu.so
+          # Fail if CMake fell back to a non-LTO build or enabled PGO.
+          bash packaging/linux/order1886-verify-lto.sh out/gpu out/order1886-native-build-and-cpu-tests.log
       - uses: actions/setup-go@v5
         with:
           go-version-file: launcher-go/go.mod
