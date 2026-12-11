@@ -35,6 +35,7 @@
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "video_core/renderer_vulkan/htile_expand.h"
 #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
+#include "video_core/buffer_cache/gds_range.h"
 #include "ps4_threads.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
@@ -3819,6 +3820,22 @@ void Rasterizer::DepthStencilCopy(bool is_depth, bool is_stencil) {
     ScopeMarkerEnd();
 }
 
+namespace {
+// GAP-17: a command-processor GDS request that does not fit the emulated GDS. The first eight
+// are logged in full, later ones at power-of-two counts, so a clip is never silent and a
+// per-frame clear cannot flood the log.
+void ReportGdsClip(const char* op, u64 offset, u64 requested, u64 kept, u64 capacity, u32 value) {
+    static std::atomic<u64> clips{0};
+    const u64 count = clips.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (count <= 8 || std::has_single_bit(count)) {
+        LOG_WARNING(Render_Vulkan,
+                    "GDS {} at offset {} of {} bytes exceeds the {}-byte GDS: {} bytes performed, "
+                    "value {:#x} (GAP-17 clip #{})",
+                    op, offset, requested, capacity, kept, value, count);
+    }
+}
+} // namespace
+
 void Rasterizer::FillBuffer(VAddr address, u32 num_bytes, u32 value, bool is_gds) {
     DrainDrawPipe();
     ASSERT_MSG(address % 4 == 0 && num_bytes % 4 == 0,
@@ -3831,18 +3848,39 @@ void Rasterizer::FillBuffer(VAddr address, u32 num_bytes, u32 value, bool is_gds
             return;
         }
     }
-    const auto [buffer, offset] = [&] -> std::pair<const VideoCore::Buffer*, u64> {
-        if (is_gds) {
-            return {buffer_cache.GetGdsBuffer(), address};
+    if (is_gds) {
+        const auto* gds_buffer = buffer_cache.GetGdsBuffer();
+        const VideoCore::GdsSpan span =
+            VideoCore::ClipGdsSpan(address, num_bytes, gds_buffer->SizeBytes());
+        if (span.clipped) {
+            ReportGdsClip("fill", address, num_bytes, span.size, gds_buffer->SizeBytes(), value);
         }
-        return buffer_cache.ObtainBuffer(address, num_bytes, true);
-    }();
+        if (span.size != 0) {
+            runtime.FillBuffer(gds_buffer, span.offset, static_cast<u32>(span.size), value);
+        }
+        return;
+    }
+    const auto [buffer, offset] = buffer_cache.ObtainBuffer(address, num_bytes, true);
     runtime.FillBuffer(buffer, offset, num_bytes, value);
-    if (!is_gds) texture_cache.FillMeta(address, num_bytes, value);
+    texture_cache.FillMeta(address, num_bytes, value);
 }
 
 void Rasterizer::CopyBuffer(VAddr dst, VAddr src, u32 num_bytes, bool dst_gds, bool src_gds) {
     DrainDrawPipe();
+    if (dst_gds || src_gds) {
+        // GAP-17: each GDS side is checked against its own offset; only the common prefix that
+        // fits both is copied.
+        const u64 capacity = buffer_cache.GetGdsBuffer()->SizeBytes();
+        const u64 kept = VideoCore::ClipGdsCopy(dst, src, num_bytes, dst_gds, src_gds, capacity);
+        if (kept != num_bytes) {
+            ReportGdsClip(dst_gds ? (src_gds ? "copy within" : "copy to") : "copy from",
+                          dst_gds ? dst : src, num_bytes, kept, capacity, 0);
+            if (kept == 0) {
+                return;
+            }
+            num_bytes = static_cast<u32>(kept);
+        }
+    }
     if (!dst_gds && !buffer_cache.IsRegionGpuModified(dst, num_bytes)) {
         if (!src_gds && !buffer_cache.IsRegionGpuModified(src, num_bytes) &&
             !texture_cache.FindImageFromRange(src, num_bytes) &&
@@ -3878,6 +3916,11 @@ void Rasterizer::CopyBuffer(VAddr dst, VAddr src, u32 num_bytes, bool dst_gds, b
 u32 Rasterizer::ReadDataFromGds(u32 gds_offset) {
     DrainDrawPipe();
     auto* gds_buf = buffer_cache.GetGdsBuffer();
+    if (!VideoCore::GdsDwordReadable(gds_offset, gds_buf->SizeBytes())) {
+        // GAP-17: no GDS byte exists there; report and read zero, as a shader would.
+        ReportGdsClip("read", gds_offset, sizeof(u32), 0, gds_buf->SizeBytes(), 0);
+        return 0;
+    }
     u32 value;
     std::memcpy(&value, gds_buf->mapped_data.data() + gds_offset, sizeof(u32));
     return value;
