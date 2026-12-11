@@ -77,6 +77,37 @@ Write a `<asset>.sha256` file next to each package.
    `launcher-go` (it stages the newest published package exactly as the launcher does).
 4. Update the README's download section and screenshots in the release pull request.
 
+## Approval gate (`order1886-release.yml`)
+
+A tag push builds both packages and **stages a draft release**. The `publish` job waits on the
+`release` environment and promotes the draft only after the owner approves it. It rebuilds nothing.
+Before promoting, it re-checks the draft against the digests the staging job recorded, and checks:
+- the tag commit;
+- the receipt: source revision and `order1886-update-2`;
+- both Windows manifests, and that `recomplauncher.json` is only in the versioned zip;
+- the Linux manifest.
+
+Rejecting, cancelling or any failed check leaves the draft unpublished.
+
+**One-time repository setup (owner):** create the environment `release` under Settings →
+Environments:
+- **Required reviewers:** the owner.
+- **Prevent self-review:** off. The sole owner both pushes the tag and approves.
+- **Allow administrators to bypass configured protection rules:** **off**. Otherwise the gate can be forced.
+- **Deployment branches and tags:** selected tags, pattern `v*`.
+
+Without the environment, GitHub creates an unprotected one on first use. **Never push a release tag
+before the environment exists with these settings.**
+
+**Approving:**
+- Approve only after downloading the draft's assets and checking them against the dry run.
+- Approve in the GitHub web UI as the owner. An agent holding the owner's token can approve through the
+  API, so agents must never approve a pending deployment.
+
+**Older tag workflows:** release branches before v0.2.76 carry the old, ungated
+`order1886-release.yml`. A `v*` tag pushed on one of those commits would publish without the
+gate. A tag ruleset restricting who may create `v*` tags closes that path.
+
 ## RecompLauncher profile (#85)
 
 `recomplauncher.json` (repository root) must reach players in the packages RecompLauncher installs:

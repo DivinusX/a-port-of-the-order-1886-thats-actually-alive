@@ -1,4 +1,8 @@
-# Release from one tag push: both packages from the same commit, then the GitHub release.
+# Release from one tag push: both packages from the same commit, staged as a draft release, then
+# published only after the owner approves the `release` environment (required reviewer, no admin
+# bypass). The approved job rebuilds nothing: it re-verifies the staged draft against the digests the
+# staging job recorded and promotes that draft. Rejecting, cancelling or any failed check leaves the
+# release an unpublished draft (drafts are visible only to collaborators with write access).
 #
 # Push a tag vX.Y.Z (or vX.Y.Z-go-preview.N, published as a pre-release) on the release commit,
 # with the notes in docs/releases/<tag>.md. This runs the Windows and Linux package workflows on
@@ -61,8 +65,11 @@ jobs:
     if: needs.plan.outputs.linux == 'true'
     uses: ./.github/workflows/order1886-go-linux-package.yml
 
-  publish:
+  stage:
     needs: [plan, windows, linux]
+    outputs:
+      release_id: ${{ steps.staged.outputs.release_id }}
+      digests: ${{ steps.staged.outputs.digests }}
     if: >-
       always() && needs.windows.result == 'success' &&
       (needs.linux.result == 'success' ||
@@ -237,11 +244,99 @@ jobs:
                   raise SystemExit(f'Uploaded asset digest mismatch: {name}')
               print(f'{name}: uploaded bytes verified ({after})')
           PY
-      - name: Publish the verified release
+      - name: Record the staged draft for the approval-gated publication
+        id: staged
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          echo "release_id=$(gh release view "$TAG" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json
+          from pathlib import Path
+          digests = {}
+          for p in sorted(Path('assets').iterdir()):
+              if p.is_file():
+                  with p.open('rb') as f:
+                      digests[p.name] = hashlib.file_digest(f, 'sha256').hexdigest()
+          print('digests=' + json.dumps(digests, separators=(',', ':')))
+          PY
+          echo "Staged draft $TAG; publication waits for approval of the release environment" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    # Promotion only. The `release` environment must require the owner's review and must not allow
+    # administrators to bypass it; deployment tags are limited to v* (see docs/agents/release.md).
+    needs: [plan, stage]
+    if: needs.stage.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LINUX: ${{ needs.plan.outputs.linux }}
+      RELEASE_ID: ${{ needs.stage.outputs.release_id }}
+      DIGESTS: ${{ needs.stage.outputs.digests }}
+    steps:
+      - name: Verify the approved draft is the staged one
+        run: |
+          set -euo pipefail
+          mkdir -p approved
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          test "$tag_sha" = "$GITHUB_SHA" || { echo "tag $TAG now points at $tag_sha, staged from $GITHUB_SHA"; exit 1; }
+          gh release download "$TAG" --dir approved
+          python3 - <<'PY'
+          import hashlib, io, json, os, tarfile, zipfile
+          from pathlib import Path
+          tag, sha, linux = os.environ['TAG'], os.environ['GITHUB_SHA'], os.environ['LINUX'] == 'true'
+          release = json.loads(Path('release.json').read_text())
+          if not release['draft'] or release['tag_name'] != tag:
+              raise SystemExit(f"release {release['id']} is not the staged draft of {tag}")
+          staged = json.loads(os.environ['DIGESTS'])
+          d = Path('approved')
+          actual = {p.name: hashlib.file_digest(p.open('rb'), 'sha256').hexdigest() for p in d.iterdir() if p.is_file()}
+          if actual != staged:
+              raise SystemExit(f'draft assets differ from the staged set: staged {staged}, now {actual}')
+          for name in [n for n in actual if n.endswith('.sha256')]:
+              want = (d / name).read_text().split()[0]
+              if actual[name[:-len('.sha256')]] != want:
+                  raise SystemExit(f'{name} does not match its asset')
+          receipt = json.loads((d / 'release-verification.json').read_text())
+          if receipt['tag'] != tag or receipt['source_revision'] != sha or receipt['update_abi'] != 'order1886-update-2':
+              raise SystemExit(f'receipt does not describe {tag} at {sha} with order1886-update-2')
+          if receipt['archive_sha256'] != actual['order1886-go-windows.zip']:
+              raise SystemExit('receipt archive digest differs from the updater archive')
+          def zip_manifest(name):
+              with zipfile.ZipFile(d / name) as z:
+                  names = z.namelist()
+                  return json.loads(z.read('The Order 1886/package-manifest.json').decode('utf-8-sig')), names
+          for name, launcher_file in (('order1886-go-windows.zip', False), (f'order1886-win-x86_64-{tag}.zip', True)):
+              m, names = zip_manifest(name)
+              if m.get('update_abi') != 'order1886-update-2' or m.get('source_revision') != sha or m.get('source_dirty') is not False:
+                  raise SystemExit(f'{name}: manifest is not update-2 / {sha} / clean')
+              if ('The Order 1886/recomplauncher.json' in names) != launcher_file:
+                  raise SystemExit(f'{name}: recomplauncher.json presence is wrong')
+          if linux:
+              lname = f'order1886-linux-x86_64-{tag}.tar.gz'
+              with tarfile.open(d / lname) as t:
+                  lm = json.load(t.extractfile('The Order 1886/package-manifest.json'))
+              if lm.get('source_revision') != sha or lm.get('source_dirty') is not False:
+                  raise SystemExit(f'{lname}: manifest is not {sha} / clean')
+              if (receipt.get('linux') or {}).get('sha256') != actual[lname]:
+                  raise SystemExit('receipt Linux digest differs from the tarball')
+          elif any(n.startswith('order1886-linux') for n in actual):
+              raise SystemExit('a Linux asset is staged for a Windows-only release')
+          print(f'approved draft {release["id"]} verified: {len(actual)} assets, {tag} at {sha}')
+          PY
+      - name: Publish the approved draft
         run: |
           set -euo pipefail
           case "$TAG" in
             *-go-preview.*) gh release edit "$TAG" --draft=false --prerelease ;;
             *) gh release edit "$TAG" --draft=false --prerelease=false --latest ;;
           esac
-          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          echo "Published $TAG (approved draft $RELEASE_ID)" >> "$GITHUB_STEP_SUMMARY"
