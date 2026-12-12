@@ -218,11 +218,16 @@ SDL relative motion (window thread)
 - Activation: `ORDER1886_NATIVE_MOUSE=1` only (developer). `=trace` installs the stubs for
   measurement without applying motion. No launcher or F1 UI.
 
-### 7.3 Open blocker: permission gate
+### 7.3 Permission gate
 
-The hook currently gates on the blend weight only. E-D18..D24 show the **pause menu blocks look
-input upstream of the integrator**, so with `ORDER1886_NATIVE_MOUSE=1` the mouse would still turn
-the camera behind the pause menu. Scripted restrictions that act through the scene clamp (settings
-arc) are inherited, because the game's own integrator still clamps; restrictions that zero the
-input upstream (pause; probably menus, cinematics and QTEs) are **not**. Until a verified signal
-for "the game accepts look input" exists, native motion is not safe for player testing.
+| state | how native motion is kept out | evidence |
+|---|---|---|
+| pause menu, title, loading | the game does not call the integrators; motion made meanwhile is stale on resume and discarded | E-P1 |
+| F1 overlay, cursor released (Esc/F6), unfocused window | host disarms the accumulator; every disarm discards pending motion | core tests, `window.cpp` |
+| L2 Examine (another camera blends in) | blend weight `*(rsi)` is 0, take refused | E-D19 |
+| scene limits (ledge arc) | the game's own integrator clamps after the addition | E-M1 (yaw stops at ≈1.0 rad, legacy at 0.990) |
+| cover, aiming (ADS sensitivity), QTEs, in-game cinematics, traversal | **not verified**: the integrators may run there while the stick is ignored upstream | — |
+
+An earlier reading (E-D18..D24) that the pause menu blocks input only upstream and would be
+bypassed was disproved by E-P1. Activation stays developer-only (`ORDER1886_NATIVE_MOUSE=1`), and
+the install line names the unverified states.

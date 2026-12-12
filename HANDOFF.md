@@ -2,10 +2,13 @@
 
 ## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
 
-Architecture gate reached on 2026-12-11; NM-4 waits for owner approval. Start at `AGENT_RESUME.md`
-and `docs/research/native-mouse/` (ARCHITECTURE, EXPERIMENTS, PROGRESS, VALIDATION). Evidence
-outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-008). Nothing pushed;
-the CI workflow change is local only.
+NM-4 prototype complete to the owner physical-test gate (2026-12-12): a guarded adapter at the
+game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
+lock-free consume-once mouse core, legacy stick path kept when the adapter is not live. Native
+transfer 0.999–1.000 at 30 / 60 / 120 Hz vs legacy 0.67–0.75. Off by default; developer switch
+`ORDER1886_NATIVE_MOUSE=1` only. Start at `AGENT_RESUME.md` and `docs/research/native-mouse/`.
+Evidence outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-012). Nothing
+pushed; the CI workflow change is local only.
 
 
 ## v0.2.75 Linux final validation (CachyOS, worktree `/home/pixel/Projects/order1886-v75-rc-linux`)

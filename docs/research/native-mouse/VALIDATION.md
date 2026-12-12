@@ -22,3 +22,57 @@ All gameplay runs used headless gamescope (`--backend headless`, `WAYLAND_DISPLA
 fresh state directory per run; no run touched `user/order1886` or the owner's desktop. The
 diagnostic runtime is a byte-identical copy of the release ELF and libps4gpu under gdb.
 Screenshots are game-client frames from `gamescopectl`, kept outside Git.
+
+## NM-4 (2026-12-12, commits a43e125 … cdf4992, local only)
+
+### Deterministic checks
+
+| Check | Result |
+|---|---|
+| `tests/test_native_mouse_core.cpp` (zero/sign, batching, 30/60/120 Hz equality, consume-once, disabled discard, disarm, stale/clock-back, sensitivity/invert/X-Y scale, linearity, sub-count carry, junk, 200k-event threaded exactly-once), clang++ and g++ | PASS |
+| `tests/test_runtime_camera.c`: production stub executed as guest code (callee-saved GPRs, argument registers, xmm1/6/15, stack balance, tail-jump rsp), exactly-once call of the original, pitch stash, duplicate pitch, orphan drop, gate discard, null state, refusal writes nothing, flipped byte / retargeted call rejected, activation modes | PASS (Linux cc; MinGW-w64 static PE under Wine) |
+| `tests/mutate_runtime_camera.sh`: wrong-signature-accepted, call-site-unchecked, xmm-not-restored, gpr-not-restored, double-consumption, pitch-replayed, gate-ignored, yaw-sign-dropped, mode1-enables-motion | 9/9 killed |
+| `tests/test_pad.c` native-mouse ownership (mouse axes not merged while native is active; buttons unchanged) | PASS |
+| `bash build.sh --test` in the Ubuntu 24.04 build root (clang 18) | every check PASS; only the build-identity step fails inside the chroot (no git worktree metadata) and passes on the host |
+| actionlint / shellcheck | not run this session (not installed) |
+
+### Real executable (headless gamescope, CUSA00785 01.02, fresh state per run)
+
+Every run logged the adapter install (`trace-only` or `EXPERIMENTAL … (2 call sites)`) after the
+four SHA-256 range checks and both call-site checks passed.
+
+E-M1 transfer, identical injected sequence `measure/inject_v1.txt` (16 events, 2700 counts total
+path, 0.066°/count at sensitivity 100, i.e. 3.110 rad path). Guest value = committed yaw `ctl+0xd0`
+(rendered camera), not host input.
+
+| run (commit) | controller rate | guest path / injected | net residual (ideal 0) | first response |
+|---|---|---|---|---|
+| native 30 (3db1a41) | 30 Hz | 0.999 | +0.0022 rad | 1 update (33 ms) |
+| native 60 (3db1a41) | 60 Hz | 1.000 | +0.0014 rad | 1 update (17 ms) |
+| native uncapped (3db1a41) | 120 Hz | 1.000 | +0.0009 rad | 1 update (9 ms) |
+| legacy 30 (4f69ab3) | 30 Hz | 0.750 | −0.668 rad | lag peak ≈100 ms |
+| legacy 60 (4f69ab3) | 60 Hz | 0.706 | −0.496 rad | lag peak ≈100 ms |
+| legacy uncapped (3db1a41) | 120 Hz | 0.668 | −0.534 rad | lag peak ≈100 ms |
+
+Per-event ratio (guest / expected), native 30 / 60 / 120 Hz: small ±10 counts 1.000; medium,
+fast and flick ±200 counts 1.000; large ±500 counts 0.996–0.999 / 1.000 (the −500 leg ends at yaw
+≈1.000, the soft scene limit on this ledge where legacy also stops at 0.990); pitch ±200 1.000;
+batching (120×1, 12×−10, 1×120, 1×−120 counts) 1.000 each. Legacy, same events: small 0.0–0.99,
+medium 2.3–2.7 (stick saturates and overshoots after release), fast 0.11–0.38, flick 0.002–0.13,
+large 0.31–0.38, batching single-poll 120 counts ≈0 (spike lost). Flick settle (native, 90 % and
+99 % of the final angle): 33 ms at 30 and 60 Hz, 9 ms uncapped. Rest drift with no input (last
+8 s): 0 for every run, both paths. Tables: `measure/E-M1-summary.txt`, `measure/E-M1-events.txt`.
+
+Bug found by E-M1 and fixed in 3db1a41: native yaw turned the wrong way (a positive guest yaw step
+turns left; legacy maps mouse right to a negative step). Native runs before 3db1a41
+(`native60-*`, `native30-*`) show ratio −1 for yaw under the guest convention.
+
+Limits: no claim of 360° rotation: this scene clamps yaw (soft limit near 0.99 rad on the
+measured ledge). Crosshair correspondence: the measured value is the committed camera yaw that
+drives the rendered view (E-D14b); screenshots g0/g1/g2 of each run are the visual check.
+
+Pause menu (E-P1, cdf4992): with motion applied ungated, 200 counts injected while the menu is open
+change nothing (no integrator call for the 14.48 s the menu is open; yaw/pitch identical before
+and after; nothing added after resume). Legacy identical. `ORDER1886_NATIVE_MOUSE=1` as built in
+cdf4992 withheld motion and logged it (`measure/mode1-*`); that withholding was based on the
+superseded E-D18 reading and is reverted in the next commit (see EXPERIMENTS E-P1).

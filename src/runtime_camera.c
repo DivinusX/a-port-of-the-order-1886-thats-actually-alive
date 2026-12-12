@@ -270,21 +270,15 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
 }
 
 /* ---- Runtime entry ---- */
-/* ORDER1886_NATIVE_MOUSE:
- *   trace            stubs installed, nothing applied (measurement of the legacy path)
- *   measure-ungated  motion applied, gated on the camera blend weight only. Headless measurement
- *                    only: it does NOT inherit the pause-menu restriction (E-D18..D24, NM-4b).
- *   1                withheld until a verified permission gate exists; legacy path kept. */
+/* ORDER1886_NATIVE_MOUSE (developer only; off by default, no launcher or F1 UI):
+ *   1      experimental native camera motion, gated on the camera blend weight. The integrators
+ *          only run while the game itself updates the gameplay camera: no call during the pause
+ *          menu, title or loading (E-P1), so motion there is never applied and is discarded as
+ *          stale on resume. Unverified: cover, aiming, QTEs, in-game cinematics, traversal.
+ *   trace  stubs installed, nothing applied (measurement of the legacy path). */
 int runtime_camera_requested(void) {
     const char *v = getenv("ORDER1886_NATIVE_MOUSE");
-    if (v && !strcmp(v, "1")) {
-        static int said;
-        if (!said++)
-            printf("Native mouse: motion withheld: the pause-menu restriction is not inherited yet "
-                   "(NM-4b); the mouse keeps driving the right stick\n");
-        return 0;
-    }
-    return v && (!strcmp(v, "trace") || !strcmp(v, "measure-ungated"));
+    return v && (!strcmp(v, "1") || !strcmp(v, "trace"));
 }
 
 int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size) {
@@ -309,7 +303,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     }
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);
-    printf("Native mouse: EXPERIMENTAL measure-ungated adapter installed for %s (2 call sites; NOT pause-safe)\n", build->name);
+    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; unverified: cover, aiming, QTEs, in-game cinematics)\n", build->name);
     fflush(stdout);
     return 1;
 }

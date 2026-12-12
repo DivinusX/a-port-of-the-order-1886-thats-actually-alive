@@ -347,11 +347,11 @@ Static: the camera stick component (`FUN_00adb7a0`, `owner+0x860`, cfg bit 0 set
 magnitude from action key `owner+0x878`, direction from key `owner+0x880`; output
 `owner+0x950/+0x954`. In pause those action values are already 0.
 
-**Conclusion (answers NM-4 §1):** the pause-menu restriction is applied **upstream** of the
-proposed injection point (in the action/device layer, before the stick component). The controller
-and both integrator calls still run every frame during pause. An integrator-level injection gated
-only on the blend weight would therefore turn the camera while the game is paused. Native motion
-must not be enabled until a verified permission signal is found (NM-4b).
+**Conclusion as first drawn (superseded by E-P1):** the pause restriction was read as applied
+upstream of the injection point, with the controller still running during pause. That reading is
+**wrong**: D16 carried no phase markers (its "every frame, all phases" was inferred from total hit
+rates), and D18/D20 sample only when the controller runs, so their "pause" records were taken in
+the moments around the menu, not while it was open. E-P1 measures it directly.
 
 ## E-M1 — legacy vs native transfer measurements (`measure/`, `nm_analyze_measure.py`)
 
@@ -359,3 +359,22 @@ Injection: `ORDER1886_NATIVE_MOUSE_INJECT` feeds `measure/inject_v1.txt` through
 entry points (identical input for both paths). Guest state: `ORDER1886_NATIVE_MOUSE_TRACE` records
 the committed yaw `ctl+0xd0` / pitch `ctl+0xcc` per controller update. Legacy runs use
 `ORDER1886_NATIVE_MOUSE=trace` (stubs installed, nothing applied). Results: see VALIDATION.md.
+
+## E-P1 — pause menu, direct measurement (`measure/pauseU-*`, `measure/pauseL-*`, `run_pause_v1.sh`)
+
+Runtime cdf4992 (adapter with motion applied on the blend-weight gate only, then named
+`measure-ungated`) and the same runtime in `trace` mode. At gameplay: OPTIONS opens the pause menu
+(screenshots p0/p1 show it), 200 counts right are injected through the SDL motion path while the
+menu is open (script consumed at +5 s), OPTIONS closes it.
+
+| | ungated native | legacy |
+|---|---|---|
+| yaw integrator calls (`0xae11e7`) while the menu is open | none: a 14.48 s gap in the per-call trace, the menu's open time | same |
+| yaw / pitch before → after the pause | 1.57522 / −0.01148 → identical | identical |
+| angle added in the 30 updates after resume | 0 (the take after a > 0.25 s gap is stale and discarded) | 0 |
+
+The same per-call trace has no integrator calls during title and loading (gaps of 116 s and
+23.7 s before gameplay). **The integrator injection point only runs while the game itself updates
+the gameplay camera**; the pause menu does not execute it, so it cannot be bypassed from there,
+and motion made during the pause is not replayed. Mode check: with the build where `=1` withheld
+motion (`measure/mode1-*`), the log says so and the injection reached the legacy path only.

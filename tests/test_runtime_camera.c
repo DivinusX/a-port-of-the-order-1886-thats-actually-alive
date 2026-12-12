@@ -262,13 +262,14 @@ static void set_mode(const char *v) {
 #endif
 }
 
-/* NM-4b: plain "1" must not install motion while the pause gate is unverified. */
+/* Activation is an exact developer value; anything else keeps the legacy path. */
 static void test_activation_modes(void) {
     set_mode(NULL);               CHECK(!runtime_camera_requested(), "unset: off");
-    set_mode("1");                CHECK(!runtime_camera_requested(), "1: motion withheld (pause gate unverified)");
+    set_mode("");                 CHECK(!runtime_camera_requested(), "empty: off");
     set_mode("true");             CHECK(!runtime_camera_requested(), "unknown value: off");
+    set_mode("0");                CHECK(!runtime_camera_requested(), "0: off");
+    set_mode("1");                CHECK(runtime_camera_requested(), "1: experimental motion");
     set_mode("trace");            CHECK(runtime_camera_requested(), "trace: stubs for measurement");
-    set_mode("measure-ungated");  CHECK(runtime_camera_requested(), "measure-ungated: explicit measurement mode");
     set_mode(NULL);
 }
 

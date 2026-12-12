@@ -16,7 +16,7 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Gate: stop after NM-2 with the architecture report; NM-4 needs owner approval.
+- Gate: NM-4 stops at the owner physical-test gate; do not enable native motion by default, add UI, push or open a PR.
 
 ## State at CP-008 (2026-12-11)
 
@@ -25,3 +25,19 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   yaw accumulator `ctl+0x120/+0x124` → `+0xd0`; pitch `ctl+0x130/+0x134` → `+0xcc`. Causal proof:
   E-D14b/c (`scripts/nm_gdb_camwrite2.py`, `nm_gdb_camwrite3.py`).
 - Do not start NM-4 without owner approval.
+
+## State at CP-012 (2026-12-12)
+
+- NM-4 done to the owner physical-test gate. Code: `gpu/shim/ps4_native_mouse.h` (core),
+  `src/runtime_camera.c` (adapter; table CUSA00785 01.02; stubs at `0xae11e7` yaw, `0xae1c83` pitch;
+  guest yaw sign −1), `gpu/shim/window.cpp` (producer, arming, dev injection), `src/runtime_pad.c`
+  (ownership). Tests: `tests/test_native_mouse_core.cpp`, `tests/test_runtime_camera.c`,
+  `tests/mutate_runtime_camera.sh` (9 mutants).
+- Build on this host: `scripts/enter-nm.sh` (evidence dir) into the Ubuntu 24.04 root, `CC=clang
+  CXX=clang++ bash build.sh --test`; the identity step needs host git.
+- Measurement: `measure/run_measure_v2.sh <label> <1|trace> <fps> <runtime-dir> [vsync]` makes a
+  NEW `<label>-<UTC>` directory per run (never reuse or delete); runtimes are assembled per commit
+  as `nm4-runtime-<commit>/` (reflink copy of diag-runtime with the two binaries replaced).
+  Analysis: `scripts/nm_analyze_measure.py`, `scripts/nm_sequence_metrics.py`.
+- Pause: E-P1 supersedes the E-D18 reading; the pause menu runs no camera update.
+- Open: cover, aiming, QTEs, in-game cinematics, traversal; other editions; NM-5 cursor.

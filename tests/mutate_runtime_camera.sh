@@ -17,7 +17,7 @@ declare -A MUTANTS=(
   [double-consumption]='s/if (pending_valid \&\& pending_ctl == ctl) \*xmm0 += pending_pitch;/{ float y_, p_; if (ps4gpu_native_mouse_take(1, now_seconds(), \&y_, \&p_)) *xmm0 += p_; if (pending_valid \&\& pending_ctl == ctl) *xmm0 += pending_pitch; }/'
   [pitch-replayed]='s/        pending_valid = 0;\n    }/    }/;s/^        pending_valid = 0;$/        (void)0;/'
   [yaw-sign-dropped]='s/^#define CAMERA_GUEST_YAW_SIGN (-1.0f)/#define CAMERA_GUEST_YAW_SIGN (1.0f)/'
-  [mode1-enables-motion]='s/return v \&\& (!strcmp(v, "trace")/return v \&\& (!strcmp(v, "1") || !strcmp(v, "trace")/;s/if (v \&\& !strcmp(v, "1")) {/if (0) {/'
+  [any-value-enables]='s/return v \&\& (!strcmp(v, "1") || !strcmp(v, "trace"));/return v \&\& *v;/'
   [gate-ignored]='s/const int allowed = guest_accepts(state);/const int allowed = 1; (void)guest_accepts;/'
 )
 failed=0
