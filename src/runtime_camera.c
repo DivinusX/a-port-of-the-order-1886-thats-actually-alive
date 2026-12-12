@@ -187,6 +187,15 @@ CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *st
 
 /* ---- The hook (guest thread) ---- */
 static CameraStats stats;
+/* Measurement mode (developer only): ORDER1886_NATIVE_MOUSE=trace installs the same verified
+ * stubs but never takes mouse motion (the legacy stick path stays in charge), so legacy and native
+ * runs can be compared on the guest's own camera state. ORDER1886_NATIVE_MOUSE_TRACE=<file> writes
+ * one 32-byte record per controller update (bounded). */
+static int trace_only;
+static FILE *trace_file;
+static uint64_t trace_records;
+enum { TRACE_MAX_RECORDS = 500000 };
+typedef struct { double t; float step_in, added, yaw, pitch; uint32_t flags, pad; } TraceRecord;
 static uint64_t pending_ctl;
 static float pending_pitch;
 static int pending_valid;
@@ -214,22 +223,38 @@ static int guest_accepts(uint64_t state) {
     return weight >= 0.999f && weight <= 1.001f;
 }
 
+static void trace_update(uint64_t ctl, float step_in, float added, uint32_t flags) {
+    if (!trace_file || trace_records >= TRACE_MAX_RECORDS || !ctl) return;
+    TraceRecord r = {now_seconds(), step_in, added, 0, 0, flags, 0};
+    memcpy(&r.yaw, (const void *)(uintptr_t)(ctl + 0xd0), 4);   /* committed yaw (rendered view) */
+    memcpy(&r.pitch, (const void *)(uintptr_t)(ctl + 0xcc), 4); /* committed pitch */
+    fwrite(&r, sizeof r, 1, trace_file);
+    if (++trace_records % 256 == 0) fflush(trace_file);
+}
+
 __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t state, float *xmm0) {
     if (axis == CAMERA_AXIS_YAW) {
         stats.yaw_calls++;
         float yaw = 0, pitch = 0;
         const int allowed = guest_accepts(state);
+        const float step_in = *xmm0;
+        if (trace_only) {
+            trace_update(ctl, step_in, 0, (uint32_t)allowed << 1);
+            return;
+        }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
          * pitch left over from an update whose pitch call never came is dropped, not replayed. */
         if (pending_valid) stats.pitch_orphans++;
         pending_valid = 0;
-        if (ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch)) {
+        const int got = ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch);
+        if (got) {
             *xmm0 += yaw;
             pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
             stats.applied++;
         } else if (!allowed) {
             stats.discarded_gate++;
         }
+        trace_update(ctl, step_in, got ? yaw : 0, (uint32_t)got | (uint32_t)allowed << 1);
     } else if (axis == CAMERA_AXIS_PITCH) {
         stats.pitch_calls++;
         if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
@@ -240,7 +265,7 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
 /* ---- Runtime entry ---- */
 int runtime_camera_requested(void) {
     const char *v = getenv("ORDER1886_NATIVE_MOUSE");
-    return v && !strcmp(v, "1");
+    return v && (!strcmp(v, "1") || !strcmp(v, "trace"));
 }
 
 int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size) {
@@ -252,6 +277,14 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
         printf("Native mouse: not installed (%s); the mouse keeps driving the right stick\n", camera_status_name(st));
         fflush(stdout);
         return 0;
+    }
+    const char *mode = getenv("ORDER1886_NATIVE_MOUSE"), *trace = getenv("ORDER1886_NATIVE_MOUSE_TRACE");
+    trace_only = mode && !strcmp(mode, "trace");
+    if (trace && *trace) trace_file = fopen(trace, "wb");
+    if (trace_only) {
+        printf("Native mouse: trace-only adapter installed for %s (legacy mouse path active)\n", build->name);
+        fflush(stdout);
+        return 1;
     }
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);

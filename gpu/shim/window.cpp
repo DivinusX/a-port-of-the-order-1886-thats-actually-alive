@@ -1,7 +1,9 @@
 // SDL3 window for the Vulkan swapchain (X11 or Wayland).
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 #include <SDL3/SDL.h>
 #include "common/assert.h"
 #include "common/logging/log.h"
@@ -148,6 +150,41 @@ void WindowSDL::UpdateNativeMouse() {
         Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && !Ps4Overlay::CapturesInput());
 }
 
+// Developer measurement hook (NM-4): ORDER1886_NATIVE_MOUSE_INJECT=<file> holds lines "polls dx dy";
+// the file is taken whole when it appears, then each window poll feeds (dx, dy) counts through
+// the same entry points as an SDL relative motion event, so the legacy stick path and the native
+// camera path receive identical synthetic input. Inert unless the variable is set.
+static void InjectScriptedMotion(bool captured) {
+    static const char* path = std::getenv("ORDER1886_NATIVE_MOUSE_INJECT");
+    static int polls_left;
+    static float step_x, step_y;
+    struct Segment { int polls; float dx, dy; };
+    static std::vector<Segment> queue;
+    if (!path || !*path) return;
+    if (polls_left == 0 && queue.empty()) {
+        if (FILE* f = std::fopen(path, "r")) {
+            Segment seg{};
+            while (std::fscanf(f, "%d %f %f", &seg.polls, &seg.dx, &seg.dy) == 3)
+                if (seg.polls > 0 && seg.polls <= 100000) queue.push_back(seg);
+            std::fclose(f);
+            std::remove(path);
+            std::reverse(queue.begin(), queue.end());
+        }
+    }
+    if (polls_left == 0 && !queue.empty()) {
+        const Segment seg = queue.back();
+        queue.pop_back();
+        polls_left = seg.polls; step_x = seg.dx; step_y = seg.dy;
+        LOG_INFO(Frontend, "NM inject: {} polls of ({}, {}) counts, captured={} native_armed={}", seg.polls, seg.dx,
+                 seg.dy, captured, Ps4NativeMouse::accumulator.Armed());
+    }
+    if (polls_left > 0) {
+        --polls_left;
+        Ps4Mouse::input.Motion(step_x, step_y);
+        Ps4NativeMouse::accumulator.Motion(step_x, step_y);
+    }
+}
+
 bool WindowSDL::PollEvents() {
     {
         std::scoped_lock lock{text_mutex};
@@ -245,6 +282,7 @@ bool WindowSDL::PollEvents() {
         }
     }
     UpdateMouseCapture();
+    InjectScriptedMotion(mouse_captured);
     Ps4Mouse::input.Update(SDL_GetTicksNS() * 1e-9,
         Ps4Settings::Get().mouse_sensitivity, Ps4Settings::Get().mouse_invert_y);
     return is_open;
