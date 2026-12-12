@@ -115,3 +115,186 @@ its axes in the same device table, and the gameplay map *contains* the mouse dev
 action is bound to it. Enabling `sceMouseRead` alone therefore changes nothing in gameplay. Adding
 mouse bindings would feed the same action-value path as the stick, a level that the camera code
 multiplies by spin speed, so it would not give displacement semantics either (to be confirmed by E-D5).
+
+## E-D5 — readers of the live right-stick action value (run `runs/d5`)
+
+During rx = 255, actions 6, 14 and 22 of the gameplay map (all bound to pad axis 8) evaluated to
++1.0000. Read watchpoints on their value field (`action+0x64`) saw only the evaluator's own
+threshold compare (`0x90bd24`), about 667 reads each in 13 s. Gameplay code never read them.
+`FUN_00a11b30` (caller, return `0xa11f32`) is the input-map component update: it evaluates every
+action of its map (`this+0x100`) once per frame with `dt = *(*(img+0x16b1fd8)+0x60)`. The three watched
+actions belong to contexts that are not active. The rotating variant E-D6 watches all 21 axis-8
+actions in turn.
+
+## E-D6 — rotating watch over all right-stick actions (run `runs/d6`)
+
+The gameplay map holds 22 actions bound to pad axis 8: 6, 14, 22, 33, 37, 41, 45, 51, 62, 67, 76,
+84, 98, 109, 121, 129, 142, 158, 174, 190, 206 and 210. During one 12 s rx = 255 hold, read
+watchpoints rotated across them three at a time, 1.4 s each.
+
+- **Only action 62 is consumed**, once per frame (56 reads in 1.4 s at 40 fps under gdb), by the
+  accessor `FUN_00a14040(component, owner, key, 0)` at `0xa14184`. The other 21 actions are read only
+  by the evaluator.
+- `FUN_00a14040` is a *query by owner and key*: it binary-searches a binding table (`+0xc0`, count
+  `+0xe8`, 0x18-byte records `{owner, key, action}`), then the sorted action list (`+0x150`, count
+  `+0x178`). It returns the action value `+0x64`, subject to the range flag `+0x60 & 0x20` and the
+  hold flag `& 8`.
+- Caller: **`FUN_005a3f50`**, return `0x5a413e`, reached from `0x299cf2` ← `0x29a4db` ← `0xa61b06`. It
+  is a generic *input → blackboard* component. It reads several actions of its owner and writes each
+  into a blackboard variable with `FUN_00a194e0` (bool) or `FUN_00a19ac0` (float) on
+  `owner->+0xf8->+0xc0/+0x1c0`, keyed by handles at `this+0x1d0..0x230`.
+- So the action value still does not reach the camera directly: it lands in a **blackboard float**.
+  E-D7 follows that variable to its reader.
+
+## E-D7 / D7b / D7c — the blackboard variable written from action 62
+
+- D7 matched Ghidra's *call* addresses instead of return addresses and saw nothing. D7b died on a
+  script `NameError`; both are kept as failed runs. D7c is the valid run.
+- `FUN_005a3f50` writes the right-stick pair into blackboard floats whose symbol records name them
+  **`IntuitionHorizontal`** (hash `0x61c29feabfe119aa`, write return `0x5a4172`) and
+  **`IntuitionVertical`** (`0x0c26b16a6386c79e`, return `0x5a41c1`). They sit next to
+  `IntuitionInputHold` in the symbol table.
+- Read watchpoints on both entries' value fields during 6 s of rx and 4 s of ry saw **no reader**
+  except the writer. The Intuition feature receives the stick but is inactive in this scene. It is
+  not the camera path.
+
+## E-D8 — every caller of pad `GetAxis(8|9)` and of the action-value accessor (run `runs/d8`)
+
+| Function | Caller (return) | Calls in 72 s |
+| --- | --- | ---: |
+| pad `GetAxis` axis 8 | `0x90bc9d` (action evaluator) | 100 828 |
+| pad `GetAxis` axis 9 | `0x90bc9d` (action evaluator) | 100 828 |
+| `FUN_00a14040` action value | `0x5a413e`, `0x5a418d` (Intuition component) | 4 336 each |
+| `FUN_00a14040` | `0x4baeb8`, `0x4baed9`, `0x56ad67`, `0x56ad81`, `0x654918`, `0x654931` | 1 each, at 155 s (level-load scripts) |
+
+The right stick enters the engine only through the action evaluator. Nothing reads the device table
+or the pad directly.
+
+## E-D9 — the small stick maps (run `runs/d9`)
+
+Live maps seen by the evaluator after 140 s:
+
+| Map | Capacity | Evaluated from |
+| --- | --- | --- |
+| `0x1002196860` | 0x700 (gameplay, 211 actions) | `FUN_00a11b30` |
+| `0x10021b9908`, `0x10021b85e8` | 0x80 (8 actions: left 0–3, right 8–11) | `FUN_00adb7a0` |
+| `0x10016d2820` | 0x80 | `FUN_00475970` |
+| `0x10016c3638` | 0x100 | `FUN_00af5490` |
+
+`FUN_00adb7a0` is a **stick component**: it evaluates its own map, reads X/Y (or southpaw, or
+angle/magnitude with a radial dead-zone rescale) by key, applies the X/Y invert flags of a linked
+settings object, and publishes a 2D vector at `this+0xf0` / `this+0xf4`. In D9 the right-stick
+actions 3 and 4 of `0x10021b9908` and action 3 of `0x10021b85e8` were read only by the evaluator,
+so those components were inactive here too. E-D10 covers every remaining map.
+
+## E-D10 — every non-gameplay map (run `runs/d10`)
+
+The rotation armed at t = 140 s. Axis 10 (stick angle) is non-zero at rest, so the "hold" trigger
+fired before the real hold. The finding still stands: in the live 8-action stick map, the stick
+component `FUN_00adb7a0` reads **action 2 (axis 10, angle) at `0xadbb6f` and action 7 (axis 11,
+magnitude) at `0xadbb3f`**. That is its polar branch, reached through
+`FUN_00d160c0` ← `0x2e93f2` ← `0xa8733c` ← `0x44f263`.
+
+## E-D11 / D11b — readers of the stick component output (runs `runs/d11`, `runs/d11b`)
+
+- Two polar stick components are live (radial dead zone 0.15, keys `[3, 4, 7, 2, 5, 6, 1, 0]` =
+  x, y, magnitude, angle, ...):
+  - `0x…9900`, updated by `FUN_00d160c0` (component at owner+0x160). Its output `+0xf0/+0xf4` was
+    never read (D11, 72 s).
+  - `0x…85e0`, updated by **`FUN_00ae83c0`**, component embedded at **owner+0x860**. Its output was
+    read 3 449 times per axis in 57 s, only by `FUN_00ae83c0` itself.
+- Disassembly (`private/image.bin`, `0xae83c0`): `rbx = rdi = owner`.
+  `vmovss 0x950(%rbx) → 0x964(%rbx)` and `0x954(%rbx) → 0x968(%rbx)`. The component output is
+  copied into the **controller input snapshot fields owner+0x964 (x) and owner+0x968 (y)**. Ghidra's
+  struct offsets for this function are wrong (it mis-typed the parameter); the disassembly is
+  authoritative.
+- `FUN_00ae83c0` is called from `FUN_00ae8eb0` / `FUN_00ae9130` (per-frame) and also from
+  `FUN_006a3d20` (aim driver range), `FUN_00472050`, `FUN_002e7b00`, `FUN_00476a60` and `FUN_006abb20`.
+
+## E-D12 — first attempt at the snapshot readers (run `runs/d12`, failed)
+
+Used Ghidra's parameter guess (`rdx`) and decompiled offsets (`+0x96c`). The values were not
+pointers, so no data was collected. Corrected in D12b (`rdi`, `+0x964` / `+0x968`).
+
+## E-D12b — readers of the controller input snapshot (run `runs/d12b`, script `nm_gdb_snapshot.py`)
+
+Owner `0x10021b7dc0` (one instance, through `0xae9259`). Read watches on owner+0x964/+0x968,
+57 s with rx/ry holds. Readers (hits per axis):
+
+| Reader | Function | Role |
+|---|---|---|
+| `0xae043d`/`0xae0443` (input+0xc as a vector) | `FUN_00adfc70` (from `FUN_00ae8eb0` → `0xae8f30`) | **camera controller**: the integration (below) |
+| `0xae21b6`/`0xae21bc` | `FUN_00adfc70` | same function: activity test `|x+y| > ε` → `FUN_00adcb60`/`FUN_00add560` |
+| `0xae0f3e` | `FUN_00adfc70` | same function: sign/threshold branch |
+| `0xae2bbe`/`0xae2bd5` | `FUN_00ae2b00` (from `FUN_00ae8fb0`) | second controller pass (other call chain, `0x944fc5`) |
+| `0x6a54e3`/`0x6a5506` | `FUN_006a53f0` | only "is look input active?" (returns 1 if |x| or |y| > threshold) |
+| `0x6ab413`/`0x6ab432` | `FUN_006ab0d0` (vtable slot 0x498 of the aim/driver classes `0x1636380`, `0x1634d80`, `0x1636ee0`) | same threshold test, gates state |
+
+`FUN_00adfc70(ctl /rdi/, settings /rsi/, input /rdx/)`: `input = owner+0x958`, so input+0xc =
+owner+0x964 is the stick vector. The routine shapes it (`FUN_00ef38d0` / `ef3910` / `ef38e0`
+response curve, settings +0x158..+0x168), then blends into the per-frame turn.
+
+## E-D13 — camera controller state (run `runs/d13`, `nm_gdb_camctl.py`, `nm_analyze_camctl.py`)
+
+One controller `ctl = 0x10021b7ec8` (4 245 calls, 60 Hz, dt ≈ 16.7 ms). Per-call change of each
+float vs the stick in the same call:
+
+| Field | Follows | Meaning |
+|---|---|---|
+| `ctl+0xd0` (copies `+0x120`, `+0x124`) | stick x, corr +0.33 | **yaw** (rad) |
+| `ctl+0xcc` (copies `+0x130`, `+0x134`) | stick y, corr +0.49 | **pitch** (rad) |
+
+Rates under a constant full stick (rad/s; call n after the step):
+
+| Step | n=2 | n=5 | n=10 | n=20 | n=40 | end |
+|---|---|---|---|---|---|---|
+| x = -1 | -0.16 | -0.87 | -2.50 | -2.09 | -0.06 (clamp) | 0 |
+| x = +1 | +0.21 | +0.91 | +2.61 | +3.69 | +0.81 (clamp) | 0 |
+| y = +1 | +0.11 | +0.45 | +1.17 | +5.1* | +0.35 (clamp) | 0 |
+| y = -1 | -0.17 | -0.64 | -1.40 | -1.72 | -1.66 | 0 |
+
+(* one 8.4 ms frame.) Findings:
+
+1. **Acceleration ramp**: the guest ramps the turn rate over about 20 frames (≈ 0.33 s) after
+   the stick moves. A mouse delta mapped onto the stick is smeared by this ramp, which is why
+   flicks lose displacement (E-H1) at the host level and again here.
+2. **Clamps in this scene**: yaw stopped at 0.703 and 2.448 rad (a 100° arc on the rooftop
+   ledge); pitch stopped at -0.361 and +0.861. The settings block holds -1.1344 / +1.3091 rad
+   (-65° / +75°) and ±2π, so the scene narrows the general limits. The x = -0.123 step showed no
+   yaw change because yaw was already at the lower clamp, **not** because of a dead zone.
+3. The rate depends on frame time only through dt-scaled integration inside the controller;
+   measuring 30 Hz / uncapped is pending.
+
+## E-D14 / D14b — causal test: writing the camera state (runs `runs/d14`, `runs/d14b`)
+
+Diagnostic copy under gdb, headless gamescope, no stick input. From t = 175 s, every 6 s the
+script set yaw alternately to 1.1 / 1.9 rad (inside the D13 clamp), then logged 8 calls.
+Screenshots every ≈1.6 s (game client area, headless; kept outside Git).
+
+| Run | Written | Value next frames | Rendered view |
+|---|---|---|---|
+| D14 | `ctl+0xd0` only | back to 1.5752 within the same call | **unchanged** (consecutive shot diff 1.3–2.2) |
+| D14b | `ctl+0x120`, `+0x124`, `+0xd0` | **persists** (1.1000 / 1.9000) | **turns by ≈46°** at every write (diff ≈25.7 at s01, s04, s08, s12, s16; ≈1.5 otherwise) |
+
+Disassembly of the commit (`0xae189c`..`0xae1930`, `FUN_00adfc70`):
+
+```
++0x120 = wrap_pi(base + delta)        ; base/delta in stack slots -0x98 / -0x90
++0x124 = wrap_pi(base' + delta')      ; same with -0x80
++0xd0  = wrap_pi(+0x120 + ctl+0x140 + ctl+0x14c)   ; output yaw = accumulator + offsets
+```
+
+So **`ctl+0x120`/`+0x124` are the authoritative yaw accumulator** and `+0xd0` is the derived output.
+Pitch mirrors it: `+0x130`/`+0x134` → `+0xcc` (stores at `0xae1b52`..`0xae218d`). The aim-assist
+term at `ctl+0x790` (settings `+0x308`/`+0x30c`, `0xae1834`..`0xae1863`) is added before the
+commit.
+
+This is the first observation in the investigation where a guest field is **proved** to drive the
+rendered camera, not merely to correlate with the stick.
+
+## E-D14c — causal test for pitch (run `runs/d14c`, `nm_gdb_camwrite3.py`)
+
+Same procedure, writing `ctl+0xcc`, `+0x130`, `+0x134` alternately to −0.25 / +0.45 rad. (The log
+label still reads "yaw", copied from D14b; the `after` lines show pitch `+0xcc` holding the
+written value.) The value persists, and consecutive screenshots differ by ≈44 at every write
+(s01, s04, s08, s12, s16) vs 1.0–2.1 otherwise. **Pitch accumulator confirmed.**

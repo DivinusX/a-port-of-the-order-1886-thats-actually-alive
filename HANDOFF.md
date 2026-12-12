@@ -1,5 +1,13 @@
 # Handoff
 
+## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
+
+Architecture gate reached on 2026-12-11; NM-4 waits for owner approval. Start at `AGENT_RESUME.md`
+and `docs/research/native-mouse/` (ARCHITECTURE, EXPERIMENTS, PROGRESS, VALIDATION). Evidence
+outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-008). Nothing pushed;
+the CI workflow change is local only.
+
+
 ## v0.2.75 Linux final validation (CachyOS, worktree `/home/pixel/Projects/order1886-v75-rc-linux`)
 
 Continued on 2026-12-09 on the Linux host from the verified transfer bundle. Full record:

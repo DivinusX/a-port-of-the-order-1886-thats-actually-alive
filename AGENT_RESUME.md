@@ -17,3 +17,11 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
 - Gate: stop after NM-2 with the architecture report; NM-4 needs owner approval.
+
+## State at CP-008 (2026-12-11)
+
+- NM-0…NM-2 complete; the architecture gate has been reached. Report: ARCHITECTURE §4–6.
+- Camera controller `FUN_00adfc70(ctl, settings, input)`, called at `0xae8f30` from `FUN_00ae8eb0`;
+  yaw accumulator `ctl+0x120/+0x124` → `+0xd0`; pitch `ctl+0x130/+0x134` → `+0xcc`. Causal proof:
+  E-D14b/c (`scripts/nm_gdb_camwrite2.py`, `nm_gdb_camwrite3.py`).
+- Do not start NM-4 without owner approval.

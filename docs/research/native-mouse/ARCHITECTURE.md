@@ -63,5 +63,115 @@ cursor. Whether a gameplay camera binding reads it is an open question for NM-2 
   `+0x44c`, `+0x450` respectively, gated by flag bits of a linked object: a game-native
   "add angle" entry point candidate.
 
-Sections 4–6 (dynamic proof, candidate integration points, recommendation) are filled from the
-experiments in `EXPERIMENTS.md`.
+## 4. Proven camera data flow (CUSA00785 01.02, dynamic evidence, EXPERIMENTS D1–D14c)
+
+```
+pad poll FUN_0090ce80 ─ listener 0x907d70 ─► device table (*(img+0x16b5ea0)) pad slot +0x2c+axis*4
+   └─ GetAxis FUN_00907e80 (only caller: evaluator)                                   [D3b, D8]
+action evaluator FUN_0090bc10 ─► 8-action stick map (axes 10 angle / 11 magnitude)     [D9, D10]
+stick component FUN_00adb7a0 (polar, radial dead zone 0.15) at owner+0x860 ─► +0xf0/+0xf4 [D11b]
+player controller FUN_00ae83c0(owner) ─► input snapshot owner+0x964/+0x968 (= input+0xc) [D11b]
+FUN_00ae8eb0 ─ call 0xae8f30 ─► camera controller FUN_00adfc70(ctl, settings, input=owner+0x958)
+   response curve + ramp (≈20 frames) + aim-assist term ctl+0x790 + scene clamps        [D12b, D13]
+   ─► yaw accumulator ctl+0x120/+0x124 ─► output yaw   ctl+0xd0 = acc + ctl+0x140 + ctl+0x14c
+   ─► pitch accumulator ctl+0x130/+0x134 ─► output pitch ctl+0xcc                       [D14b/c]
+```
+
+Not the camera (each excluded by evidence): the 11 `FUN_006a1050` aim-driver objects (static
+while turning, D1); the mouse device (never read, no bindings in any gameplay map, D3b/D4); the
+22 axis-8 actions except action 62 → Intuition blackboard, which nothing reads (D5–D7c); the
+`FUN_00d160c0` stick instance (output never read, D11); `FUN_006a53f0` / `FUN_006ab0d0` (only
+"is look active?" threshold tests, D12b).
+
+**Causal proof**: writing `ctl+0x120/+0x124` (yaw) or `ctl+0x130/+0x134` (pitch) with no stick
+input persists and turns the rendered view (≈46° per 0.8 rad write; screenshot diff ≈25–44 vs
+≈1.5 baseline). Writing only the output field `+0xd0` is overwritten in the same call and the view
+does not move (D14). So the accumulators, not the outputs, the stick, the action values, the
+device table or the matrix, are the authoritative integration point.
+
+Guest-side limitations measured (60 Hz): turn rate ramps from 0 to ≈2.5 rad/s over 10 frames and
+≈3.7 rad/s by 20 frames; a mouse delta fed as stick deflection is smeared over that ramp. Clamps
+on the rooftop ledge: yaw 0.703…2.448 rad, pitch −0.361…+0.861 (settings: −65°/+75°, ±2π).
+
+## 5. Integration candidates and recommendation
+
+| Approach | Integration point | Verdict |
+|---|---|---|
+| A. Direct camera-state injection | add the mouse delta (rad) to `ctl+0x120/+0x124` and `+0x130/+0x134` **before** `FUN_00adfc70` runs each frame, so the guest still applies clamps, aim assist, offsets and `R7DisableCameraInputNode` gating downstream | **Recommended** (proven by D14b/c) |
+| B. Better stick emulation (current path, tuned) | `ps4_mouse.h` → right stick | Keep as the legacy fallback; cannot remove the guest ramp/ceiling (E-H1, D13) |
+| C. Native guest mouse device | sceMouse → mouse device table | Rejected: the game binds no mouse actions in any gameplay map (D4); would need new action bindings plus a camera rate path, i.e. still the ramp |
+| D. Matrix / render-side camera | rendered view matrix | Rejected: downstream of the game state; aim, collision and gameplay would disagree with the picture |
+
+Recommended prototype (NM-4, behind a setting that defaults to off):
+
+1. **Host**: SDL3 relative motion → a header-only accumulator beside `ps4_mouse.h`
+   (counts × sensitivity → radians, invert, optional smoothing off by default). One atomic
+   exchange per guest frame hands `{dyaw, dpitch}` to the adapter; no cached guest pointers.
+2. **Guest adapter** (`src/runtime_camera.c`, the CI path filter already reserves it): rewrite the
+   5-byte call at `0xae8f30` (`e8 3b 6d ff ff`, preceded by `48 8d 93 58 09 00 00`) to a stub that
+   saves all GPRs and XMM0–15, calls `ABI camera_mouse_pre(ctl=rdi)`, restores, and tail-calls
+   the original `FUN_00adfc70`. The adapter adds the deltas to both yaw and both pitch
+   accumulators, wraps yaw to ±π like the guest, and lets the guest clamp.
+3. While mouse look is active, the mouse contribution to the virtual right stick is zeroed (no
+   double turning); the controller stick path is untouched, so pad/mouse switching is per-frame.
+4. **Gate**: activate only when the call-site bytes, the `FUN_00adfc70` prologue and the commit
+   bytes at `0xae189c`/`0xae1900` match; otherwise log once and keep the legacy path.
+
+## 6. Risks and open items (to be closed in NM-4 before any default-on decision)
+
+| Risk | Status / mitigation |
+|---|---|
+| Other camera modes (ADS/scope `R7MonocularAimInputDriver`, cover, turrets, horses/vehicles, QTE, cinematics) may use another controller or the second caller `0x6a1dc6` / `FUN_00ae2b00` pass | Not yet measured; NM-4 step 1 is a mode-coverage trace. Unknown modes fall back to stick emulation |
+| Frame-rate dependence (30 / uncapped) | Only 60 Hz measured; direct injection is frame-rate independent by construction (delta per frame), to be verified |
+| Editions: only CUSA00785 01.02 byte-verified; the "six title IDs share 01.02" claim is unverified | Byte gate; unverified builds keep the legacy path |
+| Script-disabled camera input | Applying before `FUN_00adfc70` lets the guest's own gating run; verify with a cinematic in NM-4 |
+| Aim assist, recoil (`ctl+0x790`, `+0x140`, `+0x14c`) | Left to the guest; mouse adds only to the accumulator |
+| ABI / threading | Stub saves GPRs + XMM0–15 (MS x64 callee-saved XMM6–15 on Windows); the guest-ABI test in CI covers SysV and MS x64 register preservation |
+| #109 pause-menu cursor (`window.cpp:157–162`, Esc/F6) | Unchanged by this design; relative mode stays tied to focus/overlay state |
+
+## 7. Cross-platform design constraints (owner requirement, brief §16)
+
+Linux is the main environment for research, implementation, instrumentation and gameplay campaigns.
+Windows has to be compatible by design. Windows qualification means CI compilation, the shared
+automated tests and one short physical smoke test. Full Linux gameplay campaigns are not repeated on
+Windows unless evidence shows a platform-specific risk.
+
+**One implementation.** Each layer below has a single implementation, shared by both platforms:
+
+| Layer | Where | Platform dependence |
+| --- | --- | --- |
+| Host capture: relative mode, focus, release, cursor | `gpu/shim/window.cpp`, SDL3 only | SDL3 abstracts it. No Win32/X11/Wayland calls in shared logic. Any OS-specific fix goes behind one small adapter. |
+| Mouse delta accumulator (lossless counts → angle) | header-only, beside `gpu/shim/ps4_mouse.h` | none. Pure arithmetic with fixed-width integer and float types, deterministic, no clocks or OS calls. |
+| Guest camera adapter (identity check + application) | runtime C, beside the existing ISA stubs | Guest code is the same PS4 x86-64 bytes on both hosts. The adapter sees only guest addresses and the guest SysV ABI, which the runtime already bridges on both hosts. |
+| Edition and build gate (byte fingerprints) | data recipe shared with `scripts/order1886_editions.py` policy | none |
+| Settings, F1 and launcher | existing `ps4_settings`, overlay, launcher | already cross-platform |
+
+**Portability audit items for any guest hook** (to be closed before NM-4 code lands):
+
+- Guest ABI: guest code is SysV x86-64 on both hosts. Host-side C called from a guest stub must
+  not assume the host calling convention. On Windows the host is MS x64, so a stub must use the
+  same thunk discipline as the existing ISA rewrites (`src/isa_rewrite.h`) and save XMM6–15
+  where the host ABI needs it.
+- Pointer lifetimes: never cache guest object pointers across frames or levels. D1 showed
+  that driver objects are re-created per scene, so resolve them per call or through validated
+  handles.
+- Structure alignment: read guest fields through explicit offsets with `memcpy` into
+  fixed-width types. No host struct overlays whose packing could differ between MSVC-style and
+  SysV layouts.
+- Threading: deltas are produced on the SDL event thread and consumed on the guest update thread.
+  Use one atomic exchange per frame. No platform locks in shared code.
+- Executable signatures: the hook activates only after verifying the bytes at each patched site
+  (as `Ps4Cheats` does). An unknown or ambiguous build keeps the legacy stick path and logs once.
+- GPU vendor: nothing in the input path touches graphics, so there is no AMD/NVIDIA dependency.
+
+**Shared test vectors.** The accumulator and the gate get deterministic vectors (input count
+sequences → expected angle deltas; byte windows → accept/refuse) in one C/C++ test file. It is
+compiled the same way as `tests/test_pad*.c` in `.github/workflows/order1886-input-regressions.yml`
+(Windows MSYS2 clang64 job) and by the Linux build. That workflow currently has only a Windows job
+and does not list `ps4_mouse.h` or `tests/test_mouse_look.cpp` in its path filter. NM-4 would add
+both, plus a Linux job. That is a workflow change that needs owner authorisation, and it is not run
+remotely without it.
+
+**Windows acceptance session (final, short):** native mouse look and aim, switching between mouse
+and controller, F1 open/close and setting persistence, focus loss and regain (Alt-Tab), Esc and pause
+behaviour, normal shutdown.

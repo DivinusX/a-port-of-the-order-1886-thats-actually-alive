@@ -1,3 +1,17 @@
+# Native PC mouse research status (Issue #109)
+
+Architecture gate reached on 2026-12-11; NM-4 waits for owner approval. Start at `AGENT_RESUME.md`
+and `docs/research/native-mouse/` (ARCHITECTURE, EXPERIMENTS, PROGRESS, VALIDATION). Evidence
+outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-008). Nothing pushed;
+the CI workflow change is local only.
+
+| Phase | Status |
+|---|---|
+| NM-0 recovery | done |
+| NM-1 baseline | host done; guest done at 60 Hz (30 Hz / uncapped pending) |
+| NM-2 camera investigation | done (integration point proved causally) |
+| NM-4 prototype | gated on owner approval |
+
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)
 
 - **Branch / Worktree:** `release/v0.2.75` at `C:\Projects\order1886-v75-rc`
