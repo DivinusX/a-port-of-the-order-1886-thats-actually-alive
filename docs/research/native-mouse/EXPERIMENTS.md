@@ -522,3 +522,21 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   view turned (shots 3a/3b); rifle1–3 = timing lessons (ambush breaks aim after ~0.3–0.5 s; stream
   must outlast the 0.5 s blend). Regressions `nm42ex-*`, `nm42cover-*` = E-A20/E-A21.
 - E-B5 final ELF 3193254 `nm42final1-20261212T092516Z`: 45/45 carbine ADS frames applied.
+
+## NM-4.3 (2026-12-12, Claude Code): uncovered ADS
+
+- E-C0 owner NM-4.2 physical trace `owner-test-nm42/sessions/20261212T093456Z-native` (202 s, native active):
+  settled aim 0x6c 782 frames (610 applied), 0x2c 169 frames all blocked in four owner-started aims (each
+  entered from normal look with the 0.5 s blend). Discarded motion is not recorded in production mode.
+- E-C1 `nm43open1-20261212T094043Z`: ambush kills the headless player after leaving cover.
+- E-C2 `nm43tc1-20261212T094607Z`: Take Cover before equipping: unarmed zoom 0x0c (−0.3,−0.47); Circle = cover.
+- E-C3 `nm43open2-20261212T095035Z` (gdb `nm_gdb_gate43.py`, full aim dumps): L2 held → carbine cover aim
+  0xac (−0.2,−0.54) → cover broken → open aim **0x2c (−0.5,−0.54)** 1.8 s (shot 7b, standing, carbine raised).
+  The NM-4.2 "hit camera" label for (−0.5,−0.54) was wrong; 0x40/0x80 are cover bits.
+- E-C4 dump diff (4 armed vs 5 non-armed groups): state+0xa0 = −0.07f (0xbd8f5c29) in every weapon aim,
+  −0.2f unarmed zoom (3 scenes) and Examine, −0.47f constrained. ctl+0x12c 0.001/0.1 also separates.
+- E-C5 a90f38f `nm43native1-20261212T095921Z` (owner save): open 0x2c 108/108 settled frames applied at
+  0.005529/frame = 0.6 × 0.009215 normal; yaw 4.3947→4.1479, pitch −0.2887→−0.4121 (0.73 s); second window
+  yaw −0.347. Legacy matched `nm43legacy1-20261212T100428Z` (L2 + RX 200): game rotates the 0x2c camera
+  (yaw 3.343→2.750). `nm42ex-20261212T100935Z` Examine 212 blocked; `nm42cover-20261212T101247Z` identical
+  applied totals to NM-4.2 (net −0.241906, |sum| 1.297984); `nm43underground-20261212T101649Z` unarmed 0x2c 830 blocked.

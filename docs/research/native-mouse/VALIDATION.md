@@ -175,3 +175,25 @@ Root cause and fix: EXPERIMENTS E-B1…B5. Runtime 3193254: ELF `56526e63a2c744c
 libps4gpu `b41bcf72…` (unchanged), entry v0.2.76 wrapper `7d368b75…`, Ubuntu clang 18.1.3.
 Checks: build.sh --test, input regressions (-Werror, mutants), MinGW/Wine camera harness, headless
 Examine negative and Take Cover replay, owner-save carbine ADS. Kit verified native/legacy. Physical ADS: pending.
+
+## NM-4.3 validation matrix (2026-12-12, runtime 4bf195a; fix a90f38f)
+
+| Scenario | Result | Evidence |
+|---|---|---|
+| Normal camera | PASS headless; owner PASS (NM-4.2) | nm43native1 normal 0.009215/frame, unchanged |
+| Pistol ADS from cover | PASS headless (unchanged) | nm42cover-20261212T101247Z = NM-4.2 totals |
+| Pistol ADS outside cover | NOT TESTED (not reached headless: tutorial keeps the player in cover) | unit case only |
+| Carbine ADS from cover | PASS headless; owner PASS (NM-4.2) | nm43native1 0x6c applied |
+| Carbine ADS outside cover | PASS headless; owner test pending | nm43native1 0x2c 108/108, 0.6× |
+| Covered → uncovered → covered | PASS headless within one L2 hold and across aims | nm43open2/nm43native1 sequences |
+| Aim/release transitions | PASS headless (blends gated, nothing replayed) | traces fl 0x0 during blends |
+| Examine | BLOCKED as required | nm42ex-20261212T100935Z |
+| Unarmed zoom (0x2c and 0x0c) | BLOCKED as required | nm43underground, nm43tc1 |
+| Hit/knockdown reactions | No separate settled-aim camera found; earlier label was wrong | E-C3 |
+| Scripted constrained aim | unchanged exact exception (unit + mutants) | E-A18/19 |
+| Controller switching | NOT TESTED in NM-4.3 (no change to pad path) | |
+| Checkpoint reload | PASS headless (aims after death/reload admitted, nm43open2 phase 10) | |
+| Cinematics and QTEs | NOT TESTED | |
+| F1 and diagnostic tools | NOT TESTED in NM-4.3 (no overlay/settings change) | |
+| Linux/Windows ABI | Unit + mutants Linux; MinGW static harness under Wine | wine-4bf195a.log |
+| Other weapons (revolver, rifles, special) | NOT TESTED | trace will record state+0xa0 if blocked |
