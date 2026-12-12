@@ -21,7 +21,21 @@ owner explicitly asks.
   NM-4.2 assumed; uncovered weapon aim is 0x2c, which unarmed zoom (Underground/tunnel) shares.
   Settings pair state+94/98 at settled aim (gdb proof logs): unarmed zoom (−0.3,−0.47) = Examine;
   cover pistol (−0.2,−0.47); cover carbine (0,0.4); hit/down camera (−0.5,−0.54); constrained (−0.5,−0.4).
-- Running: `nm43open1-*` (owner save, aim in cover, then move away and aim, gate42 gdb census).
+- `nm43open1-20261212T094043Z`: ambush kills the headless player after leaving cover (black shots).
+  `nm43tc1-20261212T094607Z`: Take Cover tutorial before equipping = unarmed zoom 0x0c (−0.3,−0.47).
+- **Root cause (`nm43open2-20261212T095035Z`, gdb `nm_gdb_gate43.py` with full aim dumps `aimdump.bin`)**:
+  with L2 held the carbine aimed from cover (0xac, (−0.2,−0.54)) then, cover broken, aimed in the open with
+  **0x2c, (−0.5,−0.54)** for 1.8 s (shot 7b: standing, carbine raised). NM-4.2 had mislabelled this "hit
+  camera". 0x40/0x80 are cover bits (carbine shows both). 0x2c is shared with unarmed zoom.
+- Discriminator (dump diff over 4 armed vs 5 non-armed groups): the camera parameter **state+0xa0 = −0.07f
+  (0xbd8f5c29) in every weapon aim** (pistol cover, carbine cover 0x6c/0xac, carbine open 0x2c), −0.2f in
+  unarmed zoom (Underground, tunnel, tutorial) and Examine, −0.47f constrained. Same scene contrast: Take
+  Cover tutorial unarmed −0.2 vs pistol −0.07. (ctl+0x12c 0.001 vs 0.1 also separates but is runtime state.)
+- Fix **a90f38f**: cover rule unchanged (protected); plain 0x2c admitted only with state+0xa0 in (−0.072,−0.068).
+  Unit cases + mutants `open-aim-parameter-ignored`, `open-aim-lost`, `open-aim-unarmed-band`; build.sh --test
+  and input regressions pass. Diag runtime `$E/nm43-runtime-a90f38f` (ELF 62867a35…).
+- Running: `$E/measure/nm43_validate.sh` (nm43native1, nm43legacy1, nm42ex/nm42cover, nm43underground).
+- Pending (uncommitted at this checkpoint): trace flags bits 16-31 = state+0xa0×10000 (diagnostic only).
 - NM-5 requirements recorded in ROADMAP.md; do not start them yet.
 
 ## 0. NM-4.2 (Claude Code, 2026-12-12 from 08:35 UTC): LATEST, read first
