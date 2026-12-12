@@ -46,7 +46,9 @@ std::string Read(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     std::stringstream s;
     s << f.rdbuf();
-    return s.str();
+    std::string text = s.str();  // Windows writes the files in text mode (CRLF): compare lines
+    std::erase(text, '\r');
+    return text;
 }
 bool Has(const std::string& text, const std::string& line) {
     return ("\n" + text).find("\n" + line + "\n") != std::string::npos;

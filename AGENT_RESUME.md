@@ -23,7 +23,7 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 - NM-0…NM-2 complete; the architecture gate has been reached. Report: ARCHITECTURE §4–6.
 - Camera controller `FUN_00adfc70(ctl, settings, input)`, called at `0xae8f30` from `FUN_00ae8eb0`;
   yaw accumulator `ctl+0x120/+0x124` → `+0xd0`; pitch `ctl+0x130/+0x134` → `+0xcc`. Causal proof:
-  E-D14b/c (`scripts/nm_gdb_camwrite2.py`, `nm_gdb_camwrite3.py`).
+  E-D14b/c (evidence `$E/scripts/`: nm_gdb_camwrite2.py, nm_gdb_camwrite3.py).
 - Do not start NM-4 without owner approval.
 
 ## State at CP-012 (2026-12-12)
@@ -38,7 +38,7 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 - Measurement: `measure/run_measure_v2.sh <label> <1|trace> <fps> <runtime-dir> [vsync]` makes a
   NEW `<label>-<UTC>` directory per run (never reuse or delete); runtimes are assembled per commit
   as `nm4-runtime-<commit>/` (reflink copy of diag-runtime with the two binaries replaced).
-  Analysis: `scripts/nm_analyze_measure.py`, `scripts/nm_sequence_metrics.py`.
+  Analysis (evidence `$E/scripts/`, not in Git): nm_analyze_measure.py, nm_sequence_metrics.py.
 - Pause: E-P1 supersedes the E-D18 reading; the pause menu runs no camera update.
 - Open: cover, aiming, QTEs, in-game cinematics, traversal; other editions; NM-5 cursor.
 

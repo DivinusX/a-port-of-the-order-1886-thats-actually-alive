@@ -292,3 +292,51 @@ after the image and hook 0xae11e7/0xae1c83; the nearest cheat site (0xa1059b) is
 away, and no
 NM file touches ps4_cheats, ps4_overlay or ps4_settings. NM-4.5 adds one log line per successful
 switch (7a8a56c).
+
+## 11. NM-5A/5B: F1 Controls tab and the mouse settings model
+
+**One store.** `runtime.ini` (the state folder, `ORDER1886_CONFIG`) holds every mouse control:
+
+| Key | Values | Default | Owner | Applies |
+|---|---|---|---|---|
+| `mouse_sensitivity` | 10..500 % | 100 | launcher setting, imported back from F1 (`MENU_SETTING_MAP`) | live, native and legacy |
+| `mouse_invert_y` | 0/1 | 0 | launcher setting, imported back from F1 | live, native and legacy |
+| `native_mouse` | 0/1 | 0 (legacy, the public default) | runtime-owned (`RUNTIME_OWNED_SETTINGS`, carried by Play) | next start, or live (below) |
+| `mouse_ads_sensitivity` | 10..200 % of normal while aiming | 60 | runtime-owned, carried by Play | live, native camera |
+
+Rules (`gpu/shim/ps4_mouse_settings.h`, mirrored by the launcher normalisers and by
+`runtime_camera.c` for the mode): text that is not a whole number keeps the default, a number
+outside the range is clamped, the last line wins. graphics.ini (cheats, quality) is a separate file
+written only by `SaveQuality`; `Save` (F1 close) writes runtime.ini only, so a mouse change cannot
+touch the cheat selection and a cheat switch cannot touch the mouse keys (tested).
+
+**Precedence**, highest first:
+1. A launch option for this launch only: `ORDER1886_NATIVE_MOUSE` (1/trace native, any other set
+   value legacy) and `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` (0.05..20). Never written back:
+   `native_mouse_saved` / `mouse_ads_saved` keep the file's values and `Save` writes those.
+2. An F1 change: applies at once (atomics; the ADS multiplier is read by the adapter from libps4gpu
+   on every yaw call through `ps4gpu_native_mouse_ads_scale`), replaces the launch option for the
+   rest of the launch, and is saved when F1 closes (or the window closes with F1 open).
+3. runtime.ini as the launcher wrote it (launcher settings + carried runtime-owned keys; the
+   launcher imports `mouse_sensitivity` / `mouse_invert_y` from a newer runtime.ini first).
+4. The defaults above.
+
+**Mouse mode.** The decision to reserve the stub page and install the camera hooks is taken by the
+runtime before libps4gpu loads its settings, so `runtime_camera_requested` reads the launch option
+or `native_mouse` itself. Hooks are only ever installed at startup, after the executable check, and
+never removed. `ps4gpu_native_mouse_set_adapter(1)` now marks the adapter *installed*;
+`adapter_live` = installed and the session's mode is native. F1 switches `adapter_live` live, which
+hands the mouse between the adapter and the legacy right-stick path (`runtime_pad.c` already keys
+on `ps4gpu_native_mouse_active`); F1 is open during the switch, so capture is released and both
+paths start empty. A launch that started legacy cannot get hooks: choosing native is saved and the
+row says Restart. A refused executable reports its reason (`ps4gpu_native_mouse_unavailable`) and
+the row says Unavailable; legacy stays in use. Measurement (`trace`) mode disables the row.
+
+**F1.** Controls is appended as tab 3 (`menu_tab` numbering unchanged). Rows: Mouse input mode
+(Choice; badge Active / Restart / Unavailable, note "Running now: ..."), Mouse sensitivity and ADS
+sensitivity (new `Kind::Slider`: a Choice over the step values that stops at its ends, with a
+track the mouse can click or drag; arrows/D-pad step it; drag changes log once on release), Invert
+vertical axis (Toggle), Restore control defaults (action: sensitivity 100, ADS 0.60x, invert off;
+mode, graphics, cheats untouched). Each change prints one `Controls:` line; startup prints the
+requested mode, values and their sources. F1 text is English only (no overlay localization layer
+exists); the Spanish name "Controles" waits for one.
