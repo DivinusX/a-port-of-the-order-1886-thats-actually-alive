@@ -18,7 +18,9 @@ declare -A MUTANTS=(
   [pitch-replayed]='s/        pending_valid = 0;\n    }/    }/;s/^        pending_valid = 0;$/        (void)0;/'
   [yaw-sign-dropped]='s/^#define CAMERA_GUEST_YAW_SIGN (-1.0f)/#define CAMERA_GUEST_YAW_SIGN (1.0f)/'
   [any-value-enables]='s/return v \&\& (!strcmp(v, "1") || !strcmp(v, "trace"));/return v \&\& *v;/'
-  [gate-ignored]='s/const int allowed = guest_accepts(state);/const int allowed = 1; (void)guest_accepts;/'
+  [gate-ignored]='s/const int allowed = look || ads;/const int allowed = 1;/'
+  [examine-as-ads]='s/return (flags \& ~3u) == 0xacu;/return 1;/'
+  [ads-pitch-unscaled]='s/pitch \*= ads_sensitivity;/pitch *= 1.0f;/'
 )
 failed=0
 for name in "${!MUTANTS[@]}"; do

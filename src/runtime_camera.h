@@ -41,7 +41,7 @@ extern const size_t camera_build_count;
 CameraStatus camera_verify(const CameraBuild *build, const unsigned char *image, size_t size, size_t *failed_range);
 
 /* Writes the stub for one call site into `code` laid out to run at `at`: saves rax, rcx, rdx, rsi,
- * rdi, r8-r11 and xmm0-15, calls hook(axis, rdi, rsi, &saved_xmm0) with the stack 16-byte
+ * rdi, r8-r11 and xmm0-15, calls hook(rdi, rsi, rdx, &saved_xmm0, axis) with the stack 16-byte
  * aligned (SysV), restores everything (xmm0 as the hook left it) and jumps to `target` with the
  * guest's return address untouched. Returns the size, 0 when it would exceed `capacity`. */
 size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target);
@@ -62,7 +62,7 @@ const char *camera_status_name(CameraStatus status);
 #if defined(__x86_64__) || defined(_M_X64)
 __attribute__((sysv_abi))
 #endif
-void camera_hook(uint32_t axis, uint64_t ctl, uint64_t state, float *xmm0);
+void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis);
 
 /* Counters for diagnostics and tests. */
 typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans; } CameraStats;

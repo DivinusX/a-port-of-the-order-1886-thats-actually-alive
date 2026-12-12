@@ -409,3 +409,16 @@ motion (`measure/mode1-*`), the log says so and the injection reached the legacy
   and summed RX steps match E-A7; scene clamps yaw near 0.702. `ctl+8` 0x26 vs 0x06, `input+314`
   0x1c/1f vs 0x0c/0f. These are restriction flags, not proof that an unrestricted camera is ADS.
   Both probes exited 0. Next: equipped control at controller entry, before either target is copied.
+- E-A9 `equipproof1-20261212T074319Z`, `nm_gdb_equipped.py`, at `0xadfc70` **entry**:
+  Circle → wait 10 s → Left equips but the tutorial requires one R2 shot before L2 raises
+  the reticle. Then a neutral-stick +0.15 yaw / +0.10 pitch intervention on current/target
+  pairs persists, moving the scene under the central reticle (`stand`, `sleft`, `slower`).
+  6273 entries and calls per axis, zero second caller. No static angle matches in D21 samples.
+- E-A10 `equipstick1-20261212T074816Z` (70e57cb, headless legacy), same scene, first R2 then
+  L2. All 4434 entries reached both sites. RX=230: summed yaw −0.1392474, committed
+  1.5383→1.3990. RY=190: summed pitch +0.0576401, committed 0.0315→0.0891. Independent
+  interventions +0.08/+0.06 persist at 1.478281/0.149090. `tilt` → `shot`: ground impact
+  near reticle, ammo 8→7. Recoil offsets `+140/+144` peak −0.0112/−0.0168, then return to
+  zero without moving targets. `free` still shows cover. `input+314` 0x8c in armed cover,
+  0xac (0xaf with stick) in full aim. The latter is not sufficient alone: present in blind
+  fire with normal weights too. E-A7/8 negative controls lack these paired flags and weights.

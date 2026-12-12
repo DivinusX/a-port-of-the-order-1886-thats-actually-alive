@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-018
+# OMP resume: NM-4.1 (native mouse ADS), CP-019
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -14,7 +14,7 @@ owner explicitly asks.
 | NM-4 reference baseline | commit `4948990` (code identical to `70e57cb`), local branch `research/native-pc-mouse-nm4-baseline`; checkpoint `$E/checkpoints/CP-015.md` |
 | Owner physical test (owner-confirmed, not measured) | normal mouse movement **8/8 PASS** ("feels like a native PC shooter"); cover, controller/mouse switching, F1/Insert/F7–F10, Alt-Tab, cinematics/QTEs, checkpoint reload, shutdown PASS; **ADS FAIL** (no rotation while aiming); pause-menu mouse not functional (NM-5). `$E/owner-test/OWNER-RESULTS-NM4.md` |
 | Independently recorded | session `$E/owner-test/sessions/20261212T064042Z-native/` (activation line, hashes, settings) |
-| Code changes for NM-4.1 | **none yet**. Do not retune normal mouse behaviour (owner instruction). |
+| NM-4.1 | Shared controller proven with reticle, stick and interventions (E-A9/10); adapter/test changes at CP-019. Validation pending. |
 | Owner test kit (NM-4) | `~/Games/order1886-nm4-owner-test` (keep unchanged; build a NEW kit for NM-4.1) |
 
 ## 2. NM-4 adapter recap (source)
@@ -85,12 +85,18 @@ no matrix or committed-output writes. Records `<dIQQQf` (time, phase, ctl, setti
 yaw step) then 0x840 ctl, 0x400 settings, 0x318 input bytes. The yaw target is already copied
 to a local at the yaw call; a write there springs back. See E-A7.
 
-Next evidence: `equipproof1-20261212T074319Z` (separate headless copy `nm41-equipped-70e57cb`,
-`nm_gdb_equipped.py`): Circle → Left → L2. Same record layout at controller **entry**, step slot
-unused, actual steps and site totals in proof.log. Check `aim`, `fire`, `stand` images. No runtime
-changes. `~/Games/order1886-nm41-owner-test` and `$E/owner-test-nm41/` are **staging only**:
-copies of old binaries, old launcher paths and old docs, no source yet. Do not launch. Baseline
-kit untouched. NO-GO.
+CP-019: `equipproof1-20261212T074319Z` and `equipstick1-20261212T074816Z` complete. E-A9/10
+supersede all interpretations of L2 alone as armed aim. **Use the latter ops.txt** through
+Circle → wait 10 → Left → wait 3 → R2 → wait 3 → L2. `nm_gdb_equipped.py` records at entry,
+same layout with step slot unused, actual steps in proof.log. Both axes, ammo 8→7, recoil,
+impact. The `free` shot is still from cover.
+
+Same two calls and hashes. Hook receives rdi/rsi/rdx unchanged, rcx saved xmm0, r8d axis.
+NM-4 normal gate unchanged. ADS requires exact (0,1,0) AND `input+0x314 & ~3 == 0xac`.
+No new GPU ABI: apply `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` (0.05…20, default 0.6) in shared
+C after one take, before stashing pitch. Trace flag bit 3 = ADS. Unknown aim profiles fail closed.
+`~/Games/order1886-nm41-owner-test` and `$E/owner-test-nm41/` are staging only: need new
+binaries, src, receipt, identity.json, checklist and headless validation. NO-GO pending tests.
 
 ## 5. How to run experiments
 
@@ -114,15 +120,9 @@ Build (Ubuntu 24.04 root): `$E/scripts/enter-nm.sh`, then `CC=clang CXX=clang++ 
 
 ## 6. Next steps (in order)
 
-1. Collect `equipproof1` (section 4); E-A6…8 complete.
-2. Identify the authoritative ADS camera state and its integration point (where stick input becomes
-   ADS yaw/pitch; relation to crosshair, weapon direction, recoil, projectile).
-3. Only after that is proven: extend the verified site table / hook to the ADS integration point
-   (same stub + SHA gate + consume-once), add `ads_sensitivity` multiplier in the shared core
-   (`gpu/shim/ps4_native_mouse.h` Settings), keep the normal path and gate unchanged.
-   No joystick emulation in ADS presented as native; a temporary legacy ADS fallback must be
-   documented as such.
-4. Regression set (task brief): ADS h/v, before/after, repeated transitions, small/fast, crosshair
+1. Build and run the shared input suite, MinGW/Wine adapter, then headless armed and Examine checks.
+2. Verify the new kit with `$E/owner-test-nm41/check_kit.py` inside headless gamescope only.
+3. Regression set (task brief): ADS h/v, before/after, repeated transitions, small/fast, crosshair
    correspondence, recoil, cover aim, pad/mouse switching, cinematics/QTEs, F1/hotkeys, focus,
    checkpoint reload, shutdown. New owner kit, then owner physical gate.
 5. NM-5 (pause-menu pointer): architectural discovery only (Iggy/Flash UI, `-dbgmenumouse`, engine

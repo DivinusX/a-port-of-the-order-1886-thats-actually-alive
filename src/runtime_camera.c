@@ -129,19 +129,17 @@ static void xmm_rsp(unsigned char **p, int store, int reg, uint32_t disp) {
  * into the stub left rsp = 8 mod 16 and push rbp made it 0 mod 16. */
 enum { GPR_SAVE = 0x00, XMM_SAVE = 0x50, FRAME = 0x150 };
 static const int saved_gprs[] = {0 /*rax*/, 1 /*rcx*/, 2 /*rdx*/, 6 /*rsi*/, 7 /*rdi*/, 8, 9, 10, 11};
-enum { SLOT_RSI = 3, SLOT_RDI = 4 };
 
 size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target) {
-    unsigned char buf[1024]; /* the stub is 515 bytes; the buffer bounds it with margin */
+    unsigned char buf[1024];
     unsigned char *p = buf;
     put8(&p, 0x55);                                         /* push rbp */
     put8(&p, 0x48); put8(&p, 0x89); put8(&p, 0xe5);         /* mov rbp, rsp */
     put8(&p, 0x48); put8(&p, 0x81); put8(&p, 0xec); put32(&p, FRAME); /* sub rsp, FRAME */
     for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 1, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
     for (int x = 0; x < 16; x++) xmm_rsp(&p, 1, x, XMM_SAVE + 16 * (uint32_t)x);
-    put8(&p, 0xbf); put32(&p, axis);                        /* mov edi, axis */
-    gpr_rsp(&p, 0, 6, GPR_SAVE + 8 * SLOT_RDI);             /* mov rsi, saved rdi (controller) */
-    gpr_rsp(&p, 0, 2, GPR_SAVE + 8 * SLOT_RSI);             /* mov rdx, saved rsi (camera state) */
+    /* Keep the guest's first three SysV arguments: controller, settings and input snapshot. */
+    put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);         /* mov r8d, axis */
     put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
     put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)hook); /* mov rax, hook */
     put8(&p, 0xff); put8(&p, 0xd0);                         /* call rax */
@@ -204,11 +202,23 @@ typedef struct { double t; float step_in, added, yaw, pitch; uint32_t flags, pad
 static uint64_t pending_ctl;
 static float pending_pitch;
 static int pending_valid;
+static float ads_sensitivity;
+
+static float read_ads_sensitivity(void) {
+    const char *s = getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY");
+    if (s && *s) {
+        char *end;
+        const double scale = strtod(s, &end);
+        if (!*end && scale >= 0.05 && scale <= 20.0) return (float)scale;
+    }
+    return 0.6f;
+}
 
 CameraStats camera_stats(void) { return stats; }
 void camera_reset_for_tests(void) {
     memset(&stats, 0, sizeof stats);
     pending_ctl = 0; pending_valid = 0; pending_pitch = 0;
+    ads_sensitivity = read_ads_sensitivity();
 }
 
 static double now_seconds(void) {
@@ -217,15 +227,26 @@ static double now_seconds(void) {
     return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
 }
 
-/* The game accepts look input from this camera at this update: the controller's blend weight
- * (first float of the camera state block passed to both integrators) is 1. While another camera
- * blends in (L2 Examine sets it to 0, E-D19) the motion is discarded rather than turning a camera
- * that is not shown. */
-static int guest_accepts(uint64_t state) {
+/* NM-4 normal-look endpoint. Partial blends must still drain and discard motion. */
+static int guest_accepts_look(uint64_t state) {
     float weight;
     if (!state) return 0;
     memcpy(&weight, (const void *)(uintptr_t)state, sizeof weight);
     return weight >= 0.999f && weight <= 1.001f;
+}
+
+/* E-A7…10: Examine and pre-equip zoom also reach the aim curve. Require the equipped
+ * input profile seen with the reticle up, not just L2 or zero look weight. The bottom
+ * two bits report stick activity; the scripted/re-sync and override paths are excluded.
+ * The verified controller reads these same arguments at adfcef…adfd62 and ae137e. */
+static int guest_accepts_ads(uint64_t state, uint64_t input) {
+    if (!state || !input) return 0;
+    float blend[3];
+    memcpy(blend, (const void *)(uintptr_t)state, sizeof blend);
+    if (blend[0] != 0.0f || blend[1] != 1.0f || blend[2] != 0.0f) return 0;
+    uint32_t flags;
+    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
+    return (flags & ~3u) == 0xacu;
 }
 
 static void trace_update(uint64_t ctl, float step_in, float added, uint32_t flags) {
@@ -237,15 +258,19 @@ static void trace_update(uint64_t ctl, float step_in, float added, uint32_t flag
     if (++trace_records % 256 == 0) fflush(trace_file);
 }
 
-__attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t state, float *xmm0) {
+__attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis) {
     if (axis == CAMERA_AXIS_YAW) {
         stats.yaw_calls++;
         float yaw = 0, pitch = 0;
-        const int allowed = guest_accepts(state);
+        const int look = guest_accepts_look(state);
+        const int ads = !look && guest_accepts_ads(state, input);
+        const int allowed = look || ads;
+        const uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3;
         const float step_in = *xmm0;
         if (trace_only) { /* record what native would add (flag 4), apply nothing */
             const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
-            trace_update(ctl, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, (uint32_t)allowed << 1 | (uint32_t)seen << 2);
+            if (ads) yaw *= ads_sensitivity;
+            trace_update(ctl, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, flags | (uint32_t)seen << 2);
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
@@ -254,6 +279,10 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
         pending_valid = 0;
         const int got = ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch);
         if (got) {
+            if (ads) {
+                yaw *= ads_sensitivity;
+                pitch *= ads_sensitivity;
+            }
             yaw *= CAMERA_GUEST_YAW_SIGN;
             *xmm0 += yaw;
             pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
@@ -261,7 +290,7 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
         } else if (!allowed) {
             stats.discarded_gate++;
         }
-        trace_update(ctl, step_in, got ? yaw : 0, (uint32_t)got | (uint32_t)allowed << 1);
+        trace_update(ctl, step_in, got ? yaw : 0, flags | (uint32_t)got);
     } else if (axis == CAMERA_AXIS_PITCH) {
         stats.pitch_calls++;
         if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
@@ -274,7 +303,7 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
  *   1      experimental native camera motion, gated on the camera blend weight. The integrators
  *          only run while the game itself updates the gameplay camera: no call during the pause
  *          menu, title or loading (E-P1), so motion there is never applied and is discarded as
- *          stale on resume. Unverified: cover, aiming, QTEs, in-game cinematics, traversal.
+ *          stale on resume. ADS uses a separate multiplier on the mouse contribution alone.
  *   trace  stubs installed, nothing applied (measurement of the legacy path). */
 int runtime_camera_requested(void) {
     const char *v = getenv("ORDER1886_NATIVE_MOUSE");
@@ -293,6 +322,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     }
     const char *mode = getenv("ORDER1886_NATIVE_MOUSE"), *trace = getenv("ORDER1886_NATIVE_MOUSE_TRACE");
     trace_only = mode && !strcmp(mode, "trace");
+    ads_sensitivity = read_ads_sensitivity();
     if (trace && *trace) trace_file = fopen(trace, "wb");
     if (trace_only) {
         ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
@@ -303,7 +333,8 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     }
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);
-    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; unverified: cover, aiming, QTEs, in-game cinematics)\n", build->name);
+    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
+           build->name, ads_sensitivity);
     fflush(stdout);
     return 1;
 }

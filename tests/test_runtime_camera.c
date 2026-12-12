@@ -67,7 +67,7 @@ __asm__(
 typedef struct { uint64_t rbx, rbp, r12, r13, r14, r15, rsp_before, rsp_after; float xmm[16]; uint64_t rax; } RegOut;
 __asm__(
     ".text\n.globl call_through_asm\n"
-    "call_through_asm:\n" /* rdi=stub, rsi=out, r8=state, xmm0=input (SysV) */
+    "call_through_asm:\n" /* rdi=stub, rsi=out, rdx=input, r8=state, xmm0=step (SysV) */
     "  push %rbx; push %rbp; push %r12; push %r13; push %r14; push %r15\n"
     "  push %rsi\n"                        /* entry rsp%16==8, 7 pushes -> 0: aligned for the call */
     "  movss %xmm0, %xmm1; movss %xmm0, %xmm6; movss %xmm0, %xmm15\n"
@@ -80,7 +80,6 @@ __asm__(
     "  movabs $0x6666666666666666, %r15\n"
     "  movabs $0xC0C0C0C0C0C0C0C0, %rdi\n"
     "  mov %r8, %rsi\n"
-    "  movabs $0xA2A2A2A2A2A2A2A2, %rdx\n"
     "  movabs $0xA3A3A3A3A3A3A3A3, %rcx\n"
     "  movabs $0xA4A4A4A4A4A4A4A4, %r8\n"
     "  movabs $0xA5A5A5A5A5A5A5A5, %r9\n"
@@ -95,13 +94,23 @@ __asm__(
     "  pop %r15; pop %r14; pop %r13; pop %r12; pop %rbp; pop %rbx\n"
     "  ret\n");
 __attribute__((sysv_abi)) void call_through_asm(void *stub, RegOut *out, uint64_t a, uint64_t b, uint64_t state, float xmm0);
-static uint64_t current_state;
+static uint64_t current_state, current_input;
 static void call_through(void *stub, float xmm0_in, RegOut *out) {
     memset(out, 0, sizeof *out);
-    call_through_asm(stub, out, 0, 0, current_state, xmm0_in);
+    call_through_asm(stub, out, current_input, 0, current_state, xmm0_in);
 }
 
 static unsigned char *exec_page(void) { return exec_alloc(1 << 16); }
+
+static void set_ads(const char *v) {
+#ifdef _WIN32
+    _putenv_s("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY", v ? v : "");
+#else
+    if (v) setenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY", v, 1);
+    else unsetenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY");
+#endif
+    camera_reset_for_tests();
+}
 
 static void test_stub_abi(void) {
     unsigned char *page = exec_page();
@@ -111,15 +120,18 @@ static void test_stub_abi(void) {
     CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "stub size %zu", n);
     CHECK(camera_emit_stub(page, n - 1, CAMERA_AXIS_YAW, (uintptr_t)camera_hook, (uintptr_t)fake_integrator) == 0, "capacity overflow must refuse");
 
-    float weight = 1.0f;
-    current_state = (uint64_t)(uintptr_t)&weight;
-    camera_reset_for_tests();
+    float blend[3] = {1, 0, 0};
+    uint32_t input[0x318 / 4] = {0};
+    uint32_t *flags = &input[0x314 / 4];
+    current_state = (uintptr_t)blend;
+    current_input = (uintptr_t)input;
+    set_ads("0.5");
     bridge_pending = 1; bridge_yaw = 0.25f; bridge_pitch = -0.125f; bridge_takes = 0; target_calls = 0;
     RegOut r;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1, "original called exactly once, got %u", target_calls);
     CHECK(target_xmm0 == 1.25f, "xmm0 = step - yaw (guest +yaw turns left): %f", target_xmm0);
-    CHECK(target_regs[0] == 0xC0C0C0C0C0C0C0C0ull && target_regs[1] == current_state && target_regs[2] == 0xA2A2A2A2A2A2A2A2ull &&
+    CHECK(target_regs[0] == 0xC0C0C0C0C0C0C0C0ull && target_regs[1] == current_state && target_regs[2] == current_input &&
           target_regs[3] == 0xA3A3A3A3A3A3A3A3ull && target_regs[4] == 0xA4A4A4A4A4A4A4A4ull && target_regs[5] == 0xA5A5A5A5A5A5A5A5ull, "argument registers preserved");
     CHECK(r.rbx == 0x1111111111111111ull && r.rbp == 0x2222222222222222ull && r.r12 == 0x3333333333333333ull &&
           r.r13 == 0x4444444444444444ull && r.r14 == 0x5555555555555555ull && r.r15 == 0x6666666666666666ull, "callee-saved preserved");
@@ -140,13 +152,47 @@ static void test_stub_abi(void) {
     call_through(page + 2048, 0.5f, &r);
     CHECK(target_xmm0 == 0.5f, "duplicate pitch call applies nothing: %f", target_xmm0);
 
-    /* gate closed (another camera blending, weight 0): motion discarded, original still runs once */
-    weight = 0.0f; bridge_pending = 1; target_calls = 0;
+    /* Examine: the exact same weights as weapon aim, but a scripted input snapshot. */
+    blend[0] = 0; blend[1] = 1; *flags = 0x1c; bridge_pending = 1; target_calls = 0;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1 && target_xmm0 == 1.5f && bridge_last_allowed == 0 && bridge_pending == 0, "gate closed: discarded, not queued");
-    weight = 1.0f; bridge_pending = 0;
+    blend[0] = 1; blend[1] = 0; bridge_pending = 0;
     call_through(page, 1.5f, &r);
     CHECK(target_xmm0 == 1.5f, "nothing replayed after the gate reopens");
+
+    /* Real guest arguments, nonzero stick steps, and a user scale on the mouse only. */
+    blend[0] = 0; blend[1] = 1;
+    for (unsigned stick = 0; stick <= 3; ++stick) {
+        *flags = 0xac | stick;
+        bridge_takes = 0; target_calls = 0; bridge_pending = 1;
+        call_through(page, 0.5f, &r);
+        CHECK(target_xmm0 == 0.375f && target_regs[2] == current_input, "ADS yaw + pad %u", stick);
+        call_through(page + 2048, -0.25f, &r);
+        CHECK(target_xmm0 == -0.3125f && bridge_takes == 1 && target_calls == 2, "ADS pitch + pad %u", stick);
+        call_through(page + 2048, -0.25f, &r);
+        CHECK(target_xmm0 == -0.25f, "ADS pitch cannot replay");
+    }
+    static const struct { float look, aim, scope; uint32_t flags; } blocked[] = {
+        {0, 1, 0, 0x0c}, {0, 1, 0, 0x1f}, {0, 1, 0, 0x8c}, {0, 1, 0, 0xbc},
+        {0, 1, 0, 0x4ac}, {0.01f, 0.99f, 0, 0xac}, {0, 0, 1, 0xac}, {0, 1, 1, 0xac},
+    };
+    for (size_t j = 0; j < sizeof blocked / sizeof *blocked; ++j) {
+        blend[0] = blocked[j].look; blend[1] = blocked[j].aim; blend[2] = blocked[j].scope;
+        *flags = blocked[j].flags; bridge_pending = 1;
+        call_through(page, 0.75f, &r);
+        CHECK(target_xmm0 == 0.75f && !bridge_pending && !bridge_last_allowed, "non-ADS case %zu", j);
+        call_through(page + 2048, -0.25f, &r);
+        CHECK(target_xmm0 == -0.25f, "blocked pitch %zu", j);
+    }
+    blend[2] = 0;
+    call_through(page, 0.75f, &r);
+    CHECK(target_xmm0 == 0.75f && bridge_last_allowed, "no delayed ADS motion");
+    static const char *invalid[] = {"nan", "inf", "0", "2oops", "21", NULL};
+    for (size_t j = 0; j < sizeof invalid / sizeof *invalid; ++j) {
+        set_ads(invalid[j]); bridge_pending = 1;
+        call_through(page, 0.0f, &r);
+        CHECK(target_xmm0 == -0.15f, "default ADS scale case %zu", j);
+    }
     exec_free(page, 1 << 16);
 }
 
@@ -235,22 +281,22 @@ static void test_orphans(void) {
     float weight = 1.0f, x = 0;
     camera_reset_for_tests();
     bridge_pending = 1; bridge_yaw = 0.1f; bridge_pitch = 0.2f;
-    camera_hook(CAMERA_AXIS_YAW, 1, (uint64_t)(uintptr_t)&weight, &x);
+    camera_hook(1, (uintptr_t)&weight, 0, &x, CAMERA_AXIS_YAW);
     /* the pitch call of this update never comes; next update's yaw must drop the stash */
     bridge_pending = 0;
-    camera_hook(CAMERA_AXIS_YAW, 1, (uint64_t)(uintptr_t)&weight, &x);
+    camera_hook(1, (uintptr_t)&weight, 0, &x, CAMERA_AXIS_YAW);
     float p = 0;
-    camera_hook(CAMERA_AXIS_PITCH, 1, (uint64_t)(uintptr_t)&weight, &p);
+    camera_hook(1, (uintptr_t)&weight, 0, &p, CAMERA_AXIS_PITCH);
     CHECK(p == 0 && camera_stats().pitch_orphans == 1, "orphan pitch dropped, not replayed (%f)", p);
     /* different controller: never cross-applied */
     bridge_pending = 1;
-    camera_hook(CAMERA_AXIS_YAW, 1, (uint64_t)(uintptr_t)&weight, &x);
+    camera_hook(1, (uintptr_t)&weight, 0, &x, CAMERA_AXIS_YAW);
     p = 0;
-    camera_hook(CAMERA_AXIS_PITCH, 2, (uint64_t)(uintptr_t)&weight, &p);
+    camera_hook(2, (uintptr_t)&weight, 0, &p, CAMERA_AXIS_PITCH);
     CHECK(p == 0, "pitch for another controller not applied");
     /* null state pointer: gate closed, no dereference */
     bridge_pending = 1; x = 0;
-    camera_hook(CAMERA_AXIS_YAW, 1, 0, &x);
+    camera_hook(1, 0, 0, &x, CAMERA_AXIS_YAW);
     CHECK(x == 0 && bridge_pending == 0, "null state: discarded");
 }
 
