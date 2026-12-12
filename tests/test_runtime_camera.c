@@ -315,6 +315,9 @@ static void test_activation_modes(void) {
     set_mode("true");             CHECK(!runtime_camera_requested(), "unknown value: off");
     set_mode("0");                CHECK(!runtime_camera_requested(), "0: off");
     set_mode("1");                CHECK(runtime_camera_requested(), "1: experimental motion");
+    unsigned char unknown[1] = {0}, stubs[CAMERA_STUB_AREA];
+    CHECK(!runtime_camera_setup(unknown, sizeof unknown, stubs, sizeof stubs) && !adapter_set,
+          "unsupported image must leave the legacy mouse in charge");
     set_mode("trace");            CHECK(runtime_camera_requested(), "trace: stubs for measurement");
     set_mode(NULL);
 }

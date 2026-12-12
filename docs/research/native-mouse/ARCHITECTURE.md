@@ -234,8 +234,21 @@ the install line names the unverified states.
 
 ## 8. NM-4.1 update (ADS)
 
-During genuine ADS the normal camera (FUN_00adfc70 via 0xae8f30) blends to weight 0 and is not the
-shown camera; the NM-4 gate therefore discards mouse motion (owner ADS FAIL). The ADS camera's
-integration point is not yet identified; candidate second caller 0x6a1dc6 (aim-driver range) is
-unverified. Integrator call sites: yaw 0xae0eec / 0xae11e7 (hooked) / 0xae21fb, pitch 0xae1b48 /
-0xae1c83 (hooked) / 0xae2218. See OMP_RESUME.md.
+E-A6…10 supersede the hidden-controller interpretation. The first three settings floats
+weight **input response curves** within `FUN_00adfc70` (`0xadfcef…0xadfda5`, `0xae0665…0xae0798`).
+Normal weight zero does not imply an inactive integrator. Both axes still use `0xae11e7` /
+`0xae1c83` with the same live controller. `0x6a1dc6` had zero hits, including equipped aim.
+
+The two verified calls pass controller, settings and input in rdi/rsi/rdx. Leave these intact
+for the SysV hook; rcx points at saved xmm0 and r8d carries the axis. The original registers
+are restored before the tail jump on both hosts. No new call sites, hashes, or GPU interface.
+
+- Normal look: unchanged NM-4 gate and tuning.
+- ADS: require the settled (0,1,0) endpoint **and** the equipped profile at `input+0x314`
+  (`0xac` ignoring the two stick-activity bits). The controller tests bit 0x20 at `0xae1385`.
+  L2 alone, scripted Examine, scope, pre-equip zoom and unknown aim profiles do not qualify.
+  This is an observed profile, not a universal weapon enumeration.
+- One take at yaw even on rejection. Scale both mouse components only, stash pitch for the
+  same controller/update. `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` is a multiplier (0.05…20,
+  default 0.6). The guest retains all pad steps, clamps, recoil and aim corrections. No matrix
+  or angle-field writes. Trace bit 3 denotes ADS; bits 0…2 and record size unchanged.

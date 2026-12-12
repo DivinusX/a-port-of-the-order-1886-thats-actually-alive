@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-019
+# OMP resume: NM-4.1 (native mouse ADS), CP-020
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -14,7 +14,7 @@ owner explicitly asks.
 | NM-4 reference baseline | commit `4948990` (code identical to `70e57cb`), local branch `research/native-pc-mouse-nm4-baseline`; checkpoint `$E/checkpoints/CP-015.md` |
 | Owner physical test (owner-confirmed, not measured) | normal mouse movement **8/8 PASS** ("feels like a native PC shooter"); cover, controller/mouse switching, F1/Insert/F7–F10, Alt-Tab, cinematics/QTEs, checkpoint reload, shutdown PASS; **ADS FAIL** (no rotation while aiming); pause-menu mouse not functional (NM-5). `$E/owner-test/OWNER-RESULTS-NM4.md` |
 | Independently recorded | session `$E/owner-test/sessions/20261212T064042Z-native/` (activation line, hashes, settings) |
-| NM-4.1 | Shared controller proven with reticle, stick and interventions (E-A9/10); adapter/test changes at CP-019. Validation pending. |
+| NM-4.1 | Shared controller proven (E-A9/10); runtime `4bccae8`, deterministic checks PASS. Headless validation in progress; no owner testing yet. |
 | Owner test kit (NM-4) | `~/Games/order1886-nm4-owner-test` (keep unchanged; build a NEW kit for NM-4.1) |
 
 ## 2. NM-4 adapter recap (source)
@@ -95,8 +95,13 @@ Same two calls and hashes. Hook receives rdi/rsi/rdx unchanged, rcx saved xmm0, 
 NM-4 normal gate unchanged. ADS requires exact (0,1,0) AND `input+0x314 & ~3 == 0xac`.
 No new GPU ABI: apply `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` (0.05…20, default 0.6) in shared
 C after one take, before stashing pitch. Trace flag bit 3 = ADS. Unknown aim profiles fail closed.
-`~/Games/order1886-nm41-owner-test` and `$E/owner-test-nm41/` are staging only: need new
-binaries, src, receipt, identity.json, checklist and headless validation. NO-GO pending tests.
+
+CP-020: private Ubuntu build and separate `~/Games/order1886-nm41-owner-test` staged, source
+and hashes in VALIDATION.md. `tests/run_input_regressions.sh` and MinGW/Wine passed, including
+unknown-image fallback. Evidence `$E/owner-test-nm41`. First menu run selected V-Sync **On**
+when already On: not persistence evidence. New wrapper smoke uses Left, then restart with 0.8.
+Headless samples `measure/nm41ads60-*`, `nm41safety-*`, `nm41atrium-*` and kit `verification-*`
+started. Inspect completed sessions before doing any more runs. Owner gate closed pending results.
 
 ## 5. How to run experiments
 
@@ -105,11 +110,11 @@ Runner (new dir per run, never reused): `$E/measure/run_script_v2.sh <label> <tr
   `touch PATH`, `quit`); `$O` = run dir, `$W` = run-work dir; pad file `$W/pad.txt`
   (tokens like `l2`, `rx=230`; empty file releases); mouse injection file `$O/inject.txt`.
 - Extra env: `export EXTRA='--env ORDER1886_NM_GDB=$O/gdb --env ORDER1886_NM_GDB_SCRIPT=<script> ...'`
-  (must be exported; gdb only runs with the diag wrapper of `$E/nm4-runtime-70e57cb`).
+  (must be exported; use diagnostic wrapper `$E/nm41-runtime-4bccae8`, never the kit for GDB).
 - Outputs: `trace.bin` (32-byte records `<d f f f f I I>`: t, step_in, added, committed yaw `ctl+0xd0`,
-  pitch `ctl+0xcc`, flags bit0 applied, bit1 gate allowed, bit2 seen (trace mode)), `run/native.log`,
+  pitch `ctl+0xcc`, flags bit0 applied, bit1 gate allowed, bit2 seen (trace mode), bit3 ADS), `run/native.log`,
   `run-work/shots/*.png`, `gdb/*.log`.
-Example (ADS census, as run):
+Historical **unarmed** census, NOT an ADS test (for armed aim use E-A10 `ops.txt`):
 
     M=~/Projects/order1886-native-mouse-evidence/measure; RT=~/Projects/order1886-native-mouse-evidence/nm4-runtime-70e57cb
     export EXTRA='--env ORDER1886_NM_GDB=$O/gdb --env ORDER1886_NM_GDB_SCRIPT=nm_gdb_sites.py --env ORDER1886_NM_SITES=0xae11e7,0xae0eec,0xae1b48,0xae21fb'
@@ -120,10 +125,8 @@ Build (Ubuntu 24.04 root): `$E/scripts/enter-nm.sh`, then `CC=clang CXX=clang++ 
 
 ## 6. Next steps (in order)
 
-1. Build and run the shared input suite, MinGW/Wine adapter, then headless armed and Examine checks.
-2. Verify the new kit with `$E/owner-test-nm41/check_kit.py` inside headless gamescope only.
-3. Regression set (task brief): ADS h/v, before/after, repeated transitions, small/fast, crosshair
-   correspondence, recoil, cover aim, pad/mouse switching, cinematics/QTEs, F1/hotkeys, focus,
-   checkpoint reload, shutdown. New owner kit, then owner physical gate.
-5. NM-5 (pause-menu pointer): architectural discovery only (Iggy/Flash UI, `-dbgmenumouse`, engine
+1. Reconcile measured steps, controller values, shots, mixed pad, transitions, Examine and focus.
+2. Check the kit sessions for a changed value that survived restart, plus native/legacy identity.
+3. Document limits and physical GO/NO-GO. No desktop launch.
+4. NM-5 (pause-menu pointer): architectural discovery only (Iggy/Flash UI, `-dbgmenumouse`, engine
    mouse device `0x90df80`, `sceMouseRead` stub `src/runtime_services.c`); no implementation.

@@ -106,3 +106,21 @@ no other edition is available to show it on real hardware. Production state veri
 
 Normal movement 8/8 PASS; ADS FAIL; pause-menu pointer not functional. Owner statements, recorded
 separately from measured evidence. NM-4.1 root-cause evidence (gate closes in ADS) in EXPERIMENTS E-A1..E-A6.
+
+## NM-4.1 CP-020 — 2026-12-12, private build only
+
+Source `4bccae8ad60f51b65fa1219272f50bfb95fddbd9`, Ubuntu clang 18.1.3 (runtime compile
+section of build.sh, host identity bound to actual wrapper, ELF and GPU). Both diagnostic
+and owner entry points use the same binaries. SHA-256:
+
+- ELF `7ae6e65a22cd217a15b9455083f844c8bbf9454dfb12c5a89f4b1fc766e0c0df`
+- GPU `b41bcf72703f6cf306cb0cb9e1dd9dd75fb6ef7138c9efceaf7df576cef8d121`
+- Owner entry `7d368b75930fa8b1241c87dc5631da01704380f7aeb00a9b807f4d9fa4d857c2`
+- Diagnostic entry `5be8b59a775bc77875464986955e0a7befb0f4231c2da86b43bcd0e674b802c8`
+
+`$E/owner-test-nm41/` contains `build-4bccae8.log`, `inputs-final.log`, `wine-final.log`.
+`bash tests/run_input_regressions.sh` passed: pad, overlay, mouse core, all 785 frozen
+vectors, ABI, ISA and runtime camera (11/11 mutants killed). Host clang required the test
+to actually check the unused `adapter_set` flag: refused setup must not publish the adapter.
+MinGW x64 static `tests/test_runtime_camera.c` + `src/runtime_camera.c` under Wine passed.
+Not Windows hardware or a full release suite. No change to the NM-4 reference kit.
