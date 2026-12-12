@@ -260,9 +260,26 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     return profile[0] == -0.5f && profile[1] == -0.4f;
 }
 
-static void trace_update(uint64_t ctl, float step_in, float added, uint32_t flags) {
+/* Trace word `pad` (diagnostic only, NM-4.2): the guest's aim profile at this update, so a
+ * physical session shows why motion was or was not applied: bits 0-15 input+0x314, bits 16-23
+ * look blend and 24-31 aim blend (state floats 0 and 1, x200 rounded, clamped to 255). */
+static uint32_t trace_profile(uint64_t state, uint64_t input) {
+    if (!state || !input) return 0;
+    float b[2];
+    uint32_t f;
+    memcpy(b, (const void *)(uintptr_t)state, sizeof b);
+    memcpy(&f, (const void *)(uintptr_t)(input + 0x314), sizeof f);
+    uint32_t q[2];
+    for (int i = 0; i < 2; i++) {
+        const float v = b[i] * 200.0f + 0.5f;
+        q[i] = !(v > 0.0f) ? 0u : v >= 255.0f ? 255u : (uint32_t)v;
+    }
+    return (f & 0xffffu) | q[0] << 16 | q[1] << 24;
+}
+
+static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float step_in, float added, uint32_t flags) {
     if (!trace_file || trace_records >= TRACE_MAX_RECORDS || !ctl) return;
-    TraceRecord r = {now_seconds(), step_in, added, 0, 0, flags, 0};
+    TraceRecord r = {now_seconds(), step_in, added, 0, 0, flags, trace_profile(state, input)};
     memcpy(&r.yaw, (const void *)(uintptr_t)(ctl + 0xd0), 4);   /* committed yaw (rendered view) */
     memcpy(&r.pitch, (const void *)(uintptr_t)(ctl + 0xcc), 4); /* committed pitch */
     fwrite(&r, sizeof r, 1, trace_file);
@@ -281,7 +298,7 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         if (trace_only) { /* record what native would add (flag 4), apply nothing */
             const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
             if (ads) yaw *= ads_sensitivity;
-            trace_update(ctl, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, flags | (uint32_t)seen << 2);
+            trace_update(ctl, state, input, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, flags | (uint32_t)seen << 2);
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
@@ -301,7 +318,7 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         } else if (!allowed) {
             stats.discarded_gate++;
         }
-        trace_update(ctl, step_in, got ? yaw : 0, flags | (uint32_t)got);
+        trace_update(ctl, state, input, step_in, got ? yaw : 0, flags | (uint32_t)got);
     } else if (axis == CAMERA_AXIS_PITCH) {
         stats.pitch_calls++;
         if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
