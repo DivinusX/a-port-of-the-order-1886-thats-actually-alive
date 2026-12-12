@@ -65,7 +65,7 @@ __attribute__((sysv_abi))
 void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis);
 
 /* Counters for diagnostics and tests. */
-typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans; } CameraStats;
+typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied; } CameraStats;
 CameraStats camera_stats(void);
 void camera_reset_for_tests(void);
 

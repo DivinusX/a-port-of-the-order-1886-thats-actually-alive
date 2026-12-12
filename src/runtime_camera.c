@@ -204,6 +204,30 @@ static float pending_pitch;
 static int pending_valid;
 static float ads_sensitivity;
 
+/* NM-4.4 transition ownership. Aim entry and release are a look/aim blend (state floats 0 and
+ * 1 move between the two endpoints, float 2 stays 0): 18 frames in, 30 out at 60 fps (owner
+ * session 20261212T144330Z-native). Neither endpoint gate admits those frames, so NM-4.3
+ * discarded the mouse for 300 ms on entry and 500 ms on release, while the game itself keeps
+ * the right stick live through the blend and lerps its sensitivity by the weights (nm44legacy60:
+ * 50/50 frame 0.02829 measured, 0.02825 predicted). A blend frame is admitted only when both
+ * endpoints are proven: the look endpoint always is (guest_accepts_look admits any settled look),
+ * the aim endpoint either by an admitted settled aim of this same chain (release, re-entry), by
+ * cover-aim flags (NM-4.2 rule), or by the weapon-aim parameter extrapolated from the blended
+ * state+0xa0 (a0 = w_look * a0_look + w_aim * a0_aim, measured linear) on two consecutive frames.
+ * The chain breaks on any frame no rule admits, a third blend weight, a parked blend, a new
+ * controller or restricted flags, so Examine, unarmed zoom and scripted cameras stay closed. */
+typedef struct {
+    uint64_t ctl;
+    int chain;          /* previous yaw call of ctl was admitted, or a pending entry candidate */
+    int aim_verified;   /* aim endpoint of the current blend proven to be weapon aim */
+    int look_a0_valid, estimate_valid;
+    float prev_look, look_a0, estimate;
+} Transition;
+static Transition transition;
+
+static float absf(float v) { return v < 0 ? -v : v; }
+static int weapon_aim_parameter(float a0) { return a0 > -0.072f && a0 < -0.068f; }
+
 static float read_ads_sensitivity(void) {
     const char *s = getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY");
     if (s && *s) {
@@ -218,6 +242,7 @@ CameraStats camera_stats(void) { return stats; }
 void camera_reset_for_tests(void) {
     memset(&stats, 0, sizeof stats);
     pending_ctl = 0; pending_valid = 0; pending_pitch = 0;
+    memset(&transition, 0, sizeof transition);
     ads_sensitivity = read_ads_sensitivity();
 }
 
@@ -259,7 +284,7 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     if (flags == 0x2cu) {
         float weapon_aim;
         memcpy(&weapon_aim, (const void *)(uintptr_t)(state + 0xa0), sizeof weapon_aim);
-        return weapon_aim > -0.072f && weapon_aim < -0.068f;
+        return weapon_aim_parameter(weapon_aim);
     }
     if (flags != 0x1cu) return 0;
 
@@ -268,6 +293,37 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     float profile[2];
     memcpy(profile, (const void *)(uintptr_t)(state + 0x94), sizeof profile);
     return profile[0] == -0.5f && profile[1] == -0.4f;
+}
+
+/* NM-4.4: decide a blend frame (see Transition). Returns 1 to admit it with *w_look and *w_aim the
+ * blend weights; 2 for an entry frame still waiting for its second consistent estimate (chain
+ * kept, nothing applied); 0 to close. *estimate_q gets the entry estimate x1000 for the trace. */
+static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, float *w_look, float *w_aim, int *estimate_q) {
+    *estimate_q = 0;
+    if (!state || !input || ctl != transition.ctl || !transition.chain) return 0;
+    float b[3], a0;
+    uint32_t flags;
+    memcpy(b, (const void *)(uintptr_t)state, sizeof b);
+    memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
+    flags &= ~3u;
+    if (b[2] != 0.0f || !(b[0] > 0.0f && b[0] < 1.0f) || !(b[1] > 0.0f && b[1] < 1.0f)) return 0;
+    if (absf(b[0] + b[1] - 1.0f) > 1e-3f) return 0;
+    if (!(absf(b[0] - transition.prev_look) > 1e-6f)) return 0; /* parked partial blend: not a transition */
+    *w_look = b[0]; *w_aim = b[1];
+    if (transition.aim_verified) /* release or re-entry: no restricted, scripted or unknown bits */
+        return (flags & ~0xe0u) == 0x0cu;
+    if ((flags & ~0xc0u) != 0x2cu) return 0; /* entry needs the settled aim gate's own profile */
+    if (flags & 0xc0u) { transition.aim_verified = 1; return 1; } /* cover aim (NM-4.2 rule) */
+    if (!transition.look_a0_valid || b[1] < 0.02f) return 0;
+    const float e = (a0 - b[0] * transition.look_a0) / b[1];
+    const float q = e * 1000.0f;
+    *estimate_q = !(q == q) ? 0 : q > 127.0f ? 127 : q < -128.0f ? -128 : (int)(q < 0 ? q - 0.5f : q + 0.5f);
+    const int consistent = transition.estimate_valid && weapon_aim_parameter(transition.estimate) &&
+                           absf(e - transition.estimate) <= 0.001f;
+    transition.estimate = e; transition.estimate_valid = 1;
+    if (weapon_aim_parameter(e) && consistent) { transition.aim_verified = 1; return 1; }
+    return 2;
 }
 
 /* Trace word `pad` (diagnostic only, NM-4.2): the guest's aim profile at this update, so a
@@ -290,7 +346,9 @@ static uint32_t trace_profile(uint64_t state, uint64_t input) {
 static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float step_in, float added, uint32_t flags) {
     if (!trace_file || trace_records >= TRACE_MAX_RECORDS || !ctl) return;
     /* NM-4.3: flags bits 16-31 carry the camera parameter state+0xa0 x10000 (signed; -700 =
-     * weapon aim), so a physical session shows why an aim was or was not admitted. */
+     * weapon aim), so a physical session shows why an aim was or was not admitted. NM-4.4: bit 4
+     * admitted blend frame, bit 5 entry frame awaiting its second estimate, bits 8-15 the entry
+     * estimate of the aim endpoint parameter x1000 (signed; -70 = weapon aim). */
     if (state) {
         float a0;
         memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
@@ -308,15 +366,34 @@ static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float ste
 __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis) {
     if (axis == CAMERA_AXIS_YAW) {
         stats.yaw_calls++;
-        float yaw = 0, pitch = 0;
+        float yaw = 0, pitch = 0, w_look = 1, w_aim = 0;
+        int estimate_q = 0;
         const int look = guest_accepts_look(state);
         const int ads = !look && guest_accepts_ads(state, input);
-        const int allowed = look || ads;
-        const uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3;
+        const int blend = look || ads ? 0 : transition_accepts(ctl, state, input, &w_look, &w_aim, &estimate_q);
+        const int moving = blend == 1;
+        const int allowed = look || ads || moving;
+        /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
+         * applies to its own stick step, so sensitivity moves continuously between endpoints. */
+        const float scale = ads ? ads_sensitivity : moving ? w_look + w_aim * ads_sensitivity : 1.0f;
+        uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 |
+                         (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
+        /* Chain bookkeeping for the next yaw call of this controller. */
+        if (state) memcpy(&transition.prev_look, (const void *)(uintptr_t)state, sizeof transition.prev_look);
+        transition.ctl = ctl;
+        transition.chain = allowed || blend == 2;
+        if (look) {
+            memcpy(&transition.look_a0, (const void *)(uintptr_t)(state + 0xa0), sizeof transition.look_a0);
+            transition.look_a0_valid = 1; transition.aim_verified = 0;
+        } else if (ads) {
+            transition.aim_verified = 1;
+        }
+        if (!transition.chain) transition.aim_verified = 0;
+        if (!blend) transition.estimate_valid = 0;
         const float step_in = *xmm0;
         if (trace_only) { /* record what native would add (flag 4), apply nothing */
             const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
-            if (ads) yaw *= ads_sensitivity;
+            yaw *= scale;
             trace_update(ctl, state, input, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, flags | (uint32_t)seen << 2);
             return;
         }
@@ -326,14 +403,13 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         pending_valid = 0;
         const int got = ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch);
         if (got) {
-            if (ads) {
-                yaw *= ads_sensitivity;
-                pitch *= ads_sensitivity;
-            }
+            yaw *= scale;
+            pitch *= scale;
             yaw *= CAMERA_GUEST_YAW_SIGN;
             *xmm0 += yaw;
             pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
             stats.applied++;
+            if (moving) stats.transition_applied++;
         } else if (!allowed) {
             stats.discarded_gate++;
         }

@@ -240,6 +240,197 @@ static void test_stub_abi(void) {
     exec_free(page, 1 << 16);
 }
 
+
+/* ---- NM-4.4: aim entry and release blends (owner session 20261212T144330Z-native) ---- */
+static float tb[0xa4 / 4];
+static uint32_t tin[0x318 / 4];
+static int tframes_applied;
+/* One controller update: yaw call then pitch call. Returns the yaw added (guest sign removed). */
+static float tframe(uint64_t ctl, float look, float aim, float a0, uint32_t flags, int motion, float *pitch_out) {
+    tb[0] = look; tb[1] = aim; tb[2] = 0; tb[0xa0 / 4] = a0;
+    tin[0x314 / 4] = flags;
+    bridge_pending = motion; bridge_yaw = 0.01f; bridge_pitch = 0.004f;
+    const int takes = bridge_takes;
+    float x = 0, p = 0;
+    camera_hook(ctl, (uintptr_t)tb, (uintptr_t)tin, &x, CAMERA_AXIS_YAW);
+    camera_hook(ctl, (uintptr_t)tb, (uintptr_t)tin, &p, CAMERA_AXIS_PITCH);
+    CHECK(bridge_takes == takes + 1 && !bridge_pending, "one take per update, consumed once");
+    if (x != 0) tframes_applied++;
+    if (pitch_out) *pitch_out = p;
+    return -x;
+}
+#define LOOK_A0 0.475f
+#define AIM_A0 -0.07f
+/* The measured 60 fps curves: entry 18 frames, release 30 frames (look weight x200). */
+static const int entry_lb[] = {195, 184, 171, 157, 143, 129, 115, 101, 88, 74, 60, 46, 32, 21, 12, 6, 2};
+static const int release_lb[] = {3, 6, 13, 21, 29, 38, 46, 54, 63, 71, 79, 87, 96, 104, 113, 121, 129, 138, 146,
+                                 154, 162, 170, 177, 183, 188, 192, 195, 198, 199};
+static float blend_a0(float w0, float pl, float pa) { return w0 * pl + (1 - w0) * pa; }
+
+static void test_transitions(void) {
+    set_ads("0.5");
+    float p = 0, prev_scale = 1;
+    /* Release from uncovered weapon aim, continuous motion: every blend frame applies at the
+     * lerped scale, continuous with both endpoints; flags 0x2c (owner) or 0x0c (legacy cover). */
+    static const uint32_t release_flags[] = {0x2c, 0x0c, 0x6c, 0xac, 0x8c}, settled_flags[] = {0x2c, 0x2c, 0x6c, 0xac, 0xac};
+    for (size_t f = 0; f < 5; ++f) {
+        camera_reset_for_tests();
+        float y = tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+        CHECK(y == 0.01f, "settled look applies 1x");
+        y = tframe(7, 0, 1, AIM_A0, settled_flags[f], 1, &p);
+        CHECK(y == 0.005f && p == 0.002f, "settled aim applies 0.5x (%f)", y);
+        prev_scale = 0.5f;
+        for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
+            const float w0 = release_lb[k] / 200.0f;
+            y = tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), release_flags[f] | (k & 3), 1, &p);
+            const float want = 0.01f * (w0 + (1 - w0) * 0.5f);
+            CHECK(y > want - 1e-7f && y < want + 1e-7f && p > 0.4f * want - 1e-7f && p < 0.4f * want + 1e-7f,
+                  "release flags %#x frame %zu applies lerp %f got %f", release_flags[f], k, want, y);
+            CHECK(y / 0.01f - prev_scale < 0.06f && y / 0.01f >= prev_scale - 1e-6f, "release scale continuous, no spike");
+            prev_scale = y / 0.01f;
+        }
+        y = tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+        CHECK(y == 0.01f, "look resumes at 1x after release");
+    }
+    CHECK(camera_stats().transition_applied == 29, "transition counter (%llu)", (unsigned long long)camera_stats().transition_applied);
+
+    /* Entry from look into uncovered weapon aim: the first blend frame waits for a second
+     * consistent estimate of the aim endpoint, every later frame applies the lerp. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    tframes_applied = 0;
+    for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+        const float w0 = entry_lb[k] / 200.0f;
+        const float y = tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+        if (k == 0) CHECK(y == 0, "first entry frame discarded (estimate unconfirmed)");
+        else CHECK(y > 0.01f * (w0 + (1 - w0) * 0.5f) - 1e-7f && y < 0.01f * (w0 + (1 - w0) * 0.5f) + 1e-7f, "entry frame %zu lerp", k);
+    }
+    CHECK(tframes_applied == 16, "entry: 16 of 17 blend frames applied (%d)", tframes_applied);
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f, "aim settles admitted");
+
+    /* Entry into cover aim: the cover bit proves the weapon from the first frame. */
+    static const uint32_t cover[] = {0x6c, 0xac};
+    for (size_t c = 0; c < 2; ++c) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+        tframes_applied = 0;
+        for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+            const float w0 = entry_lb[k] / 200.0f;
+            tframe(7, w0, 1 - w0, blend_a0(w0, 0.2f, -0.2f), cover[c], 1, &p);
+        }
+        CHECK(tframes_applied == 17, "cover entry %#x applies every frame (%d)", cover[c], tframes_applied);
+    }
+
+    /* Unarmed zoom (-0.2), constrained (-0.47) and Examine stay closed through the whole blend,
+     * whatever the look parameter; so do unknown aim flags. */
+    static const struct { float aim_a0; uint32_t flags; } closed[] = {
+        {-0.2f, 0x2c}, {-0.47f, 0x2c}, {0.0f, 0x2c}, {-0.08f, 0x2c}, {-0.2f, 0x1c}, {-0.07f, 0x1c}, {-0.07f, 0x0c},
+        {-0.07f, 0x3c}, {-0.07f, 0x42c}, {-0.07f, 0x22c},
+    };
+    static const float looks[] = {LOOK_A0, 0.0f, -0.12f, 0.3f};
+    for (size_t c = 0; c < sizeof closed / sizeof *closed; ++c)
+    for (size_t l = 0; l < 4; ++l) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, looks[l], 0x0c, 1, &p);
+        tframes_applied = 0;
+        for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+            const float w0 = entry_lb[k] / 200.0f;
+            tframe(7, w0, 1 - w0, blend_a0(w0, looks[l], closed[c].aim_a0), closed[c].flags, 1, &p);
+        }
+        tframe(7, 0, 1, closed[c].aim_a0, closed[c].flags, 1, &p);
+        CHECK(tframes_applied == 0, "closed entry case %zu look %zu applied %d", c, l, tframes_applied);
+    }
+
+    /* A look parameter that drifts during the entry (nm44legacy60) puts the estimate through the
+     * weapon band for one frame only: no two consistent frames, so it stays closed. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, 0.2f, 0x0c, 1, &p);
+    tframes_applied = 0;
+    for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+        const float w0 = entry_lb[k] / 200.0f, w1 = 1 - w0;
+        const float drift = k == 6 ? (-0.07f * w1 - (-0.2f) * w1) / w0 : 0.05f * (float)k; /* frame 6 lands on -0.07 */
+        tframe(7, w0, w1, w0 * (0.2f + drift) + w1 * -0.2f, 0x2c, 1, &p);
+    }
+    CHECK(tframes_applied == 0, "drifting unarmed entry stays closed (%d)", tframes_applied);
+
+    /* Rapid re-entry during the release, and release before the entry completes. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p);
+    tframes_applied = 0;
+    static const int rapid[] = {3, 6, 13, 21, 29, 38, 46, 30, 18, 9, 3, 0};
+    for (size_t k = 0; k < sizeof rapid / sizeof *rapid; ++k) {
+        const float w0 = rapid[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), k < 7 ? 0x0c : 0x2c, 1, &p);
+    }
+    CHECK(tframes_applied == 12, "release then re-entry: every frame applied (%d)", tframes_applied);
+    camera_reset_for_tests();
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    tframes_applied = 0;
+    static const int abort_entry[] = {195, 184, 171, 157, 165, 175, 186, 195, 200};
+    for (size_t k = 0; k < sizeof abort_entry / sizeof *abort_entry; ++k) {
+        const float w0 = abort_entry[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), k < 4 ? 0x2c : 0x0c, 1, &p);
+    }
+    CHECK(tframes_applied == 8, "entry aborted by release: all but the first frame applied (%d)", tframes_applied);
+
+    /* Zero motion across a release: nothing applied, nothing queued, chain intact. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p);
+    tframes_applied = 0;
+    for (size_t k = 0; k < 10; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        CHECK(tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 0, &p) == 0 && p == 0, "zero motion applies nothing");
+    }
+    { const float w0 = release_lb[10] / 200.0f;
+      CHECK(tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p) > 0, "motion resumes mid-release with no burst"); }
+    CHECK(tframes_applied == 1, "only the frame with motion applied");
+
+    /* Chain breakers: a parked partial blend, a third weight, restricted flags, another
+     * controller. Each closes the frame and every later blend frame until a settled endpoint. */
+    for (int breaker = 0; breaker < 4; ++breaker) {
+        camera_reset_for_tests();
+        tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p);
+        float w0 = release_lb[0] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+        tframes_applied = 0;
+        uint64_t ctl = 7;
+        if (breaker == 0) tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+        if (breaker == 1) { w0 = release_lb[1] / 200.0f; tb[0] = w0; tb[1] = 1 - w0; tb[2] = 0.1f; float x = 0; bridge_pending = 1;
+                            camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &x, CAMERA_AXIS_YAW);
+                            CHECK(x == 0, "third weight closes"); tb[2] = 0; }
+        if (breaker == 2) { w0 = release_lb[1] / 200.0f; tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x1c, 1, &p); }
+        if (breaker == 3) ctl = 8;
+        for (size_t k = 2; k < 12; ++k) {
+            w0 = release_lb[k] / 200.0f;
+            tframe(ctl, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+        }
+        CHECK(tframes_applied == 0, "breaker %d closes the rest of the blend (%d)", breaker, tframes_applied);
+        CHECK(tframe(ctl, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f, "breaker %d: settled look reopens", breaker);
+    }
+
+    /* Entry with no settled look seen on this controller (new controller, checkpoint reload). */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    tframes_applied = 0;
+    for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+        const float w0 = entry_lb[k] / 200.0f;
+        tframe(9, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+    }
+    CHECK(tframes_applied == 0, "entry on a controller with no settled look stays closed");
+
+    /* Disarmed accumulator mid-release (focus loss): nothing applied, nothing replayed after. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p);
+    for (size_t k = 0; k < 6; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        CHECK(tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 0, &p) == 0, "disarmed: nothing");
+    }
+    { const float w0 = release_lb[6] / 200.0f;
+      const float y = tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c, 1, &p);
+      CHECK(y > 0 && y < 0.01f, "regain: one frame's motion at the lerp, no accumulated burst (%f)", y); }
+    set_ads(NULL);
+}
+
 /* ---- Verification and install on a synthetic image ---- */
 enum { IMG = 0x10000, YAW_SITE = 0x2000, YAW_TGT = 0x1000, PITCH_SITE = 0x3000, PITCH_TGT = 0x1800 };
 static void put_call(unsigned char *img, uint64_t site, uint64_t target) {
@@ -372,6 +563,7 @@ int main(void) {
     test_install();
     test_stub_abi();
     test_orphans();
+    test_transitions();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
     printf("runtime_camera: all checks passed\n");
     return 0;
