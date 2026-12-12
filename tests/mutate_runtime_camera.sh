@@ -16,6 +16,7 @@ declare -A MUTANTS=(
   [gpr-not-restored]='s/for (size_t i = 0; i < sizeof saved_gprs \/ sizeof \*saved_gprs; i++) gpr_rsp(\&p, 0,/for (size_t i = 3; i < sizeof saved_gprs \/ sizeof *saved_gprs; i++) gpr_rsp(\&p, 0,/'
   [double-consumption]='s/if (pending_valid \&\& pending_ctl == ctl) \*xmm0 += pending_pitch;/{ float y_, p_; if (ps4gpu_native_mouse_take(1, now_seconds(), \&y_, \&p_)) *xmm0 += p_; if (pending_valid \&\& pending_ctl == ctl) *xmm0 += pending_pitch; }/'
   [pitch-replayed]='s/        pending_valid = 0;\n    }/    }/;s/^        pending_valid = 0;$/        (void)0;/'
+  [yaw-sign-dropped]='s/^#define CAMERA_GUEST_YAW_SIGN (-1.0f)/#define CAMERA_GUEST_YAW_SIGN (1.0f)/'
   [gate-ignored]='s/const int allowed = guest_accepts(state);/const int allowed = 1; (void)guest_accepts;/'
 )
 failed=0

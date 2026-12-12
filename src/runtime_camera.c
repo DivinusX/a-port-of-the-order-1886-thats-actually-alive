@@ -195,6 +195,11 @@ static int trace_only;
 static FILE *trace_file;
 static uint64_t trace_records;
 enum { TRACE_MAX_RECORDS = 500000 };
+/* Guest convention (CUSA00785 01.02, E-M1): a positive yaw step turns the view LEFT; the legacy
+ * path maps mouse right (+dx) to a negative step. The core reports +yaw for mouse right, so the
+ * adapter flips it. Pitch: +step looks down, same sign as +dy (legacy and native agree). */
+#define CAMERA_GUEST_YAW_SIGN (-1.0f)
+
 typedef struct { double t; float step_in, added, yaw, pitch; uint32_t flags, pad; } TraceRecord;
 static uint64_t pending_ctl;
 static float pending_pitch;
@@ -240,7 +245,7 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
         const float step_in = *xmm0;
         if (trace_only) { /* record what native would add (flag 4), apply nothing */
             const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
-            trace_update(ctl, step_in, seen ? yaw : 0, (uint32_t)allowed << 1 | (uint32_t)seen << 2);
+            trace_update(ctl, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, (uint32_t)allowed << 1 | (uint32_t)seen << 2);
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
@@ -249,6 +254,7 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
         pending_valid = 0;
         const int got = ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch);
         if (got) {
+            yaw *= CAMERA_GUEST_YAW_SIGN;
             *xmm0 += yaw;
             pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
             stats.applied++;

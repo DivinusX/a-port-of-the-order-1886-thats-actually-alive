@@ -115,7 +115,7 @@ static void test_stub_abi(void) {
     RegOut r;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1, "original called exactly once, got %u", target_calls);
-    CHECK(target_xmm0 == 1.75f, "xmm0 = step + yaw: %f", target_xmm0);
+    CHECK(target_xmm0 == 1.25f, "xmm0 = step - yaw (guest +yaw turns left): %f", target_xmm0);
     CHECK(target_regs[0] == 0xC0C0C0C0C0C0C0C0ull && target_regs[1] == current_state && target_regs[2] == 0xA2A2A2A2A2A2A2A2ull &&
           target_regs[3] == 0xA3A3A3A3A3A3A3A3ull && target_regs[4] == 0xA4A4A4A4A4A4A4A4ull && target_regs[5] == 0xA5A5A5A5A5A5A5A5ull, "argument registers preserved");
     CHECK(r.rbx == 0x1111111111111111ull && r.rbp == 0x2222222222222222ull && r.r12 == 0x3333333333333333ull &&
