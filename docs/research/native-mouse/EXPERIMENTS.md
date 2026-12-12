@@ -486,3 +486,25 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   would prevent turning back. Stable `state+94/+98` floats (−0.5,−0.4) on all 429 sampled
   rows and all 430 in E-A18. Examine differs on both (−0.3,−0.47). `nm41tunnel-20261212T081559Z`
   negative: Underground 0x2c, no shot/reticle/ammo or recoil even with R2; not admitted.
+
+## NM-4.1 final paired controls (2026-12-12, runtime ee5404f, 60 Hz headless)
+
+- E-A20 `nm41ex23-20261212T082050Z`: repeated E-A14 against the new profile check. 2448
+  paired controller and integrator calls. Examine held for the injection, zero angle
+  span, 281 blocked frames including blends, no replay, one application after release.
+- E-A21 `nm41cover23-20261212T082050Z`: repeated E-A11. 6056 entries and calls per axis,
+  zero alternate caller. ADS (120,−80) → (−0.082938,−0.055292) rad, diagonals and
+  tiny/flick sweep each returned to the exact original pose. Stream (−0.186611,+0.062204).
+  Impact dust at the reticle, ammo 8→7, transient span 0.014306/0.019485, net (0,0).
+  Normal yaw addition −0.138230, re-aim still 0.6×. Unarmed zoom still blocked.
+- E-A22 `nm41iv23-20261212T082049Z`: Left Behind. 438 entries and calls per axis.
+  `aim` → `diag` same full two-axis transfer as E-A21. `shot` 9→8, recoil returns to
+  the new pose, cinematic takes over. Two deliberately oversized single-frame yaw steps
+  (−0.622035 rad each) commit only −0.062204 each. The guest still limits motion.
+  Despite the screenshot name `clamped`, these two pulses did not reach E-A19’s endpoint.
+  All three probes exited 0. Trace files flush in blocks; use the GDB log for exit counts.
+- E-A23 `nm41clamp23-20261212T082433Z`: sustained `nm41_wall` (120×18 counts),
+  Left Behind. Native requested −1.492885 rad, game committed only −0.348063 to
+  1.264727 vs E-A19 stick minimum 1.263213 (difference 0.001514 rad; different stimuli).
+  Reverse −120 counts immediately returned +0.082938, no pitch change. 437 entries and
+  paired calls; exit 0. The adapter neither bypasses the limit nor accumulates excess.

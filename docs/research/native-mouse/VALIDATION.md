@@ -125,7 +125,7 @@ to actually check the unused `adapter_set` flag: refused setup must not publish 
 MinGW x64 static `tests/test_runtime_camera.c` + `src/runtime_camera.c` under Wine passed.
 Not Windows hardware or a full release suite. No change to the NM-4 reference kit.
 
-### Private owner kit validation
+### Initial private owner kit validation (`4bccae8`, superseded)
 
 `~/Games/order1886-nm41-owner-test/`, `$E/owner-test-nm41/{nm41_owner_launch.py,check_kit.py,KIT-MANIFEST.sha256}`.
 Headless gamescope, copied kit states only. First menu probe `verification-20261212T075543Z`
@@ -135,3 +135,34 @@ also visible on reopen. Another worker via `native --ads-sensitivity 0.8` receiv
 read `vsync=0`, and showed Off via Insert; F1 closed it. `legacy` reported native not requested
 and had its own unchanged V-Sync On. All three exited 0 after harness SIGTERM, not a manual
 in-game exit test. See `*/<UTC>-*/session.json`, runtime INIs and `*-work/shots/`.
+
+## NM-4.1 CP-023 — constrained aim, 2026-12-12
+
+Runtime and kit source `ee5404fe6fbf7dbe8b15b34bacf5a73b76e15123`. After E-A19 the only
+additional runtime change is in the settled ADS profile check. Initial kit preserved at
+`$E/owner-test-nm41/staging-4bccae8/`. New ELF SHA-256
+`88bbd95b110a9f51c91271845d23129fefbb8336cc4a75dfb2c3b62b1836b4f1`. Same GPU and
+entry points. No updates to the production allowlist, package or NM-4 baseline.
+
+- Ubuntu 24.04 clang 18.1.3: compile section of `build.sh` through line 165 with the
+  existing `out/libatrac9.a`, then `scripts/runtime_build_identity.py` on the host.
+- `bash tests/run_input_regressions.sh` PASS (785 vectors unchanged, 12/12 mutants
+  killed). Includes both stick activity bits, partial signature mismatches, restricted
+  profile, partial blends and scope negatives. Windows x64 static camera harness compiled
+  with `x86_64-w64-mingw32-gcc` and passed under Wine. Logs:
+  `$E/owner-test-nm41/{build,inputs,wine}-CP023.log`.
+- Final headless `check_kit.py`: `verification-20261212T082113Z`. All three sessions
+  report `ee5404f`, verified native twice, explicit legacy once, exits 0. Screenshots and
+  INIs show F1 → V-Sync Off persisted after restart via Insert; legacy remained On. Only
+  restart received the 0.8 override (`last-run.json`). `sha256sum -c` passed on the
+  refreshed kit manifest and each session manifest.
+- E-A20…23 PASS on final ELF: Take Cover and Left Behind each committed
+  (−0.082938,−0.055292) rad for (120,−80), with normal tuning intact. Reticle and impact
+  compared visually, recoil recovered. The game limited sustained input and accepted
+  reversal. Examine remained stationary, with no replay. E-A12/15/17 (hotkeys, 30 Hz
+  mixed input and title/resume) used the first build, before the constrained-profile addition.
+
+**GO for private physical testing only.** No physical NM-4.1 observations yet. Keep the
+NM-4 baseline and rollback path. Headless checks do not qualify other weapons/stances,
+desktop focus switching, physical devices, direct pause-menu checkpoint restart, QTEs,
+user-initiated shutdown or other editions. The pause-menu pointer remains out of scope.

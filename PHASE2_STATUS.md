@@ -11,7 +11,7 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-1 baseline | done (host; guest 30 / 60 / 120 Hz) |
 | NM-2 camera investigation | done (integration point proved causally) |
 | NM-4 prototype | owner: normal 8/8 PASS, ADS FAIL; baseline `4948990` protected |
-| NM-4.1 | `4bccae8`, verified Take Cover ADS, private kit `~/Games/order1886-nm41-owner-test` |
+| NM-4.1 | `ee5404f`, Take Cover and constrained ADS, private kit `~/Games/order1886-nm41-owner-test` |
 | NM-5 pause-menu cursor | recorded, not started |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)

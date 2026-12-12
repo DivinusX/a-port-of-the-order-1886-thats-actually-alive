@@ -2,7 +2,7 @@
 
 ## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
 
-NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`4bccae8`) extends the adapter at the
+NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
 lock-free consume-once mouse core, legacy stick path kept when the adapter is not live. Native
 transfer 0.999–1.000 at 30 / 60 / 120 Hz vs legacy 0.67–0.75. Off by default; developer switch

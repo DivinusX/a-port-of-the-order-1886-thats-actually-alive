@@ -61,6 +61,6 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 ## NM-4.1 (2026-12-12): model hand-off
 
 Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (branch
-research/native-pc-mouse-nm4-baseline). NM-4.1 runtime `4bccae8` integrates verified armed
-aim on those same two calls. `~/Games/order1886-nm41-owner-test` is separate; old desktop
+research/native-pc-mouse-nm4-baseline). NM-4.1 runtime `ee5404f` integrates equipped and
+constrained aim on those two calls. `~/Games/order1886-nm41-owner-test` is separate; old desktop
 shortcuts remain NM-4. Resume from `docs/research/native-mouse/OMP_RESUME.md` for gate and limits.

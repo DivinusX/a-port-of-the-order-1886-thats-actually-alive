@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-023
+# OMP resume: NM-4.1 (native mouse ADS), CP-024
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -14,8 +14,14 @@ owner explicitly asks.
 | NM-4 reference baseline | commit `4948990` (code identical to `70e57cb`), local branch `research/native-pc-mouse-nm4-baseline`; checkpoint `$E/checkpoints/CP-015.md` |
 | Owner physical test (owner-confirmed, not measured) | normal mouse movement **8/8 PASS** ("feels like a native PC shooter"); cover, controller/mouse switching, F1/Insert/F7–F10, Alt-Tab, cinematics/QTEs, checkpoint reload, shutdown PASS; **ADS FAIL** (no rotation while aiming); pause-menu mouse not functional (NM-5). `$E/owner-test/OWNER-RESULTS-NM4.md` |
 | Independently recorded | session `$E/owner-test/sessions/20261212T064042Z-native/` (activation line, hashes, settings) |
-| NM-4.1 | Shared controller proven (E-A9/10); runtime `4bccae8`, deterministic and targeted gameplay checks PASS. More checks in progress. |
+| NM-4.1 | **GO for owner physical testing only**. Runtime `ee5404fe6fbf7dbe8b15b34bacf5a73b76e15123`; CP-024 is documentation only. No owner results on this kit yet. |
 | Owner kits | `~/Games/order1886-nm41-owner-test/{native,legacy}`; NM-4 and its shortcuts unchanged |
+
+**Stop here until the owner reports.** In `~/Games/order1886-nm41-owner-test`, the owner runs
+`./native` (or `./native --ads-sensitivity 0.8`) and compares `./legacy`. See
+`OWNER-TEST-CHECKLIST.md`. Kit states are isolated. Sessions and manifest under
+`$E/owner-test-nm41/`. The desktop shortcuts still select NM-4.
+Both variants are private research artifacts, not release candidates.
 
 ## 2. NM-4 adapter recap (source)
 
@@ -37,8 +43,8 @@ Static reading (`$E/private/fun_adfc70.s`, objdump of the guest image; not commi
 Measured in the early **yaw** census: `0xae0eec`, `0xae1b48`, `0xae21fb` had zero hits
 (adssites2/3). The later armed E-A10 census confirmed both hooked sites together.
 
-`camera_hook` gate `guest_accepts()`: blend weight = first float of the camera-state block (`rsi`,
-2nd integrator arg) must be 1.0, else motion is discarded (added in NM-4 for L2 Examine, E-D19).
+Historical NM-4 `guest_accepts()` (now `guest_accepts_look()`): first float at `rsi`
+must be within 0.999…1.001. That endpoint remains unchanged. See §4 for the separate ADS gate.
 
 ## 3. NM-4.1 findings (all headless, gamescope, runtime `$E/nm4-runtime-70e57cb`)
 
@@ -91,7 +97,7 @@ same layout with step slot unused, actual steps in proof.log. Both axes, ammo 8�
 impact. The `free` shot is still from cover.
 
 Same two calls and hashes. Hook receives rdi/rsi/rdx unchanged, rcx saved xmm0, r8d axis.
-NM-4 normal gate unchanged. ADS requires exact (0,1,0) AND `input+0x314 & ~3 == 0xac`.
+NM-4 normal gate unchanged. First ADS profile: exact (0,1,0) AND `input+0x314 & ~3 == 0xac`.
 No new GPU ABI: apply `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` (0.05…20, default 0.6) in shared
 C after one take, before stashing pitch. Trace flag bit 3 = ADS. Unknown aim profiles fail closed.
 
@@ -115,9 +121,16 @@ on `4bccae8`. All 12 initial kit and 33 session hashes OK.
 
 CP-023: E-A19 proves the reticle is controllable, not a cinematic lock. Admit the second
 verified profile only at full aim: 0x1c ignoring stick bits AND exact `state+94/+98`
-(−0.5,−0.4). Never rely on `ctl+8`: at clamp it matches Examine. Rebuild, run shared suite,
-Wine, IV native/clamp, Examine and Take Cover, then refresh the kit and verify wrappers.
-No owner launch until then.
+(−0.5,−0.4). Never rely on `ctl+8`: at clamp it matches Examine.
+
+CP-024: final results in EXPERIMENTS E-A20 onward and VALIDATION CP-023. New build passed
+`tests/run_input_regressions.sh` (785 reference vectors, 12 mutants), MinGW/Wine camera
+harness, Chapter I Take Cover and IV Left Behind diagonals, recoil and reticle checks.
+Constrained yaw: E-A23 requested −1.493 rad, committed −0.348, reversed +0.082938.
+Rooftop Examine still rejects motion. Final kit `verification-20261212T082113Z` verified
+hashes, native/legacy selection, 0.8 override, F1 save and restart. Unknown images:
+legacy fallback. Unknown aim profiles on supported images: mouse discarded, not emulated.
+Use the explicit legacy wrapper for those and collect scene, stance and weapon details.
 
 ## 5. How to run experiments
 
@@ -126,7 +139,7 @@ Runner (new dir per run, never reused): `$E/measure/run_script_v2.sh <label> <tr
   `touch PATH`, `quit`); `$O` = run dir, `$W` = run-work dir; pad file `$W/pad.txt`
   (tokens like `l2`, `rx=230`; empty file releases); mouse injection file `$O/inject.txt`.
 - Extra env: `export EXTRA='--env ORDER1886_NM_GDB=$O/gdb --env ORDER1886_NM_GDB_SCRIPT=<script> ...'`
-  (must be exported; use diagnostic wrapper `$E/nm41-runtime-4bccae8`, never the kit for GDB).
+  (must be exported; use diagnostic wrapper `$E/nm41-runtime-ee5404f`, never the kit for GDB).
 - Outputs: `trace.bin` (32-byte records `<d f f f f I I>`: t, step_in, added, committed yaw `ctl+0xd0`,
   pitch `ctl+0xcc`, flags bit0 applied, bit1 gate allowed, bit2 seen (trace mode), bit3 ADS), `run/native.log`,
   `run-work/shots/*.png`, `gdb/*.log`.
@@ -139,10 +152,13 @@ Historical **unarmed** census, NOT an ADS test (for armed aim use E-A10 `ops.txt
 Build (Ubuntu 24.04 root): `$E/scripts/enter-nm.sh`, then `CC=clang CXX=clang++ bash build.sh --test`
 (identity step fails in the chroot; write identity on host). Unit tests: `tests/test_runtime_camera.c`.
 
-## 6. Next steps (in order)
+## 6. At the physical gate
 
-1. Inspect completed remaining runs, especially independent armed profiles and focus changes.
-2. If a reticle has no native movement, prove the full profile before changing any recognition.
-3. Document limits and physical GO/NO-GO. No desktop launch.
+1. Wait for owner feedback, compare session activation and identity against VALIDATION.md.
+2. Recheck normal 8/8, standing and other aim profiles, physical pad switching, actual Alt-Tab,
+   direct checkpoint restart, QTEs and normal in-game exit. Headless gamescope kept X focus;
+   title/resume replaced the controller, but Restart From Checkpoint was disabled.
+3. Unknown profile? Require reticle, legacy stick and committed pose evidence before changing
+   recognition. Do not weaken the blend gate or patch presentation matrices.
 4. NM-5 (pause-menu pointer): architectural discovery only (Iggy/Flash UI, `-dbgmenumouse`, engine
    mouse device `0x90df80`, `sceMouseRead` stub `src/runtime_services.c`); no implementation.
