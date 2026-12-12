@@ -71,3 +71,9 @@ shortcuts remain NM-4. Resume from `docs/research/native-mouse/OMP_RESUME.md` fo
 NM-4.1 physical ADS FAIL traced to the owner's carbine aim profile (input 0x6c) being rejected; fixed in
 122ae14 (weapon aim by the controller's aim bit + weapon bit), trace profile word in 3193254. Owner kit
 `~/Games/order1886-nm42-owner-test`; waiting for the focused physical ADS test. Resume: `docs/research/native-mouse/OMP_RESUME.md` §0.
+
+
+## NM-5 requirements (owner-approved 2026-12-12, scheduled after NM-4.3)
+
+NM-5A F1 Controls tab ("Controles"), NM-5B settings persistence, NM-5C original game menu pointer, NM-5D launcher
+integration. Full text: `docs/research/native-mouse/ROADMAP.md`. Do not start before uncovered ADS passes physically.

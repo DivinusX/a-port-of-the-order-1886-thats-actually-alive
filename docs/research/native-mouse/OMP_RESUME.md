@@ -8,6 +8,22 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
+## 00. NM-4.3 (Claude Code, from 2026-12-12 09:45 UTC): LATEST, read first
+
+- Owner NM-4.2 physical (session `$E/owner-test-nm42/sessions/20261212T093456Z-native`, 202 s, native
+  active, identities OK): normal PASS; ADS **from cover PASS** (all sub-checks); ADS **outside cover FAIL**.
+  Covered ADS is now a protected reference (ROADMAP.md).
+- Trace reconciliation: settled aim (blend 0,1,0) appears with two profiles only. 0x6c: 782 frames,
+  610 applied (fl 0xb), the rest no motion that frame. 0x2c: 169 frames, all blocked (fl 0x0), four
+  owner-started aims (40.9 s, 58.4 s, 86.6 s, 191.4 s), each entered from normal look with the 0.5 s blend.
+  The production hook does not record discarded motion, so the trace cannot show mouse during them.
+- So bits 0x40/0x80 track **cover** (pistol cover 0xac, carbine cover 0x6c), not the weapon as
+  NM-4.2 assumed; uncovered weapon aim is 0x2c, which unarmed zoom (Underground/tunnel) shares.
+  Settings pair state+94/98 at settled aim (gdb proof logs): unarmed zoom (−0.3,−0.47) = Examine;
+  cover pistol (−0.2,−0.47); cover carbine (0,0.4); hit/down camera (−0.5,−0.54); constrained (−0.5,−0.4).
+- Running: `nm43open1-*` (owner save, aim in cover, then move away and aim, gate42 gdb census).
+- NM-5 requirements recorded in ROADMAP.md; do not start them yet.
+
 ## 0. NM-4.2 (Claude Code, 2026-12-12 from 08:35 UTC): LATEST, read first
 
 - Physical NM-4.1 result (owner): normal 8/8 PASS; ADS horizontal/vertical/sensitivity FAIL
