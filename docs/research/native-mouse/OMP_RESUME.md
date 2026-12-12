@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-020
+# OMP resume: NM-4.1 (native mouse ADS), CP-021
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -14,8 +14,8 @@ owner explicitly asks.
 | NM-4 reference baseline | commit `4948990` (code identical to `70e57cb`), local branch `research/native-pc-mouse-nm4-baseline`; checkpoint `$E/checkpoints/CP-015.md` |
 | Owner physical test (owner-confirmed, not measured) | normal mouse movement **8/8 PASS** ("feels like a native PC shooter"); cover, controller/mouse switching, F1/Insert/F7–F10, Alt-Tab, cinematics/QTEs, checkpoint reload, shutdown PASS; **ADS FAIL** (no rotation while aiming); pause-menu mouse not functional (NM-5). `$E/owner-test/OWNER-RESULTS-NM4.md` |
 | Independently recorded | session `$E/owner-test/sessions/20261212T064042Z-native/` (activation line, hashes, settings) |
-| NM-4.1 | Shared controller proven (E-A9/10); runtime `4bccae8`, deterministic checks PASS. Headless validation in progress; no owner testing yet. |
-| Owner test kit (NM-4) | `~/Games/order1886-nm4-owner-test` (keep unchanged; build a NEW kit for NM-4.1) |
+| NM-4.1 | Shared controller proven (E-A9/10); runtime `4bccae8`, deterministic and targeted gameplay checks PASS. More checks in progress. |
+| Owner kits | `~/Games/order1886-nm41-owner-test/{native,legacy}`; NM-4 and its shortcuts unchanged |
 
 ## 2. NM-4 adapter recap (source)
 
@@ -34,8 +34,8 @@ Static reading (`$E/private/fun_adfc70.s`, objdump of the guest image; not commi
   `ctl+0xd0`/computed pitch, and on success set flag `0x20` and copy `+0x120→+0x124`,
   `+0x130→+0x134`: a one-shot snap/re-sync (clamp to a target), not per-frame integration.
 - `0xae11e7` / `0xae1c83`: the per-frame stick integration (proven NM-4, D14).
-Measured: in normal look, cover, stealth crouch and ADS (Take Cover) only `0xae11e7` is hit;
-`0xae0eec`, `0xae1b48`, `0xae21fb` had **0 hits** (runs adssites2, adssites3).
+Measured in the early **yaw** census: `0xae0eec`, `0xae1b48`, `0xae21fb` had zero hits
+(adssites2/3). The later armed E-A10 census confirmed both hooked sites together.
 
 `camera_hook` gate `guest_accepts()`: blend weight = first float of the camera-state block (`rsi`,
 2nd integrator arg) must be 1.0, else motion is discarded (added in NM-4 for L2 Examine, E-D19).
@@ -49,12 +49,11 @@ Measured: in normal look, cover, stealth crouch and ADS (Take Cover) only `0xae1
 2. **Chapter I "Always a Knight" → scene "Take Cover"** via chapter select. Navigation ops in
    `$E/measure/nav_takecover.txt`. Correction E-A7: the initial under-fire L2 shoulder zoom
    reproduces the closed gate, but the game still requires Circle, wait 10 s, D-pad Left to equip.
-3. **Native mode in ADS (run `adssites3-20261212T072314Z`)**: the hooked yaw call still runs ~60/s
-   with the same `ctl`, but trace `trace.bin` shows `allowed` (flag bit 1) drop to 0 for the whole ADS
-   window, so every mouse delta is discarded by the gate. Normal look before ADS: 1200 counts turned
-   committed yaw 1.545 → 0.163 rad (≈1.38 rad, exact). → proximate cause of the owner's ADS FAIL.
-4. **Legacy mode in ADS (run `adsgate1-20261212T072810Z`, gdb `nm_gdb_adsgate.py`)**: on L2 the
-   normal camera's blend weight ramps 1→0 in ≈0.5 s; it stays 0 during ADS and ramps back 0→1 on
+3. **Native mode during pre-equip zoom (run `adssites3-20261212T072314Z`)**: the hooked yaw call
+   still runs ~60/s with the same `ctl`, but `allowed` drops to 0. Normal look before L2:
+   1200 counts turned committed yaw 1.545 → 0.163 rad. See E-A9/10 for actual armed proof.
+4. **Legacy pre-equip zoom (run `adsgate1-20261212T072810Z`, gdb `nm_gdb_adsgate.py`)**: on L2 the
+   normal camera's blend weight ramps 1→0 in ≈0.5 s; it stays 0 during zoom and ramps back 0→1 on
    release. Same ctl `…f1f508`, state `…f20448` (addresses vary per run). **Correction:** the input
    here was a short *legacy mouse* burst, not a sustained stick. The small yaw change does not
    establish a hidden controller. The gate still protects Examine; do not simply relax it.
@@ -100,8 +99,15 @@ CP-020: private Ubuntu build and separate `~/Games/order1886-nm41-owner-test` st
 and hashes in VALIDATION.md. `tests/run_input_regressions.sh` and MinGW/Wine passed, including
 unknown-image fallback. Evidence `$E/owner-test-nm41`. First menu run selected V-Sync **On**
 when already On: not persistence evidence. New wrapper smoke uses Left, then restart with 0.8.
-Headless samples `measure/nm41ads60-*`, `nm41safety-*`, `nm41atrium-*` and kit `verification-*`
-started. Inspect completed sessions before doing any more runs. Owner gate closed pending results.
+
+CP-021: E-A11…14 (EXPERIMENTS.md) and VALIDATION.md. Take Cover 60 Hz: 0.6× both axes,
+tiny/flick/stream, recoil, impact, stick then mouse, normal return and two re-entries.
+E-A14 **actual** Examine negative with no replay. E-A12 verifies overlay, pause and hotkeys,
+not focus loss. E-A13 is an unarmed tutorial camera replacement, not a menu checkpoint restart.
+`$E/owner-test-nm41/verification-20261212T075754Z`: native twice, changed V-Sync survived
+restart, legacy unaffected. `KIT-MANIFEST.sha256` and `JOURNAL.md` there in the parent directory.
+Before owner gate, collect `measure/nm41goodtimes-*`, `nm41blends-*` (30 Hz, 0.8, mixed pad,
+private display focus) and `nm41underground-*`. Do not infer aim from L2 or scene name alone.
 
 ## 5. How to run experiments
 
@@ -125,8 +131,8 @@ Build (Ubuntu 24.04 root): `$E/scripts/enter-nm.sh`, then `CC=clang CXX=clang++ 
 
 ## 6. Next steps (in order)
 
-1. Reconcile measured steps, controller values, shots, mixed pad, transitions, Examine and focus.
-2. Check the kit sessions for a changed value that survived restart, plus native/legacy identity.
+1. Inspect completed remaining runs, especially independent armed profiles and focus changes.
+2. If a reticle has no native movement, prove the full profile before changing any recognition.
 3. Document limits and physical GO/NO-GO. No desktop launch.
 4. NM-5 (pause-menu pointer): architectural discovery only (Iggy/Flash UI, `-dbgmenumouse`, engine
    mouse device `0x90df80`, `sceMouseRead` stub `src/runtime_services.c`); no implementation.

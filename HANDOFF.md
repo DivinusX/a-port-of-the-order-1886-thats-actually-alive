@@ -2,14 +2,14 @@
 
 ## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
 
-NM-4 prototype complete to the owner physical-test gate (2026-12-12): a guarded adapter at the
+NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`4bccae8`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
 lock-free consume-once mouse core, legacy stick path kept when the adapter is not live. Native
 transfer 0.999–1.000 at 30 / 60 / 120 Hz vs legacy 0.67–0.75. Off by default; developer switch
-`ORDER1886_NATIVE_MOUSE=1` only. Start at `AGENT_RESUME.md` and `docs/research/native-mouse/`.
-Evidence outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-014). Owner test kit: `~/Games/order1886-nm4-owner-test` with desktop
-shortcuts "The Order 1886 - Native Mouse Test" / "- Legacy Mouse Test". Nothing
-pushed; the CI workflow change is local only.
+`ORDER1886_NATIVE_MOUSE=1`. See `docs/research/native-mouse/OMP_RESUME.md` for gate and scope.
+Evidence outside Git: `~/Projects/order1886-native-mouse-evidence`. Private kit:
+`~/Games/order1886-nm41-owner-test/{native,legacy}`. Existing desktop shortcuts still launch
+the old NM-4 reference kit. Nothing pushed; the CI workflow change is local only.
 
 
 ## v0.2.75 Linux final validation (CachyOS, worktree `/home/pixel/Projects/order1886-v75-rc-linux`)
@@ -769,9 +769,3 @@ v0.2.74 PUBLISHED (2026-12-08T20:24:35Z): tag v0.2.74 (annotated) on 7cc2bb3, re
 green; Latest; 7 assets, checksums verified, receipt source_revision 7cc2bb3 dirty false, ABI unchanged.
 Live updater go test not run (no Go here). Issue #104 comment drafted, not posted; issue stays open.
 
-
-## NM-4.1 (2026-12-12): model hand-off
-
-Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (branch
-research/native-pc-mouse-nm4-baseline). ADS investigation in progress, no code change yet.
-Resume from `docs/research/native-mouse/OMP_RESUME.md`.

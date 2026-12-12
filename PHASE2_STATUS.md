@@ -1,8 +1,8 @@
 # Native PC mouse research status (Issue #109)
 
-NM-4 prototype complete to the owner physical-test gate (2026-12-12). Start at `AGENT_RESUME.md`
-and `docs/research/native-mouse/` (ARCHITECTURE §7, EXPERIMENTS, PROGRESS, VALIDATION). Evidence
-outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-014). Nothing pushed;
+NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
+for the checkpoint, physical gate and scope. Evidence outside Git:
+`~/Projects/order1886-native-mouse-evidence`. Nothing pushed;
 the CI workflow change is local only. Native motion is off by default (`ORDER1886_NATIVE_MOUSE=1`).
 
 | Phase | Status |
@@ -10,7 +10,8 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-0 recovery | done |
 | NM-1 baseline | done (host; guest 30 / 60 / 120 Hz) |
 | NM-2 camera investigation | done (integration point proved causally) |
-| NM-4 prototype | done; owner test kit ready, waiting for the owner physical test results |
+| NM-4 prototype | owner: normal 8/8 PASS, ADS FAIL; baseline `4948990` protected |
+| NM-4.1 | `4bccae8`, verified Take Cover ADS, private kit `~/Games/order1886-nm41-owner-test` |
 | NM-5 pause-menu cursor | recorded, not started |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)
@@ -39,9 +40,3 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | L6. Gates & release docs | **DONE** | All gates PASS (`RELEASE_INTEGRITY_FINAL_REPORT.md` §5); release notes, CHANGES, README updated |
 | L7. Publication | **IN PROGRESS** | Push `release/v0.2.75`, tag `v0.2.75`, CI both platforms, verify public assets (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`) |
 
-
-## NM-4.1 (2026-12-12): model hand-off
-
-Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (branch
-research/native-pc-mouse-nm4-baseline). ADS investigation in progress, no code change yet.
-Resume from `docs/research/native-mouse/OMP_RESUME.md`.

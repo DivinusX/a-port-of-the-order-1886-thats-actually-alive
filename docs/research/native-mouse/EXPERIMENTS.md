@@ -422,3 +422,39 @@ motion (`measure/mode1-*`), the log says so and the injection reached the legacy
   zero without moving targets. `free` still shows cover. `input+314` 0x8c in armed cover,
   0xac (0xaf with stick) in full aim. The latter is not sufficient alone: present in blind
   fire with normal weights too. E-A7/8 negative controls lack these paired flags and weights.
+
+## NM-4.1 headless validation (2026-12-12, runtime 4bccae8)
+
+`$E/measure/` run IDs below. Use `ops.txt`, `run-work/driver.log` and `run-work/shots/`
+together; phase markers are polled and include adjacent transitions. `trace.bin` is sampled
+at yaw **before** integration; compare settled `ctl+0xd0/+0xcc`, not a single row’s angle.
+GDB `proof.bin` is at controller entry. No interventions in these runs.
+
+- E-A11 `nm41ads60-20261212T075542Z`, Take Cover. 6041 calls on each hooked axis, zero
+  `0x6a1dc6`. Last count at exit: 6042 controller entries (not evidence for a missing axis).
+  Normal `(120,−80)` at base 100: added yaw −0.138230; settled change (−0.138230,−0.092153)
+  rad. Unarmed zoom discarded the same input. Three equipped aim periods: normal guard
+  closed, separate ADS guard active after 17 transition rows, inactive for 29 on release.
+  First diagonal settled at (−0.082938,−0.055292), inverse restored the original pose.
+  Four single counts vs one reverse batch on each axis: ±0.002765 rad. Flicks +200 X and
+  +160 Y vs batched inverses: −0.138230 and +0.110584; sweep residual <2e−9 rad. Use
+  ~0.18 s windows, not 0.52 s, for the ~0.25 s spaced sweep. `nm41_stream` (270,90)
+  produced (−0.186611,+0.062204), no stick steps. `target` → `shot` → `impact`: dust by
+  central reticle, ammunition 8→7, committed excursion spans 0.014196/0.021549 then
+  returns exactly. Visual correspondence, not a hitbox precision measurement. RX then
+  mouse: −0.19984 then +0.082938 yaw. Back to normal scale after release; subsequent
+  ADS diagonals restored 0.6×. 11 consumed input files. Probe exit 0.
+- E-A12 `nm41safety-20261212T075633Z` (`$E/scripts/nm41_focus.py`): rooftop **Look**
+  tutorial; the image named `examine` is not Examine. F1/Insert and F6 suppressed injected
+  input. F7/F8/F10 emitted artifact/clean/manual manifests; F9 HUD visible. Camera trace
+  gap 4.48 s over Options, unchanged angles on return; only the next injection rotated.
+  `xmessage` did not demonstrate focus loss; input still applied. Probe exit 0.
+- E-A13 `nm41atrium-20261212T075722Z`: locked smoke grenade tutorial, no reticle. Restart
+  From Checkpoint disabled; Down×3 selected Quit to Title, then Cross resumed the scene
+  with a new controller. Same normal diagonal before/after despite 0.8 ADS setting.
+  Not an armed or direct checkpoint restart test. Probe exit 0.
+- E-A14 `nm41examine-20261212T080040Z`: correct rooftop route includes
+  `pad ly=0,rx=200 3 wait 1` to progress Look → Examine. Visible Examine prompt and zoom,
+  (0,1,0) with 0x1c, 281 consecutive gated frames including blends. No native additions,
+  zero yaw/pitch span and no replay. Next input after release produced (+0.138230,+0.092153).
+  Two consumed files, one applied event. Probe exit 0.

@@ -124,3 +124,14 @@ vectors, ABI, ISA and runtime camera (11/11 mutants killed). Host clang required
 to actually check the unused `adapter_set` flag: refused setup must not publish the adapter.
 MinGW x64 static `tests/test_runtime_camera.c` + `src/runtime_camera.c` under Wine passed.
 Not Windows hardware or a full release suite. No change to the NM-4 reference kit.
+
+### Private owner kit validation
+
+`~/Games/order1886-nm41-owner-test/`, `$E/owner-test-nm41/{nm41_owner_launch.py,check_kit.py,KIT-MANIFEST.sha256}`.
+Headless gamescope, copied kit states only. First menu probe `verification-20261212T075543Z`
+selected On when already On. In `verification-20261212T075754Z` the actual `native` wrapper
+activated the verified adapter. F1 → Down twice → Left → Insert changed `vsync=1` to `0`,
+also visible on reopen. Another worker via `native --ads-sensitivity 0.8` received the override,
+read `vsync=0`, and showed Off via Insert; F1 closed it. `legacy` reported native not requested
+and had its own unchanged V-Sync On. All three exited 0 after harness SIGTERM, not a manual
+in-game exit test. See `*/<UTC>-*/session.json`, runtime INIs and `*-work/shots/`.
