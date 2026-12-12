@@ -4,6 +4,9 @@
  * sites, and a test-only build table hashes that synthetic content, so verification, the
  * no-partial-install rule and the production stub are all exercised on real machine code.
  * Mutations: wrong signature accepted, a register corrupted by the stub, double consumption. */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* setenv */
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -251,7 +254,26 @@ static void test_orphans(void) {
     CHECK(x == 0 && bridge_pending == 0, "null state: discarded");
 }
 
+static void set_mode(const char *v) {
+#ifdef _WIN32
+    _putenv_s("ORDER1886_NATIVE_MOUSE", v ? v : "");
+#else
+    if (v) setenv("ORDER1886_NATIVE_MOUSE", v, 1); else unsetenv("ORDER1886_NATIVE_MOUSE");
+#endif
+}
+
+/* NM-4b: plain "1" must not install motion while the pause gate is unverified. */
+static void test_activation_modes(void) {
+    set_mode(NULL);               CHECK(!runtime_camera_requested(), "unset: off");
+    set_mode("1");                CHECK(!runtime_camera_requested(), "1: motion withheld (pause gate unverified)");
+    set_mode("true");             CHECK(!runtime_camera_requested(), "unknown value: off");
+    set_mode("trace");            CHECK(runtime_camera_requested(), "trace: stubs for measurement");
+    set_mode("measure-ungated");  CHECK(runtime_camera_requested(), "measure-ungated: explicit measurement mode");
+    set_mode(NULL);
+}
+
 int main(void) {
+    test_activation_modes();
     test_known_answers();
     test_install();
     test_stub_abi();
