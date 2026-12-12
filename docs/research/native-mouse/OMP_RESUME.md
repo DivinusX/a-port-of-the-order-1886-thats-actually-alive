@@ -8,6 +8,28 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
+## 000. NM-4.4 (Claude Code, from 2026-12-12 14:50 UTC): LATEST, read first
+
+Assignment: seamless native ADS transitions. Protected references: NM-4 (4948990, normal look),
+NM-4.2 (3454a97, covered ADS), NM-4.3 (a90f38f + 4bf195a, uncovered ADS; runtime
+`$E/nm43-runtime-4bf195a`, ELF d4894ead; kit `~/Games/order1886-nm43-owner-test`).
+
+Owner NM-4.3 physical result (owner-confirmed, 9/10 PASS): normal look, uncovered ADS H/V,
+precision, sensitivity, covered ADS, cover<->uncovered transitions, shot/crosshair all PASS.
+FAIL: repeated aim/release: "when I stop aiming the camera becomes stuck for about one second".
+
+Authenticated session `owner-test-nm43/sessions/20261212T144330Z-native` (439.1 s, exit 0, closed
+by owner, identities all ok, NATIVE ACTIVE, ADS 0.6, 23808 trace records).
+
+Measured (owner trace, `$E/nm44/rel.py`): 15/15 releases are a 30-frame (500 ms at 60 fps)
+look/aim blend; all 29 intermediate frames allow=0 (neither gate), committed yaw frozen.
+15 entries: 18 frames (300 ms) blocked the same way. Accumulator discards on allowed=0 and
+has no re-arm delay (first settled frame applies). Legacy path (nm44legacy60): the game's own
+stick step continues through every blend frame and is the weight-linear lerp of look and aim
+step (50/50 frame: predicted 0.02825, measured 0.02829). So the lock is adapter-induced
+(hypothesis A: neither gate accepts partial blends), not a game restriction (F rejected), not
+an accumulator delay (C rejected). Work in progress below this line is updated as it lands.
+
 ## 00. NM-4.3 (Claude Code, from 2026-12-12 09:45 UTC): LATEST, read first
 
 - Owner NM-4.2 physical (session `$E/owner-test-nm42/sessions/20261212T093456Z-native`, 202 s, native
