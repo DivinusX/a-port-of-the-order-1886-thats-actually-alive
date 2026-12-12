@@ -34,8 +34,17 @@ owner explicitly asks.
 - Fix **a90f38f**: cover rule unchanged (protected); plain 0x2c admitted only with state+0xa0 in (−0.072,−0.068).
   Unit cases + mutants `open-aim-parameter-ignored`, `open-aim-lost`, `open-aim-unarmed-band`; build.sh --test
   and input regressions pass. Diag runtime `$E/nm43-runtime-a90f38f` (ELF 62867a35…).
-- Running: `$E/measure/nm43_validate.sh` (nm43native1, nm43legacy1, nm42ex/nm42cover, nm43underground).
-- Pending (uncommitted at this checkpoint): trace flags bits 16-31 = state+0xa0×10000 (diagnostic only).
+- Validation (a90f38f): see VALIDATION.md "NM-4.3 validation matrix" and EXPERIMENTS E-C0…C5.
+- Commit 4bf195a: trace flags bits 16-31 = state+0xa0×10000 (diagnostic only). build.sh --test, input
+  regressions, MinGW/Wine pass. Runtime `$E/nm43-runtime-4bf195a` (ELF d4894ead…). Final-ELF owner-save run
+  `nm43final1-20261212T102810Z`: open 0x2c 158/159 applied, a0 −0.07.
+- **Owner kit (physical gate)**: `~/Games/order1886-nm43-owner-test` (`./native [--ads-sensitivity X]`,
+  `./legacy`, `OWNER-TEST-CHECKLIST.md`: normal → covered ADS → uncovered ADS → covered again), states from
+  the NM-4.2 kit, launcher `$E/owner-test-nm43/nm43_owner_launch.py` (`ads_trace.settled_aim` per profile,
+  cover/open, a0), verification `verification-20261212T102308Z`, `KIT-MANIFEST.sha256`. NM-4 shortcuts and
+  NM-4.1/NM-4.2 kits unchanged (NM-4.2 = protected covered-ADS reference).
+- **STOP: waiting for the owner's focused physical result.** On report: newest session's
+  `ads_trace.settled_aim`; a blocked key shows the profile and a0 to investigate (e.g. another weapon).
 - NM-5 requirements recorded in ROADMAP.md; do not start them yet.
 
 ## 0. NM-4.2 (Claude Code, 2026-12-12 from 08:35 UTC): LATEST, read first
