@@ -289,6 +289,15 @@ static uint32_t trace_profile(uint64_t state, uint64_t input) {
 
 static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float step_in, float added, uint32_t flags) {
     if (!trace_file || trace_records >= TRACE_MAX_RECORDS || !ctl) return;
+    /* NM-4.3: flags bits 16-31 carry the camera parameter state+0xa0 x10000 (signed; -700 =
+     * weapon aim), so a physical session shows why an aim was or was not admitted. */
+    if (state) {
+        float a0;
+        memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+        const float q = a0 * 10000.0f;
+        const int32_t v = !(q == q) ? 0 : q > 32767.0f ? 32767 : q < -32768.0f ? -32768 : (int32_t)(q < 0 ? q - 0.5f : q + 0.5f);
+        flags |= (uint32_t)(uint16_t)(int16_t)v << 16;
+    }
     TraceRecord r = {now_seconds(), step_in, added, 0, 0, flags, trace_profile(state, input)};
     memcpy(&r.yaw, (const void *)(uintptr_t)(ctl + 0xd0), 4);   /* committed yaw (rendered view) */
     memcpy(&r.pitch, (const void *)(uintptr_t)(ctl + 0xcc), 4); /* committed pitch */
