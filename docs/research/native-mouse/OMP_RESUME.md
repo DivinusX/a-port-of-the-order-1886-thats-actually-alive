@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-017
+# OMP resume: NM-4.1 (native mouse ADS), CP-018
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -46,9 +46,9 @@ Measured: in normal look, cover, stealth crouch and ADS (Take Cover) only `0xae1
    shoulder view with no crosshair (no weapon aim). Runs `adsdisc1/2`, `adssites1/2`. There L2+mouse
    rotates normally through `0xae11e7` (weight 1). Early test inputs had net-zero motion; use
    `$E/measure/inject_right1200.txt` (`60 20 0` = 1200 counts right, ≈79° native).
-2. **Real ADS reproduction: Chapter I "Always a Knight" → scene "Take Cover"** via chapter select.
-   Navigation ops in `$E/measure/nav_takecover.txt`. ~70 s after selecting, the player stands in a
-   Mayfair alley under fire; L2 = over-the-shoulder ADS zoom (screenshot t4 in `takecover1-*`).
+2. **Chapter I "Always a Knight" → scene "Take Cover"** via chapter select. Navigation ops in
+   `$E/measure/nav_takecover.txt`. Correction E-A7: the initial under-fire L2 shoulder zoom
+   reproduces the closed gate, but the game still requires Circle, wait 10 s, D-pad Left to equip.
 3. **Native mode in ADS (run `adssites3-20261212T072314Z`)**: the hooked yaw call still runs ~60/s
    with the same `ctl`, but trace `trace.bin` shows `allowed` (flag bit 1) drop to 0 for the whole ADS
    window, so every mouse delta is discarded by the gate. Normal look before ADS: 1200 counts turned
@@ -77,14 +77,20 @@ Do not infer that the normal blend going to zero disables that integrator. The f
 weights select response curves in one controller (`0xadfcef…0xadfda5`, `0xae0665…0xae0798`).
 Examine D19 also reaches (0,1) so those two weights alone are NOT a safe ADS test.
 
-In flight at CP-017: `adsproof1-20261212T073812Z`, then `examineproof1-*`, serial headless
-legacy runs on 70e57cb. See `$E/scripts/nm_gdb_adsproof.py`, run `ops.txt`, `gdb/proof.log`,
+CP-018: `adsproof1-20261212T073812Z` and `examineproof1-20261212T074220Z` finished (E-A7/8).
+Both show the same response weights; Examine has scripted input flag 0x10. Compare against actual
+equipped aim, not pre-equip zoom. See `$E/scripts/nm_gdb_adsproof.py`, run `ops.txt`, `gdb/proof.log`,
 `gdb/proof.bin` and `run-work/shots/`. D21 snapshots plus D14 accumulator-only interventions;
 no matrix or committed-output writes. Records `<dIQQQf` (time, phase, ctl, settings, input,
-yaw step) then 0x840 ctl, 0x400 settings, 0x318 input bytes. Confirm actual reticle and impact
-in cover as well as shoulder movement. Compare held L2, stick X/Y, rest and Examine. Do not
-repeat the stealth runs or alter the runtime before proof. NM-4 owner kit unchanged. NO-GO.
-Owner's visible game (PID 419176) had already ended by hand-off.
+yaw step) then 0x840 ctl, 0x400 settings, 0x318 input bytes. The yaw target is already copied
+to a local at the yaw call; a write there springs back. See E-A7.
+
+Next evidence: `equipproof1-20261212T074319Z` (separate headless copy `nm41-equipped-70e57cb`,
+`nm_gdb_equipped.py`): Circle → Left → L2. Same record layout at controller **entry**, step slot
+unused, actual steps and site totals in proof.log. Check `aim`, `fire`, `stand` images. No runtime
+changes. `~/Games/order1886-nm41-owner-test` and `$E/owner-test-nm41/` are **staging only**:
+copies of old binaries, old launcher paths and old docs, no source yet. Do not launch. Baseline
+kit untouched. NO-GO.
 
 ## 5. How to run experiments
 
@@ -108,7 +114,7 @@ Build (Ubuntu 24.04 root): `$E/scripts/enter-nm.sh`, then `CC=clang CXX=clang++ 
 
 ## 6. Next steps (in order)
 
-1. Collect paired proof runs (section 4); E-A6 already complete.
+1. Collect `equipproof1` (section 4); E-A6…8 complete.
 2. Identify the authoritative ADS camera state and its integration point (where stick input becomes
    ADS yaw/pitch; relation to crosshair, weapon direction, recoil, projectile).
 3. Only after that is proven: extend the verified site table / hook to the ADS integration point

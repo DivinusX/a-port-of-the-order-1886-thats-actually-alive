@@ -396,3 +396,16 @@ motion (`measure/mode1-*`), the log says so and the injection reached the legacy
   Normal RX at 4000 gave −0.03631. Shots a0/a1 move from brick wall to alley; neither alone proves
   targeting. Unlike E-A5's short legacy mouse burst this is a held pad level. D19 `dt.bin` also
   reaches (0,1) during rooftop Examine. Need an independent aim discriminator and causal test.
+- E-A7 `adsproof1-20261212T073812Z` (70e57cb legacy, `nm_gdb_adsproof.py`): first Take Cover
+  L2 zoom, **before equipping**. RX=230 for 350 ms: summed yaw steps −0.3571, committed yaw
+  1.54505→1.18792. RY=190 for 320 ms: pitch 0.09236→0.15727. D21 segment snapshots: no static
+  float tracking either committed angle across all six samples (1e−4 rad tolerance). D14-style
+  interventions at the yaw call with neutral stick: pitch +0.20 persists and turns down; yaw +0.34
+  briefly moves current to 1.51184 then settles back to 1.18695. The yaw target was copied to a
+  local at `0xae11a7…0xae11b0` **before** the breakpoint. No reticle or visible shot. Circle
+  triggers a 5.32 s controller gap then a D-pad Left equip prompt (`end.png`); phase 10 not sampled.
+- E-A8 `examineproof1-20261212T074220Z`: same controls on Chapter I's rooftop. The objective and
+  Examine prompt are visible. L2 response weights (0,1,0), yaw/pitch rates (2.2689,1.2217)
+  and summed RX steps match E-A7; scene clamps yaw near 0.702. `ctl+8` 0x26 vs 0x06, `input+314`
+  0x1c/1f vs 0x0c/0f. These are restriction flags, not proof that an unrestricted camera is ADS.
+  Both probes exited 0. Next: equipped control at controller entry, before either target is copied.
