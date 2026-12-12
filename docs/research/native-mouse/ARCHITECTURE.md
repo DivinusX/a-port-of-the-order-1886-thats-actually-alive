@@ -254,3 +254,29 @@ are restored before the tail jump on both hosts. No new call sites, hashes, or G
   same controller/update. `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` is a multiplier (0.05…20,
   default 0.6). The guest retains all pad steps, clamps, recoil and aim corrections. No matrix
   or angle-field writes. Trace bit 3 denotes ADS; bits 0…2 and record size unchanged.
+
+## 9. NM-4.3 and NM-4.4 updates (uncovered ADS, transition ownership)
+
+- NM-4.3: input bits `0x40/0x80` are cover bits, not weapon bits. Uncovered weapon aim is plain
+  `0x2c` (shared with unarmed zoom) and is admitted only with the active camera parameter
+  `state+0xa0` in the weapon-aim band (-0.07; unarmed zoom and Examine -0.2, constrained -0.47).
+- NM-4.4: aim entry and release are a two-way blend of `state` floats 0 (look) and 1 (aim), float 2
+  zero, about 300 ms in and 500 ms out at 60 fps. The endpoint gates admit neither side of it, so
+  NM-4.3 discarded the mouse for the whole blend, while the game keeps its own stick live and lerps
+  the stick step by the weights (measured, nm44legacy60). The blended block is linear:
+  `a0 = w_look * a0_look + w_aim * a0_aim` (owner trace, 13 of 16 entries exact to quantization).
+- Ownership rule (one adapter, one take per update, no second path): a blend frame is admitted only
+  when both endpoints are proven and the chain is unbroken on the same controller.
+  - Look endpoint: always (the look gate admits any settled look).
+  - Aim endpoint, release or re-entry: an admitted settled aim earlier in the same chain. Flags may
+    only carry `0x0c` plus aim/cover bits (no `0x10`, `0x400` or unknown bits).
+  - Aim endpoint, entry: the settled-aim flag profile, then cover bits (NM-4.2 rule), or for plain
+    `0x2c` the endpoint parameter extrapolated as `(a0 - w_look * a0_look) / w_aim`, with `a0_look`
+    from the last admitted settled look; it must land in the weapon band on two consecutive frames
+    within 0.001. The first entry frame is therefore discarded (one frame, about 17 ms).
+  - Chain breakers: a frame no rule admits, a third weight, a parked blend (look weight unchanged),
+    a different controller. After a break only a settled endpoint reopens.
+- Scale on a blend frame: `w_look + w_aim * ads_multiplier`, the same lerp as the guest's stick, so
+  sensitivity moves continuously from 1 to the ADS multiplier and back; settled endpoints unchanged.
+- Trace (diagnostic): flags bit 4 admitted blend frame, bit 5 entry frame awaiting its second
+  estimate, bits 8-15 the entry estimate x1000. Record size unchanged.
