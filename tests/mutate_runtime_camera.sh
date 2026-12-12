@@ -21,6 +21,8 @@ declare -A MUTANTS=(
   [gate-ignored]='s/const int allowed = look || ads;/const int allowed = 1;/'
   [examine-as-ads]='s/return profile\[0\] == -0.5f \&\& profile\[1\] == -0.4f;/return 1;/'
   [constrained-aim-lost]='s/if (flags != 0x1cu) return 0;/return 0;/'
+  [weapon-bit-ignored]='s/ \&\& (flags \& 0xc0u) != 0) return 1;/) return 1;/'
+  [rifle-aim-lost]='s/(flags \& 0xc0u) != 0) return 1;/(flags \& 0x80u) != 0) return 1;/'
   [ads-pitch-unscaled]='s/pitch \*= ads_sensitivity;/pitch *= 1.0f;/'
 )
 failed=0

@@ -163,8 +163,10 @@ static void test_stub_abi(void) {
 
     /* Real guest arguments, nonzero stick steps, and a user scale on the mouse only. */
     blend[0] = 0; blend[1] = 1;
+    static const uint32_t weapon_aim[] = {0xac, 0x6c, 0xec};
+    for (unsigned w = 0; w < 3; ++w)
     for (unsigned stick = 0; stick <= 3; ++stick) {
-        *flags = 0xac | stick;
+        *flags = weapon_aim[w] | stick;
         bridge_takes = 0; target_calls = 0; bridge_pending = 1;
         call_through(page, 0.5f, &r);
         CHECK(target_xmm0 == 0.375f && target_regs[2] == current_input, "ADS yaw + pad %u", stick);
@@ -191,6 +193,7 @@ static void test_stub_abi(void) {
         {0, 1, 0, 0x0c}, {0, 1, 0, 0x2f}, {0, 1, 0, 0x8c}, {0, 1, 0, 0xbc},
         {0.01f, 0.99f, 0, 0x1c}, {0, 0, 1, 0x1f},
         {0, 1, 0, 0x4ac}, {0.01f, 0.99f, 0, 0xac}, {0, 0, 1, 0xac}, {0, 1, 1, 0xac},
+        {0, 1, 0, 0x2c}, {0, 1, 0, 0x4c}, {0, 1, 0, 0x7c}, {0, 1, 0, 0x46c}, {0.01f, 0.99f, 0, 0x6c}, {0, 1, 1, 0x6c},
     };
     for (size_t j = 0; j < sizeof blocked / sizeof *blocked; ++j) {
         blend[0] = blocked[j].look; blend[1] = blocked[j].aim; blend[2] = blocked[j].scope;

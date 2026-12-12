@@ -246,7 +246,11 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     uint32_t flags;
     memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
     flags &= ~3u;
-    if (flags == 0xacu) return 1;  /* equipped cover aim, E-A10 */
+    /* Weapon aim: the controller's own aim bit 0x20 (it branches on it at ae1385 and ae1e04),
+     * the restricted-input bit 0x10 clear, and a weapon bit: 0x80 pistol aim from cover
+     * (0xac, E-A10), 0x40 carbine aim in the open (0x6c, E-A24). Nothing else may be set, so
+     * unarmed zoom (0x2c), armed cover without aim (0x8c) and 0x400 stay closed. */
+    if ((flags & ~0xc0u) == 0x2cu && (flags & 0xc0u) != 0) return 1;
     if (flags != 0x1cu) return 0;
 
     /* Constrained aim (E-A18/19) shares flags with Examine, even at the yaw
