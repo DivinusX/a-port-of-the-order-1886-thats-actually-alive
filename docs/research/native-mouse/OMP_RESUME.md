@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-024
+# OMP resume: native mouse ADS, NM-4.2 in progress (latest section first: §0)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,7 +7,42 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 gameplay runs are headless gamescope only; never open the game on the owner's desktop unless the
 owner explicitly asks.
 
-## 1. Where things stand
+
+## 0. NM-4.2 (Claude Code, 2026-12-12 from 08:35 UTC): LATEST, read first
+
+- Physical NM-4.1 result (owner): normal 8/8 PASS; ADS horizontal/vertical/sensitivity FAIL
+  ("crosshair cannot be moved"). Authenticated session: `$E/owner-test-nm41/sessions/20261212T083105Z-native`
+  (80.3 s, source ee5404f, ELF 88bbd95b, NATIVE ACTIVE, Playthrough01 loaded, closed by user).
+  The NM-4 desktop shortcuts were not used (no new NM-4 session).
+- Why automated ≠ physical: every NM-4.1 armed proof was a **pistol aim from cover** (`input+0x314`
+  = 0xac) or the scripted constrained aim (0x1c + `state+94/98` = (−0.5,−0.4)). The owner's save
+  (snapshot `$E/saves-nm41-20261212T0832`, kit Playthrough01 sha 44c1c18e) is the rebel-ambush
+  firefight with the **carbine**; L2 there settles at blend (0,1,0) with input **0x6c**, settings
+  pair (0,0.4). NM-4.1 matched 0xac exactly → every frame discarded (`guest_accepts_ads`). Runs
+  `nm42owner1-20261212T084320Z` (gate census, gdb `nm_gdb_gate42.py`), `nm42gate1-*` (Take Cover:
+  "leaving cover" by ly/lx did not leave cover; all aims 0xac).
+- Bit semantics from the controller itself (`$E/private/fun_adfc70.s`): 0x20 = aim (branch at
+  `ae1385`, aim-assist select `(f&0xa0)==0x20` at `ae1e04`); 0x10 = restricted/scripted input
+  (`adffb2`, `ae0f1f`); 0x400 switches the pitch source (`ae1b80`); bits 0/1 stick activity.
+  Measured: 0x0c idle/pre-equip, 0x8c armed pistol in cover (no aim), 0xac pistol aim (cover),
+  0x6c carbine aim (open), 0x2c unarmed zoom and hit/down camera (with (−0.5,−0.54)), 0x1c Examine/constrained.
+- Fix (commit 122ae14): weapon aim admitted iff `(f & ~3 & ~0xc0) == 0x2c && (f & 0xc0) != 0`
+  (+ unchanged blend (0,1,0) and the 0x1c constrained exception). Unit tests + mutants
+  `weapon-bit-ignored`, `rifle-aim-lost`; `build.sh --test` all pass in the Ubuntu root
+  (`$E/owner-test-nm41/build-122ae14.log`; identity step fails in chroot as always).
+- Diagnostic runtime `$E/nm42-runtime-122ae14` (ELF cc54d710…, libps4gpu b41bcf72 unchanged, diag wrapper).
+- Verified headless on the owner save: `nm42rifle4-20261212T090525Z` (3 s stream `nm42_stream3s.txt`
+  from L2 press): 34 admitted ADS frames (trace flag 0xb), added −0.1908 rad, committed yaw
+  4.6628→4.4769 and pitch moved; shots 3a→3b show the reticle view turning. The ambush breaks
+  aim after ~0.5 s (hit camera 0x2c, blocked). Earlier short-stream runs rifle1–3 explain timing only.
+- `$E/scripts/drive_nm.py` gained `NM_SAVES=<dir>` (read-only source copied per run).
+- Running at this checkpoint: `$E/measure/nm42_regress.sh $E/nm42-runtime-122ae14` → runs
+  `nm42ex-*` (Examine must stay rejected) and `nm42cover-*` (Take Cover E-A21 replay).
+- Next: check those two, then build the NM-4.2 owner kit (copy of the nm41 kit with the new
+  ELF, NOT the diag wrapper) and stop at the physical ADS gate. Optional ADS tracing for owner:
+  `ORDER1886_NATIVE_MOUSE_TRACE` (bounded 500k records) set by the kit launcher.
+
+## 1. Where things stand (NM-4.1 history)
 
 | Item | State |
 |---|---|
