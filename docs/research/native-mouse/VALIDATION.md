@@ -101,3 +101,8 @@ kit launcher extends that allowlist in its own process only, then runs the same
 verdict (`Native mouse: not installed (<status>)`) is covered by the deterministic refusal tests;
 no other edition is available to show it on real hardware. Production state verified unchanged
 (12,298 files, SHA-256 before/after). Kit and evidence paths: AGENT_RESUME.md.
+
+## NM-4 owner physical test (owner-confirmed, 2026-12-12)
+
+Normal movement 8/8 PASS; ADS FAIL; pause-menu pointer not functional. Owner statements, recorded
+separately from measured evidence. NM-4.1 root-cause evidence (gate closes in ADS) in EXPERIMENTS E-A1..E-A6.

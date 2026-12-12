@@ -231,3 +231,11 @@ SDL relative motion (window thread)
 An earlier reading (E-D18..D24) that the pause menu blocks input only upstream and would be
 bypassed was disproved by E-P1. Activation stays developer-only (`ORDER1886_NATIVE_MOUSE=1`), and
 the install line names the unverified states.
+
+## 8. NM-4.1 update (ADS)
+
+During genuine ADS the normal camera (FUN_00adfc70 via 0xae8f30) blends to weight 0 and is not the
+shown camera; the NM-4 gate therefore discards mouse motion (owner ADS FAIL). The ADS camera's
+integration point is not yet identified; candidate second caller 0x6a1dc6 (aim-driver range) is
+unverified. Integrator call sites: yaw 0xae0eec / 0xae11e7 (hooked) / 0xae21fb, pitch 0xae1b48 /
+0xae1c83 (hooked) / 0xae2218. See OMP_RESUME.md.

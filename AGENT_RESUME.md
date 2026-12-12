@@ -56,3 +56,10 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 - Verification (headless): `owner-test/verification/`, with state copies in
   `owner-test/verification-states/`. Journal: `owner-test/JOURNAL.md`. Kit hashes: `owner-test/KIT-MANIFEST.sha256`.
 - Next: wait for the owner's physical results; do not start NM-5; no code change without approval.
+
+
+## NM-4.1 (2026-12-12): model hand-off
+
+Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (branch
+research/native-pc-mouse-nm4-baseline). ADS investigation in progress, no code change yet.
+Resume from `docs/research/native-mouse/OMP_RESUME.md`.

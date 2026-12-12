@@ -38,3 +38,10 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | L5. Linux: package, upgrade, F1 persistence, captures, launcher UI | **DONE** | Local package smoke; tarball upgrade from v0.2.74; R2/R3 packaged worker; F7/F8/F10; WebKitGTK Home page |
 | L6. Gates & release docs | **DONE** | All gates PASS (`RELEASE_INTEGRITY_FINAL_REPORT.md` §5); release notes, CHANGES, README updated |
 | L7. Publication | **IN PROGRESS** | Push `release/v0.2.75`, tag `v0.2.75`, CI both platforms, verify public assets (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`) |
+
+
+## NM-4.1 (2026-12-12): model hand-off
+
+Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (branch
+research/native-pc-mouse-nm4-baseline). ADS investigation in progress, no code change yet.
+Resume from `docs/research/native-mouse/OMP_RESUME.md`.

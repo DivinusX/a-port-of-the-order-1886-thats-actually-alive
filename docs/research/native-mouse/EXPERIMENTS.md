@@ -378,3 +378,14 @@ The same per-call trace has no integrator calls during title and loading (gaps o
 the gameplay camera**; the pause menu does not execute it, so it cannot be bypassed from there,
 and motion made during the pause is not replayed. Mode check: with the build where `=1` withheld
 motion (`measure/mode1-*`), the log says so and the injection reached the legacy path only.
+
+## NM-4.1 ADS investigation (2026-12-12, headless, runtime 70e57cb)
+
+- E-A1 owner save (dining-room stealth): L2 gives no weapon aim; unsuitable. Runs adsdisc1/2, adssites1/2.
+- E-A2 Chapter I "Take Cover" (chapter select) = real ADS. Run takecover1.
+- E-A3 site census in ADS (native): only 0xae11e7 hit; 0xae0eec, 0xae1b48, 0xae21fb 0 hits. Run adssites3.
+- E-A4 native trace in ADS: gate `allowed` 0 for the whole ADS window, all motion discarded. Run adssites3.
+- E-A5 legacy gdb in ADS: normal camera blend weight 1→0 over ≈0.5 s on L2, 0→1 on release; that
+  camera is not the shown one during ADS. Run adsgate1 (`nm_gdb_adsgate.py`).
+- E-A6 (in progress at hand-off) caller census 0xae8f30 / 0x6a1dc6 / 0xadfc70 / 0xae11e7. Run adscallers1.
+Details and commands: OMP_RESUME.md.
