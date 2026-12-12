@@ -1,8 +1,8 @@
 # Native PC mouse roadmap (Issue #109)
 
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
-NM-4.5 (reported hot cheat activation regression) must be resolved at the owner's physical test
-before NM-5 modifies the F1 configuration architecture (NM-5A Controls tab, NM-5B persistence):
+NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (now in progress)
+modify the F1 configuration architecture (NM-5A Controls tab, NM-5B persistence):
 those touch the same F1 menu, settings and graphics.ini paths the cheats use.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
@@ -12,10 +12,22 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.4 native mouse (runtime ELF a6df6ae1, commits a9b2405 + 809a7a5, CP-031): 10/10 PASS,
   "The mouse now works as expected" (normal look, covered/uncovered ADS, ADS entry/release,
   rapid aim/release, re-aim during transitions, smooth sensitivity, no jumps, no residual motion).
+- NM-4.5 hot cheats (runtime ELF a6df6ae1 + libps4gpu 61daa78a, 7a8a56c, CP-033): owner 10/10
+  (health/ammo/one-hit on/off in play, throwables, mouse/ADS, F1). The recorded owner session
+  holds no F1 cheat switch (cheats on from start); the hot switch is measured headless (E-H1..H8).
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-4.5 (current): cheats switched during play
+## NM-5A/5B (current): F1 Controls tab and live, persistent mouse settings
+
+Implemented 70dc5ba (+ e4ae57e test fix). Controls tab (mode, sensitivity, ADS, invert, restore
+defaults), one store (runtime.ini), live atomics, launch options win for one launch only, live
+mode switch when the adapter was installed at startup, otherwise Restart. Headless validated (see
+VALIDATION "NM-5A/5B"). Kit ~/Games/order1886-nm5ab-owner-test. Physical gate pending.
+Not authorized: NM-5C (menu pointer), NM-5D (launcher UI), Windows campaign, release.
+Limitation: F1 is English only ("Controles" needs an overlay localization layer).
+
+## NM-4.5 (passed 10/10, owner observation): cheats switched during play
 
 Owner report: cheats (infinite health) appear to need a restart. Headless measurement on the owner
 save: hot on/off works in every configuration (public v0.2.76, owner production b3acad17, NM-4,

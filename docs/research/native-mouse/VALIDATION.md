@@ -246,3 +246,37 @@ Effect = measured in the game (player health at 0x9f9256, magazine at 0x70c038, 
 | Native and legacy modes, kit identity | PASS | owner-test-nm45/verification-20261212T200315Z |
 | Unit tests | cheats, perf-overlay, native mouse core, runtime_camera pass | nm45/build-toggle-log.log |
 | Physical reproduction of the owner report | NOT REPRODUCED headless; owner gate pending | |
+
+## NM-5A/5B validation matrix (2026-12-12; runtime ELF 784a992a + libps4gpu 1e51fd44, 70dc5ba + e4ae57e)
+
+Headless gamescope, owner ambush save, every setting changed through the real F1 keys (XTest);
+angles measured from the camera trace (base 0.066 deg per count at 100%). Run dirs under
+`$E/measure/`, journal `$E/nm5ab/JOURNAL.md`.
+
+| Item | Result | Evidence |
+|---|---|---|
+| NM-4.4 / NM-4.5 physical acceptance | owner 10/10 each (observation); NM-4.5 session has no F1 cheat switch recorded (cheats on from start) | CP-033 |
+| Controls tab (rows, badge, slider, note, restore) | PASS, screenshot | nm5sens60-20261212T211126Z shots ctl-* |
+| Live sensitivity 100/200/50% | 100.0 / 200.0 / 50.0% of base, 60 and 30 fps, first burst after F1 close | nm5sens60/-30 (bursts.py) |
+| Live invert (look) | pitch +0.27646 rad off, -0.27646 on (240 counts exact) | nm5sens60 |
+| Live ADS multiplier | aim/look ratio 60 fps 0.611 / 1.000 / 0.601, 30 fps 0.623 / 1.007 / 0.604 for 0.60x / 1.00x / 0.60x at 150% (150% look = 1.50x); 0.30x phase reached no settled aim (player under fire), unit-tested only | nm5ads60b-20261212T222223Z, nm5ads30d-20261212T225910Z |
+| Live native->legacy->native (adapter installed) | native 0 + legacy stick takes over; back to 100.0% | nm5sens60/-30 |
+| Legacy start, choose native | Restart badge, "until the next start", legacy kept; next start native from saved | nm5p1-20261212T213444Z; verification step 1-2 |
+| Launch option over saved choice | native/legacy decide the launch, saved value not overwritten | verification steps 3-4; unit |
+| Unsupported executable | Unavailable reason reported, legacy stays (unit) | test_runtime_camera activation modes |
+| Mouse leakage with F1 open | none (1200 counts injected while open: no camera motion) | nm5sens60/-30 |
+| Restore control defaults | sens 100, ADS 0.60, invert off; mode unchanged | nm5sens60 log |
+| Persistence across restart | mode + ADS (runtime-owned) and sensitivity (launcher import) restored | nm5p2-20261212T213917Z, verification step 2 |
+| Persistence across checkpoint reload | PASS: after death + reload the native adapter still applies at the value set before (100.0%); values are process atomics | nm5p2c-20261212T225103Z |
+| graphics.ini vs runtime.ini | Controls saves leave cheats; cheat switches leave mouse keys (headless + unit) | nm5p2, test_mouse_settings |
+| Mods/Controls alternation, one session | 3 cheat switches + 4 sensitivity changes, all logged and saved correctly | nm5p2 |
+| Hot cheat effect (measured), Mods/Controls alternating | health ON: 40 player hits dmg 0 (site 0xe9); OFF: 450->300->150->0 (0xc5), death, reload; ON again logged. Ammo/one-hit/throwables not re-run (code path unchanged, E-H2/H3) | nm5p2c-20261212T225103Z |
+| Invalid / NaN / out-of-range / CRLF values | defaults or clamps (unit) | test_mouse_settings, order1886 normalisers |
+| Concurrency (UI vs camera threads) | atomics; concurrent writer/reader test | test_mouse_settings |
+| NM-4.4 lockout | <= 1 frame at 60/60/30 fps | nm5r44osc60a/60b/30 |
+| NM-4.2 Examine, Take Cover; underground | identical to NM-4.4/4.5 baseline | nm42ex-20261212T215950Z, nm42cover-20261212T220301Z, nm5r44under-20261212T220703Z |
+| Kit (play/native/legacy, identities) | PASS 4 steps | owner-test-nm5ab/verification-20261212T221128Z |
+| Unit/build | build.sh --test suites; mouse-settings, cheats, perf-overlay, mouse-look; MinGW PE under Wine: camera, core, settings | nm5ab/build*.log, wine-70dc5ba*.log |
+| Insert, R3+L2, controller, F7-F10, focus loss | NOT TESTED headless (code paths unchanged); owner checklist | |
+| Spanish "Controles" | NOT DONE: F1 has no localization layer (limitation) | |
+| Native Windows | NOT TESTED (Wine is not native Windows) | |

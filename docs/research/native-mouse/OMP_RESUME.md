@@ -1,4 +1,4 @@
-# OMP resume: native mouse ADS, NM-4.2 in progress (latest section first: §0)
+# OMP resume: native mouse, NM-5A/5B at the owner gate (latest section first: §000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,35 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 000. NM-4.5 (Claude Code, 2026-12-12 17:55 UTC): LATEST, read first
+## 000. NM-5A/5B (Claude Code, 2026-12-12 23:00 UTC): LATEST, read first
+
+NM-4.4 and NM-4.5 owner-accepted 10/10 (owner observations). Protected final NM-4 reference
+CP-033 (`$E/checkpoints/CP-033.md`): ELF a6df6ae1, libps4gpu 61daa78a, entry 7d368b75, 7a8a56c,
+kit ~/Games/order1886-nm45-owner-test. The owner NM-4.5 session (20261212T203630Z-native, 853 s)
+recorded NO F1 cheat switch (health+ammo on from start; a kit-path check proves switches are logged
+on that path), so the hot-cheat items rest on the owner's word plus the headless E-H measurements.
+
+Implemented (70dc5ba, test fix e4ae57e): F1 tab 3 "Controls" (English; no overlay localization):
+mouse input mode, sensitivity (10-500%), ADS multiplier (0.10-2.00x, default 0.60), invert
+vertical axis, restore control defaults. Model: ARCHITECTURE §11. Key facts:
+- One store: runtime.ini. native_mouse and mouse_ads_sensitivity are runtime-owned (launcher
+  RUNTIME_OWNED_SETTINGS carries them); mouse_sensitivity/mouse_invert_y are launcher settings the
+  launcher imports back from a newer runtime.ini. graphics.ini (cheats) untouched by Save.
+- Launch options ORDER1886_NATIVE_MOUSE / ..._ADS_SENSITIVITY decide one launch, never saved.
+- Hooks only at startup after the executable check (runtime reads native_mouse itself, before
+  libps4gpu loads settings). Live switch toggles adapter_live; legacy start -> Restart badge.
+- ADS read live through ps4gpu_native_mouse_ads_scale on every yaw call.
+Harness: `$E/measure/run_script_v3.sh` (SEED=state dir). Caveat: the probe harness rewrites
+runtime.ini from its own settings, so F1 sensitivity/invert do not survive a harness restart
+(the real launcher path does: kit verification step 2). Inject polls run ~140-150/s.
+Results: VALIDATION "NM-5A/5B", EXPERIMENTS E-N1..N6, journal `$E/nm5ab/JOURNAL.md`.
+Kit ~/Games/order1886-nm5ab-owner-test (./play saved choice, ./native, ./legacy; one state),
+launcher `$E/owner-test-nm5ab/nm5ab_owner_launch.py` (records Controls lines, saved mouse keys
+before/after; fixed cheat switch parsing). STOP at the physical gate: no desktop launch without
+explicit authorization. Not authorized: NM-5C, NM-5D, Windows campaign, release, push/PR.
+
+
+## 00. NM-4.5 (Claude Code, 2026-12-12 17:55 UTC)
 
 NM-4 native mouse is owner-accepted 10/10 (NM-4.4, "The mouse now works as expected"; owner
 observation). Protected reference CP-031: ELF a6df6ae1, libps4gpu b41bcf72, a9b2405 + 809a7a5, kit

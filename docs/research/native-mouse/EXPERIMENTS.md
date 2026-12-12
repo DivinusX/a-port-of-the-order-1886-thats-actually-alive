@@ -591,3 +591,31 @@ decrement 0x70c038. Ops `$E/measure/nm45_ops*.sh`: owner ambush save, real F1 ke
 - E-H9 mouse on NM-4.5 runtime: `nm45mouse60-20261212T194215Z`, `nm45mouse30-20261212T194648Z` lockout <= 1 frame;
   `nm42ex-20261212T195121Z` 0 applied; `nm45under-20261212T195834Z` 0 applied; `nm42cover-20261212T195432Z` net -0.241903 = NM-4.2..4.4.
 Inconclusive runs (player not exposed in on phases): nm45E-20261212T175648Z, nm45E-20261212T180455Z, nm45D-/nm45C-/nm45B-2026121218*.
+
+## NM-5A/5B (2026-12-12): F1 Controls tab, live persistent mouse settings
+
+Runtime `$E/nm5ab-runtime-70dc5ba` (ELF 784a992a, libps4gpu 1e51fd44). Harness
+`$E/measure/run_script_v3.sh` (v2 + `SEED=<state dir>` copies runtime.ini/graphics.ini/settings.json
+before launch). Ops `$E/measure/nm5_*_ops*.sh`, analyzers `$E/nm5ab/bursts.py` (per input burst:
+native angle per count, legacy stick sum, committed pitch) and `$E/nm5ab/ads_ratio.py` (settled aim
+vs settled look per applied update). Inject: `polls dx dy`, measured ~140-150 window polls/s.
+
+- E-N1 `nm5sens60-20261212T211126Z`, `nm5sens30-20261212T211744Z`: live 100/200/50% exact; invert
+  sign flip; live native->legacy->native; nothing while F1 open; defaults restored.
+- E-N2 `nm5ads60-/30-2026121221*` invalid (480-poll stream ~3 s, no aim in it). `nm5ads60b-20261212T222223Z`
+  ratios 0.611/1.000/0.601; `nm5ads30b-20261212T222743Z` invalid (5200 polls ~35 s across phases).
+  `nm5ads60c-/30c-20261212T22*` prologue (load flake). `nm5ads30d-20261212T225910Z` (1200 polls,
+  1.5 s holds, wait 200): 0.623/1.007/0.604; 0.30x phase no aim (player under fire).
+- E-N3 `nm5p1-20261212T213444Z` legacy start: Native -> Restart; saved native_mouse=1, 150, 80, invert 1.
+  `nm5p2-20261212T213917Z` seeded: native from saved, ADS 0.80 kept; sensitivity/invert reset by the
+  probe harness (it rewrites runtime.ini without the launcher's F1 import); Mods/Controls
+  alternation saved correctly; player never exposed (camera turned ~79 deg before exposure).
+  `nm5p2b-20261212T223305Z` inconclusive (new game started, prologue). `nm5p2c-20261212T225103Z`
+  (out-and-back bursts): health ON 40 hits dmg 0; OFF 450->0, death, reload; adapter and values
+  intact after the reload; graphics.ini/runtime.ini correct.
+- E-N4 NM-4.4 criteria `nm5r44osc60a/60b/30-20261212T21*`, `nm42ex-20261212T215950Z`,
+  `nm42cover-20261212T220301Z`, `nm5r44under-20261212T220703Z`: identical to baseline.
+- E-N5 kit `owner-test-nm5ab/verification-20261212T221128Z`: play legacy -> F1 Native + 110% -> play
+  native 110% -> native -> legacy (saved choice kept).
+- E-N6 MinGW-w64 static PE under Wine: camera, core pass; settings test failed only on its own LF
+  line matcher (runtime writes CRLF in text mode) -> e4ae57e; passes Wine + Linux.

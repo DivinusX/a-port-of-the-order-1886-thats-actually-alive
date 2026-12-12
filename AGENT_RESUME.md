@@ -16,7 +16,10 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Gate: NM-4 stops at the owner physical-test gate; do not enable native motion by default, add UI, push or open a PR.
+- Gate: NM-5A/5B (F1 Controls tab, live persistent mouse settings; 70dc5ba + e4ae57e) stop at the
+  owner physical-test gate. Legacy stays the default mode; never push or open a PR. NM-5C/5D not
+  authorized. Current state: `docs/research/native-mouse/OMP_RESUME.md` §000, newest CP in
+  `checkpoints/`, journal `nm5ab/JOURNAL.md`, kit `~/Games/order1886-nm5ab-owner-test`.
 
 ## State at CP-008 (2026-12-11)
 

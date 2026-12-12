@@ -806,3 +806,14 @@ Headless, measured on player health/ammo/enemy health with real F1 key presses: 
 every configuration (production b3acad17, v0.2.76, NM-4, NM-4.4 mouse off/on); not reproduced.
 7a8a56c logs each F1 cheat switch for the next owner session. Kit ~/Games/order1886-nm45-owner-test.
 NM-5A/5B wait for this gate. Details: docs/research/native-mouse/OMP_RESUME.md §000.
+
+## NM-5A/5B (2026-12-12): F1 Controls tab and live, saved mouse settings, at the owner physical gate
+
+NM-4.4 and NM-4.5 owner-accepted 10/10 (observations; protected final NM-4 reference CP-033).
+70dc5ba + e4ae57e add F1 tab 3 "Controls" (mouse input mode with Active/Restart/Unavailable
+status, sensitivity, ADS multiplier, invert vertical axis, restore control defaults). One store
+(runtime.ini), live, saved on F1 close; launch options decide one launch only; cheats stay in
+graphics.ini. F1 re-check done headless: open/close via F1 keys, live settings, persistence across a
+restart, Mods/Controls alternation; Insert, R3+L2, controller and focus loss are owner checklist
+items. Kit ~/Games/order1886-nm5ab-owner-test (ELF 784a992a, libps4gpu 1e51fd44). Details:
+docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-5A/5B". NM-5C/5D not authorized.
