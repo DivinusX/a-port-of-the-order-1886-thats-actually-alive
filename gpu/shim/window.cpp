@@ -151,7 +151,7 @@ void WindowSDL::UpdateNativeMouse() {
 }
 
 // Developer measurement hook (NM-4): ORDER1886_NATIVE_MOUSE_INJECT=<file> holds lines "polls dx dy";
-// the file is taken whole when it appears, then each window poll feeds (dx, dy) counts through
+// the file is taken whole when it appears (then renamed to <file>.consumed-N), then each window poll feeds (dx, dy) counts through
 // the same entry points as an SDL relative motion event, so the legacy stick path and the native
 // camera path receive identical synthetic input. Inert unless the variable is set.
 static void InjectScriptedMotion(bool captured) {
@@ -167,7 +167,10 @@ static void InjectScriptedMotion(bool captured) {
             while (std::fscanf(f, "%d %f %f", &seg.polls, &seg.dx, &seg.dy) == 3)
                 if (seg.polls > 0 && seg.polls <= 100000) queue.push_back(seg);
             std::fclose(f);
-            std::remove(path);
+            // Keep the consumed script (renamed, never deleted) so a run's input stays on record.
+            static unsigned consumed;
+            const std::string kept = std::string(path) + ".consumed-" + std::to_string(++consumed);
+            std::rename(path, kept.c_str());
             std::reverse(queue.begin(), queue.end());
         }
     }
