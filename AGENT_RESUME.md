@@ -84,3 +84,12 @@ integration. Full text: `docs/research/native-mouse/ROADMAP.md`. Do not start be
 Owner NM-4.2: covered ADS PASS, uncovered FAIL. Uncovered aim reports plain 0x2c (0x40/0x80 are cover bits);
 fixed in a90f38f by admitting 0x2c only with the weapon-aim camera parameter state+0xa0 = -0.07. Kit
 `~/Games/order1886-nm43-owner-test` (runtime 4bf195a) awaits the physical test. Resume: OMP_RESUME.md §00.
+
+## NM-4.4 (2026-12-12): seamless ADS transitions, at the owner physical gate
+
+Owner NM-4.3: 9/10 PASS; FAIL repeated aim/release (camera stuck after releasing aim). Measured on
+the owner trace: every release blend (500 ms, 29 frames) and entry blend (300 ms) discarded the mouse
+because neither endpoint gate admits partial blends; the game itself keeps the stick live. Fix
+a9b2405 + 809a7a5: transition ownership with proven endpoints and the guest's weight lerp. Lockout
+now <= 1 frame (was 29). Kit `~/Games/order1886-nm44-owner-test`, runtime ELF a6df6ae1. Details:
+docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-4.4". NM-5 still deferred.

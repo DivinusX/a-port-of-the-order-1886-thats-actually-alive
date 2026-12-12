@@ -28,7 +28,32 @@ has no re-arm delay (first settled frame applies). Legacy path (nm44legacy60): t
 stick step continues through every blend frame and is the weight-linear lerp of look and aim
 step (50/50 frame: predicted 0.02825, measured 0.02829). So the lock is adapter-induced
 (hypothesis A: neither gate accepts partial blends), not a game restriction (F rejected), not
-an accumulator delay (C rejected). Work in progress below this line is updated as it lands.
+an accumulator delay (C rejected). B and D are the same mechanism as A (no owner for the
+blend); E rejected (applied motion stays applied, committed yaw follows).
+
+Fix (commits a9b2405 + 809a7a5, `src/runtime_camera.c`): transition ownership, see ARCHITECTURE §9.
+A blend frame is admitted when both endpoints are proven and the chain is unbroken on the same
+controller; scale = w_look + w_aim * ADS multiplier (the guest's own stick lerp). Release/re-entry:
+aim endpoint proven by an admitted settled aim of the chain. Entry: cover-aim flags, or plain 0x2c
+with the endpoint parameter extrapolated from state+0xa0 on two consecutive frames; plain look
+flags (aim bit trailing by one frame) wait without applying. Endpoint gates untouched.
+
+Measured lockout (requested motion, nothing applied): NM-4.3 release 29 frames 483-519 ms, entry
+17-18 frames 283-300 ms, re-entry 27 frames 450 ms. NM-4.4 (809a7a5): at most 1 frame (17 ms at
+60 fps, the designed first frame of an uncovered entry; 33 ms at 30 fps). Legacy has no lock.
+Protections on 809a7a5: Examine and unarmed zoom 0 admitted/applied; Take Cover totals identical to
+NM-4.2/4.3 (net -0.241903). Unit: 14 transition scenarios; 30 mutants killed; build-root suites,
+input regressions, MinGW/Wine camera test pass. Matrix: VALIDATION.md "NM-4.4". Experiments E-T0..T6.
+
+Runtime `$E/nm44-runtime-809a7a5` (ELF a6df6ae1, libps4gpu b41bcf72 unchanged). Kit
+`~/Games/order1886-nm44-owner-test` (entry wrapper 7d368b75, src = git archive 809a7a5, states from
+the NM-4.3 kit = latest save), launcher `$E/owner-test-nm44/nm44_owner_launch.py` (adds
+`ads_trace.transitions`), verification `owner-test-nm44/verification-20261212T160949Z` (native
+ACTIVE, legacy ACTIVE), manifest `owner-test-nm44/KIT-MANIFEST.sha256`. NM-4/4.1/4.2/4.3 kits intact.
+
+STOP: physical owner gate. Focused sequence in the kit's OWNER-TEST-CHECKLIST.md. NM-5 waits for
+NM-4.4 to pass. NOT TESTED: pistol outside cover, other weapons, uncapped engine rate, cinematics,
+QTEs, F1, headless checkpoint reload in NM-4.4, real controller switching (unit only).
 
 ## 00. NM-4.3 (Claude Code, from 2026-12-12 09:45 UTC): LATEST, read first
 

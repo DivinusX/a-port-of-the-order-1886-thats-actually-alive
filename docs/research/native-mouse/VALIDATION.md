@@ -197,3 +197,30 @@ Examine negative and Take Cover replay, owner-save carbine ADS. Kit verified nat
 | F1 and diagnostic tools | NOT TESTED in NM-4.3 (no overlay/settings change) | |
 | Linux/Windows ABI | Unit + mutants Linux; MinGW static harness under Wine | wine-4bf195a.log |
 | Other weapons (revolver, rifles, special) | NOT TESTED | trace will record state+0xa0 if blocked |
+
+## NM-4.4 validation matrix (2026-12-12, runtime 809a7a5, ELF a6df6ae1)
+
+Lockout = longest run of consecutive frames with requested mouse motion and no applied motion.
+
+| Scenario | NM-4.3 | NM-4.4 | Evidence |
+|---|---|---|---|
+| Release ADS -> look, 60 fps | 29 frames, 483-519 ms (owner 15/15, headless) | 0-1 frame | owner trace; nm44old60; nm44final60a/b |
+| Normal look -> ADS, 60 fps | 17-18 frames, 283-300 ms | 0 (cover), 1 frame 17 ms (uncovered, designed) | same |
+| Re-entry during release | 27 frames, 450 ms | 0 | nm44old60; nm44final30 (19/19) |
+| Release before entry completes | locked | 0-1 frame | nm44final60a/b, nm44final30 |
+| 30 fps (blends 8/14 frames, same ms) | locked | 0-1 frame (33 ms) | nm44fix30, nm44final30 |
+| Uncapped engine rate | NOT TESTED (runner offers 30/60 engine rates; fps cap is presentation only) | | |
+| Legacy right stick, same transitions | no lock (reference) | no lock | nm44leg60, nm44leg30 |
+| Sensitivity through blends | n/a | weight lerp 1 -> 0.6, continuous; normalised rate equal in all states | spikes.py |
+| Stale bursts / double application | none | none (unit, mutants, normalised rate) | |
+| Normal look, covered and uncovered ADS (settled) | owner PASS | unchanged gates; Take Cover totals identical | nm42cover-20261212T160115Z |
+| Examine | blocked | blocked through blends | nm42ex-20261212T155804Z |
+| Unarmed zoom | blocked | blocked through blends | nm44finalunder |
+| Scripted constrained aim | unchanged | unchanged (blend frames need 0x2c/0x6c/0xac entry profile) | unit |
+| Zero-motion transitions | | nothing applied or queued (unit) | |
+| Focus loss / regain mid-transition | | unit (adapter): nothing applied, no burst; accumulator disarm path unchanged | |
+| Controller switch / checkpoint reload | | unit: new controller closes the chain until a settled endpoint; headless reload NOT re-run in NM-4.4 | |
+| Pistol ADS outside cover, other weapons | NOT TESTED | NOT TESTED | |
+| Cinematics, QTEs, F1 | NOT TESTED | NOT TESTED (no overlay or settings change) | |
+| Unit + mutation | 20 mutants | 14 transition scenarios, 30 mutants all killed; build-root suites pass; MinGW/Wine camera test pass | nm44/build-809a7a5.log, wine-809a7a5.log, input-regressions-809a7a5.log |
+| Kit verification | | native ACTIVE, legacy ACTIVE, identities ok | owner-test-nm44/verification-20261212T160949Z |

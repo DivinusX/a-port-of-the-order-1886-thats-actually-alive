@@ -540,3 +540,30 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   yaw −0.347. Legacy matched `nm43legacy1-20261212T100428Z` (L2 + RX 200): game rotates the 0x2c camera
   (yaw 3.343→2.750). `nm42ex-20261212T100935Z` Examine 212 blocked; `nm42cover-20261212T101247Z` identical
   applied totals to NM-4.2 (net −0.241906, |sum| 1.297984); `nm43underground-20261212T101649Z` unarmed 0x2c 830 blocked.
+
+## NM-4.4 (2026-12-12): aim entry/release transitions
+
+Harness: `$E/measure/nm44_ops.sh` (owner ambush save, carbine; continuous synthetic mouse stream
+`nm44_osc10s.txt` alternating ±1 count/poll; six L2 hold/release pairs per phase incl. 0.25 s releases
+and 0.15 s taps; in cover, then after leaving cover). Analysis `$E/nm44/lockout.py`, `spikes.py`.
+
+- E-T0 owner session `owner-test-nm43/sessions/20261212T144330Z-native` (NM-4.3, 439 s): 15/15 releases =
+  30-frame look/aim blend, 29 frames allow=0, committed yaw frozen; 15 entries 17-18 frames blocked.
+- E-T1 legacy (trace mode, mouse->stick), `nm44legacy60-20261212T145118Z`, `nm44leg60-20261212T151827Z`,
+  `nm44leg30-20261212T152733Z`: stick step and yaw move on every blend frame (0-2 frames without a step);
+  the step is the weight lerp of look and aim step (50/50 frame 0.02829 vs 0.02825 predicted). No game lock.
+- E-T2 NM-4.3 baseline `nm44old60-20261212T151354Z`: every blend locked; worst unanswered 519 ms (release),
+  re-entry during release 27 frames (450 ms).
+- E-T3 linearity: blended `state+0xa0` = w_look*a0_look + w_aim*a0_aim; extrapolated aim endpoint -0.070 in
+  13/16 owner entries (others: drifting look parameter, converges late -> rejected by design).
+- E-T4 a9b2405 `nm44fix60-20261212T150922Z`, `nm44fix30-20261212T152300Z`: releases applied on every frame;
+  one cover entry stayed locked because the aim flag trailed the blend by one frame (0x0c, then 0x6c) ->
+  809a7a5 (entry waits through plain look flags without applying).
+- E-T5 809a7a5 final `nm44final60a-20261212T154425Z`, `nm44final60b-20261212T154858Z`,
+  `nm44final30-20261212T155331Z`: every entry, release, re-entry and aborted entry admitted; longest run
+  without applied motion inside the stream = 1 frame (60 fps 17 ms, the designed first frame of a plain
+  0x2c entry; 30 fps 33 ms). Rate normalised by frame time and expected scale identical in look, blend,
+  aim (median 0.555 rad/s, max 0.626-0.628): no spikes, no stale burst; hitch frames carry their own time.
+- E-T6 protections on 809a7a5: Examine `nm42ex-20261212T155804Z` 281 non-look frames, 0 admitted/applied;
+  Take Cover `nm42cover-20261212T160115Z` net -0.241903 |sum| 1.297980 = NM-4.2 and NM-4.3 replays;
+  unarmed zoom `nm44finalunder-20261212T160517Z` 1035 frames, 0 admitted/applied (endpoint a0 -0.2).

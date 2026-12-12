@@ -1,6 +1,7 @@
 # Native PC mouse roadmap (Issue #109)
 
-Order: NM-4.3 (uncovered ADS) must pass the owner's physical test before any NM-5 work starts.
+Order: NM-4.4 (seamless ADS transitions) must pass the owner's physical test before any NM-5 work starts.
+NM-4.3 (uncovered ADS) passed physically 9/10 on 2026-12-12; its one failure is NM-4.4.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
@@ -9,12 +10,17 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-4.3 (current)
+## NM-4.4 (current)
+
+Keep the mouse live through aim entry/release blends (lockout was 300/500 ms, now <= 1 frame).
+Protected references: NM-4 normal look, NM-4.2 covered ADS, NM-4.3 uncovered ADS.
+
+## NM-4.3 (passed 9/10, protected)
 
 Extend native ADS to aiming outside cover. Owner result for NM-4.2: "When I am in cover and aim,
 it works well, but otherwise it does not."
 
-## NM-5: owner-approved requirements, recorded 2026-12-12, scheduled after NM-4.3
+## NM-5: owner-approved requirements, recorded 2026-12-12, scheduled after NM-4.4
 
 ### NM-5A: F1 Controls tab
 
