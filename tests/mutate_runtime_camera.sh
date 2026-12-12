@@ -37,6 +37,8 @@ declare -A MUTANTS=(
   [transition-ads-scale-spike]='s/moving ? w_look + w_aim \* ads_sensitivity : 1.0f/moving ? ads_sensitivity : 1.0f/'
   [transition-ctl-ignored]='s/ctl != transition.ctl || !transition.chain/!transition.chain/'
   [transition-chain-never-breaks]='s/transition.chain = allowed || blend == 2;/transition.chain = 1;/'
+  [transition-late-aim-flag-breaks]='s/return (flags \& ~0xe0u) == 0x0cu \&\& !(flags \& 0x20u) ? 2 : 0;/return 0;/'
+  [transition-late-flag-applies]='s/return (flags \& ~0xe0u) == 0x0cu \&\& !(flags \& 0x20u) ? 2 : 0;/return (flags \& ~0xe0u) == 0x0cu ? 1 : 0;/'
   [transition-cover-entry-lost]='s/if (flags \& 0xc0u) { transition.aim_verified = 1; return 1; }/if (0) {}/'
 )
 failed=0

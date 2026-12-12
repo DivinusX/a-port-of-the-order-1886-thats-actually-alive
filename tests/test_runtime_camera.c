@@ -321,6 +321,18 @@ static void test_transitions(void) {
         CHECK(tframes_applied == 17, "cover entry %#x applies every frame (%d)", cover[c], tframes_applied);
     }
 
+    /* The aim bit may trail the blend by one frame (nm44fix60): the first frame waits, the rest apply. */
+    for (size_t c = 0; c < 2; ++c) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, -0.12f, 0x0c, 1, &p);
+        tframes_applied = 0;
+        for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+            const float w0 = entry_lb[k] / 200.0f;
+            tframe(7, w0, 1 - w0, blend_a0(w0, -0.12f, AIM_A0), k == 0 ? 0x0c : c ? 0x2c : 0x6c, 1, &p);
+        }
+        CHECK(tframes_applied == (c ? 15 : 16), "late aim flag %zu: applied %d", c, tframes_applied);
+    }
+
     /* Unarmed zoom (-0.2), constrained (-0.47) and Examine stay closed through the whole blend,
      * whatever the look parameter; so do unknown aim flags. */
     static const struct { float aim_a0; uint32_t flags; } closed[] = {

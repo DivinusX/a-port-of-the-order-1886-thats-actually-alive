@@ -313,7 +313,9 @@ static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, floa
     *w_look = b[0]; *w_aim = b[1];
     if (transition.aim_verified) /* release or re-entry: no restricted, scripted or unknown bits */
         return (flags & ~0xe0u) == 0x0cu;
-    if ((flags & ~0xc0u) != 0x2cu) return 0; /* entry needs the settled aim gate's own profile */
+    /* Entry needs the settled aim gate's own profile. The aim bit can trail the blend by a frame
+     * (nm44fix60: first frame 0x0c, then 0x6c), so plain look flags wait without applying. */
+    if ((flags & ~0xc0u) != 0x2cu) return (flags & ~0xe0u) == 0x0cu && !(flags & 0x20u) ? 2 : 0;
     if (flags & 0xc0u) { transition.aim_verified = 1; return 1; } /* cover aim (NM-4.2 rule) */
     if (!transition.look_a0_valid || b[1] < 0.02f) return 0;
     const float e = (a0 - b[0] * transition.look_a0) / b[1];
