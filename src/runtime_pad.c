@@ -319,8 +319,12 @@ static void sample_host(PadData *d) {
     uint8_t mouse_axes[2]={128,128};
     uint32_t mouse_buttons=0;
     ps4gpu_mouse_sample(mouse_axes,&mouse_buttons);
-    if (abs((int)mouse_axes[0]-128)>abs((int)d->right_x-128)) d->right_x=mouse_axes[0];
-    if (abs((int)mouse_axes[1]-128)>abs((int)d->right_y-128)) d->right_y=mouse_axes[1];
+    /* Native mouse camera (NM-4): the motion turns the camera directly, so it must not also
+     * drive the stick. Buttons and the physical right stick keep their mapping. */
+    if (!ps4gpu_native_mouse_active()) {
+        if (abs((int)mouse_axes[0]-128)>abs((int)d->right_x-128)) d->right_x=mouse_axes[0];
+        if (abs((int)mouse_axes[1]-128)>abs((int)d->right_y-128)) d->right_y=mouse_axes[1];
+    }
     if (mouse_buttons & 1) { d->buttons|=BTN_R2; d->r2=255; }
     if (mouse_buttons & 2) { d->buttons|=BTN_L2; d->l2=255; }
 }

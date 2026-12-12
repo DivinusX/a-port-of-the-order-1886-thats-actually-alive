@@ -6,6 +6,7 @@
 #include "ps4_png.h"
 #include "ps4_settings.h"
 #include "ps4_mouse.h"
+#include "ps4_native_mouse.h"
 #include "ps4_copy.h"
 #ifndef _WIN32
 #include <sys/resource.h>
@@ -377,6 +378,26 @@ extern "C" void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t* buttons) {
     axes[0] = sample.x;
     axes[1] = sample.y;
     *buttons = sample.buttons;
+}
+extern "C" void ps4gpu_native_mouse_set_adapter(int live) {
+    Ps4NativeMouse::adapter_live.store(live != 0, std::memory_order_release);
+}
+extern "C" void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale) {
+    Ps4NativeMouse::yaw_scale.store(yaw_scale, std::memory_order_relaxed);
+    Ps4NativeMouse::pitch_scale.store(pitch_scale, std::memory_order_relaxed);
+}
+extern "C" int ps4gpu_native_mouse_active(void) {
+    return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && Ps4NativeMouse::accumulator.Armed() ? 1 : 0;
+}
+extern "C" int ps4gpu_native_mouse_take(int allowed, double now_seconds, float* yaw, float* pitch) {
+    const auto& s = Ps4Settings::Get();
+    const auto settings = Ps4NativeMouse::Settings::From(s.mouse_sensitivity.load(), s.mouse_invert_y.load(),
+        Ps4NativeMouse::yaw_scale.load(std::memory_order_relaxed),
+        Ps4NativeMouse::pitch_scale.load(std::memory_order_relaxed));
+    const auto a = Ps4NativeMouse::accumulator.Take(now_seconds, allowed != 0, settings);
+    *yaw = a.yaw;
+    *pitch = a.pitch;
+    return a.valid ? 1 : 0;
 }
 
 extern "C" int ps4gpu_text_input_begin(const char* initial, const char* prompt) {

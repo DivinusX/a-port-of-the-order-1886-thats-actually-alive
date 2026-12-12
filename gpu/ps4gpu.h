@@ -43,6 +43,15 @@ int ps4gpu_hold_native_frame_rate(int on);
 int ps4gpu_overlay_captures_input(void);
 /* Snapshot of window-thread mouse-to-stick input; no SDL calls on the guest thread. */
 void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons);
+/* Native mouse camera (Issue #109, NM-4, experimental): the runtime calls set_adapter(1) once its
+ * guest camera adapter is installed on a verified executable. Only then does mouse motion stop
+ * feeding the virtual right stick (active() returns 1 while the mouse is also captured). take()
+ * hands the motion since the last call to the guest thread exactly once, as radians (yaw right +,
+ * pitch down +); allowed = 0 discards it. Returns 1 when *yaw / *pitch hold motion to apply. */
+void ps4gpu_native_mouse_set_adapter(int live);
+void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale);
+int ps4gpu_native_mouse_active(void);
+int ps4gpu_native_mouse_take(int allowed, double now_seconds, float *yaw, float *pitch);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);
 /* Number of symbols registered by the vendored libraries (diagnostics). */

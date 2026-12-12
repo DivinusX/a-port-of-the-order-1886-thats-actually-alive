@@ -9,6 +9,7 @@
 #include "runtime_loading_diagnostics.h"
 #include "cpu_check.h"
 #include "isa_rewrite.h"
+#include "runtime_camera.h"
 #include "gpu/ps4gpu.h"
 #ifdef _WIN32
 /* src/pad_diag_windows.c - the runtime wrapper's pad check runs in sh on Linux; the
@@ -742,8 +743,11 @@ int main(int argc, char **argv) {
     if (!isa_table && cpu_missing_sets) { printf("STOP: this CPU lacks %s and no rewrite table matches the image\n", missing); return 20; }
     /* The stubs follow the image in the same low mapping (rel32 jmps reach them). */
     size_t stub_area = isa_table ? round_page(isa_stub_area_size(isa_table)) : 0;
-    image = allocate(round_page(size) + stub_area);
+    /* Native mouse camera stubs (NM-4, ORDER1886_NATIVE_MOUSE=1 only) take one page after them. */
+    size_t camera_area = runtime_camera_requested() ? round_page(CAMERA_STUB_AREA) : 0;
+    image = allocate(round_page(size) + stub_area + camera_area);
     unsigned char *stubs = image + round_page(size);
+    unsigned char *camera_stubs = camera_area ? stubs + stub_area : NULL;
     if (fread(image, 1, size, f) != size || fgetc(f) != EOF) fail("incorrect memory image size");
     fclose(f);
     if (isa_table && isa_table_matches(isa_table, image, size)) {
@@ -819,7 +823,9 @@ int main(int argc, char **argv) {
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
-    if (order_profile) printf("The Order profile: original executable, no game-specific injection hooks\n");
+    if (order_profile && !(camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area)))
+        printf("The Order profile: original executable, no game-specific injection hooks\n");
+    if (camera_area) protect(camera_stubs, camera_area, 5);
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif

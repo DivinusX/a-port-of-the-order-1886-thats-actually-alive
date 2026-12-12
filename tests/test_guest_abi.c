@@ -118,6 +118,7 @@ static void test_isa_emulate(void) {
 
 #ifdef ABI_TEST_PAD
 static uint8_t mouse_axes[2] = {128, 128};
+int ps4gpu_native_mouse_active(void) { return 0; }
 void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons) {
     memcpy(axes, mouse_axes, 2);
     *buttons = 0;

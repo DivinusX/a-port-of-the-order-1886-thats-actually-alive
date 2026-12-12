@@ -9,6 +9,8 @@
 static int capture;
 static uint8_t mouse_axes[2]={128,128};
 static uint32_t mouse_buttons;
+static int native_mouse; /* NM-4: the verified camera adapter owns mouse motion */
+int ps4gpu_native_mouse_active(void) { return native_mouse; }
 void ps4gpu_mouse_sample(uint8_t axes[2],uint32_t *buttons) {
     memcpy(axes,mouse_axes,2); *buttons=mouse_buttons;
 }
@@ -186,6 +188,24 @@ int main(void) {
     pump();
     data=read_pad();
     assert(data.right_x==0);
+    /* NM-4 input ownership: while native mouse look is active the mouse no longer feeds the
+     * virtual right stick, the physical stick keeps working and the mouse buttons keep L2/R2. */
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,0));
+    pump();
+    native_mouse=1;
+    data=read_pad();
+    assert(data.right_x==128 && data.l2==255 && data.r2==255);
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,-32768));
+    pump();
+    data=read_pad();
+    assert(data.right_x==0);
+    native_mouse=0;
+    data=read_pad();
+    assert(data.right_x==0);
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,0));
+    pump();
+    data=read_pad();
+    assert(data.right_x==200); /* legacy mouse-to-stick path back once native is off */
     capture=1;
     data=read_pad();
     assert(data.right_x==128 && data.buttons==0 && data.l2==0 && data.r2==0);
@@ -196,5 +216,5 @@ int main(void) {
     assert(SDL_DetachVirtualJoystick(id));
     SDL_Quit();
     unlink(path);
-    puts("PASS: pad ABI, direct left/right clicks, unchanged shoulder input, SDL touch coordinates, overlay capture");
+    puts("PASS: pad ABI, direct left/right clicks, unchanged shoulder input, SDL touch coordinates, overlay capture, native mouse ownership");
 }

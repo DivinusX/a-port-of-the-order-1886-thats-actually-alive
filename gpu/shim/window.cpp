@@ -10,6 +10,7 @@
 #include "ps4_graphics.h"
 #include "ps4_settings.h"
 #include "ps4_mouse.h"
+#include "ps4_native_mouse.h"
 
 namespace Frontend {
 
@@ -123,7 +124,10 @@ void WindowSDL::UpdateMouseCapture() {
     const bool wanted = Ps4Mouse::WantsCapture(Ps4Settings::Get().mouse_look, mouse_released,
         text_active || Ps4Overlay::CapturesInput(), mouse_focused,
         (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0);
-    if (wanted == mouse_captured && SDL_GetWindowRelativeMouseMode(window) == wanted) return;
+    if (wanted == mouse_captured && SDL_GetWindowRelativeMouseMode(window) == wanted) {
+        UpdateNativeMouse();
+        return;
+    }
     if (!SDL_SetWindowRelativeMouseMode(window, wanted)) {
         LOG_WARNING(Frontend, "Mouse capture failed: {}. Press F6 to retry.", SDL_GetError());
         mouse_released = true;
@@ -133,6 +137,15 @@ void WindowSDL::UpdateMouseCapture() {
     }
     Ps4Mouse::input.Capture(mouse_captured, SDL_GetTicksNS() * 1e-9);
     if (!mouse_captured) SDL_ShowCursor();
+    UpdateNativeMouse();
+}
+
+// Native mouse camera (NM-4): armed only while the runtime's verified adapter is live and the
+// mouse is captured for the game (not released, not in the F1 menu, window focused). Every
+// disarm discards pending motion, so nothing is replayed after a menu or a focus change.
+void WindowSDL::UpdateNativeMouse() {
+    Ps4NativeMouse::accumulator.SetArmed(mouse_captured &&
+        Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && !Ps4Overlay::CapturesInput());
 }
 
 bool WindowSDL::PollEvents() {
@@ -193,8 +206,10 @@ bool WindowSDL::PollEvents() {
         }
         switch (event.type) {
         case SDL_EVENT_MOUSE_MOTION:
-            if (event.motion.windowID == SDL_GetWindowID(window))
+            if (event.motion.windowID == SDL_GetWindowID(window)) {
                 Ps4Mouse::input.Motion(event.motion.xrel, event.motion.yrel);
+                Ps4NativeMouse::accumulator.Motion(event.motion.xrel, event.motion.yrel);
+            }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:

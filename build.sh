@@ -213,5 +213,10 @@ if [[ ${1:-} == --test ]]; then
     "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -c src/isa_rewrite.c -I. -Isrc -o out/isa_rewrite.o
     "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -mbmi -mlzcnt -I. -Isrc tests/test_isa_stub.c out/isa_rewrite.o out/isa_emulate.o -o out/isa-stub-test
     out/isa-stub-test tests/data/isa_fixture.bin
+    # Native mouse camera (Issue #109, NM-4): core accumulator and guarded guest adapter.
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_native_mouse_core.cpp -o out/native-mouse-core-test
+    out/native-mouse-core-test
+    "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o out/runtime-camera-test
+    out/runtime-camera-test
 fi
 python3 scripts/runtime_build_identity.py out/order1886-runtime

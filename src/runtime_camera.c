@@ -1,0 +1,261 @@
+/* Native mouse camera adapter (Issue #109, NM-4). See runtime_camera.h for the design. */
+#define _POSIX_C_SOURCE 200809L
+#include "runtime_camera.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "../gpu/ps4gpu.h"
+
+/* ---- SHA-256 (FIPS 180-4), for the code-range check; only digests are stored ---- */
+static uint32_t ror32(uint32_t x, int n) { return x >> n | x << (32 - n); }
+static void sha256_block(uint32_t h[8], const unsigned char *p) {
+    static const uint32_t k[64] = {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 | (uint32_t)p[4 * i + 2] << 8 | p[4 * i + 3];
+    for (int i = 16; i < 64; i++) {
+        const uint32_t s0 = ror32(w[i - 15], 7) ^ ror32(w[i - 15], 18) ^ w[i - 15] >> 3;
+        const uint32_t s1 = ror32(w[i - 2], 17) ^ ror32(w[i - 2], 19) ^ w[i - 2] >> 10;
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (int i = 0; i < 64; i++) {
+        const uint32_t t1 = hh + (ror32(e, 6) ^ ror32(e, 11) ^ ror32(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+        const uint32_t t2 = (ror32(a, 2) ^ ror32(a, 13) ^ ror32(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+        hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+}
+static void sha256_hex(const unsigned char *data, uint64_t size, char out[65]) {
+    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    uint64_t i = 0;
+    for (; i + 64 <= size; i += 64) sha256_block(h, data + i);
+    unsigned char tail[128] = {0};
+    const size_t rest = (size_t)(size - i);
+    memcpy(tail, data + i, rest);
+    tail[rest] = 0x80;
+    const size_t blocks = rest + 9 > 64 ? 2 : 1;
+    const uint64_t bits = size * 8;
+    for (int b = 0; b < 8; b++) tail[blocks * 64 - 1 - b] = (unsigned char)(bits >> 8 * b);
+    for (size_t b = 0; b < blocks; b++) sha256_block(h, tail + 64 * b);
+    for (int j = 0; j < 8; j++) snprintf(out + 8 * j, 9, "%08x", h[j]);
+}
+
+/* ---- Verified builds ---- */
+/* CUSA00785 APP_VER 01.02 (the executable the timing recipes and E-D1..E-D21 were measured on).
+ * Ranges: the camera controller FUN_00adfc70 whole, both integrators, and the per-frame caller. */
+static const CameraRange cusa00785_0102_ranges[] = {
+    {0xadfc70, 11920, "e6046880b2e0952782713433a585d5bd815b2b1cfab72c77cfc33c4424580111"},
+    {0xadcb60, 1751, "a53f4da435bfe9e5a8eea111f154846669aece8d237097941aaeb5efe690c496"},
+    {0xadd560, 459, "ec9e8ede4a2e28dde11b0353b3bbc04a4bc061f205d4dbf64fa02b4285b98b44"},
+    {0xae8eb0, 251, "6f60a3a592012099cb592155a6bb7ab29bfa1fc033bea8caa52e7127feb8e367"},
+};
+static const CameraCallSite cusa00785_0102_sites[] = {
+    {0xae11e7, 0xadcb60, CAMERA_AXIS_YAW},   /* call yaw integrator:   xmm0 = yaw step   */
+    {0xae1c83, 0xadd560, CAMERA_AXIS_PITCH}, /* call pitch integrator: xmm0 = pitch step */
+};
+const CameraBuild camera_builds[] = {
+    {"CUSA00785 01.02", cusa00785_0102_ranges, 4, cusa00785_0102_sites, 2},
+};
+const size_t camera_build_count = sizeof camera_builds / sizeof *camera_builds;
+
+const char *camera_status_name(CameraStatus s) {
+    switch (s) {
+    case CAMERA_OK: return "installed";
+    case CAMERA_DISABLED: return "disabled";
+    case CAMERA_IMAGE_TOO_SMALL: return "image too small";
+    case CAMERA_HASH_MISMATCH: return "code range does not match a verified build";
+    case CAMERA_CALL_MISMATCH: return "call site does not match a verified build";
+    case CAMERA_STUB_RANGE: return "stub area out of rel32 reach";
+    case CAMERA_STUB_AREA_SMALL: return "stub area too small";
+    case CAMERA_STUB_TOO_LARGE: return "stub too large";
+    }
+    return "?";
+}
+
+CameraStatus camera_verify(const CameraBuild *build, const unsigned char *image, size_t size, size_t *failed_range) {
+    for (size_t i = 0; i < build->range_count; i++) {
+        const CameraRange *r = &build->ranges[i];
+        if (r->offset > size || r->length > size - r->offset) return CAMERA_IMAGE_TOO_SMALL;
+        char hex[65];
+        sha256_hex(image + r->offset, r->length, hex);
+        if (strcmp(hex, r->sha256_hex) != 0) {
+            if (failed_range) *failed_range = i;
+            return CAMERA_HASH_MISMATCH;
+        }
+    }
+    for (size_t i = 0; i < build->site_count; i++) {
+        const CameraCallSite *s = &build->sites[i];
+        if (s->site > size || size - s->site < 5) return CAMERA_IMAGE_TOO_SMALL;
+        int32_t rel;
+        memcpy(&rel, image + s->site + 1, 4);
+        if (image[s->site] != 0xe8 || (int64_t)s->site + 5 + rel != (int64_t)s->target) return CAMERA_CALL_MISMATCH;
+    }
+    return CAMERA_OK;
+}
+
+/* ---- Stub generation ---- */
+static void put8(unsigned char **p, uint8_t v) { *(*p)++ = v; }
+static void put32(unsigned char **p, uint32_t v) { for (int i = 0; i < 4; i++) put8(p, (uint8_t)(v >> 8 * i)); }
+static void put64(unsigned char **p, uint64_t v) { for (int i = 0; i < 8; i++) put8(p, (uint8_t)(v >> 8 * i)); }
+/* mov [rsp+disp32], r64 (store=1) or mov r64, [rsp+disp32]: REX.W(.R) 89/8B modrm(10 reg 100) SIB 24 disp32. */
+static void gpr_rsp(unsigned char **p, int store, int reg, uint32_t disp) {
+    put8(p, reg >= 8 ? 0x4c : 0x48);
+    put8(p, store ? 0x89 : 0x8b);
+    put8(p, (uint8_t)(0x84 | (reg & 7) << 3));
+    put8(p, 0x24);
+    put32(p, disp);
+}
+/* movdqu [rsp+disp32], xmmN (store) or movdqu xmmN, [rsp+disp32]: F3 [REX.R] 0F 7F/6F modrm SIB disp32. */
+static void xmm_rsp(unsigned char **p, int store, int reg, uint32_t disp) {
+    put8(p, 0xf3);
+    if (reg >= 8) put8(p, 0x44);
+    put8(p, 0x0f);
+    put8(p, store ? 0x7f : 0x6f);
+    put8(p, (uint8_t)(0x84 | (reg & 7) << 3));
+    put8(p, 0x24);
+    put32(p, disp);
+}
+
+/* Frame after push rbp / mov rbp,rsp / sub rsp,FRAME: rsp is 16-byte aligned because the call
+ * into the stub left rsp = 8 mod 16 and push rbp made it 0 mod 16. */
+enum { GPR_SAVE = 0x00, XMM_SAVE = 0x50, FRAME = 0x150 };
+static const int saved_gprs[] = {0 /*rax*/, 1 /*rcx*/, 2 /*rdx*/, 6 /*rsi*/, 7 /*rdi*/, 8, 9, 10, 11};
+enum { SLOT_RSI = 3, SLOT_RDI = 4 };
+
+size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target) {
+    unsigned char buf[1024]; /* the stub is 515 bytes; the buffer bounds it with margin */
+    unsigned char *p = buf;
+    put8(&p, 0x55);                                         /* push rbp */
+    put8(&p, 0x48); put8(&p, 0x89); put8(&p, 0xe5);         /* mov rbp, rsp */
+    put8(&p, 0x48); put8(&p, 0x81); put8(&p, 0xec); put32(&p, FRAME); /* sub rsp, FRAME */
+    for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 1, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
+    for (int x = 0; x < 16; x++) xmm_rsp(&p, 1, x, XMM_SAVE + 16 * (uint32_t)x);
+    put8(&p, 0xbf); put32(&p, axis);                        /* mov edi, axis */
+    gpr_rsp(&p, 0, 6, GPR_SAVE + 8 * SLOT_RDI);             /* mov rsi, saved rdi (controller) */
+    gpr_rsp(&p, 0, 2, GPR_SAVE + 8 * SLOT_RSI);             /* mov rdx, saved rsi (camera state) */
+    put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
+    put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)hook); /* mov rax, hook */
+    put8(&p, 0xff); put8(&p, 0xd0);                         /* call rax */
+    for (int x = 0; x < 16; x++) xmm_rsp(&p, 0, x, XMM_SAVE + 16 * (uint32_t)x);
+    for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 0, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
+    put8(&p, 0xc9);                                         /* leave */
+    put8(&p, 0xff); put8(&p, 0x25); put32(&p, 0);           /* jmp [rip+0] */
+    put64(&p, (uint64_t)target);
+    const size_t size = (size_t)(p - buf);
+    if (size > capacity) return 0;
+    memcpy(code, buf, size);
+    return size;
+}
+
+CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size,
+                            const CameraBuild **chosen) {
+    CameraStatus last = CAMERA_HASH_MISMATCH;
+    for (size_t b = 0; b < camera_build_count; b++) {
+        const CameraBuild *build = &camera_builds[b];
+        size_t failed = 0;
+        last = camera_verify(build, image, size, &failed);
+        if (last != CAMERA_OK) continue;
+        if (stub_size < build->site_count * CAMERA_STUB_BYTES) return CAMERA_STUB_AREA_SMALL;
+        int32_t rel[CAMERA_SITE_COUNT];
+        if (build->site_count > CAMERA_SITE_COUNT) return CAMERA_STUB_AREA_SMALL;
+        /* 1. every stub and every rel32 first: a failure here has written nothing to the image. */
+        for (size_t i = 0; i < build->site_count; i++) {
+            const CameraCallSite *s = &build->sites[i];
+            unsigned char *stub = stubs + i * CAMERA_STUB_BYTES;
+            const int64_t delta = (int64_t)((intptr_t)stub - (intptr_t)(image + s->site + 5));
+            if (delta < INT32_MIN || delta > INT32_MAX) return CAMERA_STUB_RANGE;
+            rel[i] = (int32_t)delta;
+            if (!camera_emit_stub(stub, CAMERA_STUB_BYTES, s->axis, (uintptr_t)camera_hook, (uintptr_t)(image + s->target)))
+                return CAMERA_STUB_TOO_LARGE;
+        }
+        /* 2. only now the call sites (the image is still writable, guest code not yet running). */
+        for (size_t i = 0; i < build->site_count; i++) memcpy(image + build->sites[i].site + 1, &rel[i], 4);
+        if (chosen) *chosen = build;
+        return CAMERA_OK;
+    }
+    return last;
+}
+
+/* ---- The hook (guest thread) ---- */
+static CameraStats stats;
+static uint64_t pending_ctl;
+static float pending_pitch;
+static int pending_valid;
+
+CameraStats camera_stats(void) { return stats; }
+void camera_reset_for_tests(void) {
+    memset(&stats, 0, sizeof stats);
+    pending_ctl = 0; pending_valid = 0; pending_pitch = 0;
+}
+
+static double now_seconds(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+/* The game accepts look input from this camera at this update: the controller's blend weight
+ * (first float of the camera state block passed to both integrators) is 1. While another camera
+ * blends in (L2 Examine sets it to 0, E-D19) the motion is discarded rather than turning a camera
+ * that is not shown. */
+static int guest_accepts(uint64_t state) {
+    float weight;
+    if (!state) return 0;
+    memcpy(&weight, (const void *)(uintptr_t)state, sizeof weight);
+    return weight >= 0.999f && weight <= 1.001f;
+}
+
+__attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t state, float *xmm0) {
+    if (axis == CAMERA_AXIS_YAW) {
+        stats.yaw_calls++;
+        float yaw = 0, pitch = 0;
+        const int allowed = guest_accepts(state);
+        /* One take per controller update: the pitch half waits for this update's pitch call. A
+         * pitch left over from an update whose pitch call never came is dropped, not replayed. */
+        if (pending_valid) stats.pitch_orphans++;
+        pending_valid = 0;
+        if (ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch)) {
+            *xmm0 += yaw;
+            pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
+            stats.applied++;
+        } else if (!allowed) {
+            stats.discarded_gate++;
+        }
+    } else if (axis == CAMERA_AXIS_PITCH) {
+        stats.pitch_calls++;
+        if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
+        pending_valid = 0;
+    }
+}
+
+/* ---- Runtime entry ---- */
+int runtime_camera_requested(void) {
+    const char *v = getenv("ORDER1886_NATIVE_MOUSE");
+    return v && !strcmp(v, "1");
+}
+
+int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size) {
+    if (!runtime_camera_requested()) return 0;
+    const char *ys = getenv("ORDER1886_NATIVE_MOUSE_YAW_SCALE"), *ps = getenv("ORDER1886_NATIVE_MOUSE_PITCH_SCALE");
+    const CameraBuild *build = NULL;
+    const CameraStatus st = stubs ? camera_install(image, size, stubs, stub_size, &build) : CAMERA_STUB_AREA_SMALL;
+    if (st != CAMERA_OK) {
+        printf("Native mouse: not installed (%s); the mouse keeps driving the right stick\n", camera_status_name(st));
+        fflush(stdout);
+        return 0;
+    }
+    ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
+    ps4gpu_native_mouse_set_adapter(1);
+    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites)\n", build->name);
+    fflush(stdout);
+    return 1;
+}

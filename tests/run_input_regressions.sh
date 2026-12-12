@@ -45,4 +45,14 @@ run "$CC" -std=c11 -O2 "${CWARN[@]}" -mbmi -mlzcnt -I. -Isrc tests/test_isa_stub
     -o "$OUT/isa-stub-test$EXE"
 run "$OUT/isa-stub-test$EXE" tests/data/isa_fixture.bin
 
+# 6. Native mouse camera (NM-4): the core (gpu/shim/ps4_native_mouse.h) and the guarded guest
+#    adapter (src/runtime_camera.c): verification, no partial install, the production stub run as
+#    guest code (register/stack preservation, exactly-once original call), then mutants that the
+#    tests must kill (wrong signature accepted, register corruption, double consumption).
+run "$CXX" -std=c++23 "${CWARN[@]}" -pthread -Igpu/shim tests/test_native_mouse_core.cpp -o "$OUT/native-mouse-core-test$EXE"
+run "$OUT/native-mouse-core-test$EXE"
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o "$OUT/runtime-camera-test$EXE"
+run "$OUT/runtime-camera-test$EXE"
+run bash tests/mutate_runtime_camera.sh "$CC"
+
 echo "input regressions: all native tests passed"
