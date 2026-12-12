@@ -480,3 +480,9 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   Examine, but stable `ctl+8` = 0x16 vs Examine 0x26. No native response. Cinematic resumes.
   Exit 0. Do not assume an intentional lock or override the gate: compare real stick under
   the same conditions (`nm41scripted`, legacy) first.
+- E-A19 `nm41scripted-20261212T081206Z`, same sequence legacy. RX=230 accepted on both
+  0x1c/0x1f profile and the same integrator pair (437 entries and calls per axis). Yaw
+  1.612791→1.263213, about −0.35 rad before the clamp. `ctl+8` 0x16→0x26; blocking 0x26
+  would prevent turning back. Stable `state+94/+98` floats (−0.5,−0.4) on all 429 sampled
+  rows and all 430 in E-A18. Examine differs on both (−0.3,−0.47). `nm41tunnel-20261212T081559Z`
+  negative: Underground 0x2c, no shot/reticle/ammo or recoil even with R2; not admitted.

@@ -235,10 +235,9 @@ static int guest_accepts_look(uint64_t state) {
     return weight >= 0.999f && weight <= 1.001f;
 }
 
-/* E-A7…10: Examine and pre-equip zoom also reach the aim curve. Require the equipped
- * input profile seen with the reticle up, not just L2 or zero look weight. The bottom
- * two bits report stick activity; the scripted/re-sync and override paths are excluded.
- * The verified controller reads these same arguments at adfcef…adfd62 and ae137e. */
+/* Require a settled aim endpoint and a measured input profile. The two low bits
+ * report stick activity. Neither L2 nor the blend distinguishes Examine (E-A8/14).
+ * The verified controller reads the arguments at adfcef…adfd62 and ae137e. */
 static int guest_accepts_ads(uint64_t state, uint64_t input) {
     if (!state || !input) return 0;
     float blend[3];
@@ -246,7 +245,15 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     if (blend[0] != 0.0f || blend[1] != 1.0f || blend[2] != 0.0f) return 0;
     uint32_t flags;
     memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
-    return (flags & ~3u) == 0xacu;
+    flags &= ~3u;
+    if (flags == 0xacu) return 1;  /* equipped cover aim, E-A10 */
+    if (flags != 0x1cu) return 0;
+
+    /* Constrained aim (E-A18/19) shares flags with Examine, even at the yaw
+     * limit. Match its fixed settings pair, not the transient clamp state. */
+    float profile[2];
+    memcpy(profile, (const void *)(uintptr_t)(state + 0x94), sizeof profile);
+    return profile[0] == -0.5f && profile[1] == -0.4f;
 }
 
 static void trace_update(uint64_t ctl, float step_in, float added, uint32_t flags) {

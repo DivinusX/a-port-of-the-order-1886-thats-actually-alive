@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-022
+# OMP resume: NM-4.1 (native mouse ADS), CP-023
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -110,10 +110,14 @@ restart, legacy unaffected. `KIT-MANIFEST.sha256` and `JOURNAL.md` there in the 
 CP-022: E-A15…18. 30 Hz 0.8×, simultaneous pad and native, transition discard and normal
 return confirmed. No sustained focus loss under gamescope. No reticle in Good Times or
 Underground. Take Cover remains in cover; returned to title and resumed, no stale ADS.
-**Open:** IV → Left Behind has a brief scripted reticle after the cinematic and no mouse
-response (0x1c, `ctl+8` = 0x16). Inspect `$E/measure/nm41scripted-20261212T081206Z`
-legacy stick before deciding if this is player-controlled. `nm41leftbehind-20261212T080738Z`
-is the matching native control. No owner test yet. All 12 kit and 33 session hashes OK.
+IV → Left Behind has a brief scripted reticle after the cinematic and no mouse response
+on `4bccae8`. All 12 initial kit and 33 session hashes OK.
+
+CP-023: E-A19 proves the reticle is controllable, not a cinematic lock. Admit the second
+verified profile only at full aim: 0x1c ignoring stick bits AND exact `state+94/+98`
+(−0.5,−0.4). Never rely on `ctl+8`: at clamp it matches Examine. Rebuild, run shared suite,
+Wine, IV native/clamp, Examine and Take Cover, then refresh the kit and verify wrappers.
+No owner launch until then.
 
 ## 5. How to run experiments
 

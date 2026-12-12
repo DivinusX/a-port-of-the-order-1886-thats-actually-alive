@@ -19,7 +19,8 @@ declare -A MUTANTS=(
   [yaw-sign-dropped]='s/^#define CAMERA_GUEST_YAW_SIGN (-1.0f)/#define CAMERA_GUEST_YAW_SIGN (1.0f)/'
   [any-value-enables]='s/return v \&\& (!strcmp(v, "1") || !strcmp(v, "trace"));/return v \&\& *v;/'
   [gate-ignored]='s/const int allowed = look || ads;/const int allowed = 1;/'
-  [examine-as-ads]='s/return (flags \& ~3u) == 0xacu;/return 1;/'
+  [examine-as-ads]='s/return profile\[0\] == -0.5f \&\& profile\[1\] == -0.4f;/return 1;/'
+  [constrained-aim-lost]='s/if (flags != 0x1cu) return 0;/return 0;/'
   [ads-pitch-unscaled]='s/pitch \*= ads_sensitivity;/pitch *= 1.0f;/'
 )
 failed=0

@@ -120,7 +120,7 @@ static void test_stub_abi(void) {
     CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "stub size %zu", n);
     CHECK(camera_emit_stub(page, n - 1, CAMERA_AXIS_YAW, (uintptr_t)camera_hook, (uintptr_t)fake_integrator) == 0, "capacity overflow must refuse");
 
-    float blend[3] = {1, 0, 0};
+    float blend[0x9c / 4] = {1, 0, 0};
     uint32_t input[0x318 / 4] = {0};
     uint32_t *flags = &input[0x314 / 4];
     current_state = (uintptr_t)blend;
@@ -154,6 +154,7 @@ static void test_stub_abi(void) {
 
     /* Examine: the exact same weights as weapon aim, but a scripted input snapshot. */
     blend[0] = 0; blend[1] = 1; *flags = 0x1c; bridge_pending = 1; target_calls = 0;
+    blend[0x94 / 4] = -0.3f; blend[0x98 / 4] = -0.47f;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1 && target_xmm0 == 1.5f && bridge_last_allowed == 0 && bridge_pending == 0, "gate closed: discarded, not queued");
     blend[0] = 1; blend[1] = 0; bridge_pending = 0;
@@ -172,8 +173,23 @@ static void test_stub_abi(void) {
         call_through(page + 2048, -0.25f, &r);
         CHECK(target_xmm0 == -0.25f, "ADS pitch cannot replay");
     }
+    /* Left Behind: flags overlap Examine. Only the complete measured pair qualifies. */
+    for (unsigned mask = 0; mask < 4; ++mask) {
+        blend[0x94 / 4] = mask & 1 ? -0.5f : -0.3f;
+        blend[0x98 / 4] = mask & 2 ? -0.4f : -0.47f;
+        for (unsigned stick = 0; stick <= 3; ++stick) {
+            *flags = 0x1c | stick;
+            bridge_takes = 0; bridge_pending = 1;
+            call_through(page, 0.5f, &r);
+            CHECK(target_xmm0 == (mask == 3 ? 0.375f : 0.5f), "constrained yaw profile %u stick %u", mask, stick);
+            call_through(page + 2048, -0.25f, &r);
+            CHECK(target_xmm0 == (mask == 3 ? -0.3125f : -0.25f) && bridge_takes == 1 && !bridge_pending,
+                  "constrained pitch profile %u stick %u", mask, stick);
+        }
+    }
     static const struct { float look, aim, scope; uint32_t flags; } blocked[] = {
-        {0, 1, 0, 0x0c}, {0, 1, 0, 0x1f}, {0, 1, 0, 0x8c}, {0, 1, 0, 0xbc},
+        {0, 1, 0, 0x0c}, {0, 1, 0, 0x2f}, {0, 1, 0, 0x8c}, {0, 1, 0, 0xbc},
+        {0.01f, 0.99f, 0, 0x1c}, {0, 0, 1, 0x1f},
         {0, 1, 0, 0x4ac}, {0.01f, 0.99f, 0, 0xac}, {0, 0, 1, 0xac}, {0, 1, 1, 0xac},
     };
     for (size_t j = 0; j < sizeof blocked / sizeof *blocked; ++j) {

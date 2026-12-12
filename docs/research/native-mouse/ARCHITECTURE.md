@@ -244,9 +244,11 @@ for the SysV hook; rcx points at saved xmm0 and r8d carries the axis. The origin
 are restored before the tail jump on both hosts. No new call sites, hashes, or GPU interface.
 
 - Normal look: unchanged NM-4 gate and tuning.
-- ADS: require the settled (0,1,0) endpoint **and** the equipped profile at `input+0x314`
-  (`0xac` ignoring the two stick-activity bits). The controller tests bit 0x20 at `0xae1385`.
-  L2 alone, scripted Examine, scope, pre-equip zoom and unknown aim profiles do not qualify.
+- ADS: require the settled (0,1,0) endpoint **and** a measured profile, ignoring only the
+  two stick-activity bits at `input+0x314`. Take Cover: `0xac`. Left Behind: `0x1c`
+  **and** the exact settings pair `(-0.5,-0.4)` at `state+0x94/+0x98` (E-A18/19).
+  Examine also has `0x1c` but `(-0.3,-0.47)`. Controller flags at `ctl+8` change at the
+  yaw limit, so they cannot identify the mode. No exception for scope or unknown profiles.
   This is an observed profile, not a universal weapon enumeration.
 - One take at yaw even on rejection. Scale both mouse components only, stash pitch for the
   same controller/update. `ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY` is a multiplier (0.05…20,
