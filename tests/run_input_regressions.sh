@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Shared input regression suite (Issue #109): the same commands, sources and test vectors on Linux
+# and Windows (MSYS2 CLANG64). Used by .github/workflows/order1886-input-regressions.yml and runnable
+# locally from the worktree root:  bash tests/run_input_regressions.sh
+# Needs clang/clang++ (or CC/CXX), pkg-config and SDL3. Every test builds production sources.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CC=${CC:-clang}
+CXX=${CXX:-clang++}
+OUT=${OUT:-out/input-regressions}
+EXE=
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) EXE=.exe ;; esac
+mkdir -p "$OUT"
+read -r -a SDL_CFLAGS <<<"$(pkg-config --cflags sdl3)"
+read -r -a SDL_LIBS <<<"$(pkg-config --libs sdl3)"
+CWARN=(-UNDEBUG -Wall -Wextra -Werror)
+
+run() { echo "== $*"; "$@"; }
+
+# 1. Existing pad mapping and pad service tests (src/runtime_pad.c), unchanged.
+run "$CC" -std=c11 "${CWARN[@]}" -I. "${SDL_CFLAGS[@]}" tests/test_pad_map.c -o "$OUT/pad-map-test$EXE" "${SDL_LIBS[@]}" -pthread
+run "$CC" -std=c11 "${CWARN[@]}" -I. "${SDL_CFLAGS[@]}" tests/test_pad.c -o "$OUT/pad-test$EXE" "${SDL_LIBS[@]}" -pthread
+run "$OUT/pad-map-test$EXE"
+run "$OUT/pad-test$EXE"
+
+# 2. Host mouse capture and transfer (gpu/shim/ps4_mouse.h), as gpu/CMakeLists.txt builds it.
+run "$CXX" -std=c++23 "${CWARN[@]}" -Igpu/shim tests/test_mouse_look.cpp -o "$OUT/mouse-look-test$EXE"
+run "$OUT/mouse-look-test$EXE"
+
+# 3. Deterministic mouse vectors: one expected file for every platform.
+run "$CXX" -std=c++23 "${CWARN[@]}" -Igpu/shim tests/test_native_mouse_vectors.cpp -o "$OUT/native-mouse-vectors-test$EXE"
+run "$OUT/native-mouse-vectors-test$EXE" tests/data/native_mouse_vectors_v1.txt
+
+# 4. Guest ABI boundary: SysV contract of guest-callable host functions on a SysV (Linux) and an
+#    MS x64 (Windows) host. isa_emulate is built like the runtime (-mgeneral-regs-only).
+run "$CC" -std=c11 -O2 -Wall -Wextra -Werror -mgeneral-regs-only -c src/isa_emulate.c -o "$OUT/isa_emulate.o"
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -pthread -DABI_TEST_PAD -I. -Isrc "${SDL_CFLAGS[@]}" tests/test_guest_abi.c \
+    "$OUT/isa_emulate.o" -o "$OUT/guest-abi-test$EXE" "${SDL_LIBS[@]}"
+run "$OUT/guest-abi-test$EXE"
+
+# 5. Guest code stubs (the mechanism a guest camera hook would reuse): generated stubs run real
+#    patched code and must preserve guest state on both hosts.
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -mbmi -mlzcnt -I. -Isrc tests/test_isa_stub.c src/isa_rewrite.c "$OUT/isa_emulate.o" \
+    -o "$OUT/isa-stub-test$EXE"
+run "$OUT/isa-stub-test$EXE" tests/data/isa_fixture.bin
+
+echo "input regressions: all native tests passed"
