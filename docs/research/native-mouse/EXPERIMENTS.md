@@ -385,7 +385,14 @@ motion (`measure/mode1-*`), the log says so and the injection reached the legacy
 - E-A2 Chapter I "Take Cover" (chapter select) = real ADS. Run takecover1.
 - E-A3 site census in ADS (native): only 0xae11e7 hit; 0xae0eec, 0xae1b48, 0xae21fb 0 hits. Run adssites3.
 - E-A4 native trace in ADS: gate `allowed` 0 for the whole ADS window, all motion discarded. Run adssites3.
-- E-A5 legacy gdb in ADS: normal camera blend weight 1→0 over ≈0.5 s on L2, 0→1 on release; that
-  camera is not the shown one during ADS. Run adsgate1 (`nm_gdb_adsgate.py`).
-- E-A6 (in progress at hand-off) caller census 0xae8f30 / 0x6a1dc6 / 0xadfc70 / 0xae11e7. Run adscallers1.
-Details and commands: OMP_RESUME.md.
+- E-A5 legacy gdb in ADS: normal camera blend weight 1→0 over ≈0.5 s on L2, 0→1 on release;
+  the interpretation as a hidden controller was premature. Run adsgate1 (`nm_gdb_adsgate.py`).
+- E-A6 `adscallers1-20261212T073243Z`: legacy (no native adapter), 60 Hz, Take Cover, all four
+  hardware breakpoints armed. `0xae8f30`, `0xadfc70`, `0xae11e7` cumulative counts identical:
+  3924 normal → 4111 L2 → 4286 L2+rx=230 → 4467 released → 4637 exit. `0x6a1dc6` zero throughout.
+  Driver touched `5-end` 4 ms before quit; phase polling is throttled to 200 ms, so use the
+  exit totals. Only the yaw site has the expected r15/r14 register roles. Sample 4400:
+  stick −0.769, step −0.01967, yaw current/target 1.3195/1.2112 vs 3.4953/3.4953 at 4200.
+  Normal RX at 4000 gave −0.03631. Shots a0/a1 move from brick wall to alley; neither alone proves
+  targeting. Unlike E-A5's short legacy mouse burst this is a held pad level. D19 `dt.bin` also
+  reaches (0,1) during rooftop Examine. Need an independent aim discriminator and causal test.
