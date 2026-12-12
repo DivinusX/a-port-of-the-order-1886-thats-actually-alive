@@ -1116,6 +1116,10 @@ void ApplyCheatToggle(int cheat, int index) {
         std::fflush(stdout);
         return;  // the image was not touched; the row re-reads its own state next draw
     }
+    // One line per successful switch, so a session log shows when a cheat changed during play
+    // (failures already say why above). Bounded by the number of menu presses.
+    std::printf("Cheats: %s switched %s during play.\n", entry.id, index == 1 ? "on" : "off");
+    std::fflush(stdout);
     unsigned mask = Ps4Settings::Get().cheat_mask.load(std::memory_order_relaxed);
     if (index == 1) {
         mask |= 1u << cheat;
