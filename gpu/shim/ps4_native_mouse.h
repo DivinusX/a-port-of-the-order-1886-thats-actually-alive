@@ -104,6 +104,9 @@ private:
 inline Accumulator accumulator;
 /// Set by the runtime once its guest camera adapter passed verification and is installed.
 inline std::atomic<bool> adapter_live{false};
+/// Measurement only: arm the accumulator so the trace can record what native mode would add,
+/// while the legacy stick path keeps the mouse (active() stays false).
+inline std::atomic<bool> observe{false};
 /// Developer tuning (ORDER1886_NATIVE_MOUSE_YAW_SCALE / _PITCH_SCALE), 1.0 by default.
 inline std::atomic<double> yaw_scale{1.0}, pitch_scale{1.0};
 

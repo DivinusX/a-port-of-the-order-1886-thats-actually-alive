@@ -147,7 +147,8 @@ void WindowSDL::UpdateMouseCapture() {
 // disarm discards pending motion, so nothing is replayed after a menu or a focus change.
 void WindowSDL::UpdateNativeMouse() {
     Ps4NativeMouse::accumulator.SetArmed(mouse_captured &&
-        Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && !Ps4Overlay::CapturesInput());
+        (Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) ||
+         Ps4NativeMouse::observe.load(std::memory_order_acquire)) && !Ps4Overlay::CapturesInput());
 }
 
 // Developer measurement hook (NM-4): ORDER1886_NATIVE_MOUSE_INJECT=<file> holds lines "polls dx dy";

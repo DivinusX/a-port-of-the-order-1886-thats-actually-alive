@@ -27,6 +27,7 @@ static float bridge_yaw, bridge_pitch;
 static int bridge_pending, bridge_takes, bridge_last_allowed, adapter_set;
 void ps4gpu_native_mouse_set_adapter(int live) { adapter_set = live; }
 void ps4gpu_native_mouse_configure(double y, double p) { (void)y; (void)p; }
+void ps4gpu_native_mouse_set_observe(int on) { (void)on; }
 int ps4gpu_native_mouse_take(int allowed, double now, float *yaw, float *pitch) {
     (void)now;
     bridge_takes++;

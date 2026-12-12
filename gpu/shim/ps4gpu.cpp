@@ -386,6 +386,9 @@ extern "C" void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_sca
     Ps4NativeMouse::yaw_scale.store(yaw_scale, std::memory_order_relaxed);
     Ps4NativeMouse::pitch_scale.store(pitch_scale, std::memory_order_relaxed);
 }
+extern "C" void ps4gpu_native_mouse_set_observe(int on) {
+    Ps4NativeMouse::observe.store(on != 0, std::memory_order_release);
+}
 extern "C" int ps4gpu_native_mouse_active(void) {
     return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && Ps4NativeMouse::accumulator.Armed() ? 1 : 0;
 }

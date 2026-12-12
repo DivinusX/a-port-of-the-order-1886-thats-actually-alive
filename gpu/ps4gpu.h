@@ -50,6 +50,8 @@ void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons);
  * pitch down +); allowed = 0 discards it. Returns 1 when *yaw / *pitch hold motion to apply. */
 void ps4gpu_native_mouse_set_adapter(int live);
 void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale);
+/* Measurement only (ORDER1886_NATIVE_MOUSE=trace): take() works but active() stays 0. */
+void ps4gpu_native_mouse_set_observe(int on);
 int ps4gpu_native_mouse_active(void);
 int ps4gpu_native_mouse_take(int allowed, double now_seconds, float *yaw, float *pitch);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */

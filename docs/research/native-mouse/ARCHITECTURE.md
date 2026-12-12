@@ -175,3 +175,54 @@ remotely without it.
 **Windows acceptance session (final, short):** native mouse look and aim, switching between mouse
 and controller, F1 open/close and setting persistence, focus loss and regain (Alt-Tab), Esc and pause
 behaviour, normal shutdown.
+
+## 7. NM-4 prototype (experimental, off by default)
+
+### 7.1 Camera semantics (CUSA00785 01.02, static + E-D13..D16)
+
+| field | meaning |
+|---|---|
+| `ctl+0x124` / `+0x120` | yaw target / current (critically damped smoother, ω = 2 / smooth time `+0x12c`, velocity `+0x128`) |
+| `ctl+0x134` / `+0x130` | pitch target / current (`+0x138` velocity, `+0x13c` smooth time) |
+| `ctl+0xd0` / `+0xcc` | committed yaw / pitch = wrap(current + offsets `+0x140`, `+0x14c`); what renders |
+| `ctl+0x790` | aim-assist term added to current and target before the commit |
+| `ctl+0x8` bits 0x10/0x20 | cancel: copy current → target, zero velocity |
+| `*(rsi)` of the controller | camera blend weight (1 = this camera shown; 0 while L2 Examine blends) |
+
+Write order per frame: integrators add the frame step to the **targets** (yaw `0xae11e7`, pitch
+`0xae1c83`) and clamp to the scene arc (settings `+0x30..+0x40`) or wrap; SmoothCD moves current
+toward target; aim assist; commit to `+0xd0/+0xcc`. Writing targets alone is what the game itself
+does, so the adapter never writes either field: it only changes the step the game integrates.
+
+### 7.2 Design
+
+```
+SDL relative motion (window thread)
+  -> Ps4NativeMouse::Accumulator (lock-free, 16.16, consume-once; disarmed = discard)
+  -> ps4gpu_native_mouse_take(allowed, now)      [libps4gpu bridge]
+  -> camera_hook (guest thread, from the stub at the yaw call)
+       yaw step  += mouse yaw   (xmm0)        -> original FUN_00adcb60 (clamp/wrap)
+       pitch step += mouse pitch (same update) -> original FUN_00add560
+```
+
+- Stubs: save rax, rcx, rdx, rsi, rdi, r8–r11, xmm0–15 in an aligned frame; call the SysV hook;
+  restore; tail-jump (`jmp [rip]`) to the original integrator so its return goes straight back to
+  the game. Callee-saved registers are never touched; on an MS x64 host the hook is `sysv_abi`, so
+  no shadow space is involved and XMM6–15 are preserved by the save area.
+- Install: after relocations, before the ISA rewrite and page protection. Every verified range
+  (controller, both integrators, per-frame caller) must hash to its SHA-256 and both call sites
+  must hold `e8 rel32` to the expected targets; all stubs are emitted before any call site is
+  patched (no partial install). Any mismatch: nothing written, legacy path kept.
+- Ownership: while the adapter is live and the mouse is captured, `runtime_pad.c` stops merging
+  mouse axes into the right stick; buttons (LMB R2, RMB L2) and the physical stick are unchanged.
+- Activation: `ORDER1886_NATIVE_MOUSE=1` only (developer). `=trace` installs the stubs for
+  measurement without applying motion. No launcher or F1 UI.
+
+### 7.3 Open blocker: permission gate
+
+The hook currently gates on the blend weight only. E-D18..D24 show the **pause menu blocks look
+input upstream of the integrator**, so with `ORDER1886_NATIVE_MOUSE=1` the mouse would still turn
+the camera behind the pause menu. Scripted restrictions that act through the scene clamp (settings
+arc) are inherited, because the game's own integrator still clamps; restrictions that zero the
+input upstream (pause; probably menus, cinematics and QTEs) are **not**. Until a verified signal
+for "the game accepts look input" exists, native motion is not safe for player testing.

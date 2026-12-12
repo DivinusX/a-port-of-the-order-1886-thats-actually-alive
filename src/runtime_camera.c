@@ -238,8 +238,9 @@ __attribute__((sysv_abi)) void camera_hook(uint32_t axis, uint64_t ctl, uint64_t
         float yaw = 0, pitch = 0;
         const int allowed = guest_accepts(state);
         const float step_in = *xmm0;
-        if (trace_only) {
-            trace_update(ctl, step_in, 0, (uint32_t)allowed << 1);
+        if (trace_only) { /* record what native would add (flag 4), apply nothing */
+            const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
+            trace_update(ctl, step_in, seen ? yaw : 0, (uint32_t)allowed << 1 | (uint32_t)seen << 2);
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
@@ -282,6 +283,8 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     trace_only = mode && !strcmp(mode, "trace");
     if (trace && *trace) trace_file = fopen(trace, "wb");
     if (trace_only) {
+        ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
+        ps4gpu_native_mouse_set_observe(1);
         printf("Native mouse: trace-only adapter installed for %s (legacy mouse path active)\n", build->name);
         fflush(stdout);
         return 1;

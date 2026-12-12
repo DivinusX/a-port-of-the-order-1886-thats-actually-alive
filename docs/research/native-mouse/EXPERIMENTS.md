@@ -298,3 +298,64 @@ Same procedure, writing `ctl+0xcc`, `+0x130`, `+0x134` alternately to −0.25 / 
 label still reads "yaw", copied from D14b; the `after` lines show pitch `+0xcc` holding the
 written value.) The value persists, and consecutive screenshots differ by ≈44 at every write
 (s01, s04, s08, s12, s16) vs 1.0–2.1 otherwise. **Pitch accumulator confirmed.**
+
+# NM-4 (2026-12-11/12, baseline 3bddfdc)
+
+All runs headless (gamescope `--backend headless`), CUSA00785 01.02, fresh state per run, evidence
+under `~/Projects/order1886-native-mouse-evidence/runs/` (outside Git). Phases are touch files
+written by the driver; the phase list is the D15 script (3 cinematic/loading, 4 normal look with
+rx/ry holds, 5 walk, 6 L2 "Examine" zoom, 7 pause menu + rx, 8 F1 overlay + rx, 9 cover, 10 sprint,
+11 rest).
+
+## E-D15 — controller census (`nm_gdb_census.py`)
+
+One camera controller instance in gameplay, called once per frame from `0xae8f35` in every phase
+(another instance during boot). Controller flags `ctl+0x8`: 0x16 in cinematic/loading, 0x26 in
+gameplay. Pause and F1 open; the controller keeps running in both. **Caution:** the hardware
+breakpoints on the entries of `FUN_00adcb60` and `FUN_006a16d0` reported zero hits although D16
+proves the call runs every frame: treat D15's per-function entry counts as invalid; call-site
+breakpoints (D16/D17) are authoritative.
+
+## E-D16 / D17 — call sites (`nm_gdb_sites.py`)
+
+| site | meaning | hits |
+|---|---|---|
+| `0xae11e7` | call yaw integrator `FUN_00adcb60` (xmm0 = `ctl+0xd4` velocity × dt) | every frame, all phases |
+| `0xae1c83` | call pitch integrator `FUN_00add560` | every frame |
+| `0xae0eec` | other yaw integrator call | never |
+| `0xae136c` | SmoothCD commit | ~half the frames |
+| `0xae189c` | final commit to `+0xd0` | every frame |
+| `0xae8672` | player controller "allowed" snapshot path | every frame, **including pause and cinematic** |
+| `0xae86c2` | denied path (snapshot zeroed) | once |
+| `0xae85a0` | scripted override path | never |
+| `0x6a1dc6` | second caller of the controller | **never** |
+
+The snapshot permission branch is therefore not a pause/cinematic gate.
+
+## E-D18 / D20 / D21 / D22 / D23 / D24 — where the pause menu blocks look input
+
+| run | sampled | result |
+|---|---|---|
+| D18 `nm_gdb_gate.py` | owner+0x840..0x9c0, stick cfg, ctl head, owner+0xc60..0xc80 per controller call | stick component output `owner+0x950` and snapshot are 0 in pause while rx is held; no field in these ranges separates pause from gameplay (re-analysed with the correct 0x200-byte record; the first pass used a wrong record size) |
+| D19 `nm_gdb_dt.py` | `*(controller arg rsi)` | it is a **camera blend weight**: 1.0 in normal, pause, F1, cover; 0.0 during L2 Examine (another camera blends in) |
+| D20 `nm_gdb_gate20.py` | the 8 actions of the stick map: flags, value, bound device | look actions read 0 in pause; device masks and map mask unchanged |
+| D21 `nm_gdb_snapdiff.py` | whole writable segment `0x15bc000` (1.7 MB) at 3 gameplay and 2 pause points | candidate `0x16abbb8` non-null only in pause → it is the head of a time-budgeted **deferred job queue** (`0x1fe5b0`), not a pause flag; rejected |
+| D22 / D23 `nm_gdb_devwatch*.py` | write watchpoints on the pad device axis fields | written by the pad change callback `0x907d70` (dispatcher `0x90d4f0`); the watched fields belong to the left stick; device `+0x10` "active" only checks the pad index |
+| D24 `nm_gdb_clock.py` | input block and the input clock object `*(0x16b1fd8)` | the clock keeps running in pause; nothing freezes |
+
+Static: the camera stick component (`FUN_00adb7a0`, `owner+0x860`, cfg bit 0 set) is **polar**:
+magnitude from action key `owner+0x878`, direction from key `owner+0x880`; output
+`owner+0x950/+0x954`. In pause those action values are already 0.
+
+**Conclusion (answers NM-4 §1):** the pause-menu restriction is applied **upstream** of the
+proposed injection point (in the action/device layer, before the stick component). The controller
+and both integrator calls still run every frame during pause. An integrator-level injection gated
+only on the blend weight would therefore turn the camera while the game is paused. Native motion
+must not be enabled until a verified permission signal is found (NM-4b).
+
+## E-M1 — legacy vs native transfer measurements (`measure/`, `nm_analyze_measure.py`)
+
+Injection: `ORDER1886_NATIVE_MOUSE_INJECT` feeds `measure/inject_v1.txt` through the SDL motion
+entry points (identical input for both paths). Guest state: `ORDER1886_NATIVE_MOUSE_TRACE` records
+the committed yaw `ctl+0xd0` / pitch `ctl+0xcc` per controller update. Legacy runs use
+`ORDER1886_NATIVE_MOUSE=trace` (stubs installed, nothing applied). Results: see VALIDATION.md.
