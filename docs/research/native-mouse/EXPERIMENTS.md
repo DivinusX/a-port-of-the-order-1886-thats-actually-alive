@@ -567,3 +567,27 @@ and 0.15 s taps; in cover, then after leaving cover). Analysis `$E/nm44/lockout.
 - E-T6 protections on 809a7a5: Examine `nm42ex-20261212T155804Z` 281 non-look frames, 0 admitted/applied;
   Take Cover `nm42cover-20261212T160115Z` net -0.241903 |sum| 1.297980 = NM-4.2 and NM-4.3 replays;
   unarmed zoom `nm44finalunder-20261212T160517Z` 1035 frames, 0 admitted/applied (endpoint a0 -0.2).
+
+## NM-4.5 (2026-12-12): cheats switched during play
+
+Probe `$E/scripts/nm_gdb_health45.py`: hardware breakpoint (no memory write) at 0x9f9256, the
+continuation of the damage routine after both the original subtraction and the health cave; logs
+player hits (listener not AI, max >= 250) with the live byte at 0x9f924a (0xe9 cheat, 0xc5 original).
+v2 `nm_gdb_cheats45.py` adds the one-hit store (0xa105a5); v3 `nm_gdb_ammo45.py` the magazine
+decrement 0x70c038. Ops `$E/measure/nm45_ops*.sh`: owner ambush save, real F1 keys through XTest
+(F1, E, Return, F1), 5 toggles, leave cover each phase. Summary `$E/nm45/health_summary.py`.
+
+- E-H0 owner sessions: F1 toggles succeeded in both (ammo off in 174620Z, on in 174920Z); a success printed nothing.
+- E-H1 `nm45E-20261212T181305Z` NM-4.4 mouse on: off 450->0; on 23 hits 0 dmg; off 450->0; on 46/0; on 11/0.
+- E-H2 `nm45E4-20261212T182202Z` health+ammo+one-hit: player 99 hits 0 dmg with cheat bytes; enemy hits store 0.00 with one-hit on, about -30 per hit off.
+- E-H3 `nm45E5-20261212T183052Z` ammo: magazines fall 33/43 and 18/24 off, 0/52 and 0/42 on.
+- E-H4 `nm45D2-20261212T190125Z` NM-4.4 mouse off: orig 8/8 and 3/3 damaging, cheat 34/0 and 14/0.
+- E-H5 `nm45C2-20261212T190951Z` NM-4 (6b33d4bd): orig 4/4, 4/4; cheat 60/0, 9/0.
+- E-H6 `nm45B-20261212T185230Z` v0.2.76 tag build (688b09eb): orig 3/3 dmg, cheat 11/0 (earlier on phases unexposed).
+- E-H7 `nm45A3-20261212T191856Z` owner production bin b3acad17 (bc8dfb18, /usr/lib first; the
+  bundled libva lacks vaMapBuffer2 for the system FFmpeg 9): orig 5/5, 4/4, 2/2; cheat 31/0, 16/0, 15/0.
+- E-H8 `nm45V1-20261212T192745Z` NM-4.5 runtime: 5 "switched ... during play" lines; cheat 7/0.
+  `nm45V2-20261212T193611Z` restart from V1 graphics.ini: applied at start, 34/0; switched off in play, 5/5 damaging; saved `cheats=`.
+- E-H9 mouse on NM-4.5 runtime: `nm45mouse60-20261212T194215Z`, `nm45mouse30-20261212T194648Z` lockout <= 1 frame;
+  `nm42ex-20261212T195121Z` 0 applied; `nm45under-20261212T195834Z` 0 applied; `nm42cover-20261212T195432Z` net -0.241903 = NM-4.2..4.4.
+Inconclusive runs (player not exposed in on phases): nm45E-20261212T175648Z, nm45E-20261212T180455Z, nm45D-/nm45C-/nm45B-2026121218*.

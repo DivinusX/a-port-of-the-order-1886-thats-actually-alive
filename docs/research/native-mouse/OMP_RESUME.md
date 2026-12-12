@@ -8,7 +8,31 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 000. NM-4.4 (Claude Code, from 2026-12-12 14:50 UTC): LATEST, read first
+## 000. NM-4.5 (Claude Code, 2026-12-12 17:55 UTC): LATEST, read first
+
+NM-4 native mouse is owner-accepted 10/10 (NM-4.4, "The mouse now works as expected"; owner
+observation). Protected reference CP-031: ELF a6df6ae1, libps4gpu b41bcf72, a9b2405 + 809a7a5, kit
+~/Games/order1886-nm44-owner-test (binaries unchanged; states moved by owner play). Owner sessions:
+owner-test-nm44/sessions/20261212T174620Z-native (127 s, exit 0, owner close, NATIVE ACTIVE, ADS
+0.6; 6 entries 97/102 blend frames admitted, 6 releases 173/173, no settled aim blocked) and
+20261212T174920Z-native (84 s, exit 0, no ADS; ammo switched on in F1).
+
+Reported regression: cheats (infinite health) need a restart. Findings:
+- Cheat path = F1 Mods row -> ApplyCheatToggle -> Ps4Cheats::SetEnabled (byte-checked swap via
+  runtime_guest_patch, src/probe.c) -> cheat_mask -> SaveQuality (graphics.ini) -> ApplySaved at
+  start. Byte-identical to v0.2.76 on this branch (no native-mouse diff touches it); the launcher
+  never writes graphics.ini. Production install = b3acad17 (pre-#104 caves); #104 caves disassembled OK.
+- Owner logs: both sessions' F1 switches succeeded (mask only changes after a successful patch).
+- Headless effect test (owner save, real F1 keys, hw breakpoint 0x9f9256 = player health): hot on
+  and off works in A production b3acad17, B v0.2.76 tag, C NM-4, D NM-4.4 mouse off, E NM-4.4 mouse
+  on, and the NM-4.5 runtime; infinite ammo (0x70c038 magazine) and one-hit (0xa1059b store) too;
+  persistence across restart (applied at start, then switched off in play). NOT REPRODUCED.
+- Change: 7a8a56c logs each successful F1 switch ("Cheats: <id> switched on|off during play.") so
+  an owner session shows it. No behaviour change. Camera code untouched (ELF a6df6ae1 unchanged).
+Kit ~/Games/order1886-nm45-owner-test (libps4gpu 61daa78a), launcher owner-test-nm45 records
+session.json `cheats`. Experiments E-H0..H9, matrix VALIDATION "NM-4.5". STOP at physical gate.
+
+
 
 Assignment: seamless native ADS transitions. Protected references: NM-4 (4948990, normal look),
 NM-4.2 (3454a97, covered ADS), NM-4.3 (a90f38f + 4bf195a, uncovered ADS; runtime

@@ -1,16 +1,28 @@
 # Native PC mouse roadmap (Issue #109)
 
-Order: NM-4.4 (seamless ADS transitions) must pass the owner's physical test before any NM-5 work starts.
-NM-4.3 (uncovered ADS) passed physically 9/10 on 2026-12-12; its one failure is NM-4.4.
+Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
+NM-4.5 (reported hot cheat activation regression) must be resolved at the owner's physical test
+before NM-5 modifies the F1 configuration architecture (NM-5A Controls tab, NM-5B persistence):
+those touch the same F1 menu, settings and graphics.ini paths the cheats use.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
 
 - NM-4 normal mouse look (commit 4948990): 8/8 PASS, "feels like a native PC shooter".
+- NM-4.4 native mouse (runtime ELF a6df6ae1, commits a9b2405 + 809a7a5, CP-031): 10/10 PASS,
+  "The mouse now works as expected" (normal look, covered/uncovered ADS, ADS entry/release,
+  rapid aim/release, re-aim during transitions, smooth sensitivity, no jumps, no residual motion).
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-4.4 (current)
+## NM-4.5 (current): cheats switched during play
+
+Owner report: cheats (infinite health) appear to need a restart. Headless measurement on the owner
+save: hot on/off works in every configuration (public v0.2.76, owner production b3acad17, NM-4,
+NM-4.4 mouse off/on); not reproduced. Diagnostic only: F1 switches are now logged (7a8a56c).
+Physical gate pending. No speculative menu pointer work (NM-5C) during NM-4.5.
+
+## NM-4.4 (passed 10/10, protected)
 
 Keep the mouse live through aim entry/release blends (lockout was 300/500 ms, now <= 1 frame).
 Protected references: NM-4 normal look, NM-4.2 covered ADS, NM-4.3 uncovered ADS.
@@ -20,7 +32,7 @@ Protected references: NM-4 normal look, NM-4.2 covered ADS, NM-4.3 uncovered ADS
 Extend native ADS to aiming outside cover. Owner result for NM-4.2: "When I am in cover and aim,
 it works well, but otherwise it does not."
 
-## NM-5: owner-approved requirements, recorded 2026-12-12, scheduled after NM-4.4
+## NM-5: owner-approved requirements, recorded 2026-12-12, scheduled after NM-4.5 (movement/ADS gate passed)
 
 ### NM-5A: F1 Controls tab
 

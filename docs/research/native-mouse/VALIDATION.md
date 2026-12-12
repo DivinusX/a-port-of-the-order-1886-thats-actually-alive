@@ -224,3 +224,25 @@ Lockout = longest run of consecutive frames with requested mouse motion and no a
 | Cinematics, QTEs, F1 | NOT TESTED | NOT TESTED (no overlay or settings change) | |
 | Unit + mutation | 20 mutants | 14 transition scenarios, 30 mutants all killed; build-root suites pass; MinGW/Wine camera test pass | nm44/build-809a7a5.log, wine-809a7a5.log, input-regressions-809a7a5.log |
 | Kit verification | | native ACTIVE, legacy ACTIVE, identities ok | owner-test-nm44/verification-20261212T160949Z |
+
+## NM-4.5 validation matrix (2026-12-12; runtime ELF a6df6ae1 + libps4gpu 61daa78a, 7a8a56c)
+
+Effect = measured in the game (player health at 0x9f9256, magazine at 0x70c038, enemy health store), not UI.
+
+| Item | Result | Evidence |
+|---|---|---|
+| NM-4.4 physical acceptance | owner 10/10 PASS (observation) | owner-test-nm44 sessions 174620Z, 174920Z |
+| Infinite health on during play | PASS in A, B, C, D, E, NM-4.5 | E-H1, H4-H8 |
+| Infinite health off during play | PASS (damage resumes on next hit) | same |
+| Repeated on/off cycles | PASS (5 toggles per run) | same |
+| Infinite ammunition on/off during play | PASS | E-H3 |
+| Enemy one-hit kill on/off during play | PASS | E-H2 |
+| Infinite throwables | NOT TESTED in play (same mechanism; F1 state follows bytes) | |
+| Persistence after normal exit / restart | PASS (applied at start; off saved) | E-H8 V2 |
+| After checkpoint reload (death) | PASS (cheat stays on across reload) | E-H1 |
+| F1 open/close, keyboard navigation | PASS headless (XTest F1/E/Return) | all runs, screenshots |
+| Insert, F7-F10, physical controller | NOT TESTED (code unchanged) | |
+| Native mouse normal/ADS/transitions | unchanged: lockout <= 1 frame, Examine/unarmed 0, Take Cover identical | E-H9 |
+| Native and legacy modes, kit identity | PASS | owner-test-nm45/verification-20261212T200315Z |
+| Unit tests | cheats, perf-overlay, native mouse core, runtime_camera pass | nm45/build-toggle-log.log |
+| Physical reproduction of the owner report | NOT REPRODUCED headless; owner gate pending | |

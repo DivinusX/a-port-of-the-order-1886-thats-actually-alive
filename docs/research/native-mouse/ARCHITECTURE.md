@@ -280,3 +280,15 @@ are restored before the tail jump on both hosts. No new call sites, hashes, or G
   sensitivity moves continuously from 1 to the ADS multiplier and back; settled endpoints unchanged.
 - Trace (diagnostic): flags bit 4 admitted blend frame, bit 5 entry frame awaiting its second
   estimate, bits 8-15 the entry estimate x1000. Record size unchanged.
+
+## 10. Cheats and the native mouse (NM-4.5)
+
+Cheats are byte swaps in the loaded image (`gpu/shim/ps4_cheats.cpp`): every site's expected bytes
+are checked before the first write, caves go in before their jumps and come out after them, and
+`runtime_guest_patch` (`src/probe.c`) restores the segment's protection after each write. F1 > Mods
+calls `SetEnabled` on the press (live), then saves `cheats=` in graphics.ini; `ApplySaved` re-applies
+it at start. The native mouse adapter shares nothing with this path: its stubs sit in their own page
+after the image and hook 0xae11e7/0xae1c83; the nearest cheat site (0xa1059b) is 0xd0c4c bytes
+away, and no
+NM file touches ps4_cheats, ps4_overlay or ps4_settings. NM-4.5 adds one log line per successful
+switch (7a8a56c).

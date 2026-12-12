@@ -93,3 +93,11 @@ because neither endpoint gate admits partial blends; the game itself keeps the s
 a9b2405 + 809a7a5: transition ownership with proven endpoints and the guest's weight lerp. Lockout
 now <= 1 frame (was 29). Kit `~/Games/order1886-nm44-owner-test`, runtime ELF a6df6ae1. Details:
 docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-4.4". NM-5 still deferred.
+
+## NM-4.5 (2026-12-12): hot cheat activation, at the owner physical gate
+
+NM-4 mouse accepted 10/10 (NM-4.4 = protected reference CP-031). Reported: cheats need a restart.
+Headless, measured on player health/ammo/enemy health with real F1 key presses: hot on/off works in
+every configuration (production b3acad17, v0.2.76, NM-4, NM-4.4 mouse off/on); not reproduced.
+7a8a56c logs each F1 cheat switch for the next owner session. Kit ~/Games/order1886-nm45-owner-test.
+NM-5A/5B wait for this gate. Details: docs/research/native-mouse/OMP_RESUME.md §000.
