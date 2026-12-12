@@ -19,6 +19,8 @@
 #include "ps4_perf_stats.h"
 #include "ps4_guest_image.h"
 #include "ps4_cheats.h"
+#include "ps4_mouse_settings.h"
+#include "ps4_native_mouse.h"
 
 extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends this process
 #include "common/elf_info.h"
@@ -75,9 +77,10 @@ std::atomic<s64> notice_until{0}; // steady_clock milliseconds
 // still open (SaveChangedSettings, window thread).
 std::atomic<bool> dirty{false};
 int requested_tab = -1; // switch on the next frame (L1/R1, Q/E, menu opened)
-int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods, 2 Debugging
-constexpr int TabCount = 3;
-const char* const TabNames[TabCount] = {"Graphics", "Mods", "Debugging"};
+int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods, 2 Debugging, 3 Controls
+// Controls (NM-5A) is appended so the existing tabs keep their numbers (menu_tab).
+constexpr int TabCount = 4;
+const char* const TabNames[TabCount] = {"Graphics", "Mods", "Debugging", "Controls"};
 // The game's text dialog (SetTextEntry), guarded by imgui_mutex.
 bool text_entry_active = false;
 std::string text_entry_prompt, text_entry_text;
@@ -806,7 +809,9 @@ constexpr ImU32 WarnSoft = Rgba(0xe3a95c, 0.14f);
 constexpr ImU32 Bad = Rgba(0xdc7d70);
 constexpr ImU32 BadSoft = Rgba(0xdc7d70, 0.14f);
 
-enum class Kind { Choice, Toggle };
+// Slider (NM-5A): a Choice over evenly spaced values that stops at its ends and shows a track
+// the mouse can click or drag; arrows, D-pad and the value's edges step it like a Choice.
+enum class Kind { Choice, Toggle, Slider };
 struct Row {
     const char* section; // non-null: a heading drawn above this row
     const char* label;
@@ -1229,12 +1234,195 @@ std::vector<Row> BuildDebuggingRows() {
     };
 }
 
+// ---- Controls (NM-5A/5B, Issue #109) ----------------------------------------------------------
+// Mouse sensitivity, ADS multiplier and vertical inversion change the live values the mouse
+// paths read on every update (window thread for legacy, guest camera thread for native), so they
+// apply at once and are saved with the rest of runtime.ini when the menu closes. The mouse mode
+// switches live only between the two consumers of an adapter installed at startup; the camera
+// hooks are never added to or removed from a running game, so choosing native in a launch that
+// started legacy is saved and takes effect at the next start.
+namespace Controls {
+using namespace Ps4MouseSettings;
+// A slider drag changes the value on every step; its log line waits for the release.
+bool dragging = false;
+std::string drag_log;
+
+void Log(const std::string& line) {
+    if (dragging) {
+        drag_log = line;
+        return;
+    }
+    std::printf("Controls: %s\n", line.c_str());
+    std::fflush(stdout);
+}
+void EndDrag() {
+    dragging = false;
+    if (!drag_log.empty()) {
+        Log(drag_log);
+        drag_log.clear();
+    }
+}
+
+bool Installed() { return Ps4NativeMouse::adapter_installed.load(std::memory_order_acquire); }
+bool Running() { return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire); }
+bool Measuring() { return Ps4NativeMouse::observe.load(std::memory_order_acquire); }
+const char* RunningName() { return Running() ? "native camera" : "legacy stick emulation"; }
+
+void ApplyMode(int index) {
+    auto& s = Ps4Settings::Get();
+    const bool native = index == 1;
+    s.native_mouse = native;
+    s.native_mouse_saved = native;
+    s.native_mouse_forced = false;
+    if (Installed()) {
+        Ps4NativeMouse::adapter_live.store(native, std::memory_order_release);
+    }
+    Log(std::string("mouse mode ") + (native ? "native" : "legacy") + " chosen; running " + RunningName() +
+        (native && !Installed() ? " until the next start" : "") + ".");
+}
+void ApplySensitivity(int index) {
+    const int value = FromIndex(index, kSensitivityMin, kSensitivityMax, kSensitivityStep);
+    Ps4Settings::Get().mouse_sensitivity = value;
+    Log("mouse sensitivity " + std::to_string(value) + "%.");
+}
+void SetAds(int percent) {
+    auto& s = Ps4Settings::Get();
+    s.mouse_ads_saved = percent;
+    s.mouse_ads_scale = float(percent) / 100.0f;
+    s.mouse_ads_forced = false;
+}
+std::string AdsText(double scale) {
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.2fx", scale);
+    return text;
+}
+void ApplyAds(int index) {
+    const int percent = FromIndex(index, kAdsMin, kAdsMax, kAdsStep);
+    SetAds(percent);
+    Log("ADS sensitivity " + AdsText(percent / 100.0) + ".");
+}
+void ApplyInvert(int index) {
+    Ps4Settings::Get().mouse_invert_y = index == 1;
+    Log(std::string("invert vertical axis ") + (index == 1 ? "on." : "off."));
+}
+void ApplyDefaults(int index) {
+    if (index != 1) {
+        return;
+    }
+    auto& s = Ps4Settings::Get();
+    s.mouse_sensitivity = kSensitivityDefault;
+    SetAds(kAdsDefault);
+    s.mouse_invert_y = false;
+    Log(std::string("defaults restored: sensitivity 100%, ADS 0.60x, invert vertical axis off; mouse mode "
+                    "unchanged (running ") + RunningName() + ").");
+    ShowNotice("Control defaults restored.", 2500);
+}
+
+std::vector<Row> Rows() {
+    auto& s = Ps4Settings::Get();
+    std::vector<Row> rows;
+
+    // Mouse mode: requested (this session's choice) and running (what turns the camera) apart.
+    const bool requested = s.native_mouse.load();
+    const char* problem = Ps4NativeMouse::unavailable.load(std::memory_order_acquire);
+    std::string note = std::string("Running now: ") +
+                       (Running() ? "native camera adapter (verified executable, installed at start)."
+                                  : "legacy: the mouse drives the right stick, as in the original game.");
+    const char* badge = "Active";
+    int tone = 1;
+    if (Measuring()) {
+        note = "Measurement mode (developer launch): the adapter only records; the legacy path moves the camera.";
+        badge = "Measurement";
+        tone = 2;
+    } else if (requested && !Installed()) {
+        if (problem) {
+            note += std::string(" Native unavailable: ") + problem +
+                    ". The executable check refused it, so the legacy mouse stays in use.";
+            badge = "Unavailable";
+            tone = 3;
+        } else {
+            note += " Native takes effect at the next start: the camera adapter is only installed "
+                    "while the game starts, never into a running game.";
+            badge = "Restart";
+            tone = 2;
+        }
+    }
+    if (s.native_mouse_forced) {
+        note += " This launch's mode was set by the launcher; it overrides the saved choice for this "
+                "launch only. Choosing here saves your choice.";
+    }
+    rows.push_back({"Mouse", "Mouse input mode", Kind::Choice,
+                    {"Legacy \xe2\x80\x94 stick emulation", "Native camera"}, requested ? 1 : 0, !Measuring(),
+                    "Mouse input mode",
+                    "Native camera turns the view directly by the mouse's movement, like a PC shooter, "
+                    "with its own sensitivity while aiming. Legacy is the original behaviour: the mouse "
+                    "is turned into right-stick input, with the stick's dead zone and acceleration. "
+                    "Switching between the two applies at once when this launch started with the "
+                    "native adapter installed; otherwise native waits for the next start.",
+                    note, ApplyMode});
+    rows.back().badge = badge;
+    rows.back().badge_tone = tone;
+
+    const int sensitivity = s.mouse_sensitivity.load();
+    std::vector<std::string> labels;
+    for (int i = 0; i < Steps(kSensitivityMin, kSensitivityMax, kSensitivityStep); ++i) {
+        labels.push_back(std::to_string(FromIndex(i, kSensitivityMin, kSensitivityMax, kSensitivityStep)) + "%");
+    }
+    rows.push_back({nullptr, "Mouse sensitivity", Kind::Slider, labels,
+                    ToIndex(sensitivity, kSensitivityMin, kSensitivityMax, kSensitivityStep), true,
+                    "Mouse sensitivity",
+                    "How far the view turns for the same mouse movement. 100% is the default; it "
+                    "doubles at 200%. No acceleration or smoothing is added: the turn follows the hand "
+                    "exactly. Applies right away, in native and legacy modes.",
+                    "Now " + std::to_string(sensitivity) + "% of the default turn speed.", ApplySensitivity});
+
+    const double ads = s.mouse_ads_scale.load();
+    labels.clear();
+    for (int i = 0; i < Steps(kAdsMin, kAdsMax, kAdsStep); ++i) {
+        labels.push_back(AdsText(FromIndex(i, kAdsMin, kAdsMax, kAdsStep) / 100.0));
+    }
+    std::string ads_note = "While aiming the view turns at " + AdsText(ads) + " of your mouse sensitivity: " +
+                           std::to_string(EffectiveAdsPercent(sensitivity, ads)) + "% of the default.";
+    if (!Running()) {
+        ads_note += " Used by the native camera; in legacy mode the game's own aim slowdown applies.";
+    }
+    if (s.mouse_ads_forced) {
+        ads_note += " This launch's value came from the launcher; choosing one here replaces and saves it.";
+    }
+    rows.push_back({nullptr, "ADS sensitivity", Kind::Slider, labels,
+                    ToIndex(int(std::lround(ads * 100.0)), kAdsMin, kAdsMax, kAdsStep), true,
+                    "ADS sensitivity",
+                    "A multiplier on your mouse sensitivity while aiming down the sights, set apart "
+                    "from normal sensitivity. 0.60x is the default. Moving into and out of aim blends "
+                    "smoothly between the two. Applies right away.",
+                    ads_note, ApplyAds});
+
+    rows.push_back({nullptr, "Invert vertical axis", Kind::Toggle, {"Off", "On"}, s.mouse_invert_y ? 1 : 0, true,
+                    "Invert vertical axis",
+                    "Moving the mouse forward looks down instead of up. Applies to normal look and "
+                    "aiming, in native and legacy modes. A controller keeps its own setting in the "
+                    "game's options.",
+                    "", ApplyInvert});
+
+    rows.push_back({"Defaults", "Restore control defaults", Kind::Toggle, {"", "Restore"}, 0, true,
+                    "Restore control defaults",
+                    "Puts mouse sensitivity back to 100%, ADS sensitivity to 0.60x and vertical "
+                    "inversion off. The mouse mode, graphics, display, cheats, mods and controller "
+                    "settings are not touched.",
+                    "", ApplyDefaults});
+    return rows;
+}
+} // namespace Controls
+
 std::vector<Row> BuildRows(int tab) {
     if (tab == 1) {
         return BuildModsRows();
     }
     if (tab == 2) {
         return BuildDebuggingRows();
+    }
+    if (tab == 3) {
+        return Controls::Rows();
     }
     auto& s = Ps4Settings::Get();
     std::vector<Row> rows;
@@ -1549,8 +1737,9 @@ void Change(std::vector<Row>& rows, int row, int step) {
         return;
     }
     const int count = int(r.values.size());
-    const int next = r.kind == Kind::Toggle ? (step == 0 ? 1 - r.current : std::clamp(r.current + step, 0, 1))
-                                            : (r.current + step + count) % count;
+    const int next = r.kind == Kind::Toggle   ? (step == 0 ? 1 - r.current : std::clamp(r.current + step, 0, 1))
+                     : r.kind == Kind::Slider ? std::clamp(r.current + step, 0, count - 1)
+                                              : (r.current + step + count) % count;
     if (next != r.current) {
         if (r.cheat >= 0) {
             ApplyCheatToggle(r.cheat, next);
@@ -1562,7 +1751,23 @@ void Change(std::vector<Row>& rows, int row, int step) {
     }
 }
 
+// The slider row the mouse holds (index in the active tab), or -1.
+int slider_drag_row = -1;
+
+// A slider set to a position (mouse click or drag on its track).
+void ChangeTo(std::vector<Row>& rows, int row, int index) {
+    Row& r = rows[row];
+    if (r.kind == Kind::Slider && r.available && !r.values.empty()) {
+        Change(rows, row, std::clamp(index, 0, int(r.values.size()) - 1) - r.current);
+    }
+}
+
 void Draw() {
+    // A drag ends with the button, or with the tab it started on (its row index means nothing elsewhere).
+    if (slider_drag_row >= 0 && (!ImGui::IsMouseDown(0) || requested_tab >= 0)) {
+        slider_drag_row = -1;
+        Controls::EndDrag();
+    }
     if (requested_tab >= 0) {
         const int tab = std::clamp(requested_tab, 0, TabCount - 1);
         requested_tab = -1;
@@ -1767,6 +1972,23 @@ void Draw() {
         top = b.y + 26.0f * s;
     }
 
+    // Controls (NM-5A): what applies at once and what waits for a restart.
+    if (active_tab == 3) {
+        const char* head = "Changes apply as you make them";
+        const char* body = "Sensitivity, aiming sensitivity and inversion change the moment you set them and "
+                           "are kept when you close this menu. Only switching on the native camera in a game "
+                           "that started in legacy mode waits for the next start.";
+        const float wrap = list_w - 84.0f * s;
+        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
+        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
+        const ImVec2 a(left, top), b(left + list_w, top + bh);
+        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
+        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
+        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
+        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
+        top = b.y + 26.0f * s;
+    }
+
     const float row_h = 62.0f * s, gap = 10.0f * s, rr = 12.0f * s;
     const float label_w = list_w * 0.52f;
     const float text = 25.0f * s;
@@ -1856,16 +2078,30 @@ void Draw() {
         const ImVec2 a(left, ry), b(left + list_w, ry + row_h);
         const ImVec2 va(left + label_w, ry), vb = b;
         const bool hover = !dialog && inside(a, b) && ry >= top && ry + row_h <= bottom;
+        // Slider track inside the value box (NM-5A): between the two chevrons.
+        const float track_x0 = va.x + 8.0f * s + 44.0f * s, track_x1 = vb.x - 8.0f * s - 44.0f * s;
+        const auto track_index = [&]() {
+            const float t = std::clamp((mouse.x - track_x0) / std::max(track_x1 - track_x0, 1.0f), 0.0f, 1.0f);
+            return int(std::lround(t * float(int(r.values.size()) - 1)));
+        };
         // Mouse: a click focuses the row; on the value it changes it (left half back for choices).
         if (hover && ImGui::IsMouseClicked(0)) {
             focused = i;
             if (mouse.x >= va.x) {
                 if (r.kind == Kind::Toggle) {
                     Change(rows, i, 0);
+                } else if (r.kind == Kind::Slider && r.available && mouse.x >= track_x0 - 6.0f * s &&
+                           mouse.x <= track_x1 + 6.0f * s) {
+                    slider_drag_row = i;  // held: follows the mouse until the button is released
+                    Controls::dragging = true;
+                    ChangeTo(rows, i, track_index());
                 } else {
                     Change(rows, i, mouse.x < (va.x + vb.x) * 0.5f ? -1 : 1);
                 }
             }
+        }
+        if (slider_drag_row == i && ImGui::IsMouseDown(0)) {
+            ChangeTo(rows, i, track_index());
         }
         dl->AddRectFilled(a, b, focus ? RowFocus : (hover ? SurfaceHi : Surface2), rr);
         dl->AddRect(a, b, focus ? AccentLine : Line, rr, 0, focus ? 1.5f * s : 1.0f);
@@ -1898,9 +2134,20 @@ void Draw() {
             const ImU32 ink = r.available ? (focus ? Focus : Ink) : Muted;
             const ImVec2 t = TextSize(text, r.values[r.current].c_str());
             const int n = int(r.values.size());
-            const bool dots = n > 1 && n <= 8;
-            const float cyv = (ca.y + cb.y) * 0.5f - (dots ? 4.0f * s : 0.0f);
+            const bool dots = r.kind == Kind::Choice && n > 1 && n <= 8;
+            const bool slider = r.kind == Kind::Slider && n > 1;
+            const float cyv = (ca.y + cb.y) * 0.5f - (dots ? 4.0f * s : slider ? 6.0f * s : 0.0f);
             Text(dl, text, ImVec2((ca.x + cb.x - t.x) * 0.5f, cyv - t.y * 0.5f), ink, r.values[r.current].c_str());
+            if (slider) {
+                // Track along the bottom of the value box: filled up to the knob.
+                const float ty = cb.y - 9.0f * s, t = float(r.current) / float(n - 1);
+                const float kx = track_x0 + (track_x1 - track_x0) * t;
+                dl->AddRectFilled(ImVec2(track_x0, ty - 2.0f * s), ImVec2(track_x1, ty + 2.0f * s), Dim, 2.0f * s);
+                dl->AddRectFilled(ImVec2(track_x0, ty - 2.0f * s), ImVec2(kx, ty + 2.0f * s),
+                                  r.available ? Accent : Muted, 2.0f * s);
+                dl->AddCircleFilled(ImVec2(kx, ty), (focus || slider_drag_row == i ? 6.5f : 5.0f) * s,
+                                    r.available ? (focus ? Focus : Accent) : Muted, 16);
+            }
             if (dots) {
                 const float step = 10.0f * s, dx0 = (ca.x + cb.x) * 0.5f - step * float(n - 1) * 0.5f;
                 for (int k = 0; k < n; ++k) {

@@ -380,7 +380,18 @@ extern "C" void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t* buttons) {
     *buttons = sample.buttons;
 }
 extern "C" void ps4gpu_native_mouse_set_adapter(int live) {
-    Ps4NativeMouse::adapter_live.store(live != 0, std::memory_order_release);
+    // NM-5A: installed once at startup; whether it turns the camera follows the session's mouse
+    // mode, which F1 switches live (Ps4NativeMouse::ApplyMode).
+    Ps4NativeMouse::adapter_installed.store(live != 0, std::memory_order_release);
+    Ps4NativeMouse::adapter_live.store(live != 0 && Ps4Settings::Get().native_mouse.load(), std::memory_order_release);
+}
+extern "C" void ps4gpu_native_mouse_unavailable(const char* reason) {
+    static std::string kept;
+    kept = reason && reason[0] ? reason : "not installed";
+    Ps4NativeMouse::unavailable.store(kept.c_str(), std::memory_order_release);
+}
+extern "C" float ps4gpu_native_mouse_ads_scale(void) {
+    return Ps4Settings::Get().mouse_ads_scale.load(std::memory_order_relaxed);
 }
 extern "C" void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale) {
     Ps4NativeMouse::yaw_scale.store(yaw_scale, std::memory_order_relaxed);

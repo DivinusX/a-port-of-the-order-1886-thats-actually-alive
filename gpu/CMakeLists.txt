@@ -493,6 +493,14 @@ add_executable(perf-overlay-test EXCLUDE_FROM_ALL ../tests/test_perf_overlay.cpp
 target_include_directories(perf-overlay-test PRIVATE shim)
 target_compile_options(perf-overlay-test PRIVATE -UNDEBUG)
 
+# NM-5A/5B mouse control settings (runtime.ini keys, launch overrides, graphics.ini separation).
+add_executable(mouse-settings-test EXCLUDE_FROM_ALL ../tests/test_mouse_settings.cpp
+    shim/ps4_settings.cpp shim/ps4_cheats.cpp)
+target_include_directories(mouse-settings-test PRIVATE shim)
+target_compile_options(mouse-settings-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+find_package(Threads REQUIRED)
+target_link_libraries(mouse-settings-test PRIVATE Threads::Threads)
+
 add_executable(cheats-test EXCLUDE_FROM_ALL ../tests/test_order1886_cheats.cpp
     shim/ps4_cheats.cpp)
 target_include_directories(cheats-test PRIVATE shim)

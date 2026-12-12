@@ -86,6 +86,14 @@ struct Values {
     std::atomic<int> vibration{100};
     std::atomic<bool> mouse_look{true}, mouse_invert_y{false};
     std::atomic<int> mouse_sensitivity{100};
+    /// NM-5A/5B mouse mode and ADS (rules: ps4_mouse_settings.h). *_saved is what runtime.ini
+    /// keeps; native_mouse / mouse_ads_scale are this session's live values, which a launch
+    /// variable (ORDER1886_NATIVE_MOUSE, ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY) may override for
+    /// this launch only (*_forced). Changing either in F1 sets both and ends the override.
+    std::atomic<bool> native_mouse{false}, native_mouse_saved{false}, native_mouse_forced{false};
+    std::atomic<float> mouse_ads_scale{0.6f};
+    std::atomic<int> mouse_ads_saved{60};
+    std::atomic<bool> mouse_ads_forced{false};
     // Startup: run.py turns them into patches and environment variables; "Apply and restart".
     std::atomic<bool> deferred_readback{false};
     std::atomic<bool> stale_readback{false};

@@ -7,6 +7,7 @@
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L /* setenv */
 #endif
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +32,14 @@ static int bridge_pending, bridge_takes, bridge_last_allowed, adapter_set;
 void ps4gpu_native_mouse_set_adapter(int live) { adapter_set = live; }
 void ps4gpu_native_mouse_configure(double y, double p) { (void)y; (void)p; }
 void ps4gpu_native_mouse_set_observe(int on) { (void)on; }
+/* NM-5A/5B: the live ADS multiplier F1 sets (0 = none yet: the adapter keeps its startup value)
+ * and the reason native was refused. */
+static float bridge_ads;
+static char unavailable_reason[128];
+float ps4gpu_native_mouse_ads_scale(void) { return bridge_ads; }
+void ps4gpu_native_mouse_unavailable(const char *reason) {
+    snprintf(unavailable_reason, sizeof unavailable_reason, "%s", reason ? reason : "");
+}
 int ps4gpu_native_mouse_take(int allowed, double now, float *yaw, float *pitch) {
     (void)now;
     bridge_takes++;
@@ -555,27 +564,107 @@ static void set_mode(const char *v) {
 #endif
 }
 
+static void set_config(const char *path) {
+#ifdef _WIN32
+    _putenv_s("ORDER1886_CONFIG", path ? path : "");
+#else
+    if (path) setenv("ORDER1886_CONFIG", path, 1); else unsetenv("ORDER1886_CONFIG");
+#endif
+}
+static const char *write_config(const char *text) {
+    static const char path[] = "runtime-camera-test-config.ini";
+    FILE *f = fopen(path, "w");
+    if (f) { fputs(text, f); fclose(f); }
+    set_config(path);
+    return path;
+}
+
+/* NM-5B: without the variable, the choice F1 saved in runtime.ini; the variable wins when set. */
+static void test_saved_mode(void) {
+    set_mode(NULL);
+    set_config("runtime-camera-test-missing.ini");
+    CHECK(!runtime_camera_requested(), "no file: legacy");
+    const char *path = write_config("mouse_look=1\nnative_mouse=1\n");
+    CHECK(runtime_camera_requested(), "saved native");
+    write_config("native_mouse=1\nnative_mouse=0\n");
+    CHECK(!runtime_camera_requested(), "last line wins");
+    write_config("native_mouse=yes\n");
+    CHECK(!runtime_camera_requested(), "not a number: legacy");
+    write_config("native_mouse=2\n");
+    CHECK(!runtime_camera_requested(), "out of range: legacy");
+    write_config("native_mouse=1\r\n");
+    CHECK(runtime_camera_requested(), "CRLF line");
+    set_mode("0");
+    CHECK(!runtime_camera_requested(), "launch option legacy beats saved native");
+    write_config("native_mouse=0\n");
+    set_mode("1");
+    CHECK(runtime_camera_requested(), "launch option native beats saved legacy");
+    set_mode(NULL);
+    remove(path);
+    set_config("runtime-camera-test-missing.ini");
+}
+
+/* NM-5B: the ADS multiplier is read live from the GPU library on every update. */
+static void test_live_ads(void) {
+    float blend[0xa4 / 4] = {0, 1, 0};
+    uint32_t input[0x318 / 4] = {0};
+    input[0x314 / 4] = 0xac; /* settled cover aim (NM-4.2 profile) */
+    set_ads(NULL); /* startup value 0.6 */
+    float x = 0;
+    bridge_ads = 0.0f; bridge_pending = 1; bridge_yaw = 1.0f; bridge_pitch = 0.5f;
+    camera_hook(7, (uintptr_t)blend, (uintptr_t)input, &x, CAMERA_AXIS_YAW);
+    CHECK(x == -0.6f, "no live value: startup 0.6 (%f)", x);
+    float p = 0;
+    camera_hook(7, (uintptr_t)blend, (uintptr_t)input, &p, CAMERA_AXIS_PITCH);
+    CHECK(p == 0.3f, "pitch at the same scale (%f)", p);
+    x = 0; bridge_ads = 1.0f; bridge_pending = 1;
+    camera_hook(7, (uintptr_t)blend, (uintptr_t)input, &x, CAMERA_AXIS_YAW);
+    CHECK(x == -1.0f, "F1 1.00x applies at the next update (%f)", x);
+    x = 0; bridge_ads = 0.25f; bridge_pending = 1;
+    camera_hook(7, (uintptr_t)blend, (uintptr_t)input, &x, CAMERA_AXIS_YAW);
+    CHECK(x == -0.25f, "F1 0.25x (%f)", x);
+    const float bad[] = {0.01f, 25.0f, -1.0f, NAN, INFINITY};
+    for (size_t j = 0; j < sizeof bad / sizeof bad[0]; j++) {
+        x = 0; bridge_ads = bad[j]; bridge_pending = 1;
+        camera_hook(7, (uintptr_t)blend, (uintptr_t)input, &x, CAMERA_AXIS_YAW);
+        CHECK(x == -0.6f, "unusable live value %zu keeps the startup scale (%f)", j, x);
+    }
+    /* Normal look is never scaled by ADS. */
+    float look[0xa4 / 4] = {1, 0, 0};
+    x = 0; bridge_ads = 0.25f; bridge_pending = 1;
+    camera_hook(7, (uintptr_t)look, (uintptr_t)input, &x, CAMERA_AXIS_YAW);
+    CHECK(x == -1.0f, "normal look unscaled (%f)", x);
+    bridge_ads = 0.0f;
+    camera_hook(7, 0, 0, &p, CAMERA_AXIS_PITCH);
+    camera_reset_for_tests();
+}
+
 /* Activation is an exact developer value; anything else keeps the legacy path. */
 static void test_activation_modes(void) {
+    set_config("runtime-camera-test-missing.ini"); /* no saved choice: the variable alone decides */
     set_mode(NULL);               CHECK(!runtime_camera_requested(), "unset: off");
     set_mode("");                 CHECK(!runtime_camera_requested(), "empty: off");
     set_mode("true");             CHECK(!runtime_camera_requested(), "unknown value: off");
     set_mode("0");                CHECK(!runtime_camera_requested(), "0: off");
     set_mode("1");                CHECK(runtime_camera_requested(), "1: experimental motion");
     unsigned char unknown[1] = {0}, stubs[CAMERA_STUB_AREA];
+    unavailable_reason[0] = 0;
     CHECK(!runtime_camera_setup(unknown, sizeof unknown, stubs, sizeof stubs) && !adapter_set,
           "unsupported image must leave the legacy mouse in charge");
+    CHECK(unavailable_reason[0] != 0, "the refusal reaches F1 > Controls");
     set_mode("trace");            CHECK(runtime_camera_requested(), "trace: stubs for measurement");
     set_mode(NULL);
 }
 
 int main(void) {
     test_activation_modes();
+    test_saved_mode();
     test_known_answers();
     test_install();
     test_stub_abi();
     test_orphans();
     test_transitions();
+    test_live_ads();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
     printf("runtime_camera: all checks passed\n");
     return 0;

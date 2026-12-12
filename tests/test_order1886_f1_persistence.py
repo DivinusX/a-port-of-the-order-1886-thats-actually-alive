@@ -22,6 +22,7 @@ RUNTIME_SAVE_DEFAULTS = {
     'presentation_filter': 'linear', 'vibration': '100', 'anisotropy': '0', 'show_fps': '0',
     'overlay_scale': '100', 'overlay_corner': '1', 'overlay_opacity': '50', 'overlay_layout': '1',
     'mouse_look': '1', 'mouse_sensitivity': '100', 'mouse_invert_y': '0',
+    'native_mouse': '0', 'mouse_ads_sensitivity': '60',  # NM-5B (F1 > Controls)
     'sun_sync': '1', 'htile_expand': '1',
     'hdr': '0', 'hdr_paper_white': '200', 'hdr_peak': '1000', 'hdr_knee': '80',
     'output_res': 'automatic', 'menu_settings': '2',
@@ -137,11 +138,13 @@ class LauncherRoundTripBaselineTests(unittest.TestCase):
 
 
 RUNTIME_OWNED = {'overlay_scale': '150', 'overlay_corner': '3', 'overlay_opacity': '80',
-                 'overlay_layout': '0', 'vibration': '40'}
+                 'overlay_layout': '0', 'vibration': '40',
+                 # NM-5A/5B, F1 > Controls: the mouse mode and the ADS multiplier.
+                 'native_mouse': '1', 'mouse_ads_sensitivity': '85'}
 
 
 class RuntimeOwnedSettingsTests(unittest.TestCase):
-    """Pkg-1B correction A: the five runtime-owned keys (G3-F16) survive Play."""
+    """Pkg-1B correction A: the runtime-owned keys (G3-F16, NM-5B) survive Play."""
 
     def test_every_runtime_owned_key_survives_consecutive_restarts(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -164,7 +167,9 @@ class RuntimeOwnedSettingsTests(unittest.TestCase):
                  'overlay_corner': [('0', 0), ('3', 3), ('4', None), ('-1', None)],
                  'overlay_opacity': [('-5', 0), ('101', 100), ('0', 0)],
                  'overlay_layout': [('1', 1), ('0', 0), ('7', 0)],
-                 'vibration': [('0', 0), ('150', 100), ('-3', 0)]}
+                 'vibration': [('0', 0), ('150', 100), ('-3', 0)],
+                 'native_mouse': [('0', 0), ('1', 1), ('2', None), ('-1', None)],
+                 'mouse_ads_sensitivity': [('60', 60), ('5', 10), ('900', 200), ('100', 100)]}
         for key, pairs in cases.items():
             for text, expected in pairs:
                 with self.subTest(key=key, text=text), tempfile.TemporaryDirectory() as temporary:
@@ -222,6 +227,9 @@ class RuntimeOwnedSettingsTests(unittest.TestCase):
         self.assertIn('v.overlay_opacity = std::clamp(i, 0, 100)', source)
         self.assertIn('v.overlay_layout = i == 1 ? 1 : 0', source)
         self.assertIn('std::clamp(i, 0, 100)', source)
+        rules = (ROOT / 'gpu' / 'shim' / 'ps4_mouse_settings.h').read_text(encoding='utf-8')
+        self.assertIn('kAdsMin = 10, kAdsMax = 200, kAdsDefault = 60', rules)
+        self.assertIn('v == 0 || v == 1', rules)
 
 
 class MissingLauncherSettingsTests(unittest.TestCase):

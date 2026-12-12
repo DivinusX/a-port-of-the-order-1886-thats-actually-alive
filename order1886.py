@@ -648,6 +648,10 @@ RUNTIME_OWNED_SETTINGS = {
     'overlay_opacity': lambda n: min(max(n, 0), 100),
     'overlay_layout': lambda n: 1 if n == 1 else 0,
     'vibration': lambda n: min(max(n, 0), 100),
+    # NM-5A/5B (F1 > Controls; no launcher control before NM-5D): the mouse mode, 0 legacy (the
+    # default) or 1 native, and the ADS multiplier in percent. ps4_mouse_settings.h has the rules.
+    'native_mouse': lambda n: n if n in (0, 1) else None,
+    'mouse_ads_sensitivity': lambda n: min(max(n, 10), 200),
 }
 
 

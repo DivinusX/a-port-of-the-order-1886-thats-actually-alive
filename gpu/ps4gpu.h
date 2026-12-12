@@ -54,6 +54,10 @@ void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale);
 void ps4gpu_native_mouse_set_observe(int on);
 int ps4gpu_native_mouse_active(void);
 int ps4gpu_native_mouse_take(int allowed, double now_seconds, float *yaw, float *pitch);
+/* NM-5A/5B: native was requested at startup but not installed (reason shown in F1 > Controls). */
+void ps4gpu_native_mouse_unavailable(const char *reason);
+/* NM-5A/5B: this session's ADS multiplier (F1 > Controls, live; launch override or runtime.ini). */
+float ps4gpu_native_mouse_ads_scale(void);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);
 /* Number of symbols registered by the vendored libraries (diagnostics). */

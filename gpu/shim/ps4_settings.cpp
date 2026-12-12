@@ -2,6 +2,7 @@
 #include "ps4_settings.h"
 #include "ps4_cheats.h"
 #include "ps4_graphics.h"
+#include "ps4_mouse_settings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -117,7 +118,12 @@ void Set(Values& v, const std::string& key, const std::string& value) {
     } else if (key == "mouse_invert_y") {
         v.mouse_invert_y = i != 0;
     } else if (key == "mouse_sensitivity") {
-        v.mouse_sensitivity = value.empty() ? 100 : std::clamp(i, 10, 500);
+        // NM-5B: text that is not a whole number keeps the default (atoi made "abc" 10%).
+        v.mouse_sensitivity = Ps4MouseSettings::Sensitivity(value);
+    } else if (key == "native_mouse") {
+        if (const int flag = Ps4MouseSettings::NativeFlag(value); flag >= 0) v.native_mouse_saved = flag == 1;
+    } else if (key == "mouse_ads_sensitivity") {
+        v.mouse_ads_saved = Ps4MouseSettings::AdsPercent(value);
     } else if (key == "restart_unconfirmed") {
         v.restart_unconfirmed = i != 0;
 
@@ -210,6 +216,19 @@ void Load() {
         }
     }
     v.requested_upscaler = v.upscaler.load();
+    // NM-5B mouse controls: a launch variable overrides the saved value for this launch only.
+    {
+        const char* mode = std::getenv("ORDER1886_NATIVE_MOUSE");
+        v.native_mouse_forced = mode && mode[0];
+        v.native_mouse = Ps4MouseSettings::NativeRequested(mode, v.native_mouse_saved);
+        const double ads = Ps4MouseSettings::AdsEnv(std::getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY"));
+        v.mouse_ads_forced = ads > 0.0;
+        v.mouse_ads_scale = ads > 0.0 ? float(ads) : float(v.mouse_ads_saved.load()) / 100.0f;
+        std::printf("Controls: mouse %s requested (%s), sensitivity %d%%, ADS %.2fx (%s), invert Y %s\n",
+                    v.native_mouse ? "native" : "legacy", v.native_mouse_forced ? "launch option" : "saved",
+                    v.mouse_sensitivity.load(), v.mouse_ads_scale.load(),
+                    v.mouse_ads_forced ? "launch option" : "saved", v.mouse_invert_y ? "on" : "off");
+    }
     // No inherited engine reconstruction, cheats, HUD, or speculative readbacks. Sharpening
     // (rcas) and asynchronous shaders are launcher settings and keep the values read above.
     v.upscaler = UpscalerOff;
@@ -319,6 +338,9 @@ void Save() {
         v.overlay_scale.load(), v.overlay_corner.load(), v.overlay_opacity.load(), v.overlay_layout.load());
     std::fprintf(file, "mouse_look=%d\nmouse_sensitivity=%d\nmouse_invert_y=%d\n",
         int(v.mouse_look.load()), v.mouse_sensitivity.load(), int(v.mouse_invert_y.load()));
+    // NM-5B: the saved choices, never a launch override nobody changed in F1.
+    std::fprintf(file, "native_mouse=%d\nmouse_ads_sensitivity=%d\n", int(v.native_mouse_saved.load()),
+        v.mouse_ads_saved.load());
     // The sun-shadow chain (theorder1886-port#26): an in-game save must keep the launcher's
     // readback mode and expand switch, or the next launch silently reverts the flicker fix.
     std::fprintf(file, "sun_sync=%d\nhtile_expand=%d\n",

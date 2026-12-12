@@ -238,6 +238,14 @@ static float read_ads_sensitivity(void) {
     return 0.6f;
 }
 
+/* NM-5B: the live ADS multiplier F1 > Controls sets (libps4gpu holds it; launch override, then
+ * runtime.ini, then 0.6). Read on every yaw call, so a change applies at the next camera update;
+ * one value per call scales both halves of that update. An unusable answer keeps the startup one. */
+static float live_ads(void) {
+    const float v = ps4gpu_native_mouse_ads_scale();
+    return v >= 0.05f && v <= 20.0f ? v : ads_sensitivity;
+}
+
 CameraStats camera_stats(void) { return stats; }
 void camera_reset_for_tests(void) {
     memset(&stats, 0, sizeof stats);
@@ -377,7 +385,8 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int allowed = look || ads || moving;
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */
-        const float scale = ads ? ads_sensitivity : moving ? w_look + w_aim * ads_sensitivity : 1.0f;
+        const float ads_now = live_ads();
+        const float scale = ads ? ads_now : moving ? w_look + w_aim * ads_now : 1.0f;
         uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 |
                          (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
         /* Chain bookkeeping for the next yaw call of this controller. */
@@ -424,15 +433,37 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
 }
 
 /* ---- Runtime entry ---- */
-/* ORDER1886_NATIVE_MOUSE (developer only; off by default, no launcher or F1 UI):
+/* Mouse mode at startup (NM-5B): ORDER1886_NATIVE_MOUSE when set (a launch option for this launch
+ * only), otherwise native_mouse in runtime.ini (F1 > Controls), otherwise legacy (the default):
  *   1      experimental native camera motion, gated on the camera blend weight. The integrators
  *          only run while the game itself updates the gameplay camera: no call during the pause
  *          menu, title or loading (E-P1), so motion there is never applied and is discarded as
  *          stale on resume. ADS uses a separate multiplier on the mouse contribution alone.
  *   trace  stubs installed, nothing applied (measurement of the legacy path). */
+/* NM-5B: without the variable, the choice saved by F1 > Controls (native_mouse=1 in runtime.ini,
+ * ORDER1886_CONFIG; the last line wins, any other value is legacy). The variable, when set, decides
+ * for this launch (1 or trace native, any other value legacy). Same rule as ps4_mouse_settings.h. */
+static int saved_native_mouse(void) {
+    const char *path = getenv("ORDER1886_CONFIG");
+    FILE *f = fopen(path && *path ? path : "order1886.ini", "r");
+    if (!f) return 0;
+    char line[256];
+    int native = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "native_mouse=", 13)) continue;
+        char *end;
+        const long v = strtol(line + 13, &end, 10);
+        while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') end++;
+        if (end != line + 13 && !*end && (v == 0 || v == 1)) native = (int)v;
+    }
+    fclose(f);
+    return native;
+}
+
 int runtime_camera_requested(void) {
     const char *v = getenv("ORDER1886_NATIVE_MOUSE");
-    return v && (!strcmp(v, "1") || !strcmp(v, "trace"));
+    if (v && *v) return !strcmp(v, "1") || !strcmp(v, "trace");
+    return saved_native_mouse();
 }
 
 int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size) {
@@ -442,6 +473,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     const CameraStatus st = stubs ? camera_install(image, size, stubs, stub_size, &build) : CAMERA_STUB_AREA_SMALL;
     if (st != CAMERA_OK) {
         printf("Native mouse: not installed (%s); the mouse keeps driving the right stick\n", camera_status_name(st));
+        ps4gpu_native_mouse_unavailable(camera_status_name(st));
         fflush(stdout);
         return 0;
     }
@@ -459,7 +491,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);
     printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
-           build->name, ads_sensitivity);
+           build->name, live_ads());
     fflush(stdout);
     return 1;
 }

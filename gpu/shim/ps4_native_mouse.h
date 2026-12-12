@@ -103,7 +103,13 @@ private:
 /// Process-wide state: the window thread produces into it, the runtime's adapter consumes.
 inline Accumulator accumulator;
 /// Set by the runtime once its guest camera adapter passed verification and is installed.
+inline std::atomic<bool> adapter_installed{false};
+/// The adapter turns the camera now: installed and native mode chosen (NM-5A: F1 can switch it
+/// live between native and legacy; the hooks stay, only who consumes the mouse changes).
 inline std::atomic<bool> adapter_live{false};
+/// Why native mode is not running although it was requested at startup (the executable check
+/// or install failed), or nullptr. Points to storage that lives for the process.
+inline std::atomic<const char*> unavailable{nullptr};
 /// Measurement only: arm the accumulator so the trace can record what native mode would add,
 /// while the legacy stick path keeps the mouse (active() stays false).
 inline std::atomic<bool> observe{false};
