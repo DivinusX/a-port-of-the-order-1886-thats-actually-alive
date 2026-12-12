@@ -2,7 +2,7 @@
 
 NM-4 prototype complete to the owner physical-test gate (2026-12-12). Start at `AGENT_RESUME.md`
 and `docs/research/native-mouse/` (ARCHITECTURE §7, EXPERIMENTS, PROGRESS, VALIDATION). Evidence
-outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-012). Nothing pushed;
+outside Git: `~/Projects/order1886-native-mouse-evidence` (checkpoint CP-014). Nothing pushed;
 the CI workflow change is local only. Native motion is off by default (`ORDER1886_NATIVE_MOUSE=1`).
 
 | Phase | Status |
@@ -10,7 +10,7 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-0 recovery | done |
 | NM-1 baseline | done (host; guest 30 / 60 / 120 Hz) |
 | NM-2 camera investigation | done (integration point proved causally) |
-| NM-4 prototype | done; waiting for the owner physical test |
+| NM-4 prototype | done; owner test kit ready, waiting for the owner physical test results |
 | NM-5 pause-menu cursor | recorded, not started |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)

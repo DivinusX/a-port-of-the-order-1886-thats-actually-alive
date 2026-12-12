@@ -41,3 +41,18 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   Analysis: `scripts/nm_analyze_measure.py`, `scripts/nm_sequence_metrics.py`.
 - Pause: E-P1 supersedes the E-D18 reading; the pause menu runs no camera update.
 - Open: cover, aiming, QTEs, in-game cinematics, traversal; other editions; NM-5 cursor.
+
+## State at CP-014 (2026-12-12): owner physical-test kit
+
+- Kit `~/Games/order1886-nm4-owner-test`: `bin/` (70e57cb ELF + libps4gpu, production wrapper,
+  kit receipt `runtime-build.json`; the stale diagnostic receipt kept as `runtime-build.diag-7732115.json`),
+  `src/` (`git archive 70e57cb` of order1886.py, scripts, launcher, tools, patches), `state-native/` and
+  `state-legacy/` (copies of the production `user/order1886` minus logs/prepared; frame_rate 60),
+  `OWNER-TEST-CHECKLIST.md`, `set-mouse-sensitivity.sh`.
+- Shortcuts `~/Desktop/The Order 1886 - Native Mouse Test.desktop` / `- Legacy Mouse Test.desktop` run
+  `owner-test/nm4_owner_launch.py --mode native|legacy` (evidence dir): it extends the backend
+  allowlist in-process by ORDER1886_NATIVE_MOUSE and runs the Play backend path; per session
+  evidence in `owner-test/sessions/<UTC>-<mode>/`, summary `owner-test/sessions.log`.
+- Verification (headless): `owner-test/verification/`, with state copies in
+  `owner-test/verification-states/`. Journal: `owner-test/JOURNAL.md`. Kit hashes: `owner-test/KIT-MANIFEST.sha256`.
+- Next: wait for the owner's physical results; do not start NM-5; no code change without approval.

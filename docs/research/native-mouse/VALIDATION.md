@@ -76,3 +76,28 @@ change nothing (no integrator call for the 14.48 s the menu is open; yaw/pitch i
 and after; nothing added after resume). Legacy identical. `ORDER1886_NATIVE_MOUSE=1` as built in
 cdf4992 withheld motion and logged it (`measure/mode1-*`); that withholding was based on the
 superseded E-D18 reading and is reverted in the next commit (see EXPERIMENTS E-P1).
+
+## NM-4 owner physical-test kit (2026-12-12, no code change; runtime of 70e57cb)
+
+| Identity | Value |
+|---|---|
+| source | `70e57cb1f005236f51c087123fb0657537b09056`, clean (`source_files_sha256` 14aaaed7…) |
+| runtime ELF `bin/order1886-runtime.bin` | `6b33d4bd5f1bfeeab734d6cad0f7054836629a33bca8b62c6ebc5b0216084079` (as measured in CP-012) |
+| GPU library `bin/gpu/libps4gpu.so` | `b41bcf72703f6cf306cb0cb9e1dd9dd75fb6ef7138c9efceaf7df576cef8d121` |
+| entry `bin/order1886-runtime` | `7d368b75…` = the unmodified v0.2.76 Linux package wrapper |
+| build | Ubuntu 24.04 build root, Ubuntu clang 18.1.3, `CC=clang CXX=clang++ bash build.sh --test` |
+| supported executable | CUSA00785 01.02 (four SHA-256 ranges + two call sites, `src/runtime_camera.c`) |
+
+Launch path verified headless (gamescope), through the kit launcher the shortcuts use:
+
+| mode | runtime env (last-run.json) | boot log | verdict |
+|---|---|---|---|
+| native | `ORDER1886_NATIVE_MOUSE=1` | `Native mouse: EXPERIMENTAL camera adapter installed for CUSA00785 01.02 …`; `Overlay: menu ready (Insert or R3+L2)` | NATIVE ACTIVE |
+| legacy | variable absent | `The Order profile: original executable, no game-specific injection hooks`; overlay ready | LEGACY ACTIVE |
+
+The production launcher drops `ORDER1886_NATIVE_MOUSE` (allowlist `DIAGNOSTIC_ENVIRONMENT`), so the
+kit launcher extends that allowlist in its own process only, then runs the same
+`Worker.settings()` → `backend_command()` → `order1886.main()` path as Play. The rejection
+verdict (`Native mouse: not installed (<status>)`) is covered by the deterministic refusal tests;
+no other edition is available to show it on real hardware. Production state verified unchanged
+(12,298 files, SHA-256 before/after). Kit and evidence paths: AGENT_RESUME.md.
