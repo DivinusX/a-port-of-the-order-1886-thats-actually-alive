@@ -36,11 +36,24 @@ owner explicitly asks.
   4.6628→4.4769 and pitch moved; shots 3a→3b show the reticle view turning. The ambush breaks
   aim after ~0.5 s (hit camera 0x2c, blocked). Earlier short-stream runs rifle1–3 explain timing only.
 - `$E/scripts/drive_nm.py` gained `NM_SAVES=<dir>` (read-only source copied per run).
-- Running at this checkpoint: `$E/measure/nm42_regress.sh $E/nm42-runtime-122ae14` → runs
-  `nm42ex-*` (Examine must stay rejected) and `nm42cover-*` (Take Cover E-A21 replay).
-- Next: check those two, then build the NM-4.2 owner kit (copy of the nm41 kit with the new
-  ELF, NOT the diag wrapper) and stop at the physical ADS gate. Optional ADS tracing for owner:
-  `ORDER1886_NATIVE_MOUSE_TRACE` (bounded 500k records) set by the kit launcher.
+- Regressions on 122ae14 (replay of Astra's ops, `$E/measure/nm42_regress.sh`): `nm42ex-20261212T091052Z`
+  Examine 281 blocked frames, no ADS application, one normal +0.13823 after release (= E-A20);
+  `nm42cover-20261212T091403Z` same applied sequence as E-A21 (normal ±0.13823, ADS 0.6× ±0.082938,
+  identical sweep/stream totals; only frame batching differs).
+- Commit 3193254: trace word 2 = `input+0x314` | look blend×200 <<16 | aim blend×200 <<24 (trace only).
+  `build.sh --test` pass (`$E/owner-test-nm42/build-3193254.log`), `tests/run_input_regressions.sh`
+  pass (-Werror, mutants killed), MinGW static camera harness passes under Wine (`wine-3193254.log`).
+  Diag runtime `$E/nm42-runtime-3193254` (ELF 56526e63…). Final-ELF owner-save run `nm42final1-20261212T092516Z`:
+  45/45 settled carbine ADS frames applied (0.2523 rad), hit camera 0x2c and idle blocked.
+- **Owner kit (physical gate)**: `~/Games/order1886-nm42-owner-test` (`./native [--ads-sensitivity X]`,
+  `./legacy`, `OWNER-TEST-CHECKLIST.md`), launcher `$E/owner-test-nm42/nm42_owner_launch.py` (records
+  bounded `camera-trace.bin` and `session.json["ads_trace"]` incl. `settled_aim_blocked` profiles),
+  sessions in `$E/owner-test-nm42/sessions/`, `KIT-MANIFEST.sha256`, verification
+  `verification-20261212T092005Z` (native ACTIVE, legacy ACTIVE; `…T091948Z` = wrong state-root, kept).
+  NM-4 desktop shortcuts and the NM-4.1 kit are unchanged.
+- **STOP: waiting for the owner's focused physical ADS results.** On report: read the newest session's
+  `ads_trace`; a non-empty `settled_aim_blocked` names the next unadmitted profile (verify reticle,
+  legacy stick and committed pose before admitting it; never relax the blend gate).
 
 ## 1. Where things stand (NM-4.1 history)
 

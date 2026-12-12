@@ -40,3 +40,10 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | L6. Gates & release docs | **DONE** | All gates PASS (`RELEASE_INTEGRITY_FINAL_REPORT.md` §5); release notes, CHANGES, README updated |
 | L7. Publication | **IN PROGRESS** | Push `release/v0.2.75`, tag `v0.2.75`, CI both platforms, verify public assets (`V0275_CROSS_PLATFORM_RELEASE_REPORT.md`) |
 
+
+
+## NM-4.2 (2026-12-12)
+
+NM-4.1 physical ADS FAIL traced to the owner's carbine aim profile (input 0x6c) being rejected; fixed in
+122ae14 (weapon aim by the controller's aim bit + weapon bit), trace profile word in 3193254. Owner kit
+`~/Games/order1886-nm42-owner-test`; waiting for the focused physical ADS test. Resume: `docs/research/native-mouse/OMP_RESUME.md` §0.

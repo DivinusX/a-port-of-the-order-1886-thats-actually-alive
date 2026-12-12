@@ -508,3 +508,17 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   1.264727 vs E-A19 stick minimum 1.263213 (difference 0.001514 rad; different stimuli).
   Reverse −120 counts immediately returned +0.082938, no pitch change. 437 entries and
   paired calls; exit 0. The adapter neither bypasses the limit nor accumulates excess.
+
+## NM-4.2 (2026-12-12, Claude Code): owner carbine ADS
+
+- E-B1 `nm42gate1-20261212T083631Z` (ee5404f, Take Cover, gdb `nm_gdb_gate42.py`): cover pistol aim 0xac
+  admitted; ly/lx did not leave cover, so no open-ground aim here.
+- E-B2 `nm42owner1-20261212T084320Z` (owner NM-4.1 save snapshot `saves-nm41-20261212T0832`, rebel
+  ambush, carbine): L2 settles at blend (0,1,0), `input+0x314` 0x6c, `state+94/98` (0,0.4): rejected by
+  NM-4.1 → root cause of the physical ADS FAIL. Hit/down camera: (0,1,0), 0x2c, (−0.5,−0.54).
+- E-B3 controller semantics (static): 0x20 aim (`ae1385`, `ae1e04`), 0x10 restricted (`adffb2`, `ae0f1f`),
+  0x400 pitch source (`ae1b80`).
+- E-B4 fix 122ae14 verified: `nm42rifle4-20261212T090525Z` 34 ADS frames applied, −0.1908 rad, reticle
+  view turned (shots 3a/3b); rifle1–3 = timing lessons (ambush breaks aim after ~0.3–0.5 s; stream
+  must outlast the 0.5 s blend). Regressions `nm42ex-*`, `nm42cover-*` = E-A20/E-A21.
+- E-B5 final ELF 3193254 `nm42final1-20261212T092516Z`: 45/45 carbine ADS frames applied.

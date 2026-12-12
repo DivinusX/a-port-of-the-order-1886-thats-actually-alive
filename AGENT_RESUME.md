@@ -64,3 +64,10 @@ Owner physical test: native movement 8/8 PASS, ADS FAIL. NM-4 baseline 4948990 (
 research/native-pc-mouse-nm4-baseline). NM-4.1 runtime `ee5404f` integrates equipped and
 constrained aim on those two calls. `~/Games/order1886-nm41-owner-test` is separate; old desktop
 shortcuts remain NM-4. Resume from `docs/research/native-mouse/OMP_RESUME.md` for gate and limits.
+
+
+## NM-4.2 (2026-12-12)
+
+NM-4.1 physical ADS FAIL traced to the owner's carbine aim profile (input 0x6c) being rejected; fixed in
+122ae14 (weapon aim by the controller's aim bit + weapon bit), trace profile word in 3193254. Owner kit
+`~/Games/order1886-nm42-owner-test`; waiting for the focused physical ADS test. Resume: `docs/research/native-mouse/OMP_RESUME.md` §0.

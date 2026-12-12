@@ -12,3 +12,10 @@
 | NM-4.1 ADS | CP-024: **GO for owner physical test only**, runtime `ee5404f`; both verified aim profiles, Examine, shared suite, Wine, kit restart PASS | EXPERIMENTS E-A6 onward, VALIDATION, OMP_RESUME.md |
 | NM-4.1 limits | CUSA00785 01.02 only; other profiles, QTEs, cinematics, traversal and physical feel require owner coverage | ARCHITECTURE §7.3 |
 | NM-5 pause-menu cursor (#109) | recorded, not started: NM-4 does not change it. Host capture (relative mode) is not tied to the game's pause menu; Esc/F6 release it (`window.cpp` UpdateMouseCapture). In the pause menu the game runs no camera update (E-P1), so a released cursor there is safe for the camera; the open question is menu navigation by mouse | — |
+
+
+## NM-4.2 (2026-12-12)
+
+NM-4.1 physical ADS FAIL traced to the owner's carbine aim profile (input 0x6c) being rejected; fixed in
+122ae14 (weapon aim by the controller's aim bit + weapon bit), trace profile word in 3193254. Owner kit
+`~/Games/order1886-nm42-owner-test`; waiting for the focused physical ADS test. Resume: `docs/research/native-mouse/OMP_RESUME.md` §0.

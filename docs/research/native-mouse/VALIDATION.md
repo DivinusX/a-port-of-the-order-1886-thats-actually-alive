@@ -166,3 +166,12 @@ entry points. No updates to the production allowlist, package or NM-4 baseline.
 NM-4 baseline and rollback path. Headless checks do not qualify other weapons/stances,
 desktop focus switching, physical devices, direct pause-menu checkpoint restart, QTEs,
 user-initiated shutdown or other editions. The pause-menu pointer remains out of scope.
+
+## NM-4.2 (2026-12-12)
+
+Owner NM-4.1 physical: normal PASS, ADS FAIL (owner-confirmed). Authenticated session
+`owner-test-nm41/sessions/20261212T083105Z-native` (ee5404f, ELF 88bbd95b, native active, 80.3 s).
+Root cause and fix: EXPERIMENTS E-B1…B5. Runtime 3193254: ELF `56526e63a2c744ce2d12b117e4cb3305965dd5d6c30bdc48f7c464b872609c3a`,
+libps4gpu `b41bcf72…` (unchanged), entry v0.2.76 wrapper `7d368b75…`, Ubuntu clang 18.1.3.
+Checks: build.sh --test, input regressions (-Werror, mutants), MinGW/Wine camera harness, headless
+Examine negative and Take Cover replay, owner-save carbine ADS. Kit verified native/legacy. Physical ADS: pending.

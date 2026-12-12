@@ -769,3 +769,10 @@ v0.2.74 PUBLISHED (2026-12-08T20:24:35Z): tag v0.2.74 (annotated) on 7cc2bb3, re
 green; Latest; 7 assets, checksums verified, receipt source_revision 7cc2bb3 dirty false, ABI unchanged.
 Live updater go test not run (no Go here). Issue #104 comment drafted, not posted; issue stays open.
 
+
+
+## NM-4.2 (2026-12-12)
+
+NM-4.1 physical ADS FAIL traced to the owner's carbine aim profile (input 0x6c) being rejected; fixed in
+122ae14 (weapon aim by the controller's aim bit + weapon bit), trace profile word in 3193254. Owner kit
+`~/Games/order1886-nm42-owner-test`; waiting for the focused physical ADS test. Resume: `docs/research/native-mouse/OMP_RESUME.md` §0.
