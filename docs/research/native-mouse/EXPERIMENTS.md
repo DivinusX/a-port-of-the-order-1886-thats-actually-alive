@@ -458,3 +458,25 @@ GDB `proof.bin` is at controller entry. No interventions in these runs.
   (0,1,0) with 0x1c, 281 consecutive gated frames including blends. No native additions,
   zero yaw/pitch span and no replay. Next input after release produced (+0.138230,+0.092153).
   Two consumed files, one applied event. Probe exit 0.
+- E-A15 `nm41blends-20261212T080209Z`, `$E/scripts/nm41_blends.py`, Take Cover 30 Hz.
+  0.8× override: diagonal (−0.110584,−0.073723), inverse restored both. Mouse and pad in
+  the same frame: +0.110584 mouse, −0.019659 stick yaw. From that frame through settle,
+  total stick −0.078648, committed +0.031936. Deliberate motions 130/140 ms into L2
+  press/release discarded (8 files, 6 applications). Normal diagonal after release
+  (−0.138230,−0.092153). X11 focus stayed 4194350 at every read: gamescope did not allow
+  the attempted sustained defocus, so this is **not** physical Alt-Tab evidence. Exit 0.
+- E-A16 `nm41goodtimes-20261212T080140Z` (Chapter III), `nm41underground-20261212T080239Z`
+  (Chapter IV). No visible central reticle or ammo in the sampled shoulder views. Zoom
+  flags 0x0c/0x0f and **0x2c/0x2f** respectively. Both block mouse but not stick.
+  The second case is a reason not to infer armed input from 0x20 alone. Options skipped
+  the disabled restart item in each case. Both exited 0.
+- E-A17 `nm41next-20261212T080738Z`: second Take Cover sequence with five shots (8→3),
+  Circle and movement. `free` remains crouched at the barricade. Re-entry again measured
+  (−0.082938,−0.055292) then independent RX, shot 3→2. Options → Quit to Title → resume
+  replaced the controller; new unarmed zoom blocked input rather than retaining old ADS.
+  6866 entry and paired axis calls. No proof of standing aim from this scene. Exit 0.
+- E-A18 `nm41leftbehind-20261212T080738Z` (IV → Left Behind). After a cinematic, a
+  short scripted sequence with reticle, 9→8 and recoil. Weights (0,1,0), input 0x1c like
+  Examine, but stable `ctl+8` = 0x16 vs Examine 0x26. No native response. Cinematic resumes.
+  Exit 0. Do not assume an intentional lock or override the gate: compare real stick under
+  the same conditions (`nm41scripted`, legacy) first.

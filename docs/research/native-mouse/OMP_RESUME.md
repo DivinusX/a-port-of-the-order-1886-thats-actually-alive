@@ -1,4 +1,4 @@
-# OMP resume: NM-4.1 (native mouse ADS), CP-021
+# OMP resume: NM-4.1 (native mouse ADS), CP-022
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -106,8 +106,14 @@ E-A14 **actual** Examine negative with no replay. E-A12 verifies overlay, pause 
 not focus loss. E-A13 is an unarmed tutorial camera replacement, not a menu checkpoint restart.
 `$E/owner-test-nm41/verification-20261212T075754Z`: native twice, changed V-Sync survived
 restart, legacy unaffected. `KIT-MANIFEST.sha256` and `JOURNAL.md` there in the parent directory.
-Before owner gate, collect `measure/nm41goodtimes-*`, `nm41blends-*` (30 Hz, 0.8, mixed pad,
-private display focus) and `nm41underground-*`. Do not infer aim from L2 or scene name alone.
+
+CP-022: E-A15…18. 30 Hz 0.8×, simultaneous pad and native, transition discard and normal
+return confirmed. No sustained focus loss under gamescope. No reticle in Good Times or
+Underground. Take Cover remains in cover; returned to title and resumed, no stale ADS.
+**Open:** IV → Left Behind has a brief scripted reticle after the cinematic and no mouse
+response (0x1c, `ctl+8` = 0x16). Inspect `$E/measure/nm41scripted-20261212T081206Z`
+legacy stick before deciding if this is player-controlled. `nm41leftbehind-20261212T080738Z`
+is the matching native control. No owner test yet. All 12 kit and 33 session hashes OK.
 
 ## 5. How to run experiments
 

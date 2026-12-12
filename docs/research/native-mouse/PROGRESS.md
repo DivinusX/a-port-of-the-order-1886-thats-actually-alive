@@ -9,6 +9,6 @@
 | CI (Linux + Windows shared suite) | prepared locally, not pushed | VALIDATION.md, commit 11c3a49 |
 | Architecture gate | approved (CONDITIONAL GO) | ARCHITECTURE §4–7 |
 | NM-4 prototype | **owner physical test: movement 8/8 PASS, ADS FAIL (2026-12-12)** |
-| NM-4.1 ADS | CP-021: Take Cover, Examine, shared suite + Wine, kit activation and F1 restart PASS. Additional profile checks pending | EXPERIMENTS E-A6…14, VALIDATION, OMP_RESUME.md |
+| NM-4.1 ADS | CP-022: Take Cover 30/60 Hz, Examine, mixed pad, shared suite + Wine, kit activation and F1 restart PASS. Pending IV scripted control | EXPERIMENTS E-A6…18, VALIDATION, OMP_RESUME.md |
 | NM-4.1 limits | CUSA00785 01.02 only; other profiles, QTEs, cinematics, traversal and physical feel require owner coverage | ARCHITECTURE §7.3 |
 | NM-5 pause-menu cursor (#109) | recorded, not started: NM-4 does not change it. Host capture (relative mode) is not tied to the game's pause menu; Esc/F6 release it (`window.cpp` UpdateMouseCapture). In the pause menu the game runs no camera update (E-P1), so a released cursor there is safe for the camera; the open question is menu navigation by mouse | — |
