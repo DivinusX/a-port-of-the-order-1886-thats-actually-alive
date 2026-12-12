@@ -23,6 +23,9 @@ declare -A MUTANTS=(
   [constrained-aim-lost]='s/if (flags != 0x1cu) return 0;/return 0;/'
   [weapon-bit-ignored]='s/ \&\& (flags \& 0xc0u) != 0) return 1;/) return 1;/'
   [rifle-aim-lost]='s/(flags \& 0xc0u) != 0) return 1;/(flags \& 0x80u) != 0) return 1;/'
+  [open-aim-parameter-ignored]='s/return weapon_aim > -0.072f \&\& weapon_aim < -0.068f;/return 1;/'
+  [open-aim-lost]='s/return weapon_aim > -0.072f \&\& weapon_aim < -0.068f;/return 0;/'
+  [open-aim-unarmed-band]='s/return weapon_aim > -0.072f/return weapon_aim > -0.25f/'
   [ads-pitch-unscaled]='s/pitch \*= ads_sensitivity;/pitch *= 1.0f;/'
 )
 failed=0

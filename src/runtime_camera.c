@@ -246,11 +246,21 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     uint32_t flags;
     memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
     flags &= ~3u;
-    /* Weapon aim: the controller's own aim bit 0x20 (it branches on it at ae1385 and ae1e04),
-     * the restricted-input bit 0x10 clear, and a weapon bit: 0x80 pistol aim from cover
-     * (0xac, E-A10), 0x40 carbine aim in the open (0x6c, E-A24). Nothing else may be set, so
-     * unarmed zoom (0x2c), armed cover without aim (0x8c) and 0x400 stay closed. */
+    /* Aim from cover: the controller's own aim bit 0x20 (it branches on it at ae1385 and
+     * ae1e04), the restricted-input bit 0x10 clear, and a cover bit 0x80 or 0x40 (pistol 0xac
+     * E-A10; carbine 0x6c and 0xac, owner-confirmed NM-4.2). Nothing else may be set, so armed
+     * cover without aim (0x8c) and 0x400 stay closed. Protected: unchanged since NM-4.2. */
     if ((flags & ~0xc0u) == 0x2cu && (flags & 0xc0u) != 0) return 1;
+    /* NM-4.3: bits 0x40/0x80 turned out to track cover, not the weapon: carbine aim in cover
+     * gives 0x6c or 0xac depending on cover position, and aim outside cover is plain 0x2c
+     * (nm43open2), the flags unarmed zoom also reports (E-A16/19). The active camera mode's
+     * parameter at state+0xa0 separates them: -0.07 in every weapon aim measured (pistol and
+     * carbine, in and out of cover), -0.2 for unarmed zoom and Examine, -0.47 constrained. */
+    if (flags == 0x2cu) {
+        float weapon_aim;
+        memcpy(&weapon_aim, (const void *)(uintptr_t)(state + 0xa0), sizeof weapon_aim);
+        return weapon_aim > -0.072f && weapon_aim < -0.068f;
+    }
     if (flags != 0x1cu) return 0;
 
     /* Constrained aim (E-A18/19) shares flags with Examine, even at the yaw

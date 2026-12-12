@@ -120,7 +120,7 @@ static void test_stub_abi(void) {
     CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "stub size %zu", n);
     CHECK(camera_emit_stub(page, n - 1, CAMERA_AXIS_YAW, (uintptr_t)camera_hook, (uintptr_t)fake_integrator) == 0, "capacity overflow must refuse");
 
-    float blend[0x9c / 4] = {1, 0, 0};
+    float blend[0xa4 / 4] = {1, 0, 0};
     uint32_t input[0x318 / 4] = {0};
     uint32_t *flags = &input[0x314 / 4];
     current_state = (uintptr_t)blend;
@@ -175,6 +175,31 @@ static void test_stub_abi(void) {
         call_through(page + 2048, -0.25f, &r);
         CHECK(target_xmm0 == -0.25f, "ADS pitch cannot replay");
     }
+    /* NM-4.3 aim outside cover: plain 0x2c, admitted only with the weapon-aim camera parameter
+     * (state+0xa0 = -0.07, nm43open2). Unarmed zoom (-0.2), constrained (-0.47) and an unset
+     * value keep it closed, as do any other flags and an unsettled blend. */
+    static const struct { float a0, look, aim, scope; uint32_t flags; int ok; } open_aim[] = {
+        {-0.07f, 0, 1, 0, 0x2c, 1}, {-0.0704f, 0, 1, 0, 0x2c, 1}, {-0.0697f, 0, 1, 0, 0x2c, 1},
+        {-0.2f, 0, 1, 0, 0x2c, 0}, {-0.47f, 0, 1, 0, 0x2c, 0}, {0.0f, 0, 1, 0, 0x2c, 0}, {-0.08f, 0, 1, 0, 0x2c, 0},
+        {-0.07f, 0, 1, 0, 0x0c, 0}, {-0.07f, 0, 1, 0, 0x3c, 0}, {-0.07f, 0, 1, 0, 0x42c, 0}, {-0.07f, 0, 1, 0, 0x22c, 0},
+        {-0.07f, 0, 1, 0, 0x1c, 0}, {-0.07f, 0.01f, 0.99f, 0, 0x2c, 0}, {-0.07f, 0, 0, 1, 0x2c, 0}, {-0.07f, 0, 1, 1, 0x2c, 0},
+    };
+    for (size_t j = 0; j < sizeof open_aim / sizeof *open_aim; ++j)
+    for (unsigned stick = 0; stick <= 3; ++stick) {
+        blend[0] = open_aim[j].look; blend[1] = open_aim[j].aim; blend[2] = open_aim[j].scope;
+        blend[0xa0 / 4] = open_aim[j].a0; *flags = open_aim[j].flags | stick;
+        bridge_takes = 0; bridge_pending = 1;
+        call_through(page, 0.5f, &r);
+        CHECK(target_xmm0 == (open_aim[j].ok ? 0.375f : 0.5f) && !bridge_pending, "open aim yaw case %zu stick %u", j, stick);
+        call_through(page + 2048, -0.25f, &r);
+        CHECK(target_xmm0 == (open_aim[j].ok ? -0.3125f : -0.25f) && bridge_takes == 1, "open aim pitch case %zu stick %u", j, stick);
+    }
+    /* Cover aim stays admitted by its flags alone, whatever the parameter (protected NM-4.2 path). */
+    blend[0] = 0; blend[1] = 1; blend[2] = 0; blend[0xa0 / 4] = -0.2f; *flags = 0x6c; bridge_pending = 1;
+    call_through(page, 0.5f, &r);
+    CHECK(target_xmm0 == 0.375f, "cover aim independent of state+0xa0");
+    call_through(page + 2048, -0.25f, &r);
+    blend[0xa0 / 4] = 0;
     /* Left Behind: flags overlap Examine. Only the complete measured pair qualifies. */
     for (unsigned mask = 0; mask < 4; ++mask) {
         blend[0x94 / 4] = mask & 1 ? -0.5f : -0.3f;
