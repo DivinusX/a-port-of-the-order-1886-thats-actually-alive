@@ -9,8 +9,9 @@ plus accepted transitions, grenade/Blacksight, F1 sensitivity and hot cheats.
 NM-5AB-R4A accepted by the owner for continued development (CP-060): candidate `42ee88f279`
 (F1 > Controls > Aim Assist Off/Auto/On over the game's reader `ae8713`, live; Infinite throwables
 fix), protected at `$E/protected-nm5abr4a-accepted-42ee88f`. Unexecuted desktop checks go to the
-NM-6 final regression matrix. NM-5C (native original game menus) is authorized and starting.
-Start at `docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
+NM-6 final regression matrix. NM-5C calibration kit `~/Games/order1886-nm5c-calibration/`
+is packaged and awaits an authorized owner desktop run (CP-066). Click activation is disabled
+pending calibration. See `docs/research/native-mouse/OMP_RESUME.md` §00000. Public default Legacy.
 NM-5D is not authorized yet; it will share the `aim_assist` preference. Owner tests on the desktop;
 no headless gameplay runs.
 

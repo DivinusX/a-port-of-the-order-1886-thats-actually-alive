@@ -1,6 +1,7 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-5C (native original game menus) authorized and starting (CP-060).
+**Current private phase:** NM-5C (native original game menus), desktop calibration pending (CP-066).
+Private kit `~/Games/order1886-nm5c-calibration/`; click activation remains blocked on unverified geometry.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
 Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See
@@ -19,7 +20,7 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-2 camera investigation | done (integration point proved causally) |
 | NM-4 prototype | owner: normal 8/8 PASS, ADS FAIL; baseline `4948990` protected |
 | NM-4.1 | `ee5404f`, Take Cover and constrained ADS, private kit `~/Games/order1886-nm41-owner-test` |
-| NM-5 pause-menu cursor | recorded, not started |
+| NM-5C original-menu cursor | calibration kit ready; physical validation pending |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)
 

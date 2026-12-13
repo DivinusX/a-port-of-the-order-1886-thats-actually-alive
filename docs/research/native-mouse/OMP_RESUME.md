@@ -1,4 +1,4 @@
-# OMP resume: native mouse — R4A accepted for development; NM-5C authorized (latest §00000)
+# OMP resume: native mouse — NM-5C desktop calibration pending (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,21 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5AB-R4A accepted for development; NM-5C (original menus) authorized (CP-060)
+## 00000. NM-5C original menus: desktop calibration pending (CP-066)
+
+Private calibration kit: `~/Games/order1886-nm5c-calibration/` (`./play`, `./legacy`,
+`OWNER-TEST-CHECKLIST.md`). Source `99bf34c365`; ELF `15743818`, GPU `5692c1ac`, kit manifest
+`b1e36e11`. Package and non-gameplay launch metadata verified. No game launched.
+
+Six observe-only wrappers mirror the original MenuApp. The system cursor uses the actual
+presenter blit bounds. Hover, wheel and back use the engine's existing menu input path for
+calibration; left-click activation is disabled on every real menu until the owner confirms
+geometry and highlight agreement. Controller/keyboard are the way into submenus for this pass.
+The first desktop pass must establish wrapper order, visible rows, window/fullscreen mapping and
+capture/release. Archive traces from `$E/nm5c/sessions/` before selecting any trusted rectangles.
+Direct engine selection is not yet proven; do not claim pointer acceptance or start NM-5D.
+
+## 00000-R4A-accept. NM-5AB-R4A accepted for development; NM-5C authorized (CP-060)
 
 Owner accepted the R4A candidate for continued development after the final session
 `$E/owner-test-nm5abr4a/sessions/20261213T084549Z-saved` (146 s, exit 0, authenticated: manifest

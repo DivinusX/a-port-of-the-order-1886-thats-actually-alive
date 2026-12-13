@@ -799,3 +799,12 @@ tick computes mouse-over (`iggy_set_mouseover`). The engine opens the PS4 mouse 
 `-dbgmenumouse` ("mouse enabled for the debug menu") is registered at `0x449eac`; its consumer
 is still unknown. Open: whether the menu SWFs carry mouse handlers and whether the engine forwards
 the cursor or mouse events into Iggy.
+
+### NM-5C guarded pointer calibration (CP-066)
+
+`6847ab89dc` added the testable mirror; `99bf34c365` wires the wrapper observers, system cursor,
+viewport and pad path. Static check: the CUSA00785 01.02 range from `0x771930` (8,912 bytes) and all
+six entry prologues match the installer. Synthetic execution preserves the wrapper's behavior and
+refuses modified ranges/prologues and undersized stub space without writing. No retail guest code
+or automated gameplay was launched to obtain these results. Desktop trace must establish whether
+`OpenMenu` precedes row population and whether every relevant page uses the observed wrappers.

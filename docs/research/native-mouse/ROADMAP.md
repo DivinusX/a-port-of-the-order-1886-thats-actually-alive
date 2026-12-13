@@ -144,6 +144,8 @@ it works well, but otherwise it does not."
   failures, Aim Assist and hot cheat regressions.
 - Physical desktop testing with owner authorization only; no headless campaigns. Isolated owner
   kit; stop at its physical gate. NM-5D is not started automatically.
+- CP-066: calibration kit built. Capture and row alignment must be observed on the desktop before
+  enabling left-click activation. No physical result or final NM-5C acceptance yet.
 
 ### NM-5D: Launcher integration
 

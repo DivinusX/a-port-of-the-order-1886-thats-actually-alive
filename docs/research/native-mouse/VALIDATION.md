@@ -373,3 +373,12 @@ an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini pref
 | Accepted candidate | `42ee88f279`, ELF `b8aeb763`, GPU `07b8e466`, wrapper `7d368b75`, KIT-MANIFEST `6d1c60a3`; protected `protected-nm5abr4a-accepted-42ee88f` (IDENTITY digest `4cbed702`). | CP-060 |
 | Infinite throwables (found during the gate) | FIXED `42ee88f`: the throw function `0x6e7ae0` emptied the hand at `0x6e7b82` with an empty reserve; exact 11-byte nop added. Owner-run gdb sessions: cheat on, 15 aimed throws all kept in hand 1 (owner: "works now as expected"); cheat off, a throw empties the hand normally (1 → 0). | `owner-test-nm5abr4a/diag-20261213T083146Z-fix42ee88f`, `diag-20261213T083838Z-pickup`, CP-057/058 |
 | Frag pickup (internal note) | Once seen with all mods off (count stayed 1; no game write). Not reproduced in the latest owner test; root cause unconfirmed; investigation deferred. Not a public known issue. | `diag-20261213T084152Z-pickup2`, CP-058/060 |
+
+## NM-5C original menu desktop calibration (CP-066)
+
+| Check | Result |
+| --- | --- |
+| Guarded wrapper install | Synthetic wrappers execute and preserve the guest call; bad hash/prologue/space refused without writes. Retail range hash and six prologues match statically. |
+| Host pointer and pad | Focused menu, viewport, stub, pad mapping/ABI, camera and Aim Assist tests pass. Covered: bars and band transforms, click position, dropped edges on page/focus/viewport changes and pad evidence isolation. |
+| Build and kit | Ubuntu 24.04 runtime and GPU binaries built; chroot could not resolve linked-worktree Git metadata, so the receipt was created on the host. Calibration kit manifest and packaged `--runtime-info` passed. |
+| Physical original menus | Pending. Main/pause/settings/chapter, F1 coexistence, capture, fullscreen and highlight-to-hit alignment not yet observed. Left-click does not activate any real menu in this kit. |

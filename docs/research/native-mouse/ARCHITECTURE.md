@@ -465,8 +465,8 @@ run by RAD Iggy, which is linked into the executable with the full Flash mouse m
 **no** mouse, keyboard or focus listeners; only `rad.apps.DebugApp` (developer debug menu,
 `-dbgmenumouse`) handles mouse events.
 
-**Ownership.** The engine owns the menu state. Its generic page (r15 at `0x7628d0`) keeps the
-selected index at `+0x168`, the option count at `+0x170` and the Flash menu id at `+0x130`. It
+**Ownership.** The engine owns menu state. The chapter page (r15 at `0x7628d0`) keeps its
+selected index at `+0x168`, option count at `+0x170` and Flash menu id at `+0x130`. It
 reads abstract actions from the frame's input records (`input+0x50`, count `+0x78`; action 2 up,
 3 down; pressed bit `record+0x60 & 4`) and tells the movie through per-method wrappers
 (`0x771a00..0x773c00`; `SetMenuOptionSelected` = `0x7720e0`). The movie only draws: highlight,
@@ -483,3 +483,13 @@ its `CursorX`/`CursorY` channels (`0x90df80`); the runtime's `sceMouseRead` repo
 **Consequence.** Feeding Iggy real mouse events alone selects nothing: the menu movie does not
 listen. Genuine pointer selection needs a hit-test (which option is under the cursor) and a write
 to the engine's own index on the game thread, with accept/back through the page's own paths.
+
+**Calibration (CP-066).** Six hash- and prologue-guarded wrappers feed a mirror; the
+host releases its system cursor in native mode and maps logical window coordinates through
+the presenter's actual blit and centered source band. Mouse menu actions are separated from
+Aim Assist controller evidence. Page changes, competing input and F1 cancel pending actions.
+Hover, wheel and back use the existing controller-style actions for calibration, not a new
+selection setter. Left-click accepts only when the observed highlight and verified hit-test
+agree; the production table has no desktop-verified entries yet, so clicks only record evidence.
+The static mirror does not yet prove the original movie's timing, menu rebuild order, visibility
+or the exact clickable extent of centered labels. No original assets are modified.
