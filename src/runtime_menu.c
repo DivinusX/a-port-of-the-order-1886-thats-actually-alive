@@ -376,7 +376,13 @@ static MenuRect row_track(MenuRect r) {
 static int slider_at(int menu, int row, float x, float y, Slider *s) {
     if (menu == MENU_GAMMA) {
         *s = (Slider){{761.75f, 618.45f, 1162.75f, 629.45f}, 762.25f, 40, 0, 10,
-                      MENU_PAD_UP, MENU_PAD_DOWN};
+                      MENU_PAD_LEFT, MENU_PAD_RIGHT};
+        // The 10×10 SliderDot can extend past the track at either endpoint.
+        const Row *r = &menus[MENU_GAMMA].rows[0];
+        if (r->value_known && r->value >= s->min && r->value <= s->max) {
+            const float cx = s->origin + (r->value - s->min) * s->step;
+            if (contains((MenuRect){cx - 5, 619.2f, cx + 5, 629.2f}, x, y)) return 1;
+        }
     } else {
         if (!valid_option(row)) return 0;
         const int type = slider_type(menu, &menus[menu].rows[row]);
@@ -451,12 +457,12 @@ static int click_widget(int menu, int hovered, int selected, const MenuPointer *
     if (menu == MENU_CHAPTER_SELECTION && chapter_shown >= 0 && !m->fading) {
         const int rank = chapter_rank[chapter_shown];
         if (contains((MenuRect){289.2f, 289.5f, 303.2f, 304.5f}, x, y)) {
-            if (rank > 1) *out = MENU_PAD_UP; /* retail Up/Down changes chapters, not checkpoints */
+            if (rank > 1) *out = MENU_PAD_LEFT; /* Left/Right change chapter; Up/Down move checkpoints. */
             reason = *out ? "previous chapter" : "chapter arrow unavailable";
             return 1;
         }
         if (contains((MenuRect){894.15f, 289.5f, 908.15f, 304.5f}, x, y)) {
-            if (rank > 0 && rank < named_chapters) *out = MENU_PAD_DOWN;
+            if (rank > 0 && rank < named_chapters) *out = MENU_PAD_RIGHT;
             reason = *out ? "next chapter" : "chapter arrow unavailable";
             return 1;
         }

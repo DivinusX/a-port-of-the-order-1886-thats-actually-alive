@@ -311,19 +311,45 @@ static void test_settings_widgets(void) {
     CHECK(widget(755, 301, 1, 0, 0) == MENU_PAD_LEFT, "inversion on to off");
 }
 
-static void test_gamma_language_and_arrows(void) {
+static void test_gamma(void) {
     menu_reset();
     menu_on_open(MENU_GAMMA);
     menu_on_widget_value(MENU_GAMMA, 0, 5);
-    CHECK(widget(761, 624, 1, 0, 0) == 0, "outside gamma track");
-    CHECK(widget(762.25f, 624, 1, 0, 0) == MENU_PAD_UP, "stock gamma decrement is Up");
+    CHECK(widget(761, 614, PS4GPU_MENU_CLICK, 0, 0) == 0, "outside authored track and thumb");
+    CHECK(widget(922.25f, 624, PS4GPU_MENU_CLICK, 0, 0) == MENU_PAD_LEFT, "stock Gamma decrement is Left");
+    CHECK(widget(922.25f, 624, 0, 0, 0) == 0 && widget(922.25f, 624, 0, 0, 0) == 0,
+          "Gamma waits for a value update, rather than driving the dot itself");
     menu_on_widget_value(MENU_GAMMA, 0, 4);
-    menu_pointer_step(NULL);
-    CHECK(widget(1162.25f, 624, 1, 0, 0) == MENU_PAD_DOWN, "stock gamma increment is Down");
+    CHECK(widget(922.25f, 624, 0, 0, 0) == 0, "observed target stops the track click");
+    CHECK(widget(1002.25f, 624, PS4GPU_MENU_CLICK, 0, 0) == MENU_PAD_RIGHT, "stock Gamma increment is Right");
     menu_on_widget_value(MENU_GAMMA, 0, 5);
+    CHECK(widget(1002.25f, 624, 0, 0, 0) == 0 && widget(1002.25f, 624, 0, 0, 0) == MENU_PAD_RIGHT,
+          "Gamma reaches the next notch only after release and acknowledgement");
+    menu_on_widget_value(MENU_GAMMA, 0, 6);
+    CHECK(widget(1002.25f, 624, 0, 0, 0) == 0 && widget(1002.25f, 624, 0, 0, 0) == 0, "track click stops at notch 6");
+
+    CHECK(widget(1002.25f, 624, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == 0, "Gamma drag starts at current thumb");
+    for (int value = 5; value >= 0; --value) {
+        CHECK(widget(740, 614, PS4GPU_MENU_HELD, 1, 0) == MENU_PAD_LEFT, "Gamma drag decrements to %d", value);
+        menu_on_widget_value(MENU_GAMMA, 0, value);
+        CHECK(widget(740, 614, PS4GPU_MENU_HELD, 1, 0) == 0, "release between Gamma decrements");
+    }
+    CHECK(widget(740, 614, 0, 0, 0) == 0, "no decrement past Gamma 0");
+    CHECK(widget(759, 624, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == 0, "thumb extends left of track at Gamma 0");
+    for (int value = 1; value <= 10; ++value) {
+        CHECK(widget(1180, 635, PS4GPU_MENU_HELD, 1, 0) == MENU_PAD_RIGHT, "Gamma drag increments to %d", value);
+        menu_on_widget_value(MENU_GAMMA, 0, value);
+        CHECK(widget(1180, 635, PS4GPU_MENU_HELD, 1, 0) == 0, "release between Gamma increments");
+    }
+    CHECK(widget(1180, 635, 0, 0, 0) == 0, "no increment past Gamma 10");
+    CHECK(widget(1166, 624, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == 0, "thumb extends right of track at Gamma 10");
+    CHECK(widget(1122.25f, 624, PS4GPU_MENU_HELD, 1, 0) == MENU_PAD_LEFT, "right-end thumb can drag");
     menu_on_close(MENU_GAMMA, 0);
     menu_on_open(MENU_GAMMA);
     CHECK(widget(1162.25f, 624, 1, 0, 0) == 0, "reopened Gamma requires a new observation");
+}
+
+static void test_language_and_arrows(void) {
 
     menu_reset();
     build(MENU_LANGUAGE, 4, NULL);
@@ -343,12 +369,13 @@ static void test_gamma_language_and_arrows(void) {
     menu_on_chapter_value(3);
     CHECK(widget(296, middley, 1, 0, 0) == 0, "first chapter cannot decrement");
     CHECK(widget(900, 305, 1, 0, 0) == 0, "outside authored next arrow");
-    CHECK(widget(900, middley, 1, 0, 0) == MENU_PAD_DOWN, "next arrow sends stock next chapter");
+    CHECK(widget(898, 304.49f, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == MENU_PAD_RIGHT,
+          "physical next-arrow hit sends horizontal navigation, never checkpoint movement or accept");
     menu_on_chapter_value(9);
-    CHECK(widget(900, middley, 0, 0, 0) == 0, "no old arrow edge follows a chapter change");
+    CHECK(widget(900, middley, PS4GPU_MENU_HELD, 0, 0) == 0, "held arrow doesn't dispatch again on the new chapter");
     CHECK(widget(900, middley, 1, 0, 0) == 0, "last chapter cannot increment");
     CHECK(widget(440, 348, 1, 0, 0) == 0, "locked checkpoint still cannot accept");
-    CHECK(widget(296, middley, 1, 0, 0) == MENU_PAD_UP, "previous arrow sends stock previous chapter");
+    CHECK(widget(296, middley, PS4GPU_MENU_CLICK, 0, 0) == MENU_PAD_LEFT, "previous arrow sends stock Left only");
 }
 
 int main(void) {
@@ -359,7 +386,8 @@ int main(void) {
     test_activation_coverage();
     test_chapter_activation();
     test_settings_widgets();
-    test_gamma_language_and_arrows();
+    test_gamma();
+    test_language_and_arrows();
     if (failures) {
         printf("runtime menu: %d failure(s)\n", failures);
         return 1;

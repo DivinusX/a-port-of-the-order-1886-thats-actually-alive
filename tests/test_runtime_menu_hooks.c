@@ -157,14 +157,14 @@ int main(void) {
     call_wrapper(img + AT + 5 * SPAN, &o, 3, 0, 0, 0, 0);
     call_wrapper(img + AT + 5 * SPAN, &o, 8, 0, 0, 0, 0);
     pointer_x = 902; pointer_y = 297; pointer_click = 1;
-    CHECK(runtime_menu_pad_step(0) == MENU_PAD_DOWN, "chapter name order enables the authored next arrow");
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_RIGHT, "chapter name order enables the authored next arrow");
     call_wrapper(img + AT, &o, MENU_CHAPTER_SELECTION, 0, 0, 1, 0);
     call_wrapper(img + AT, &o, MENU_GAMMA, 1, 0, 0, 0);
     pointer_x = 1002.25f; pointer_y = 624; pointer_click = 1;
     CHECK(runtime_menu_pad_step(0) == 0, "gamma has no acknowledged value");
     call_wrapper(img + AT + 6 * SPAN, &o, MENU_GAMMA, 0, 4, 0, 0);
     pointer_click = 1;
-    CHECK(runtime_menu_pad_step(0) == MENU_PAD_DOWN, "gamma receives the unsigned stock value");
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_RIGHT, "gamma unsigned value enables horizontal adjustment");
 
     if (failures) {
         printf("runtime menu hooks: %d failure(s)\n", failures);
