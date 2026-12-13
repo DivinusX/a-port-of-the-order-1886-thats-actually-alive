@@ -23,6 +23,7 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         UNREACHABLE_MSG("Failed to initialize SDL video: {}", SDL_GetError());
     }
+    const char* driver = SDL_GetCurrentVideoDriver();
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED);
@@ -31,6 +32,11 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height_);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+    // Wayland window units are logical. Request a native-density Vulkan drawable rather
+    // than leaving the compositor to enlarge the lower-resolution buffer.
+    if (driver && std::strcmp(driver, "wayland") == 0) {
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    }
     base_title = title;
     window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
@@ -44,7 +50,6 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
         }
     }
 
-    const char* driver = SDL_GetCurrentVideoDriver();
     const SDL_PropertiesID wp = SDL_GetWindowProperties(window);
 #ifdef _WIN32
     if (driver && !std::strcmp(driver, "windows")) {
@@ -78,22 +83,33 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
     LOG_INFO(Frontend, "Window {}x{} on {}", w, h, driver);
 }
 
-// Windowed, borderless (desktop-sized, no mode change) or exclusive fullscreen at the desktop
-// mode. Window thread only (SDL). The swapchain follows the size events.
+// Wayland has compositor fullscreen, not a display mode switch. Giving SDL an explicit
+// desktop mode there simulates exclusive mode at the logical size, defeating native density.
 void WindowSDL::ApplyDisplayMode(int mode) {
     display_mode = mode;
     if (mode == Ps4Graphics::Windowed) {
         SDL_SetWindowFullscreen(window, false);
     } else {
-        const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window));
-        const bool exclusive = mode == Ps4Graphics::Fullscreen && desktop;
-        if (!SDL_SetWindowFullscreenMode(window, exclusive ? desktop : nullptr)) {
+        const SDL_DisplayMode* desktop = mode == Ps4Graphics::Fullscreen &&
+                                                window_info.type != WindowSystemType::Wayland
+            ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
+        if (!SDL_SetWindowFullscreenMode(window, desktop)) {
             LOG_WARNING(Frontend, "Fullscreen mode: {}", SDL_GetError());
         }
         SDL_SetWindowFullscreen(window, true);
     }
     SDL_SyncWindow(window);
     std::printf("Window: %s\n", Ps4Graphics::DisplayModeNames[mode]);
+    if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
+        int logical_w{}, logical_h{}, pixel_w{}, pixel_h{};
+        SDL_GetWindowSize(window, &logical_w, &logical_h);
+        SDL_GetWindowSizeInPixels(window, &pixel_w, &pixel_h);
+        std::printf("Window: driver=%s fullscreen=%d explicit_mode=%d logical=%dx%d drawable=%dx%d density=%.3f\n",
+                    SDL_GetCurrentVideoDriver(), (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0,
+                    SDL_GetWindowFullscreenMode(window) != nullptr, logical_w, logical_h, pixel_w, pixel_h,
+                    SDL_GetWindowPixelDensity(window));
+        std::fflush(stdout);
+    }
 }
 
 WindowSDL::~WindowSDL() {
@@ -154,6 +170,13 @@ void WindowSDL::UpdateMouseCapture() {
     Ps4Mouse::input.Capture(mouse_captured, SDL_GetTicksNS() * 1e-9);
     if (!mouse_captured) SDL_ShowCursor();
     UpdateNativeMouse();
+    if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
+        std::printf("Window: mouse capture requested=%d actual=%d native_armed=%d menu=%d f1_or_text=%d "
+                    "focus=%d released=%d\n", wanted, SDL_GetWindowRelativeMouseMode(window),
+                    Ps4NativeMouse::accumulator.Armed(), menu, blocked, mouse_focused && input_focus,
+                    mouse_released);
+        std::fflush(stdout);
+    }
 }
 
 // Native mouse camera (NM-4): armed only while the runtime's verified adapter is live and the

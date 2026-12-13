@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstdio>
 #include <limits>
 #include "common/assert.h"
@@ -93,6 +94,10 @@ void Swapchain::Create(u32 width_, u32 height_) {
     ASSERT_MSG(swapchain_result == vk::Result::eSuccess, "Failed to create swapchain: {}",
                vk::to_string(swapchain_result));
     swapchain = chain;
+    if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
+        std::printf("Swapchain: drawable=%ux%u extent=%ux%u\n", width, height, extent.width, extent.height);
+        std::fflush(stdout);
+    }
 
     SetupImages();
     // The new swapchain may have fewer images than the old one.
