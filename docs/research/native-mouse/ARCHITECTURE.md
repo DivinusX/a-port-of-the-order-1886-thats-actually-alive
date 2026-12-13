@@ -398,3 +398,24 @@ The two recorded R2 grenade releases stayed eligible throughout. Added motion re
 yaw and pitch on the first release's first update; the second initially applied nothing despite
 an open gate. The trace cannot tell whether physical mouse deltas reached the accumulator during
 that gap. Do not open another release profile or bypass guest camera smoothing on this evidence.
+
+## 15. NM-5AB-R4: independent open weapon ADS proof
+
+The old proof estimates `(a0 - w_look * last_settled_look_a0) / w_aim`. During moving
+rifle entry the observed blend no longer fits that anchor, so the estimate can miss
+the `-0.070` band throughout and the adapter discards motion rather than accumulating it.
+This identifies the rejecting predicate, not the guest subsystem driving the look endpoint.
+
+After the existing controller/chain, advancing two-way blend and normalized `0x2c` checks,
+`weapon_aim_blend` can prove an open weapon entry independently of the frozen anchor:
+`state+0xdc/+0xe0` are both zero, `+0x70 = -0.10*w_aim`, and
+`+0x10c = .70*w_look + w_aim`. `a0 + .07*w_aim` must stay inside the measured look envelope
+scaled by `w_look`, with 0.003 slack. The original estimator is still the fallback. Plain
+`0x0c` before the aim bit, cover, release, settled ADS and restricted modes retain their
+existing branches. Archived `0x2c` unarmed zoom has a nonzero pair although it shares the
+other fields. This grant does not extend to parked or controller-changed partial blends.
+
+Retail Aim Assist remains untouched. Guest angular correction after the native hooks is
+real (the yaw/pitch counters advance; gain at `input+0x30c`), but it also occurs with the
+retail setting Off. The merged PadData sample is not a per-device ownership signal.
+Do not treat either as the conventional assist gate for R4A.

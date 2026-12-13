@@ -95,3 +95,13 @@ The owner confirmed grenade entry, cancellation and throw recovery, stationary r
 rotating rifle release and Blacksight/subsequent ADS. Only rotating rifle entry with enemies
 present failed. CP-045 protects the reference; R4 investigates that remaining case.
 NM-5C/5D require separate authorization after physical acceptance.
+
+## NM-5AB-R4 (2026-12-13): narrowed weapon entry proof; physical gate
+
+The R3 rifle problem is adapter eligibility, not evidence of game-side mouse suppression.
+In two 35-update R3 replays, the previous settled `a0` did not predict the moving blend,
+so `transition_accepts` stayed pending. `9a8075be56` uses an independent weapon-profile
+check on advancing open entry and keeps the old proof as a fallback. Same GPU, no gameplay
+or config changes to Aim Assist, F1, persistence or cheats. R4 candidate awaits owner tests.
+Mandatory R4A is at backend approval: stock On/Off works as a setting, not proof of a safe
+conventional-only runtime hook or mouse/controller ownership. See OMP_RESUME §00000.

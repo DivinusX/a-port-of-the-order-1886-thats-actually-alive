@@ -678,3 +678,53 @@ Journal `$E/nm5r2/JOURNAL.md`. Ops `$E/measure/r2_gr2_ops.sh`, `r2_gr3_ops.sh` (
   applied -1.935 rad (= dyaw mod 2 pi) at 60 and 30 fps, entry blends admitted, rifle ADS and look
   after unchanged; R1 baseline 0 applied; legacy stick drives the integrator in throw aim. Circle did
   not enter cover (covered throw not measured).
+
+## NM-5AB-R4 (2026-12-13): moving weapon entry and retail Aim Assist
+
+Evidence private under `$E` (`measure/<run>`, `nm5r4`, CP-045–048). No new camera architecture
+discovery campaign. The 504-byte private probe (`nm5r4/runtime_camera_capture.c`, ELF `fb4bc5e4`)
+records requested/applied motion, unquantized weights, camera parameters, endpoint estimates,
+controller identity, and original angular correction counters. `nm5r4/analyze_capture.py`
+discards an incomplete terminal record after process stop. The tested kit uses the ordinary
+bounded 32-byte transition trace, not this diagnostic ELF.
+
+- R3 authenticated owner trace: 30 blocked updates / 280.7 ms at 520.490 s, 33 / 275.2 ms
+  at 629.621 s. Two older headless entries (`r3candidate120-20261213T040324Z`) stayed
+  pending all 35 updates. At 253.154 s the first observed `a0` values were +0.3923,
+  +0.3837, +0.3695 under rising quantized aim weights .010, .025, .045, from settled look +0.3993.
+  The estimated aim endpoint diverged from -0.070. The official trace does not capture
+  dropped raw deltas or target acquisition.
+- Stock setting: Pause → Settings → Game → Aim Assist; changing only that setting
+  produced a distinct `Profile/SYSTEM.DAT`. Use the game-written file, not byte patches.
+  `r4legacy-20261213T044241Z/run-work/shots/assist-candidate-off.png` records the toggle;
+  fresh `r4faston-20261213T044903Z` and `r4fastoff-20261213T045333Z` confirmed On and Off
+  in the menu with identical remaining saves and the same motion recipe at unlocked/120 cap.
+  Two 35-update open entries each, 2 pending (16.3–16.8 ms), no angular-counter change,
+  `input+0x30c=1`, negligible endpoint error. Fast native On requested 2.924–2.944 rad
+  absolute yaw and .162–.164 pitch per entry (added 2.117–2.136/.118–.119 after the
+  pending frames and existing sensitivity interpolation); Off requested 2.944/.164 (added
+  2.133/.118). No long pending reproduced in this pair; no target acquisition field.
+- Moderate `r4ambush-20261213T043739Z` native and `r4legacy-20261213T044241Z` legacy
+  shared save, rifle and motion recipe. Native: 4 entries / 121 updates, 1–2 pending
+  (13.3–20.0 ms), both axes requested throughout. On one entry the original camera
+  applied .00241/.00101 rad absolute correction while the estimate remained in band.
+  Legacy: 4 entries / 131 updates, original stick yaw .612–.770 rad per entry even when
+  the diagnostic native gate was pending. One entry's correction was .00153/.00059 rad.
+  This is stick-path evidence, not a physical controller test.
+- Directed `r4driftoff-20261213T045900Z`: 16 entries / 554 updates, 1–2 pending;
+  .00020/.00010 rad correction on one entry despite retail Off. The generic correction
+  is not safe to repurpose. Closed-gate estimates fit the last look anchor in these probes;
+  only the archived R3 entries show the large estimation error.
+- Independent weapon signature matched 946/946 updates across 28 qualifying entries
+  above. Archived partial and settled `0x2c` unarmed zoom: 0/350 and 0/1511 matches.
+  No verified enemy-free fixture, target region/acquisition state, or matched physical
+  controller capture. Enemy presence is an owner observation; target attraction or camera
+  ownership changes as the upstream cause remain unconfirmed. No assist bypass tested.
+- Candidate `r4candidate-20261213T050756Z`: same unlocked sweep recipe, stock Off, exit 0.
+  At 253.140 s the last settled `a0` was +0.3611; the next two updates with the aim flag
+  had `a0` +0.3598/+0.3529 with quantized aim weights .025/.045. The old anchor predicts
+  approximately +0.309/+0.179, not −0.070; both updates applied under the independent
+  proof. The only blocked update precedes the aim flag (8.5 ms). The second entry at
+  255.140 s applied 35/35 updates, yaw +.07657 and pitch −.00425 rad in the first.
+  Grenade release stayed 43/43; fast grenade re-entry again waited for settled aim,
+  as in R3 under this replay (not a regression or a remeasurement of the owner pass).

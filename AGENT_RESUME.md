@@ -16,13 +16,15 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Current gate: NM-5AB-R4 combat-dependent rifle ADS entry; recover `OMP_RESUME.md` §00000 and
-  `checkpoints/CP-045.md`. R3 owner 6/7; grenade entry/cancel/throw, rotating rifle release,
-  stationary rifle entry and Blacksight/subsequent ADS passed. Preserve
-  `protected-nm5abr3-tested-91190f4/`. Aim assist is unconfirmed. R4 automated gameplay is headless;
-  NM-5C/5D, Windows, production and publication are out of scope.
-  After R4, mandatory R4A verifies device-specific conventional assist before adding F1
-  Off/Auto/On (default Auto; public mouse default Legacy). NM-5C waits; NM-5D exposes the same key.
+- Current gate: NM-5AB-R4 rifle ADS candidate `9a8075be56`, kit `~/Games/order1886-nm5abr4-owner-test`.
+  Recover `OMP_RESUME.md` §00000 and the latest R4 checkpoint. CP-045 protects R3 6/7
+  (`protected-nm5abr3-tested-91190f4/`). R4 changes only a same-controller open weapon
+  `0x2c` entry proof. Retail assist causality unconfirmed; leave it unchanged.
+- R4A is mandatory after R4 but has no verified conventional-only hook or effective-device
+  handoff yet. Stop at approval instead of shipping an inert F1 row or repurposing generic
+  angular correction. F1 Off/Auto/On (default Auto) and a separate physical gate still required.
+  Public mouse default Legacy. NM-5C waits; NM-5D exposes the same key. No desktop launch
+  without authorization, Windows, production changes or publication.
 
 ## State at CP-008 (2026-12-11)
 

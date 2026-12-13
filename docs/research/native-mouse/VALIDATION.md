@@ -329,11 +329,28 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Owner kit | PASS: receipt, kit/session manifests, headless saved-mode native activation and saved settings/cheats at boot. Timed smoke exit 124; not physical gameplay | `owner-test-nm5abr3/verification-20261213T040404Z.k9lx01` |
 | R3 physical gate | Owner 6/7 (observations): stationary rifle entry, rotating rifle release, rotating grenade entry, grenade cancel, grenade throw/recovery, Blacksight/subsequent ADS PASS. Rotating rifle entry in combat FAIL; no lockout reported without enemies. | authenticated `owner-test-nm5abr3/sessions/20261213T042132Z-saved` (exit 0, 720.1 s, 22,784 records); CP-045 |
 
-## NM-5AB-R4A validation gate (owner-approved, not started)
+## NM-5AB-R4 targeted validation (source 9a8075be56, ELF 44b4853d, libps4gpu 1e51fd44)
 
-After R4, verify the actual conventional assist mechanism and effective device ownership.
-Require mouse, physical-controller and legacy behavior with Off/Auto/On, device switching,
-near-target ADS in every supported mode, grenade/Blacksight/restricted cameras, F1 capture,
-runtime.ini restart persistence, older configs and Restore Defaults. Public mouse default
-remains Legacy. Off may not mask an ADS entry defect. Stop for approval if the device split
-cannot be verified. This gate precedes NM-5C; NM-5D shares the runtime.ini preference.
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Immediate R3 adapter failure | Open-weapon chain pending until the last settled look `a0` can predict the aim endpoint. In the failing case the estimate stays outside the band. Two 35-update headless entries fully pending. Owner trace separately shows up to 33 consecutive pending updates (~275 ms). | `r3candidate120-20261213T040324Z`; R3 owner archive CP-045 |
+| Moving rifle entry | Linux camera harness passes both-axis admission using a fixture combining R3's drifting `a0` with independently measured weapon blend fields. R3 fails nine new moving-entry assertions. Restore/release checks use the same suite. | `out/nm5abr4.oPP35H/runtime-camera-test`, `r3-regression.log` |
+| Restricted and unrelated profiles | Camera tests pass Examine, unarmed zoom, cover, restricted flags, grenade and Blacksight cases. Alternate signature matches all 946 updates across 28 open entries, 0/350 partial and 0/1511 settled archived unarmed zoom. | `runtime-camera-test`; EXPERIMENTS, `nm5r4/CAPTURE-MANIFEST.sha256` |
+| Retail Aim Assist On/Off | Setting persists across fresh launches. Matched ambush replays: two 35-update transitions per setting, 2 pending (~16–17 ms), no verified acquired target or long lockout. Small original angular correction occurs with Off in the directed replay. | `r4faston-20261213T044903Z`, `r4fastoff-20261213T045333Z`, `r4driftoff-20261213T045900Z` |
+| Legacy/stick comparison | Guest still turns from stick while the diagnostic native gate is pending; no physical pad validation. | `r4legacy-20261213T044241Z` |
+| Enemy condition and assist cause | Unresolved upstream. No controlled enemy-free fixture or verified off-target/near-target or acquisition-state comparison. Owner observation remains the physical hypothesis, not proof of assist. | authenticated R3 session, EXPERIMENTS |
+| Protected controls | No changes to F1, settings, pad, cheat or GPU code. R3 accepted paths not subjected to a new full campaign. | `9a8075be56`, matching GPU hash |
+| R4 focused fast sweep (retail Off) | 34/35 and 35/35 rifle blend updates applied; one (8.5 ms) and zero initial blocked updates. First entry still fails the old frozen-anchor estimate after the aim flag appeared. Second first-update commit yaw +0.07657 rad, pitch −0.00425 rad. Grenade release 43/43; artificial fast grenade re-entry still blocked through blend as on R3. Exit 0. | `r4candidate-20261213T050756Z/transitions.txt` |
+| Isolated R4 `./play` smoke | Kit and session manifests, receipt, five identities, confirmed native activation, same saved 125%/1.00x/invert off before and after, three saved cheats reported applied at boot. 20 s watchdog exit 124 as expected. | `owner-test-nm5abr4/verification-20261213T051223Z.yd6cMl` |
+| R4 physical gate | PENDING: compare clear/combat/off-target/near-target, retail On and Off, both axes; spot-check already accepted release, throw and Blacksight. No production or Windows work. | `~/Games/order1886-nm5abr4-owner-test/OWNER-TEST-CHECKLIST.md` |
+
+## NM-5AB-R4A validation gate (mandatory; backend approval, not implemented)
+
+Retail On/Off persistence is not proof of conventional-only camera behavior. No verified
+retail hook or effective device ownership; do not ship a UI-only setting or unscoped
+correction suppression. After R4, resume backend proof at the approval gate, then require
+actual native mouse and physical-controller behavior with Off/Auto/On, legacy mouse, device
+switching without oscillation, near-target ADS in every supported mode, grenade/Blacksight/
+restricted cameras, F1 capture, runtime.ini restart persistence, older configs and Restore
+Defaults. Default Auto for Aim Assist, public mouse mode remains Legacy. Off may not mask
+an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini preference.

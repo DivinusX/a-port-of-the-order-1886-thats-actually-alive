@@ -26,10 +26,15 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5AB-R4 (current): combat-dependent rifle ADS entry
+## NM-5AB-R4 (owner gate): combat-dependent rifle ADS entry
 
-R3's only physical failure was rifle ADS entry while rotating with enemies present (owner observation).
-Aim assist is unconfirmed. CP-045 protects R3's exact runtime and six accepted behaviors.
+R3's only physical failure was rifle ADS entry while rotating with enemies present (owner
+observation). CP-045 protects the exact R3 reference. R4 (`9a8075be56`) admits independently
+verified advancing open-weapon blends when the old look anchor cannot prove the endpoint.
+Retail aim assist is unchanged; its association with the owner's failure is unconfirmed.
+Physical gate covers no enemies, away from and near a potential target, retail On and Off.
+Kit `~/Games/order1886-nm5abr4-owner-test`; evidence and limitations in VALIDATION.
+Do not advance based on an Off-only pass.
 
 ## NM-5AB-R4A (mandatory after R4): conventional aim assistance
 
@@ -39,6 +44,11 @@ Persist via runtime.ini; show effective status and any restart requirement; Rest
 includes Auto. Public mouse mode remains Legacy. Protect Blacksight, grenades, scripted cameras
 and restrictions; stop for approval if the split cannot be verified. Physical gate before NM-5C.
 NM-5D exposes the same preference through the existing launcher backend.
+
+The original Pause → Settings → Game → Aim Assist setting persists, but the original
+conventional-only mechanism and safe effective-device handoff are not verified. Stop at
+approval without an F1 row or runtime.ini key until that backend is established. No
+generic camera/correction suppression. Physical controller and switching tests are still due.
 
 ## NM-5AB-R3 (owner 6/7): ADS transitions
 
