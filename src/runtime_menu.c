@@ -26,7 +26,8 @@ typedef struct {
 static MenuKind kind_of(int menu) {
     MenuKind k = {0, 0, 7, OPTION_Y_START};
     switch (menu) {
-    case MENU_PAUSE: case MENU_EXTRAS: case MENU_LANGUAGE: case MENU_ARMORY:
+    // Pause inherits AddMenuOption -> AddMenuOptionCenter(false), like the title.
+    case MENU_EXTRAS: case MENU_LANGUAGE: case MENU_ARMORY:
         k.centred = 1;
         break;
     case MENU_CHAPTER_SELECTION:

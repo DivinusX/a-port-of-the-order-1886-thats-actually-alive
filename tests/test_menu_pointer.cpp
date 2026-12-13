@@ -53,8 +53,71 @@ static void check_hover_at_desktop_scales() {
     }
 }
 
+static void check_repeated_pause() {
+    menu_reset();
+    Pointer pointer;
+    pointer.SetViewport({1920, 1080, 0, 0, 1920, 1080, 0, 1080, 140, 800});
+    const auto point = [](float x, float y) { return NormalizeWindowPoint(x, y + 140, 1920, 1080); };
+    const auto step = [&]() {
+        const auto got = pointer.Take();
+        const MenuPointer event{got.stage.inside, got.stage.x, got.stage.y, got.moved,
+                                got.left, got.right, got.wheel};
+        return menu_pointer_step(&event);
+    };
+
+    menu_on_text(MENU_ORDER, 0, 0);
+    menu_on_add(MENU_ORDER, 0, 5);
+    menu_on_open(MENU_ORDER);
+    pointer.SetMenu(menu_active());
+    pointer.Arm(MENU_ORDER, true);
+    pointer.Move(MENU_ORDER, point(450, 270));
+    assert(step() == 0 && menu_hit_test(450, 270) == 0);
+    menu_on_close(MENU_ORDER, 1);
+    pointer.SetMenu(menu_active());
+
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        // Match both recorded transitions: visibility alone doesn't open it; rows precede OpenMenu.
+        menu_on_visibility(MENU_PAUSE, 0);
+        assert(menu_active() == 0 && menu_open_count() == 0 && step() == 0);
+        for (int row = 0; row < 5; ++row) {
+            menu_on_text(MENU_PAUSE, row, 0);
+            menu_on_add(MENU_PAUSE, row, 5);
+        }
+        menu_on_availability(MENU_PAUSE, 3, 0);
+        menu_on_open(MENU_PAUSE);
+        pointer.SetMenu(menu_active());
+        pointer.Arm(MENU_PAUSE, true);
+        assert(menu_selected(MENU_PAUSE) == 0 && step() == 0); // no old absolute position
+        const auto row1 = point(432.3f, 328.2f); // physically sampled on the second pause
+        pointer.Move(MENU_PAUSE, row1);
+        assert(step() == MENU_PAD_DOWN);
+        menu_on_selected(MENU_PAUSE, 1);
+        assert(step() == 0 && menu_selected(MENU_PAUSE) == 1);
+        pointer.Move(MENU_PAUSE, point(445, 387)); // unavailable row 3
+        assert(step() == 0);
+        pointer.Click(MENU_PAUSE, row1, true);
+        assert(step() == 0); // matching selection still cannot activate
+
+        pointer.Wheel(MENU_PAUSE, row1, 1);
+        pointer.Arm(MENU_PAUSE, false); // F1 owns input, not the pause menu
+        assert(step() == 0);
+        pointer.Arm(MENU_PAUSE, true);
+        assert(step() == 0); // no wheel replay after F1
+        pointer.Wheel(MENU_PAUSE, row1, 1);
+        assert(step() == MENU_PAD_UP && step() == 0);
+        menu_on_selected(MENU_PAUSE, 0);
+        pointer.Click(MENU_PAUSE, row1, false);
+        assert(step() == MENU_PAD_BACK);
+        pointer.Click(MENU_PAUSE, row1, false);
+        menu_on_close(MENU_PAUSE, 1);
+        pointer.SetMenu(menu_active());
+        assert(menu_active() == 0 && step() == 0); // queued edge dies on gameplay resume
+    }
+}
+
 int main() {
     check_hover_at_desktop_scales();
+    check_repeated_pause();
     // 1920x1080 source, centered in a 2560x1080 swapchain. The 800-line stage begins at y=140.
     const Viewport boxed{2560, 1080, 320, 0, 2240, 1080, 0, 1080, 140, 800};
     assert(!boxed.Map({319.0f / 2560, 0.5f}).inside);
@@ -114,5 +177,5 @@ int main() {
     assert(!p.Take().left);
     p.Move(4, NormalizeWindowPoint(512, 288, 1024, 576));
     assert(p.Take().stage.y == 400);
-    std::puts("PASS: logical pointer to actual viewport, retail title hover, scale, resize and transition isolation");
+    std::puts("PASS: logical pointer to actual viewport, title and repeated pause hover, transition isolation");
 }

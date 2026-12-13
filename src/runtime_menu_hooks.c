@@ -184,8 +184,8 @@ uint32_t runtime_menu_pad_step(int blocked) {
         static const char *last_reason;
         if (out || left || right || wheel || menu != last_menu || hovered != last_hovered ||
             selected != last_selected || why != last_reason) {
-            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u left=%d right=%d wheel=%d reason=%s", menu,
-                  p.x, p.y, hovered, selected, out, left, right, wheel, why);
+            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u moved=%d blocked=%d left=%d right=%d wheel=%d reason=%s",
+                  menu, p.x, p.y, hovered, selected, out, moved, blocked, left, right, wheel, why);
             last_menu = menu; last_hovered = hovered; last_selected = selected; last_reason = why;
         }
     }

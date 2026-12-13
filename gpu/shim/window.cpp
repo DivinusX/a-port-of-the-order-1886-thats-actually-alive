@@ -73,7 +73,7 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
         Ps4Settings::Get().display_mode = Ps4Graphics::Borderless;
     }
     ApplyDisplayMode(Ps4Settings::Get().display_mode);
-    // the game has no mouse; the in-game menu draws its own cursor (Ps4Overlay::SetOpen).
+    // Start visible until the window thread has a focused gameplay capture.
     SDL_ShowCursor();
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(window, &w, &h);
@@ -146,35 +146,43 @@ static int PointerMenu() {
 
 void WindowSDL::UpdateMouseCapture() {
     const int menu = PointerMenu();
-    if (pointer_menu != menu) {
-        pointer_menu = menu;
-        pointer_menu_changed = SDL_GetTicksNS();
-    }
+    const bool page_changed = pointer_menu != menu;
+    pointer_menu = menu;
     const bool blocked = text_active || Ps4Overlay::CapturesInput();
     const bool input_focus = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
-    if (menu) Ps4MenuPointer::pointer.Arm(menu, !blocked && mouse_focused && input_focus);
     const bool wanted = Ps4Mouse::WantsCapture(Ps4Settings::Get().mouse_look, mouse_released,
         blocked || menu, mouse_focused, input_focus);
-    if (wanted == mouse_captured && SDL_GetWindowRelativeMouseMode(window) == wanted) {
-        UpdateNativeMouse();
-        return;
+    bool relative = SDL_GetWindowRelativeMouseMode(window);
+    const bool capture_changed = wanted != mouse_captured || relative != wanted;
+    if (capture_changed) {
+        const bool applied = SDL_SetWindowRelativeMouseMode(window, wanted);
+        if (!applied) {
+            LOG_WARNING(Frontend, "Mouse capture failed: {}. Press F6 to retry.", SDL_GetError());
+            mouse_released = true;
+        }
+        relative = SDL_GetWindowRelativeMouseMode(window);
+        mouse_captured = applied && wanted && relative;
+        Ps4Mouse::input.Capture(mouse_captured, SDL_GetTicksNS() * 1e-9);
     }
-    if (!SDL_SetWindowRelativeMouseMode(window, wanted)) {
-        LOG_WARNING(Frontend, "Mouse capture failed: {}. Press F6 to retry.", SDL_GetError());
-        mouse_released = true;
-        mouse_captured = false;
-    } else {
-        mouse_captured = wanted;
+    if (page_changed || capture_changed) mouse_route_changed = SDL_GetTicksNS();
+    const bool absolute = menu && !relative && !blocked && mouse_focused && input_focus;
+    if (menu) Ps4MenuPointer::pointer.Arm(menu, absolute);
+
+    // Relative mode and SDL's cursor visibility flag are independent.
+    const bool cursor_changed = SDL_CursorVisible() == mouse_captured;
+    if (cursor_changed) {
+        if (mouse_captured) SDL_HideCursor();
+        else SDL_ShowCursor();
     }
-    Ps4Mouse::input.Capture(mouse_captured, SDL_GetTicksNS() * 1e-9);
-    if (!mouse_captured) SDL_ShowCursor();
     UpdateNativeMouse();
-    if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
-        std::printf("Window: mouse capture requested=%d actual=%d native_armed=%d menu=%d f1_or_text=%d "
-                    "focus=%d released=%d\n", wanted, SDL_GetWindowRelativeMouseMode(window),
-                    Ps4NativeMouse::accumulator.Armed(), menu, blocked, mouse_focused && input_focus,
-                    mouse_released);
-        std::fflush(stdout);
+    if (page_changed || capture_changed || cursor_changed) {
+        if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
+            std::printf("Window: mouse capture requested=%d actual=%d cursor_visible=%d native_armed=%d "
+                        "menu=%d absolute=%d f1_or_text=%d focus=%d released=%d\n", wanted, relative,
+                        SDL_CursorVisible(), Ps4NativeMouse::accumulator.Armed(), menu, absolute, blocked,
+                        mouse_focused && input_focus, mouse_released);
+            std::fflush(stdout);
+        }
     }
 }
 
@@ -301,7 +309,7 @@ bool WindowSDL::PollEvents() {
         if (pointer_event) {
             if (PointerMenu() != pointer_menu) UpdateMouseCapture();
             // Do not deliver queued menu events to newly captured gameplay (or vice versa).
-            if (event.common.timestamp < pointer_menu_changed) continue;
+            if (event.common.timestamp < mouse_route_changed) continue;
         }
         switch (event.type) {
         case SDL_EVENT_MOUSE_MOTION:

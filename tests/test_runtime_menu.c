@@ -52,11 +52,17 @@ static void test_geometry(void) {
     menu_on_text(MENU_SETTINGS, 5, 0);
     CHECK(!menu_row_rect(MENU_SETTINGS, 5, &r), "text only: not laid out");
 
-    /* Centred: rows centred vertically on the clip. */
+    /* The retail pause page uses AddMenuOption (not the centered variant). */
     menu_reset();
-    build(MENU_PAUSE, 4, NULL);
-    CHECK(menu_row_rect(MENU_PAUSE, 0, &r) && fabsf(r.y0 - (400.0f - 41.3f * 2)) < 0.01f, "centred first row: %f", r.y0);
-    CHECK(fabsf((r.x0 + r.x1) / 2 - 860.8f) < 0.01f, "centred band symmetric about the clip");
+    build(MENU_PAUSE, 5, NULL);
+    CHECK(menu_hit_test(471.0f, 284.6f) == 0, "physical first-pause point on row 0");
+    CHECK(menu_hit_test(432.3f, 328.2f) == 1, "physical second-pause point on row 1");
+    CHECK(menu_hit_test(21.1f, 461.7f) == -1 && menu_hit_test(386.3f, 522.5f) == -1, "outside the pause list");
+    /* The unrelated centered language page keeps its layout. */
+    menu_reset();
+    build(MENU_LANGUAGE, 4, NULL);
+    CHECK(menu_row_rect(MENU_LANGUAGE, 0, &r) && fabsf(r.y0 - (400.0f - 41.3f * 2)) < 0.01f &&
+          fabsf((r.x0 + r.x1) / 2 - 860.8f) < 0.01f, "centered language layout unchanged");
 
     /* Scrolling list: only the visible window has rows. */
     menu_reset();
