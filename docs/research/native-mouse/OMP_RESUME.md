@@ -19,9 +19,10 @@ GPU `07b8e466`, wrapper `7d368b75`, KIT-MANIFEST `14697e30`. Owner R4A feedback 
 (Aim Assist Off session: 7,749 in-scope term updates all zeroed); formal per-step results still owed.
 
 Throwables: the throw function `0x6e7ae0` empties the hand at `0x6e7b82` when the reserve is 0;
-the cheat only patched the reserve path. Fixed by an exact 11-byte nop there (CP-057). Owner-run
-gdb session: 15 aimed throws all kept in hand 1; owner: "Grenade works now as expected". Still to
-observe: a throw with the cheat off (normal consumption) and a pickup — checklist 15/16.
+the cheat only patched the reserve path. Fixed by an exact 11-byte nop there (CP-057). Verified
+both ways in owner-run gdb sessions: on, 15 aimed throws kept in hand 1; off, a throw empties the hand.
+Frag pickup does not raise the count even with ALL mods off (no write by the game at all; CP-058):
+separate open item, not a cheat effect, not investigated further.
 Diagnostic kit `~/Games/order1886-nm5abr4a-diag` (gdb entry, `nm5abr4a_diag_launch.py`,
 probe `$E/nm5r4a/cheat_gdb.py`): owner-run only; fresh `NM_OUT` and identity refresh before launch.
 
