@@ -9,9 +9,8 @@ import sysconfig
 def cpython_licenses():
     """Every place a CPython installation keeps its license, newest layout first.
 
-    The interpreter shipped by actions/setup-python does not keep a LICENSE in its prefix, so a single
-    `base_prefix` lookup failed on Linux after the same code had worked on Windows. Debian keeps it as
-    /usr/share/doc/python3*/copyright instead.
+    Standalone builds can keep LICENSE.txt in the standard-library directory rather than
+    the prefix. Debian keeps distro notices under /usr/share/doc/python3*/copyright.
     """
     candidates = [Path(sys.base_prefix), Path(sys.prefix)]
     stdlib = sysconfig.get_path('stdlib')
@@ -22,6 +21,10 @@ def cpython_licenses():
         if not base.is_dir():
             continue
         found.extend(sorted(base.glob('LICENSE*')) + sorted(base.glob('LICENCE*')))
+    if not found and stdlib:
+        license_file = Path(stdlib) / 'LICENSE.txt'
+        if license_file.is_file():
+            found.append(license_file)
     if not found:
         found.extend(sorted(Path('/usr/share/doc').glob('python3*/copyright')))
     # prefix and base_prefix are usually the same directory; keep one copy of each notice.

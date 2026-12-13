@@ -6,9 +6,13 @@ modules are shipped as data files by an explicit list in each builder. A missing
 `ModuleNotFoundError` on Play in the packaged launcher and nothing in the test suite or the
 packaged smoke noticed it — which is exactly how `order1886_patches.py` was nearly lost.
 """
+import runpy
 from pathlib import Path
 import re
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = ROOT / 'packaging/windows/order1886-go-build.ps1'
@@ -44,6 +48,25 @@ class PackagingCoverageTests(unittest.TestCase):
         # The scan is source-driven: adding an import without adding the module must fail.
         self.assertTrue(scripts_imported(ROOT / 'order1886.py'))
         self.assertNotIn('__not_a_module__', windows_list())
+
+
+class PythonNoticeTests(unittest.TestCase):
+    def test_standalone_python_notice_is_included(self):
+        collect = runpy.run_path(str(WINDOWS.with_name('order1886_notices.py')))['collect']
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp) / 'python'
+            stdlib = prefix / 'lib' / 'python3.13'
+            stdlib.mkdir(parents=True)
+            text = 'CPython redistribution terms\n'
+            (stdlib / 'LICENSE.txt').write_text(text, encoding='utf-8')
+            with patch.dict(collect.__globals__, {
+                'sys': SimpleNamespace(base_prefix=str(prefix), prefix=str(prefix)),
+                'sysconfig': SimpleNamespace(get_path=lambda name: str(stdlib)),
+                'SHIPPED': (),
+            }):
+                destination = Path(tmp) / 'notices'
+                collect(destination)
+            self.assertEqual((destination / 'CPython-LICENSE.txt').read_text(encoding='utf-8'), text)
 
 
 if __name__ == '__main__':
