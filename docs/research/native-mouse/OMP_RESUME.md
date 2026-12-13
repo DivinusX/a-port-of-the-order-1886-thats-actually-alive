@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R2 (grenade aim) at the owner gate (latest section first: §0000)
+# OMP resume: native mouse, NM-5AB-R2 owner 5/6, handoff (latest section first: §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,6 +7,39 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 gameplay runs are headless gamescope only; never open the game on the owner's desktop unless the
 owner explicitly asks.
 
+
+## 00000. NM-5AB-R2 owner result 5/6 + MODEL HANDOFF to Astra/OMP (2026-12-13): LATEST, read first
+
+**Owner physical result (observation): 5/6 PASS.** Grenade aim outside cover works on both axes;
+grenade aim from cover works; switching back to normal weapons works; Blacksight works.
+**FAIL: releasing grenade aim temporarily blocks mouse movement.** Not investigated (owner
+instruction). Likely area: the throw-aim release blend / the camera after the throw (input 0x0c,
+a0 leaving -0.80) and the unidentified 0x0c a0 -0.60 camera seen after the weapon wheel (r2g/r2f runs);
+check `python3 $E/nm5r1/timeline.py <trace> 5` around each throw_aim episode end and
+`python3 $E/nm5r1/reconcile.py <trace>`.
+
+**Tested candidate (preserved, not accepted).** Read-only `$E/protected-nm5abr2-tested-d29e009/`
+(runtime ELF 29ff87b6, libps4gpu 1e51fd44, kit identity.json + manifest, source d29e009). Kit
+`~/Games/order1886-nm5abr2-owner-test` (wrapper 7d368b75, ELF 29ff87b6, lib 1e51fd44,
+runtime-build.json 791e8979, src 2d15e0a). Launch: `cd ~/Games/order1886-nm5abr2-owner-test && ./play`
+(explicit owner authorization needed for desktop launches).
+
+**Physical session evidence.** `$E/owner-test-nm5abr2/sessions/20261213T034659Z-saved/`: started
+03:46:59 UTC, identities ok, native active; at handoff the game was STILL RUNNING (pid 650089, started
+by the agent at the owner's request; do not kill it, the owner closes it), so session.json is not
+finalized (no exit code, no `ads_trace.throw_aim`, no MANIFEST yet); camera-trace.bin 925696 bytes at
+handoff and growing. When the owner closes the game the launcher finalizes session.json, MANIFEST.sha256
+and the throw_aim / blacksight summaries.
+
+**Git.** Branch research/native-pc-mouse, HEAD = this handoff commit on top of d29e009 (docs), 2d15e0a
+(test), b62b5b3 (fix). Clean tree. Nothing pushed; no PR/tag/merge.
+
+**Active processes at handoff.** Only the owner's game (kit runtime, pid 650089). No headless runs.
+
+**Next (Astra/OMP).** Reproduce the release block headless with `$E/measure/r2_gr3_ops.sh native` on
+`$E/nm5r2-runtime-b62b5b3` (add mouse motion right after releasing L2 from throw aim), find the closed
+profile in the trace, fix minimally, keep all R1/R2 PASS behaviour. NM-5C/5D only after R2 passes and
+the owner authorizes them.
 
 ## 0000. NM-5AB-R2 grenade aim + HANDOFF (Claude Code, 2026-12-13 04:00 UTC): LATEST, read first
 
