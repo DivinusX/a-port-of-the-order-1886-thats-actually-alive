@@ -16,10 +16,10 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Current phase: PAUSED at CP-055. R4A (`5d76baf185`, kit `~/Games/order1886-nm5abr4a-owner-test`)
-  has informal owner approval; per-step checklist results still owed. Open: infinite throwables
-  fails on aimed frags (spend path unpatched); diagnosis state and next steps in CP-055 and
-  `OMP_RESUME.md` §00000. R4 accepted 10/10 (`9a8075be56`, protected); do not reopen rifle ADS.
+- Current phase: R4A final physical checklist (CP-057). Kit `~/Games/order1886-nm5abr4a-owner-test`
+  at `42ee88f279` (Aim Assist `5d76baf185` + throwables fix, owner-confirmed). Owner reported Aim
+  Assist "works so good"; per-step results owed. See `OMP_RESUME.md` §00000. R4 accepted 10/10
+  (`9a8075be56`, protected); do not reopen rifle ADS.
 - Owner rules now: launch kits on the desktop for the owner to test; no headless runs. Default
   Auto; public mouse default Legacy. NM-5C waits; NM-5D exposes the same key. No Windows,
   production changes or publication.

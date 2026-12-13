@@ -156,3 +156,11 @@ hip throws) and one-hit kill all confirmed; the session log showed every enemy h
 not pass through the damage routine or ApplyHealth (health regenerated); two GPU ring
 timeouts at load time on cheats builds during the evening (devcoredumps kept), none in the
 last sessions.
+
+## Update 2026-12-13: last grenade in hand (research branch `42ee88f`)
+
+On the native-mouse research branch an aimed frag with an empty reserve still lost the grenade in
+hand. The throw function `0x6e7ae0` decrements the reserve (`0x6e7c0b`, patched) only while it is
+above zero; otherwise it stores 0 to the in-hand count at `0x6e7b82`. That 11-byte store is now a
+single 11-byte nop in `kGrenadeEdits` (bytes checked against 01.02). Owner-run gdb session: 15 aimed
+throws kept in hand 1. Evidence outside Git: `owner-test-nm5abr4a/diag-*` and CP-057.

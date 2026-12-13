@@ -11,9 +11,9 @@ gate: kit `~/Games/order1886-nm5abr4a-owner-test` (`./play`, checklist in the ki
 > Aim Assist Off/Auto/On (default Auto) overrides only the game's own reader at `ae8713`, live.
 Start at `docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
 NM-5C/5D remain gated; NM-5D will share the `aim_assist` preference.
-PAUSED (CP-055): owner says R4A "works so good" (per-step checklist still owed). Open, unfixed:
-F1 Mods "Infinite throwables" does not stop an aimed frag spending in-hand and reserve; the four
-patched sites never run on that throw. Owner tests on the desktop; no headless runs.
+R4A final checklist pending (CP-057): kit `42ee88f279` adds the Infinite throwables fix (the throw
+function emptied the last grenade in hand at `0x6e7b82`; now kept, owner-confirmed). Owner tests on
+the desktop; no headless gameplay runs.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

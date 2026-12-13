@@ -1,27 +1,31 @@
-# OMP resume: native mouse — R4A at the owner gate; infinite throwables fix paused (latest §00000)
+# OMP resume: native mouse — R4A final owner checklist; throwables fixed (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
 `~/Projects/order1886-native-mouse-evidence/` (call it `$E`). Never push, merge, tag, publish or open a PR.
-Never delete evidence or run dirs: make a new uniquely named dir per run (owner rule). Automated
-gameplay runs are headless gamescope only; never open the game on the owner's desktop unless the
-owner explicitly asks.
+Never delete evidence or run dirs: make a new uniquely named dir per run (owner rule). The owner
+tests physically on the desktop and asks the agent to launch kits there; do not run headless
+gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. PAUSED: R4A positive informal feedback; frag throwables cheat diagnosis (CP-055)
+## 00000. R4A final physical checklist pending; Infinite throwables fixed (CP-057)
 
-Owner after a 10-minute R4A gameplay session: "Works so good" (informal; the checklist PASS/FAIL
-per step is still owed, so the gate is not formally closed). Kit state now starts with Aim Assist Off.
+**Owner next step:** `cd ~/Games/order1886-nm5abr4a-owner-test && ./play` and the 17-step
+`OWNER-TEST-CHECKLIST.md` in the kit (Aim Assist Off/Auto/On, controller switching, legacy,
+game setting Off, grenade/Blacksight, persistence, defaults, hot cheats incl. throwables).
 
-Open bug, not yet fixed: F1 Mods "Infinite throwables" (`gpu/shim/ps4_cheats.cpp`, unchanged here).
-With it on, an aimed frag throw still lowers both HUD numbers (in hand `+0x310`, reserve `+0x314`).
-Owner-run desktop diagnostics showed none of the four patched sites (`0x6ed30d`, `0x6e7c0b`,
-`0x3d07e6`, `0x491ce1`) runs on that throw, so the spend is in unpatched code. Rules from the owner:
-no headless tests; launch the diagnostic kit on the desktop and the owner throws and reports.
-Full state, probe status and next steps: `$E/checkpoints/CP-055.md` (diag kit
-`~/Games/order1886-nm5abr4a-diag`, launcher `$E/owner-test-nm5abr4a/nm5abr4a_diag_launch.py`,
-probe `$E/nm5r4a/cheat_gdb.py` — the 17 HUD-event breakpoints are defined but not yet wired;
-point `NM_OUT` at a fresh dir and refresh the diag identity in a separate step before launching).
+Kit source `42ee88f279` = Aim Assist `5d76baf185` + throwables fix; ELF `b8aeb763` (unchanged),
+GPU `07b8e466`, wrapper `7d368b75`, KIT-MANIFEST `14697e30`. Owner R4A feedback so far: "works so good"
+(Aim Assist Off session: 7,749 in-scope term updates all zeroed); formal per-step results still owed.
+
+Throwables: the throw function `0x6e7ae0` empties the hand at `0x6e7b82` when the reserve is 0;
+the cheat only patched the reserve path. Fixed by an exact 11-byte nop there (CP-057). Owner-run
+gdb session: 15 aimed throws all kept in hand 1; owner: "Grenade works now as expected". Still to
+observe: a throw with the cheat off (normal consumption) and a pickup — checklist 15/16.
+Diagnostic kit `~/Games/order1886-nm5abr4a-diag` (gdb entry, `nm5abr4a_diag_launch.py`,
+probe `$E/nm5r4a/cheat_gdb.py`): owner-run only; fresh `NM_OUT` and identity refresh before launch.
+
+## 00000-pause. CP-055 pause (throwables diagnosis), superseded by CP-057
 
 ## 00000-R4A. NM-5AB-R4A implemented; waiting for the physical owner gate (CP-054)
 
