@@ -64,9 +64,9 @@ else stays English until a person who speaks the language owns the wording.
 - **Ambiguous one-word labels** (`Framing`, `Native`). Both could be read as composition
   or as a resolution claim, and a wrong guess is worse than English.
 
-95 of the 368 UI keys are translated: 78 from the UI table plus 17 shared with the base
-Tk catalogue. The remaining 273 are English in all twelve non-English languages on
-purpose, and their reasons are the classes above.
+95 of the 395 UI keys are translated: 78 from the UI table plus 17 shared with the base
+Tk catalogue. The 27 Native Mouse Controls strings are catalogued in English until reviewed
+wording is available; the existing translated subset is unchanged.
 
 ## The translated keys
 
@@ -136,8 +136,7 @@ candidate for a review pass, and the file is the place to fix it in one line.
   technical terms, free of foreign placeholders, and punctuated like its key. Its
   `problems()` helper is the rule set: an empty string or a copied English label fails on
   the first rule it breaks.
-- `tests/test_order1886_ui_catalog.py` pins the remaining count per language, so a new
-  English-only UI string cannot slip in unnoticed, and `untranslated()` keeps counting
-  only keys that are still English: 186 of 261 for each of the twelve languages today.
+- `tests/test_order1886_ui_catalog.py` checks catalog coverage and pins the translated
+  subset; `untranslated()` counts keys whose resolved value is still English.
 - `tests/test_order1886_localization.py` still checks all thirteen catalogues for blanks,
   format fields and donor-game leftovers.
