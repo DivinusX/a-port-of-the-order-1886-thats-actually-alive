@@ -20,15 +20,24 @@ constexpr bool WantsCapture(bool enabled, bool released, bool blocked,
 // Physical edges survive routing changes. Even dropped events update this held mask.
 class ButtonEdges {
 public:
-    bool Update(std::uint32_t mask, bool down) {
-        const bool fresh = down && !(held_ & mask);
-        if (down) held_ |= mask;
-        else held_ &= ~mask;
-        return fresh;
+    bool Update(std::uint32_t mask, bool down, unsigned click_count, bool menu_owned) {
+        if (!down) {
+            held_ &= ~mask;
+            return false;
+        }
+        if (held_ & mask) return false;
+        held_ |= mask;
+        if (click_count <= 1) {
+            if (menu_owned) menu_series_ |= mask;
+            else menu_series_ &= ~mask;
+        }
+        // A second physical edge in a menu-origin multi-click must not fire/aim on resume.
+        return menu_owned || !(menu_series_ & mask);
     }
     void Sync(std::uint32_t held) { held_ = held; }
 private:
     std::uint32_t held_{};
+    std::uint32_t menu_series_{};
 };
 
 struct Sample {

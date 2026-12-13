@@ -14,14 +14,16 @@ int main() {
     assert(!Ps4Mouse::WantsCapture(true, false, true, true, true));
     assert(!Ps4Mouse::WantsCapture(false, false, false, true, true));
     Ps4Mouse::ButtonEdges edges;
-    assert(edges.Update(1, true));   // menu used this down edge for Resume
-    assert(!edges.Update(1, true));  // still held after gameplay recaptures
-    assert(edges.Update(2, true));   // a different, freshly pressed button still works
-    assert(!edges.Update(1, false));
-    assert(edges.Update(1, true));   // release and fresh press may fire normally
-    edges.Sync(3);                   // gained focus with buttons already held
-    assert(!edges.Update(2, true));
-    assert(!edges.Update(2, false) && edges.Update(2, true));
+    assert(edges.Update(1, true, 1, true));   // menu used this down edge for Resume
+    assert(!edges.Update(1, true, 1, false)); // still held after gameplay recaptures
+    assert(edges.Update(2, true, 1, false));  // a different, freshly pressed button still works
+    assert(!edges.Update(1, false, 1, false));
+    assert(!edges.Update(1, true, 2, false)); // a second down from the same menu double-click never fires
+    assert(!edges.Update(1, false, 2, false));
+    assert(edges.Update(1, true, 1, false));  // an independent fresh press may fire normally
+    edges.Sync(3);                            // gained focus with buttons already held
+    assert(!edges.Update(2, true, 1, false));
+    assert(!edges.Update(2, false, 1, false) && edges.Update(2, true, 1, false));
     Ps4Mouse::Input focus_race;
     focus_race.SetTuning(neutral);
     focus_race.Capture(Ps4Mouse::WantsCapture(true, false, false, true, true), 0);

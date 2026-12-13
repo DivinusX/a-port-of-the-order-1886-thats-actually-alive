@@ -312,7 +312,9 @@ bool WindowSDL::PollEvents() {
         const auto mask = button && event.button.windowID == window_id
             ? (event.button.button == SDL_BUTTON_LEFT ? 1u : event.button.button == SDL_BUTTON_RIGHT ? 2u : 0u)
             : 0u;
-        const bool fresh_down = mask && mouse_edges.Update(mask, down);
+        const bool menu_owned = mask && (Ps4MenuPointer::Pointer::Id(PointerPage()) ||
+                                         text_active || Ps4Overlay::CapturesInput());
+        const bool fresh_down = mask && mouse_edges.Update(mask, down, event.button.clicks, menu_owned);
         if (Ps4Overlay::HandleEvent(event)) {
             UpdateMouseCapture(); // F1 can gain or lose input mid-poll.
             continue;
