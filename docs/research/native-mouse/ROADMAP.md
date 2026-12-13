@@ -146,9 +146,13 @@ it works well, but otherwise it does not."
   kit; stop at its physical gate. NM-5D is not started automatically.
 - CP-072: CP-071 fullscreen, menu hover, cursor/capture and resume behavior accepted 12/12.
   Owner explicitly authorized left-click.
-- CP-074: guarded stock accept ready in the isolated left-click kit. Physical acceptance of
-  main/Continue, chapter, pause/Resume, standard settings call rows and confirmation is pending.
-  Keep special widgets on original controls. NM-5D requires separate explicit authorization.
+- CP-074 accepted 16/16 on the desktop; guarded stock accept and click-through protection are
+  frozen at `b6a0b0df5e` (CP-075). Owner authorized investigation and extension of special controls.
+- **NM-5C-S (CP-078):** isolated Linux kit ready for physical validation of original volume,
+  sensitivity, Gamma, selected value fields, chapter arrows and Language footer. Stock Apply,
+  Cancel and progression remain in charge. Do not advertise unverified widgets; Photo Mode,
+  Armory, save lists, shoulder/touchpad and arbitrary remapping retain original controls.
+  Resolve the physical gate before considering NM-5D; NM-5D still needs explicit authorization.
 
 ### NM-5D: Launcher integration
 

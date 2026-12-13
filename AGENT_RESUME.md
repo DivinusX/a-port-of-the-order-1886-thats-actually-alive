@@ -14,8 +14,10 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `diag-runtime/bin` — release bin copy; wrapper execs gdb when `ORDER1886_NM_GDB` is passed
     with `--env`; ELF/libps4gpu byte-identical to the release
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
-- Current phase: NM-5C CP-071 accepted; native left-click kit at the physical gate (CP-074). R4A accepted for
-  development (`42ee88f279`, protected at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
+- Current phase: CP-074 standard menu clicks accepted 16/16, protected at
+  `nm5c/protected-click-b6a0b0d`; CP-078 special controls kit pending physical testing.
+  NM-5C-S code `32d7714e06`. R4A accepted for development (`42ee88f279`, protected
+  at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
   desktop steps are in the NM-6 matrix. See `OMP_RESUME.md` §00000. R4 accepted 10/10
   (`9a8075be56`, protected); do not reopen rifle ADS.
 - Owner rules now: launch kits on the desktop for the owner to test; no headless runs. Default

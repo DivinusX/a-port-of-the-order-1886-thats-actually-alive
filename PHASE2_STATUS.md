@@ -1,7 +1,8 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-5C CP-071 accepted 12/12; guarded native left-click physical acceptance pending (CP-074).
-Private kit `~/Games/order1886-nm5c-left-click-calibration/`; accepted CP-071 artifacts remain unchanged.
+**Current private phase:** CP-074 standard clicks accepted 16/16; NM-5C-S physical gate pending (CP-078).
+Private kit `~/Games/order1886-nm5cs-special-controls-calibration/` (`32d7714e06`).
+The accepted CP-074 source, binaries and authenticated session are protected (CP-075).
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
 Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See

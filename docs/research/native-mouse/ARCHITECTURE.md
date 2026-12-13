@@ -518,7 +518,26 @@ Highlight or availability changes discard pending accepts. The window tracks hel
 menu-origin click series across handoff; pending motion is cleared and a held/double-click Resume
 never becomes an R2/L2 press. The gameplay adapter, overlay hotkeys, renderer and cheats are unchanged.
 
-**Unsupported direct-click widgets.** Value cycling, sliders, shoulder/touchpad controls, chapter
-arrows, gamma, photo mode, armory, save-list dialogs and other special layouts keep their original
-input methods. Only standard call rows on the candidate's listed pages can accept; no guest
-physical results are assumed from unit tests.
+**NM-5C-S (CP-078).** Track rectangles come from the retail movie: Controls sensitivity
+(`OptionSlider10`, 1–10, 40 stage units per notch), Audio volume (`OptionSlider11`, 0–10,
+36 per notch), and separate Gamma (0–10, 40 per notch). Mirror the stock setting value,
+round and clamp the pointer target, and send one stock Left/Right (Gamma: Up/Down)
+step; wait for the expected value and a released sample before continuing. If the value
+is stale, changes unexpectedly or is not acknowledged, stop. A coalesced press/motion
+can arm a slider only at its original track position; it can never activate a call row.
+Overlay, focus, viewport and menu rebuilds drop stale intent. The engine still owns all
+settings writes, validation, Apply, Cancel and confirmation.
+
+The selected value field of a verified toggle/cycler supports click to toggle/advance;
+wheel over that field adjusts in either direction; wheel elsewhere still navigates rows.
+No selector arrows were drawn in those retail templates. Chapter arrows use the order
+of the stock chapter registrations to match endpoint visibility, and send Up/Down
+(Left/Right would change checkpoints). Locks and confirmation stay stock. Language uses
+the authored Confirm/Cancel footer; option labels vary by localization and are hover-only.
+
+**Not implemented for mouse.** No independent Brightness control established; Photo Mode
+has separate camera ownership and float/enum values. Armory has nested availability and
+confirmation. No arbitrary key binding dialog was established in Controls. Photo Mode,
+Armory, save lists and shoulder/touchpad and other unverified widgets retain the original
+input methods. A further extension needs a scoped decision and authoritative stock actions.
+Unit/static verification does not constitute physical acceptance.

@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C left-click physical gate (latest §00000)
+# OMP resume: native mouse — NM-5C-S physical gate (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,29 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C CP-071 accepted; native left-click kit ready (CP-074)
+## 00000. NM-5C CP-074 accepted; special controls kit ready (CP-078)
+
+CP-074 owner **16/16 PASS**. Source `b6a0b0df5e1de6ecd0e0a8921f55ccb1f0a82bb0`;
+session `20261213T155209Z-native`, exit 0, 189.3 s, seven identities, manifest `a3f74bcc`.
+Telemetry independently records title, pause and settings accept pulses, five off-row refusals,
+818 applied look samples including 103 ADS, and chapter/confirmation opens (not each acceptance).
+Protected source, exact kit and finalized session: `$E/nm5c/protected-click-b6a0b0d/` (CP-075).
+Do not reopen solved fullscreen, hover, pause geometry or click-through without regression evidence.
+
+NM-5C-S source `32d7714e064328bcfdd35565c810600b3b2622db`: original volume (0–10),
+sensitivity (1–10), Gamma (0–10), verified toggle/cycle fields, chapter arrows, and
+Language Confirm/Cancel. Uses authored geometry, observed settings values and stock actions;
+no direct setting writes. Photo Mode, Armory, save/shoulder/touchpad and general remapping
+stay on original controls. Localized Language labels are hover-only. See ARCHITECTURE and VALIDATION.
+
+Kit `~/Games/order1886-nm5cs-special-controls-calibration/`; verify
+`sha256sum -c --quiet KIT-MANIFEST.sha256`, then `./play` on explicit owner authorization.
+ELF `1be04147`, GPU `e0bd4ea5`, wrapper `7d368b75`, kit manifest `1900b60e`
+(complete hashes in the kit and CP-078). Focused tests, 11 retail hook sites and packaged
+runtime-info passed without gameplay. Follow `OWNER-TEST-CHECKLIST.md`; no NM-5C-S physical
+pass yet. NM-5D stays gated. Preserve accepted R4A, and never run automated headless gameplay.
+
+## CP-074. NM-5C CP-071 accepted; original left-click kit
 
 Owner CP-071 12/12 PASS and explicitly authorized left-click. `474dbc1e8b`, authenticated
 `20261213T152404Z-native` (343.1 s, exit 0, session manifest `dcc17242`); telemetry shows
