@@ -456,3 +456,30 @@ adapter running), because opening F1 itself releases the mouse. Restore
 Defaults sets Auto. A refused install shows the reason and keeps the choice.
 Developer trace: `ORDER1886_AIM_ASSIST_TRACE=<file>` (status/mode changes and every update with
 nonzero actor terms).
+
+## 17. NM-5C: original game menus (discovery, CP-061/062)
+
+**UI stack.** The menus are the Flash movie `rad.apps.MenuApp` (stage 1920×800, the 2.4:1 band)
+run by RAD Iggy, which is linked into the executable with the full Flash mouse model
+(`MouseEvent`, rollOver/Out, `hitTestPoint`, `getObjectsUnderPoint`). The movie's ActionScript has
+**no** mouse, keyboard or focus listeners; only `rad.apps.DebugApp` (developer debug menu,
+`-dbgmenumouse`) handles mouse events.
+
+**Ownership.** The engine owns the menu state. Its generic page (r15 at `0x7628d0`) keeps the
+selected index at `+0x168`, the option count at `+0x170` and the Flash menu id at `+0x130`. It
+reads abstract actions from the frame's input records (`input+0x50`, count `+0x78`; action 2 up,
+3 down; pressed bit `record+0x60 & 4`) and tells the movie through per-method wrappers
+(`0x771a00..0x773c00`; `SetMenuOptionSelected` = `0x7720e0`). The movie only draws: highlight,
+scroll window (`topvisible`/`highestselected`), scrollbar. Movie → engine calls go through
+`ExternalInterface.call` (`HandleClosingOption`, `HandleAcceptInputDuringBuffer`).
+
+**Geometry.** Option positions are computed in ActionScript per menu (`kOptionX -525.55`,
+`kOptionYStart` -153.2 by default and menu-specific, `kOptionYOffset 41.3`, centring, detail rows,
+scrolling); chapter selection, controls, audio, armory, gamma and photo mode differ.
+
+**Mouse device.** The engine opens the PS4 mouse at boot and keeps a display-clamped cursor on
+its `CursorX`/`CursorY` channels (`0x90df80`); the runtime's `sceMouseRead` reports no mouse.
+
+**Consequence.** Feeding Iggy real mouse events alone selects nothing: the menu movie does not
+listen. Genuine pointer selection needs a hit-test (which option is under the cursor) and a write
+to the engine's own index on the game thread, with accept/back through the page's own paths.
