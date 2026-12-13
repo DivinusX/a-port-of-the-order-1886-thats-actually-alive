@@ -59,5 +59,9 @@ run bash tests/mutate_runtime_camera.sh "$CC"
 run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_aim_assist.c src/runtime_aim_assist.c src/runtime_camera.c \
     -o "$OUT/runtime-aim-assist-test$EXE"
 run "$OUT/runtime-aim-assist-test$EXE"
+# 8. Original game menus with a PC mouse (NM-5C, src/runtime_menu.c): mirror, geometry, hit-test,
+#    hover pacing that never fights the controller, and the click gate.
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_menu.c src/runtime_menu.c -lm -o "$OUT/runtime-menu-test$EXE"
+run "$OUT/runtime-menu-test$EXE"
 
 echo "input regressions: all native tests passed"
