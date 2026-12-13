@@ -77,6 +77,14 @@ constexpr unsigned char kDecrementCount[] = {0xff, 0x8f, 0x14, 0x03, 0x00, 0x00}
 // once both were patched.
 constexpr unsigned char kDecEax[] = {0xff, 0xc8};  // dec eax
 constexpr unsigned char kNop2b[] = {0x66, 0x90};   // xchg ax,ax
+// The throw function 0x6e7ae0 (weapon [rbx+0x950], in hand +0x310, reserve +0x314) spends from the
+// reserve while it is above zero (0x6e7c0b above) and otherwise, with one grenade in hand, empties
+// the hand at 0x6e7b82 before the HUD event 0x76e950 at 0x6e7c04. Found in play (NM-5AB-R4A,
+// 2026-12-13, owner-run gdb session diag-20261213T082727Z-events): an aimed frag with an empty
+// reserve reached 0x6e7c04 with in hand 0 while 0x6e7c0b never ran, so the last grenade always
+// went. One 11-byte nop keeps it in hand; the HUD event then reports 1.
+constexpr unsigned char kEmptyHand[] = {0x41, 0xc7, 0x87, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};  // mov dword [r15+0x310], 0
+constexpr unsigned char kNop11[] = {0x66, 0x66, 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00};
 constexpr unsigned char kHealthStore[] = {0xc4, 0xc1, 0x7a, 0x11, 0x84, 0x24, 0xd0, 0x00, 0x00, 0x00};
 // One-hit kill hooks ApplyHealth's store of the new health (0xa1059b). A victim that is not the
 // player (same test as infinite health: health listener at [r12+0x100] other than the AI one and
@@ -123,8 +131,10 @@ constexpr Edit kAmmoEdits[] = {{0x752542, kSubtractRounds, kNop2, sizeof(kSubtra
                                {0x70c038, kChargeMagazine, kNop6, sizeof(kChargeMagazine)}};
 constexpr Edit kGrenadeEdits[] = {{0x6ed30d, kDecrementCount, kNop6, sizeof(kDecrementCount)},
                                   {0x6e7c0b, kDecEax, kNop2b, sizeof(kDecEax)},
+                                  {0x6e7b82, kEmptyHand, kNop11, sizeof(kEmptyHand)},
                                   {0x3d07e6, kSpendPoolR14, kNop7, sizeof(kSpendPoolR14)},
                                   {0x491ce1, kSpendPoolR15, kNop7, sizeof(kSpendPoolR15)}};
+static_assert(sizeof(kEmptyHand) == sizeof(kNop11), "nop must cover the store exactly");
 static_assert(sizeof(kOneHitCave) == sizeof(kSea78), "one-hit cave must fill its sea span exactly");
 constexpr Edit kOneHitEdits[] = {{0xf01030, kSea78, kOneHitCave, 36},
                                  {0xf01054, kSea78 + 36, kOneHitCave + 36, sizeof(kSea78) - 36},
