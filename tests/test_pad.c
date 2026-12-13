@@ -274,16 +274,17 @@ int main(void) {
     data=read_pad();
     assert(!hold_after_capture && data.buttons==0);
     static const struct { uint32_t bits, buttons; } menu_cases[] = {
-        {MENU_PAD_UP, BTN_UP}, {MENU_PAD_DOWN, BTN_DOWN}, {MENU_PAD_ACCEPT, BTN_CROSS}, {MENU_PAD_BACK, BTN_CIRCLE}};
+        {MENU_PAD_UP, BTN_UP}, {MENU_PAD_DOWN, BTN_DOWN}, {MENU_PAD_ACCEPT, BTN_CROSS}, {MENU_PAD_BACK, BTN_CIRCLE},
+        {MENU_PAD_LEFT, BTN_LEFT}, {MENU_PAD_RIGHT, BTN_RIGHT}};
     for (size_t i=0;i<sizeof(menu_cases)/sizeof(*menu_cases);++i) {
         menu_bits=menu_cases[i].bits;
         data=read_pad();
-        assert((data.buttons & (BTN_UP|BTN_DOWN|BTN_CROSS|BTN_CIRCLE))==menu_cases[i].buttons);
+        assert(data.buttons==menu_cases[i].buttons && data.l2==0 && data.r2==0);
         assert(!last_claim_pressed && last_claim_deflection==0);
     }
     menu_bits=0;
     data=read_pad();
-    assert(!(data.buttons & (BTN_UP|BTN_DOWN|BTN_CROSS|BTN_CIRCLE)));
+    assert(data.buttons==0);
     SDL_CloseJoystick(joystick);
     if (gamepad) SDL_CloseGamepad(gamepad);
     gamepad=NULL;

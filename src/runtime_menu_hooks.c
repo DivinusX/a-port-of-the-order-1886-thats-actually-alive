@@ -21,6 +21,7 @@ static const MenuWrapper cusa00785_0102_wrappers[] = {
     {0x771930, MENU_HOOK_OPEN},     {0x771bd0, MENU_HOOK_HIDE},         {0x7720e0, MENU_HOOK_SELECTED},
     {0x772340, MENU_HOOK_TEXT},     {0x772b90, MENU_HOOK_AVAILABILITY}, {0x773330, MENU_HOOK_ADD},
     {0x773b60, MENU_HOOK_CHAPTER_OPTION}, {0x772640, MENU_HOOK_VALUE}, {0x309310, MENU_HOOK_ONE_NUMBER},
+    {0x771e40, MENU_HOOK_UNSIGNED_VALUE}, {0x7738b0, MENU_HOOK_CHAPTER_NAME},
 };
 const MenuHookBuild menu_hook_builds[] = {
     {{"CUSA00785 01.02", cusa00785_0102_menu_ranges, 2, NULL, 0},
@@ -143,12 +144,15 @@ static void trace(const char *fmt, ...) {
 __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     const int menu = (int)(uint32_t)menu64, option = (int)(uint32_t)a;
     if (kind == MENU_HOOK_ONE_NUMBER && (!fade_out_method || b != fade_out_method)) return;
-    if (kind == MENU_HOOK_VALUE && menu != MENU_CHAPTER_SELECTION) return;
+    if (kind == MENU_HOOK_UNSIGNED_VALUE && (menu != MENU_GAMMA || b > 10)) return;
+    if (kind == MENU_HOOK_VALUE && menu != MENU_CHAPTER_SELECTION && menu != MENU_GAME_SETTINGS &&
+        menu != MENU_CONTROLS && menu != MENU_AUDIO && menu != MENU_DISPLAY && menu != MENU_DISPLAY_SETTINGS) return;
     if (kind >= MENU_HOOK_COUNT) return;
     lock();
     const int previous = menu_active();
     int page_rebuilt = 0, drop_accept = 0;
-    const int affected = kind == MENU_HOOK_CHAPTER_OPTION ? MENU_CHAPTER_SELECTION : menu;
+    const int affected = kind == MENU_HOOK_CHAPTER_OPTION || kind == MENU_HOOK_CHAPTER_NAME
+        ? MENU_CHAPTER_SELECTION : menu;
     switch (kind) {
     case MENU_HOOK_OPEN:
         if ((uint32_t)a) menu_on_open(menu);
@@ -170,10 +174,16 @@ __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_
         page_rebuilt = 1;
         break;
     case MENU_HOOK_VALUE:
-        menu_on_chapter_value((int)(uint32_t)b);
-        page_rebuilt = 1;
+        if (menu == MENU_CHAPTER_SELECTION) {
+            menu_on_chapter_value((int)(uint32_t)b);
+            page_rebuilt = 1;
+        } else {
+            menu_on_widget_value(menu, option, (int)(uint32_t)b);
+        }
         break;
     case MENU_HOOK_ONE_NUMBER: menu_on_fade(menu); drop_accept = 1; break;
+    case MENU_HOOK_UNSIGNED_VALUE: menu_on_widget_value(menu, option, (int)(uint32_t)b); break;
+    case MENU_HOOK_CHAPTER_NAME: menu_on_chapter_name(menu); page_rebuilt = 1; break;
     default: break;
     }
     const int open = menu_open_count(), active = menu_active();
@@ -182,8 +192,9 @@ __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_
     if (active != previous || (page_rebuilt && active == affected)) ps4gpu_menu_state(active);
     else if (drop_accept && active == affected) ps4gpu_menu_drop_accept();
     static const char *const names[] = {"open", "hide", "selected", "text", "availability", "add",
-                                        "chapter-option", "chapter-value", "fade"};
-    trace("wrapper %s menu=%d a=%d b=%d c=%d d=%d active=%d open=%d", names[kind], menu, option,
+                                        "chapter-option", "value", "fade", "unsigned-value", "chapter-name"};
+    const char *name = kind == MENU_HOOK_VALUE && menu == MENU_CHAPTER_SELECTION ? "chapter-value" : names[kind];
+    trace("wrapper %s menu=%d a=%d b=%d c=%d d=%d active=%d open=%d", name, menu, option,
           (int)(uint32_t)b, (int)(uint32_t)c, (int)(uint32_t)d, active, open);
     unlock();
 }
@@ -210,10 +221,11 @@ uint32_t runtime_menu_pad_step(int blocked) {
         /* Trace decision changes and every click, not the steady state. */
         static int last_menu = -2, last_hovered = -2, last_selected = -2;
         static const char *last_reason;
-        if (out || left || right || wheel || menu != last_menu || hovered != last_hovered ||
-            selected != last_selected || why != last_reason) {
-            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u moved=%d blocked=%d left=%d right=%d wheel=%d reason=%s",
-                  menu, p.x, p.y, hovered, selected, out, moved, blocked, left, right, wheel, why);
+        if (out || (left & (PS4GPU_MENU_CLICK | PS4GPU_MENU_DRAG_START)) || right || wheel ||
+            menu != last_menu || hovered != last_hovered || selected != last_selected || why != last_reason) {
+            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u moved=%d blocked=%d left=%d right=%d wheel=%d held=%d reset=%d drag_start=%d reason=%s",
+                  menu, p.x, p.y, hovered, selected, out, moved, blocked, !!(left & PS4GPU_MENU_CLICK),
+                  right, wheel, !!(left & PS4GPU_MENU_HELD), !!(left & PS4GPU_MENU_RESET), !!(left & PS4GPU_MENU_DRAG_START), why);
             last_menu = menu; last_hovered = hovered; last_selected = selected; last_reason = why;
         }
     }

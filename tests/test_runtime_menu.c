@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "runtime_menu.h"
+#include "../gpu/ps4gpu.h"
 
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -58,11 +59,11 @@ static void test_geometry(void) {
     CHECK(menu_hit_test(471.0f, 284.6f) == 0, "physical first-pause point on row 0");
     CHECK(menu_hit_test(432.3f, 328.2f) == 1, "physical second-pause point on row 1");
     CHECK(menu_hit_test(21.1f, 461.7f) == -1 && menu_hit_test(386.3f, 522.5f) == -1, "outside the pause list");
-    /* The unrelated centered language page keeps its layout. */
+    /* LanguageMenu is centered under its authored +100 x placement. */
     menu_reset();
     build(MENU_LANGUAGE, 4, NULL);
     CHECK(menu_row_rect(MENU_LANGUAGE, 0, &r) && fabsf(r.y0 - (400.0f - 41.3f * 2)) < 0.01f &&
-          fabsf((r.x0 + r.x1) / 2 - 860.8f) < 0.01f, "centered language layout unchanged");
+          fabsf((r.x0 + r.x1) / 2 - 960.8f) < 0.01f, "centered language page placement");
 
     /* Scrolling list: only the visible window has rows. */
     menu_reset();
@@ -221,8 +222,8 @@ static void test_activation_coverage(void) {
     CHECK(sample(MENU_ORDER, (MenuPointer){1, 440, 262, 0, 1, 0, 0}) == 0, "slider is refused");
     menu_on_selected(MENU_ORDER, 1);
     CHECK(sample(MENU_ORDER, (MenuPointer){1, 440, 310, 0, 1, 0, 0}) == 0, "row from older build is refused");
-    build(MENU_GAMMA, 1, NULL);
-    CHECK(sample(MENU_GAMMA, (MenuPointer){1, 440, 262, 0, 1, 0, 0}) == 0, "unsupported page");
+    build(MENU_ARMORY, 1, NULL);
+    CHECK(sample(MENU_ARMORY, (MenuPointer){1, 860.8f, 400, 0, 1, 0, 0}) == 0, "unsupported costume page");
 }
 
 static void test_chapter_activation(void) {
@@ -250,6 +251,106 @@ static void test_chapter_activation(void) {
     CHECK(menu_pointer_step(&first) == 0, "a reopened page awaits the current chapter");
 }
 
+static uint32_t widget(float x, float y, int flags, int moved, int wheel) {
+    return menu_pointer_step(&(MenuPointer){1, x, y, moved, flags, 0, wheel});
+}
+
+static void test_settings_widgets(void) {
+    menu_reset();
+    menu_on_text(MENU_AUDIO, 0, 1);
+    menu_on_add(MENU_AUDIO, 0, 11);
+    menu_on_text(MENU_AUDIO, 1, 0);
+    menu_on_add(MENU_AUDIO, 1, 4);
+    menu_on_open(MENU_AUDIO);
+    CHECK(widget(695, 287, 1, 0, 0) == 0, "track waits for the engine's initial value");
+    menu_on_widget_value(MENU_AUDIO, 0, 8);
+    CHECK(widget(695, 279, 1, 0, 0) == 0, "slider label is not the track");
+    CHECK(widget(695, 287, 1, 0, 0) == MENU_PAD_RIGHT, "track click targets volume maximum");
+    CHECK(widget(695, 287, 0, 0, 0) == 0 && widget(695, 287, 0, 0, 0) == 0,
+          "no second step without acknowledgement");
+    menu_on_widget_value(MENU_AUDIO, 0, 9);
+    CHECK(widget(695, 287, 0, 0, 0) == MENU_PAD_RIGHT, "acknowledged step continues to the target");
+    menu_on_widget_value(MENU_AUDIO, 0, 10);
+    CHECK(widget(695, 287, 0, 0, 0) == 0 && widget(695, 287, 0, 0, 0) == 0, "no step past volume 10");
+    CHECK(widget(695, 287, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == 0, "drag starts at thumb");
+    CHECK(widget(200, 287, PS4GPU_MENU_HELD, 1, 0) == MENU_PAD_LEFT, "drag outside track clamps to 0");
+    menu_on_widget_value(MENU_AUDIO, 0, 9);
+    CHECK(widget(200, 287, PS4GPU_MENU_HELD, 0, 0) == 0, "release between drag steps");
+    CHECK(widget(400, 290, PS4GPU_MENU_RESET, 1, 0) == 0, "viewport change drops the rest of the drag");
+    menu_on_availability(MENU_AUDIO, 0, 0);
+    CHECK(widget(335, 287, 1, 0, 0) == 0, "disabled track cannot adjust");
+    menu_on_availability(MENU_AUDIO, 0, 1);
+    menu_on_widget_value(MENU_AUDIO, 0, 0);
+    CHECK(widget(335, 287, 1, 0, 0) == 0, "no decrement past volume 0");
+    menu_on_selected(MENU_AUDIO, 1);
+    menu_on_widget_value(MENU_AUDIO, 1, 1);
+    CHECK(widget(755, 319, 1, 0, 0) == MENU_PAD_RIGHT, "audio mode value click advances");
+    menu_pointer_step(NULL);
+    CHECK(widget(755, 319, 0, 0, 1) == MENU_PAD_LEFT, "wheel over value goes previous");
+    menu_pointer_step(NULL);
+    CHECK(widget(400, 319, 0, 0, 1) == MENU_PAD_UP, "wheel over the label still navigates rows");
+
+    menu_reset();
+    menu_on_text(MENU_CONTROLS, 0, 1);
+    menu_on_add(MENU_CONTROLS, 0, 10);
+    menu_on_text(MENU_CONTROLS, 1, 0);
+    menu_on_add(MENU_CONTROLS, 1, 3);
+    menu_on_open(MENU_CONTROLS);
+    menu_on_widget_value(MENU_CONTROLS, 0, 1);
+    CHECK(widget(336, 287, 1, 0, 0) == 0, "sensitivity has a minimum of 1");
+    CHECK(widget(375, 287, 1, 0, 0) == MENU_PAD_RIGHT, "40-unit sensitivity notch");
+    for (int i = 0; i < 60; ++i)
+        CHECK(widget(375, 287, 0, 0, 0) == 0, "missing slider ACK never repeats");
+    menu_on_widget_value(MENU_CONTROLS, 0, 2);
+    CHECK(widget(375, 287, 0, 0, 0) == 0, "late ACK cannot revive a gesture");
+    menu_on_selected(MENU_CONTROLS, 1);
+    menu_on_widget_value(MENU_CONTROLS, 1, 0);
+    CHECK(widget(755, 301, 1, 0, 0) == MENU_PAD_RIGHT, "inversion off to on");
+    menu_pointer_step(NULL);
+    menu_on_widget_value(MENU_CONTROLS, 1, 1);
+    CHECK(widget(755, 301, 1, 0, 0) == MENU_PAD_LEFT, "inversion on to off");
+}
+
+static void test_gamma_language_and_arrows(void) {
+    menu_reset();
+    menu_on_open(MENU_GAMMA);
+    menu_on_widget_value(MENU_GAMMA, 0, 5);
+    CHECK(widget(761, 624, 1, 0, 0) == 0, "outside gamma track");
+    CHECK(widget(762.25f, 624, 1, 0, 0) == MENU_PAD_UP, "stock gamma decrement is Up");
+    menu_on_widget_value(MENU_GAMMA, 0, 4);
+    menu_pointer_step(NULL);
+    CHECK(widget(1162.25f, 624, 1, 0, 0) == MENU_PAD_DOWN, "stock gamma increment is Down");
+    menu_on_widget_value(MENU_GAMMA, 0, 5);
+    menu_on_close(MENU_GAMMA, 0);
+    menu_on_open(MENU_GAMMA);
+    CHECK(widget(1162.25f, 624, 1, 0, 0) == 0, "reopened Gamma requires a new observation");
+
+    menu_reset();
+    build(MENU_LANGUAGE, 4, NULL);
+    CHECK(widget(970, 350, 1, 0, 0) == 0, "no guessed localized label width for activation");
+    CHECK(widget(848, 768, 1, 0, 0) == MENU_PAD_ACCEPT, "authored language Confirm icon");
+    menu_pointer_step(NULL);
+    CHECK(widget(1110, 762, 1, 0, 0) == MENU_PAD_BACK, "authored language Cancel text");
+
+    menu_reset();
+    const float middley = 297;
+    menu_on_chapter_name(3);
+    menu_on_chapter_name(9);
+    menu_on_chapter_name(9); /* duplicate names update text, not the order */
+    menu_on_chapter_option(3, 0, 1);
+    menu_on_chapter_option(9, 0, 0);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    menu_on_chapter_value(3);
+    CHECK(widget(296, middley, 1, 0, 0) == 0, "first chapter cannot decrement");
+    CHECK(widget(900, 305, 1, 0, 0) == 0, "outside authored next arrow");
+    CHECK(widget(900, middley, 1, 0, 0) == MENU_PAD_DOWN, "next arrow sends stock next chapter");
+    menu_on_chapter_value(9);
+    CHECK(widget(900, middley, 0, 0, 0) == 0, "no old arrow edge follows a chapter change");
+    CHECK(widget(900, middley, 1, 0, 0) == 0, "last chapter cannot increment");
+    CHECK(widget(440, 348, 1, 0, 0) == 0, "locked checkpoint still cannot accept");
+    CHECK(widget(296, middley, 1, 0, 0) == MENU_PAD_UP, "previous arrow sends stock previous chapter");
+}
+
 int main(void) {
     test_geometry();
     test_stack();
@@ -257,10 +358,12 @@ int main(void) {
     test_clicks();
     test_activation_coverage();
     test_chapter_activation();
+    test_settings_widgets();
+    test_gamma_language_and_arrows();
     if (failures) {
         printf("runtime menu: %d failure(s)\n", failures);
         return 1;
     }
-    puts("PASS: runtime menu (mirror, geometry, hit-test, hover pacing, click gate, back, wheel)");
+    puts("PASS: runtime menu mirror, stock clicks, guarded sliders, selectors, language and chapter arrows");
     return 0;
 }

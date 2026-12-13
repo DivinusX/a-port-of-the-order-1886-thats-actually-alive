@@ -47,7 +47,7 @@ void aim_assist_note_native(double now, float yaw, float pitch) { (void)now; (vo
 static const unsigned char wrapper[29] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x48, 0x89, 0xf0, 0x48, 0x01, 0xd0, 0x48,
                                           0x01, 0xc8, 0x4c, 0x01, 0xc0, 0x4c, 0x01, 0xc8, 0x41, 0x5e, 0x41, 0x5f, 0x5d, 0xc3};
 static const char wrapper_sha[] = "7523eede0db5a59509d32ee47ffa9b37d65ac29495dba279abdf6875bb56d93d";
-enum { IMG = 0x1000, AT = 0x100, WRAPPERS = 5, SPAN = 0x40 };
+enum { IMG = 0x1000, AT = 0x100, WRAPPERS = 7, SPAN = 0x40 };
 
 /* Calls the wrapper with every callee-saved register set and checks they survive. */
 typedef struct { uint64_t rbx, r12, r13, r14, r15, rbp, rsp_before, rsp_after, rax; } Out;
@@ -80,7 +80,8 @@ int main(void) {
     CameraRange range = {AT, sizeof wrapper, wrapper_sha};
     const MenuWrapper wrappers[WRAPPERS] = {
         {AT, MENU_HOOK_OPEN}, {AT + SPAN, MENU_HOOK_TEXT}, {AT + 2 * SPAN, MENU_HOOK_SELECTED},
-        {AT + 3 * SPAN, MENU_HOOK_CHAPTER_OPTION}, {AT + 4 * SPAN, MENU_HOOK_VALUE}
+        {AT + 3 * SPAN, MENU_HOOK_CHAPTER_OPTION}, {AT + 4 * SPAN, MENU_HOOK_VALUE},
+        {AT + 5 * SPAN, MENU_HOOK_CHAPTER_NAME}, {AT + 6 * SPAN, MENU_HOOK_UNSIGNED_VALUE}
     };
     const MenuWrapper add_wrapper[1] = {{AT, MENU_HOOK_ADD}};
     MenuHookBuild build = {{"synthetic", &range, 1, NULL, 0}, wrappers, WRAPPERS};
@@ -153,6 +154,17 @@ int main(void) {
     call_wrapper(img + AT + 2 * SPAN, &o, MENU_CHAPTER_SELECTION, 1, 0, 0, 0);
     call_wrapper(img + AT + 2 * SPAN, &o, MENU_CHAPTER_SELECTION, 0, 0, 0, 0);
     CHECK(runtime_menu_pad_step(0) == 0, "a click cannot survive highlight movement away and back");
+    call_wrapper(img + AT + 5 * SPAN, &o, 3, 0, 0, 0, 0);
+    call_wrapper(img + AT + 5 * SPAN, &o, 8, 0, 0, 0, 0);
+    pointer_x = 902; pointer_y = 297; pointer_click = 1;
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_DOWN, "chapter name order enables the authored next arrow");
+    call_wrapper(img + AT, &o, MENU_CHAPTER_SELECTION, 0, 0, 1, 0);
+    call_wrapper(img + AT, &o, MENU_GAMMA, 1, 0, 0, 0);
+    pointer_x = 1002.25f; pointer_y = 624; pointer_click = 1;
+    CHECK(runtime_menu_pad_step(0) == 0, "gamma has no acknowledged value");
+    call_wrapper(img + AT + 6 * SPAN, &o, MENU_GAMMA, 0, 4, 0, 0);
+    pointer_click = 1;
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_DOWN, "gamma receives the unsigned stock value");
 
     if (failures) {
         printf("runtime menu hooks: %d failure(s)\n", failures);

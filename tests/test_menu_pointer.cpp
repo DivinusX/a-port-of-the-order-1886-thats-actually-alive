@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ps4_menu_pointer.h"
+#include "../gpu/ps4gpu.h"
 #include <cassert>
 #include <cstdio>
 extern "C" {
@@ -51,6 +52,53 @@ static void check_hover_at_desktop_scales() {
         const auto stage = desktop.Map(logical);
         const MenuPointer click{stage.inside, stage.x, stage.y, 0, 1, 0, 0};
         assert(menu_pointer_step(&click) == MENU_PAD_ACCEPT);
+
+        menu_on_text(MENU_AUDIO, 0, 1);
+        menu_on_add(MENU_AUDIO, 0, 11);
+        menu_on_widget_value(MENU_AUDIO, 0, 9);
+        menu_on_open(MENU_AUDIO);
+        p.SetMenu(MENU_AUDIO);
+        p.Arm(p.Current(), true);
+        const auto volume = [](float stage_x) {
+            return NormalizeWindowPoint(stage_x * (1600.0f / 1920.0f),
+                                        80 + (140 + 287) * (900.0f / 1080.0f), 1600, 1060);
+        };
+        const auto dispatch = [&] {
+            const auto s = p.Take();
+            const int flags = (s.left ? PS4GPU_MENU_CLICK : 0) |
+                              (s.left_held ? PS4GPU_MENU_HELD : 0) |
+                              (s.reset ? PS4GPU_MENU_RESET : 0) | (s.drag_start ? PS4GPU_MENU_DRAG_START : 0);
+            const MenuPointer event{s.stage.inside, s.stage.x, s.stage.y, s.moved, flags, s.right, s.wheel};
+            return menu_pointer_step(&event);
+        };
+        p.Click(p.Current(), volume(695.25f), true);
+        assert(dispatch() == MENU_PAD_RIGHT);
+        menu_on_widget_value(MENU_AUDIO, 0, 10);
+        p.Move(p.Current(), volume(335.25f));
+        assert(dispatch() == 0 && dispatch() == MENU_PAD_LEFT);
+        menu_on_widget_value(MENU_AUDIO, 0, 9);
+        p.ReleaseLeft(p.Current());
+        p.SetViewport({px(1500), px(900), 0, 0, px(1500), px(900), 0, 1080, 140, 800});
+        p.Move(p.Current(), {0.2f, 0.5f});
+        assert(dispatch() == 0 && dispatch() == 0); // resize cannot replay the drag
+
+        p.SetViewport(desktop);
+        p.Click(p.Current(), {0.2f, 0.5f}, true); // starts off the track; cannot retarget a drag
+        p.Move(p.Current(), volume(695.25f));
+        assert(dispatch() == 0 && dispatch() == 0);
+        p.ReleaseLeft(p.Current());
+        p.Click(p.Current(), volume(335.25f), true);
+        p.Move(p.Current(), volume(695.25f)); // press and motion before the very first pad poll
+        assert(dispatch() == 0 && dispatch() == MENU_PAD_RIGHT);
+        menu_on_widget_value(MENU_AUDIO, 0, 10);
+        p.ReleaseLeft(p.Current());
+        assert(dispatch() == 0);
+        p.Click(p.Current(), volume(335.25f), true);
+        p.Move(p.Current(), volume(695.25f));
+        assert(dispatch() == 0);
+        p.ReleaseLeft(p.Current());
+        p.Move(p.Current(), volume(335.25f));
+        assert(dispatch() == 0); // movement after release cannot change the value
     }
 }
 

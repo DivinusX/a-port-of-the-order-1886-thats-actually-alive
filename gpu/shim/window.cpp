@@ -345,6 +345,8 @@ bool WindowSDL::PollEvents() {
                     if (!mouse_captured && fresh_down && (mask == 2 || event.button.clicks <= 1)) {
                         const auto point = menu_point(event.button.x, event.button.y, true);
                         Ps4MenuPointer::pointer.Click(pointer_page, point, mask == 1);
+                    } else if (mask == 1 && !down) {
+                        Ps4MenuPointer::pointer.ReleaseLeft(pointer_page);
                     }
                 } else if (!down || fresh_down) {
                     Ps4Mouse::input.Button(mask, down);

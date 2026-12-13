@@ -485,6 +485,8 @@ static void sample(PadData *d) {
     if (menu & MENU_PAD_DOWN) d->buttons |= BTN_DOWN;
     if (menu & MENU_PAD_ACCEPT) d->buttons |= BTN_CROSS;
     if (menu & MENU_PAD_BACK) d->buttons |= BTN_CIRCLE;
+    if (menu & MENU_PAD_LEFT) d->buttons |= BTN_LEFT;
+    if (menu & MENU_PAD_RIGHT) d->buttons |= BTN_RIGHT;
 }
 
 static ABI int32_t pad_init(void) { pthread_mutex_lock(&lock); initialized=1; pthread_mutex_unlock(&lock); return 0; }

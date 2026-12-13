@@ -41,6 +41,8 @@ void menu_on_selected(int menu, int index);
 /* Chapter rows are registered separately from normal Text/Add options. */
 void menu_on_chapter_option(int chapter, int option, int available);
 void menu_on_chapter_value(int chapter);
+void menu_on_chapter_name(int chapter);
+void menu_on_widget_value(int menu, int option, int value);
 
 /* The menu the pointer works on (the most recently opened one still open), or 0. */
 int menu_active(void);
@@ -59,13 +61,16 @@ typedef struct {
     int valid;          /* cursor over the game picture with a menu open */
     float x, y;         /* stage units */
     int moved;          /* the cursor moved since the previous sample */
-    int left_click;     /* press edges since the previous sample */
+    int left_click;     /* PS4GPU_MENU_*; DRAG_START supplies the coalesced press position */
     int right_click;
     int wheel;          /* + up, - down, notches since the previous sample */
 } MenuPointer;
 
 /* What the pad sample should add (PS4 button bits, see runtime_pad.c). */
-enum { MENU_PAD_UP = 1, MENU_PAD_DOWN = 2, MENU_PAD_ACCEPT = 4, MENU_PAD_BACK = 8 };
+enum {
+    MENU_PAD_UP = 1, MENU_PAD_DOWN = 2, MENU_PAD_ACCEPT = 4, MENU_PAD_BACK = 8,
+    MENU_PAD_LEFT = 16, MENU_PAD_RIGHT = 32
+};
 /* One decision per pad sample. Presses last one sample and are separated by a released sample, so
  * the game sees distinct presses. Returns MENU_PAD_* bits. */
 uint32_t menu_pointer_step(const MenuPointer *p);

@@ -84,7 +84,12 @@ public:
     void Move(Page page, WindowFraction point) {
         std::scoped_lock lock{mutex_};
         if (!armed_ || Current() != page) return;
-        if (point != point_) left_ = false; // never retarget an earlier click
+        if (left_ && point != point_) {
+            // Reject the regular click, but let a held press start a slider at its original point.
+            drag_origin_ = point_;
+            drag_start_ = left_held_;
+            left_ = false;
+        }
         point_ = point;
         moved_ = true;
     }
@@ -94,13 +99,21 @@ public:
         if (!armed_ || Current() != page) return;
         point_ = point;
         left_ = left;
+        drag_start_ = false;
+        if (left) left_held_ = true;
         right_ |= !left;
+    }
+
+    void ReleaseLeft(Page page) {
+        std::scoped_lock lock{mutex_};
+        if (Current() == page) left_held_ = drag_start_ = false;
     }
 
     void Wheel(Page page, WindowFraction point, float delta) {
         std::scoped_lock lock{mutex_};
         if (!armed_ || Current() != page || !std::isfinite(delta)) return;
         if (point != point_) left_ = false;
+        drag_start_ = false;
         point_ = point;
         wheel_ = std::clamp(wheel_ + delta, -16.0f, 16.0f);
     }
@@ -109,21 +122,34 @@ public:
         Stage stage;
         bool moved{}, left{}, right{};
         int wheel{};
+        bool left_held{}, reset{};
+        bool drag_start{};
     };
 
     Taken Take() {
         std::scoped_lock lock{mutex_};
         if (!armed_) return {};
         const int notches = static_cast<int>(wheel_);
-        const Taken taken{viewport_.Map(point_), moved_, left_, right_, notches};
+        if (drag_start_) {
+            drag_start_ = false;
+            const Stage origin = viewport_.Map(drag_origin_);
+            if (origin.inside) {
+                const Taken taken{origin, false, false, right_, notches, true, reset_, true};
+                right_ = reset_ = false;
+                wheel_ -= notches;
+                return taken; // next sample still sees the latest position and its motion
+            }
+        }
+        const Taken taken{viewport_.Map(point_), moved_, left_, right_, notches, left_held_, reset_};
         moved_ = left_ = right_ = false;
+        reset_ = false;
         wheel_ -= notches;
         return taken;
     }
 
     void DropAccept() {
         std::scoped_lock lock{mutex_};
-        left_ = false;
+        left_ = drag_start_ = false;
     }
 
     void Discard() {
@@ -135,15 +161,18 @@ private:
     void Clear() {
         point_ = {};
         moved_ = left_ = right_ = false;
+        left_held_ = drag_start_ = false;
+        reset_ = true;
         wheel_ = 0;
     }
 
     std::atomic<Page> page_{0};
     std::mutex mutex_;
     Viewport viewport_;
-    WindowFraction point_;
+    WindowFraction point_, drag_origin_;
     float wheel_{};
     bool armed_{}, moved_{}, left_{}, right_{};
+    bool left_held_{}, reset_{}, drag_start_{};
 };
 
 inline Pointer pointer;

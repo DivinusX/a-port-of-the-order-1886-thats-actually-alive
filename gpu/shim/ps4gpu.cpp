@@ -454,7 +454,8 @@ extern "C" int ps4gpu_menu_pointer(float* x, float* y, int* moved, int* left, in
     *x = taken.stage.x;
     *y = taken.stage.y;
     *moved = taken.moved;
-    *left = taken.left;
+    *left = (taken.left ? PS4GPU_MENU_CLICK : 0) | (taken.left_held ? PS4GPU_MENU_HELD : 0) |
+            (taken.reset ? PS4GPU_MENU_RESET : 0) | (taken.drag_start ? PS4GPU_MENU_DRAG_START : 0);
     *right = taken.right;
     *wheel = taken.wheel;
     return 1;
