@@ -528,6 +528,61 @@ static void test_blacksight(void) {
     CHECK(tframe(7, 0, 1, AIM_A0, 0x12c, 1, &p) == 0.005f, "ADS right after the ability");
 }
 
+/* NM-5AB-R2: throw aim outside cover (owner session 20261213T024358Z entry, look a0 0). */
+static int near(float a, float b) { return a > b - 1e-6f && a < b + 1e-6f; }
+static void test_throw_aim(void) {
+    set_ads("0.5");
+    float p = 0;
+    static const float entry[][3] = {{0.230f, 0.770f, -0.6165f}, {0.160f, 0.840f, -0.6705f}, {0.105f, 0.895f, -0.7168f},
+                                     {0.060f, 0.940f, -0.7518f}, {0.030f, 0.970f, -0.7773f}, {0.010f, 0.990f, -0.7934f}};
+    camera_reset_for_tests();
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    CHECK(tframe(9, 1, 0, 0.0f, 0x0c, 1, &p) == 0.01f, "look before the throw aim");
+    int lerped = 0;
+    for (size_t k = 0; k < sizeof entry / sizeof *entry; ++k) {
+        const float y = tframe(9, entry[k][0], entry[k][1], entry[k][2], 0x0c, 1, &p);
+        if (k == 0) CHECK(y == 0, "first entry frame waits for a second estimate");
+        else lerped += near(y, 0.01f * (entry[k][0] + entry[k][1] * 0.5f));
+    }
+    CHECK(lerped == 5, "throw entry lerps once two estimates agree (%d)", lerped);
+    CHECK(tframe(9, 0, 1, -0.80f, 0x0c, 1, &p) == 0.005f && p == 0.002f, "settled throw aim applies at the ADS multiplier, both axes");
+    CHECK(tframe(9, 0, 1, -0.80f, 0x10c, 1, &p) == 0.005f, "throw aim with the stale Blacksight marker");
+    int released = 0;
+    for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        released += near(tframe(9, w0, 1 - w0, blend_a0(w0, 0.0f, -0.80f), 0x0c, 1, &p), 0.01f * (w0 + (1 - w0) * 0.5f));
+    }
+    CHECK(released == (int)(sizeof release_lb / sizeof *release_lb), "throw release lerps every frame (%d)", released);
+    /* Closed: restricted, cover without the aim bit, other bits, other parameters, partial settle. */
+    static const struct { float a0; uint32_t flags; } closed[] = {
+        {-0.80f, 0x1c}, {-0.80f, 0x11c}, {-0.80f, 0x8c}, {-0.80f, 0x4c}, {-0.80f, 0x40c}, {-0.80f, 0x20c}, {-0.80f, 0x80c},
+        {-0.97f, 0x0c}, {-0.60f, 0x0c}, {-0.2f, 0x0c}, {-0.47f, 0x0c}, {-0.81f, 0x0c}, {-0.79f, 0x0c}, {-0.07f, 0x0c},
+    };
+    for (size_t j = 0; j < sizeof closed / sizeof *closed; ++j) {
+        camera_reset_for_tests();
+        CHECK(tframe(9, 0, 1, closed[j].a0, closed[j].flags, 1, &p) == 0 && p == 0, "throw case %zu (%#x, %.2f) stays closed", j, closed[j].flags, closed[j].a0);
+    }
+    /* Blacksight on its way out (0x0c, -0.97) blends back without admission. */
+    camera_reset_for_tests();
+    tframe(9, 1, 0, 0.0f, 0x0c, 1, &p);
+    tframe(9, 0, 1, -0.97f, 0x0c, 1, &p);
+    int open = 0;
+    for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        open += tframe(9, w0, 1 - w0, blend_a0(w0, 0.0f, -0.97f), 0x0c, 1, &p) != 0;
+    }
+    CHECK(open == 0, "post-Blacksight release stays closed (%d)", open);
+    /* Estimates that never agree twice in a row never admit. */
+    camera_reset_for_tests();
+    tframe(9, 1, 0, 0.0f, 0x0c, 1, &p);
+    static const float alt[][3] = {{0.5f, 0.5f, -0.40f}, {0.45f, 0.55f, -0.40f}, {0.4f, 0.6f, -0.48f}, {0.35f, 0.65f, -0.40f}, {0.3f, 0.7f, -0.56f}};
+    int got = 0;
+    for (size_t k = 0; k < sizeof alt / sizeof *alt; ++k) got += tframe(9, alt[k][0], alt[k][1], alt[k][2], 0x0c, 1, &p) != 0;
+    CHECK(got == 0, "non-consecutive throw estimates stay closed (%d)", got);
+    /* Back to weapon aim afterwards. */
+    CHECK(tframe(9, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f, "weapon aim after a throw");
+}
+
 static void test_install(void) {
     /* image + stub area in one mapping, as the loader lays it out */
     unsigned char *img = exec_alloc(IMG + CAMERA_STUB_AREA);
@@ -733,6 +788,7 @@ int main(void) {
     test_orphans();
     test_transitions();
     test_blacksight();
+    test_throw_aim();
     test_live_ads();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
     printf("runtime_camera: all checks passed\n");

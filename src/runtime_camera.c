@@ -230,6 +230,14 @@ static Transition transition;
 
 static float absf(float v) { return v < 0 ? -v : v; }
 static int weapon_aim_parameter(float a0) { return a0 > -0.072f && a0 < -0.068f; }
+/* NM-5AB-R2: throw aim outside cover (grenade equipped, L2) settles at input 0x0c (no aim bit
+ * 0x20, restricted bit 0x10 clear), blend (0,1,0) and camera parameter exactly -0.80 (owner session
+ * 20261213T024358Z: 3 throws, 233 frames; r2g_amb/r2g_own). No other camera measured uses -0.80:
+ * Blacksight -1.70..-0.97 (0x1c, and 0x0c a0 -0.97 on its way out), constrained -0.47, Examine and
+ * unarmed zoom -0.2, weapon aim -0.07. Its entry parameter is not a linear lerp: the NM-4.4 endpoint
+ * estimate scatters about +-0.005 around -0.80, hence the wider entry band. */
+static int throw_aim_parameter(float a0) { return a0 > -0.802f && a0 < -0.798f; }
+static int throw_aim_estimate(float e) { return e > -0.81f && e < -0.79f; }
 
 static float read_ads_sensitivity(void) {
     const char *s = getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY");
@@ -312,6 +320,11 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
         memcpy(&weapon_aim, (const void *)(uintptr_t)(state + 0xa0), sizeof weapon_aim);
         return weapon_aim_parameter(weapon_aim);
     }
+    if (flags == 0x0cu) { /* NM-5AB-R2: throw aim outside cover (see throw_aim_parameter) */
+        float throw_aim;
+        memcpy(&throw_aim, (const void *)(uintptr_t)(state + 0xa0), sizeof throw_aim);
+        return throw_aim_parameter(throw_aim);
+    }
     if (flags != 0x1cu) return 0;
 
     /* Constrained aim (E-A18/19) shares flags with Examine, even at the yaw
@@ -369,6 +382,20 @@ static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, floa
         return (flags & ~0xe0u) == 0x0cu;
     /* Entry needs the settled aim gate's own profile. The aim bit can trail the blend by a frame
      * (nm44fix60: first frame 0x0c, then 0x6c), so plain look flags wait without applying. */
+    if (flags == 0x0cu && transition.look_a0_valid && b[1] >= 0.02f) {
+        /* NM-5AB-R2: throw aim entry keeps flags 0x0c throughout. Two consecutive endpoint
+         * estimates in the throw band admit it; anything else waits as before. Only a throw-band
+         * estimate is stored, so a weapon entry whose aim bit trails (0x0c first) is unchanged. */
+        const float e = (a0 - b[0] * transition.look_a0) / b[1];
+        if (throw_aim_estimate(e)) {
+            const int consistent = transition.estimate_valid && throw_aim_estimate(transition.estimate);
+            transition.estimate = e; transition.estimate_valid = 1;
+            if (consistent) { transition.aim_verified = 1; return 1; }
+        } else if (transition.estimate_valid && throw_aim_estimate(transition.estimate)) {
+            transition.estimate_valid = 0; /* not consecutive: start over */
+        }
+        return 2;
+    }
     if ((flags & ~0xc0u) != 0x2cu) return (flags & ~0xe0u) == 0x0cu && !(flags & 0x20u) ? 2 : 0;
     if (flags & 0xc0u) { transition.aim_verified = 1; return 1; } /* cover aim (NM-4.2 rule) */
     if (!transition.look_a0_valid || b[1] < 0.02f) return 0;
