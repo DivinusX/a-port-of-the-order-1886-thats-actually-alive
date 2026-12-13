@@ -11,9 +11,11 @@ NM-5AB-R4A accepted by the owner for continued development (CP-060): candidate `
 fix), protected at `$E/protected-nm5abr4a-accepted-42ee88f`. Unexecuted desktop checks go to the
 NM-6 final regression matrix. CP-071 pause/cursor 12/12 and CP-074 left-click 16/16 accepted.
 CP-075 preserves the exact CP-074 source/runtime/kit/session at `$E/nm5c/protected-click-b6a0b0d/`.
-NM-5C-S (`32d7714e06`, CP-078) is at the physical gate: authenticated kit and
-`OWNER-TEST-CHECKLIST.md` in `~/Games/order1886-nm5cs-special-controls-calibration/`.
-See `docs/research/native-mouse/OMP_RESUME.md` §00000 for coverage, evidence and limits.
+NM-5C-S (`32d7714e06`) owner **14/16**, Gamma and chapter arrows failed. Session and tested kit
+are protected at `$E/nm5c/protected-special-32d7714e/` (CP-079). R1 (`1031653746`, CP-080) fixes
+the two horizontal action paths; focused `OWNER-TEST-CHECKLIST.md` in
+`~/Games/order1886-nm5cs-r1-calibration/`. No R1 physical acceptance yet. See
+`docs/research/native-mouse/OMP_RESUME.md` §00000 for evidence and limits.
 NM-5D is not authorized yet; it will share the `aim_assist` preference. Owner tests on the desktop;
 no headless gameplay runs.
 

@@ -148,11 +148,12 @@ it works well, but otherwise it does not."
   Owner explicitly authorized left-click.
 - CP-074 accepted 16/16 on the desktop; guarded stock accept and click-through protection are
   frozen at `b6a0b0df5e` (CP-075). Owner authorized investigation and extension of special controls.
-- **NM-5C-S (CP-078):** isolated Linux kit ready for physical validation of original volume,
-  sensitivity, Gamma, selected value fields, chapter arrows and Language footer. Stock Apply,
-  Cancel and progression remain in charge. Do not advertise unverified widgets; Photo Mode,
-  Armory, save lists, shoulder/touchpad and arbitrary remapping retain original controls.
-  Resolve the physical gate before considering NM-5D; NM-5D still needs explicit authorization.
+- **NM-5C-S (CP-078):** owner 14/16 PASS, except Gamma and chapter arrows. Preserve the
+  authenticated result and tested kit (CP-079); the phase is not yet accepted.
+- **NM-5C-S-R1 (CP-080):** both controls now send the stock horizontal actions. Keep stock
+  Apply, Cancel, chapter progression and confirmation. Focused desktop retest only.
+  Photo Mode, Armory, save lists, shoulder/touchpad and arbitrary remapping retain original
+  controls. NM-5D still needs resolution of the physical gate and explicit authorization.
 
 ### NM-5D: Launcher integration
 

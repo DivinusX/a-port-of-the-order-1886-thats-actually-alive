@@ -521,8 +521,8 @@ never becomes an R2/L2 press. The gameplay adapter, overlay hotkeys, renderer an
 **NM-5C-S (CP-078).** Track rectangles come from the retail movie: Controls sensitivity
 (`OptionSlider10`, 1–10, 40 stage units per notch), Audio volume (`OptionSlider11`, 0–10,
 36 per notch), and separate Gamma (0–10, 40 per notch). Mirror the stock setting value,
-round and clamp the pointer target, and send one stock Left/Right (Gamma: Up/Down)
-step; wait for the expected value and a released sample before continuing. If the value
+round and clamp the pointer target, and send one stock Left/Right step. Wait for the
+expected value and a released sample before continuing. If the value
 is stale, changes unexpectedly or is not acknowledged, stop. A coalesced press/motion
 can arm a slider only at its original track position; it can never activate a call row.
 Overlay, focus, viewport and menu rebuilds drop stale intent. The engine still owns all
@@ -531,9 +531,18 @@ settings writes, validation, Apply, Cancel and confirmation.
 The selected value field of a verified toggle/cycler supports click to toggle/advance;
 wheel over that field adjusts in either direction; wheel elsewhere still navigates rows.
 No selector arrows were drawn in those retail templates. Chapter arrows use the order
-of the stock chapter registrations to match endpoint visibility, and send Up/Down
-(Left/Right would change checkpoints). Locks and confirmation stay stock. Language uses
+of the stock chapter registrations to match endpoint visibility, and send Left/Right
+(Up/Down moves between checkpoints). Locks and confirmation stay stock. Language uses
 the authored Confirm/Cancel footer; option labels vary by localization and are hover-only.
+
+**NM-5C-S-R1 (CP-080).** Gamma and the chapter arrows originally sent Up/Down. The owner
+trace shows Gamma never received a new value and a chapter arrow advanced the checkpoint
+highlight. The retail handlers share the horizontal decoders at `0x786fb0`/`0x7870c0`;
+R1 uses those stock actions, with no change to gameplay ownership or engine setting writes.
+Gamma also hit-tests the actual 10×10 thumb where it extends beyond the track. The stock
+Gamma handler writes `0.2 × notch − 1` to the live value read by the renderer and the
+settings serializer. An isolated probe confirmed the real live value, renderer field and
+stock confirm/cancel branches. Desktop preview and saved-setting behavior still need testing.
 
 **Not implemented for mouse.** No independent Brightness control established; Photo Mode
 has separate camera ownership and float/enum values. Armory has nested availability and

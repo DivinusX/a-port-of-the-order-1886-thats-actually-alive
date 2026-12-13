@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C-S physical gate (latest §00000)
+# OMP resume: native mouse — NM-5C-S-R1 physical gate (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,28 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C CP-074 accepted; special controls kit ready (CP-078)
+## 00000. NM-5C-S 14/16; Gamma and chapter arrow R1 ready (CP-080)
+
+Owner CP-078: **14/16 PASS**; Gamma click/drag and previous/next chapter arrows failed.
+Session `20261213T162752Z-native`, exit 0, 325.0 s, all seven identities, manifest `f8a20c69`.
+Exact tested source/runtime/kit/session protected at `$E/nm5c/protected-special-32d7714e/`
+(CP-079); CP-075 remains the fully accepted standard-menu recovery point. Owner reported
+look and ADS pass; trace supports look (147 applied) but recorded no ADS frames.
+
+Both failed widgets dispatched Up/Down: five Gamma pulses produced no new value, and
+seven next-arrow clicks moved checkpoints instead of chapters. The retail handlers for both
+expect Left/Right. Source `1031653746139789113ef1ce16e8d183f8308194` corrects only those
+dispatch paths and includes the authored Gamma thumb hit area at both ends. No gameplay,
+renderer, presenter, volume/sensitivity, ownership or settings persistence path changed.
+An isolated retail Gamma probe confirmed the actual setting and renderer field, min/max,
+cancel restores and confirm retains. Actual desktop appearance and persistence await owner.
+
+Kit `~/Games/order1886-nm5cs-r1-calibration/`: `sha256sum -c --quiet KIT-MANIFEST.sha256`,
+then `./play` on explicit authorization. ELF `42e78722`, GPU `e0bd4ea5`, wrapper `7d368b75`,
+manifest `0cbce385`; exact hashes in `identity.json` and CP-080. Follow the short
+`OWNER-TEST-CHECKLIST.md`, not the original 16-step campaign. No game launched; NM-5D stays gated.
+
+## CP-078. NM-5C CP-074 accepted; original special controls kit
 
 CP-074 owner **16/16 PASS**. Source `b6a0b0df5e1de6ecd0e0a8921f55ccb1f0a82bb0`;
 session `20261213T155209Z-native`, exit 0, 189.3 s, seven identities, manifest `a3f74bcc`.
@@ -27,8 +48,8 @@ Kit `~/Games/order1886-nm5cs-special-controls-calibration/`; verify
 `sha256sum -c --quiet KIT-MANIFEST.sha256`, then `./play` on explicit owner authorization.
 ELF `1be04147`, GPU `e0bd4ea5`, wrapper `7d368b75`, kit manifest `1900b60e`
 (complete hashes in the kit and CP-078). Focused tests, 11 retail hook sites and packaged
-runtime-info passed without gameplay. Follow `OWNER-TEST-CHECKLIST.md`; no NM-5C-S physical
-pass yet. NM-5D stays gated. Preserve accepted R4A, and never run automated headless gameplay.
+runtime-info passed without gameplay at assembly. Owner results and the focused retest are
+above. NM-5D stays gated. Preserve accepted R4A, and never run automated headless gameplay.
 
 ## CP-074. NM-5C CP-071 accepted; original left-click kit
 
