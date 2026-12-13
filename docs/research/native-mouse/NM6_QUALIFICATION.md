@@ -1,6 +1,6 @@
 # NM-6 — consolidated Linux qualification (private, Issue #109)
 
-**GO to the isolated physical gate; NO-GO for NM-7 or publication.** Owner acceptance of older revisions is not a pass on the consolidated candidate. `PASS` below applies only to the cited evidence and scope. No NM-6 gameplay was launched. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
+**CP-090: GO to the isolated NM-6-R1 physical retest; NO-GO for NM-7 or publication.** `PASS` applies only to the cited revision and scope. CP-086 was partially exercised by the owner; no NM-6-R1 gameplay was launched. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
 
 ## Physical references and reuse
 
@@ -11,13 +11,14 @@
 | Original menus, CP-072/075 | `474dbc1e8b` (pause/capture) then `b6a0b0df5e` / `9672edc0` / `6d130e8c` | Owner 12/12 then 16/16. `20261213T152404Z-native`: 12 pause cycles and 569 applied ADS samples. `20261213T155209Z-native`: actual title/pause/settings accept pulses, off-row refusals and 103 ADS samples; visual behavior and held/double-click results are owner reports. |
 | Special menus, CP-081 | `1031653746` / `42e78722` / `e0bd4ea5` | Owner 12/12 after the CP-079 14/16 failure. `20261213T164543Z-native`: Gamma updates, chapter 0→1→2→1 and no chapter accept; no camera samples. Visible Gamma, Cancel/Confirm/persistence and look/ADS are owner reports. |
 | Launcher NM-5D, CP-084 | `1bf761a61b` / `42e78722` / `a9a6d656` (packaged) | Owner 8/8. One launcher boot: Native effective, ADS changed to 2.00x in F1 and persisted without stale overwrite. No recorded reopen/relaunch. The no-game worker/UI probe covers the round trip and Restore Defaults in isolation. |
-| NM-6 candidate, CP-086 | `ff5d22daf5` / `42e78722` / `a9a6d656` (packaged) | Rebuilt clean on Noble. ELF, packaged GPU and wrapper byte-match CP-084; launcher and frozen worker are new builds. Physical gate pending. Exact paths and digests in CP-086 and the kit's `identity.json`. |
+| NM-6 CP-086 | `ff5d22daf5` / `42e78722` / `a9a6d656` | Owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and repeated Next clicks failed (general menu navigation partial). Authenticated launcher boot and limits below (CP-087). |
+| NM-6-R1 CP-090 | `ca31bdfe7b` / `1d88b1c7` / `7e487d55` | Corrected chapter input and sealed a clean Noble package. Launcher, worker and wrapper byte-match CP-086. Focused physical confirmation pending. |
 
-Delta from CP-084: `55d52759c3` threaded test pacing, `6f2f5f6923` camera mutation substitutions, `6a7ae07f27` launcher catalog, `ff5d22daf5` CPython license search. No runtime, GPU, shipped frontend JavaScript, settings schema or routing changes. CP-050 is earlier than R4A's reader and NM-5C's SDL ownership changes: retain its camera proof, not a blanket pass through the new input routes. CP-075 predates the special widgets; CP-081 exercises those, and NM-5D changes settings I/O and F1 copy. The byte-identical ELF/GPU/wrapper preserve those accepted paths; rebuilt launcher/worker still need a packaged handoff smoke and physical integration check.
+CP-086 delta from CP-084 was test pacing/mutations, launcher catalog and CPython license discovery, not runtime/GPU behavior. NM-6-R1 changes only chapter press routing, the release invariant on chapter value acknowledgement and its diagnostics/tests. CP-050 predates R4A's reader and NM-5C's SDL ownership changes; CP-075 predates special widgets; CP-081 exercises them, and NM-5D changes settings I/O and F1 copy. Carry accepted evidence only within these boundaries. No new gameplay or scheduler work is in R1.
 
-## Requirements and outstanding physical checks
+## Requirement matrix used for CP-086
 
-| Requirement | Accepted observation / automated evidence | NM-6 physical evidence required |
+| Requirement | Accepted observation / automated evidence | CP-086 test plan (outcomes below) |
 | --- | --- | --- |
 | Native normal horizontal/vertical look, conventional ADS, sustained rotation entry/release, near and outside enemy aim | R4 owner and trace; camera/core/mutants; CP-075 applied ADS telemetry | One combined combat/rotation smoke, no repeat of R4 campaign. |
 | Covered/uncovered aim, rapid re-entry and weapon switch | NM-4.4 owner covered/uncovered; R4 owner and camera blend tests. No final-candidate switch measurement. | Check covered and uncovered ADS, rapid re-entry and one switch. |
@@ -37,6 +38,25 @@ Delta from CP-084: `55d52759c3` threaded test pacing, `6f2f5f6923` camera mutati
 | Native/Legacy request vs effective and launch precedence | CP-084 Native activation and automated NM-5A/B override/restart tests; NM-5D launcher/F1 round-trip tests. No renderer change. | Start Legacy then request Native; require restart badge, next boot actually Native. Public default remains Legacy. |
 | Launcher paths, graphics, mods and updates | Existing packaging smoke checks restricted PATH/relocation, saved settings, update preflight and UI/worker protocol; updater tests are not an installed Windows update. | Preserve selected game/update paths, graphics and bindings. Do not install an update in the owner kit. |
 
+## CP-086 owner result and telemetry (CP-087)
+
+Only launcher boot `20261213T204348.090161Z` recorded (120.45 s, exit 0, normal close). CP-086 package and boot receipt authenticated. Boot logs show Native effective, the Aim Assist reader, native camera adapter and 11 original-menu hooks installed, startup F1 Off at 125%/2.00x/invert off, then Infinite Health and One-hit Kill switched off. `runtime.ini` byte-matches the launch snapshot; `graphics.ini` differs in the cheat list only. No `./play` session or per-event traces were recorded. Actual per-frame assist terms/effective ownership, Off/Auto/On and device/Legacy transitions, retail preference preservation, camera and menu inputs are **not independently verified from this boot**. Earlier instrumented CP-060/backend findings still stand.
+
+| Scope | Owner report and qualification |
+| --- | --- |
+| Aim Assist and input | Off, On, Auto (Native and physical controller), device switching, hot F1 switching, Legacy, and original retail option preservation reported PASS. No trace or saved change identifies those transitions; the final saved values do not disprove live round trips. |
+| Gameplay and settings | Rotation/ADS, grenades/Blacksight, all four cheats, safe Pause/Resume, live F1/sensitivity, Defaults plus restart persistence, fullscreen/Alt-Tab, checkpoint loading/cinematics/QTEs reported PASS. Boot log substantiates only the items listed above. |
+| General native menus | Recent repeated Next failure qualifies the general pass as partial. Do not repeat the accepted full menu and gameplay campaigns. |
+| Launcher↔F1 | NOT TESTED in NM-6. NM-5D 8/8 and isolated UI/worker evidence retained, not counted as a new physical pass. |
+
+## NM-6-R1 focused correction and retest
+
+CP-081 trace authenticated and saves byte-match CP-087: two stock Right actions about 675 ms apart advanced 0→1→2 and Left returned to 1. The retail shared D-pad handler is the same path as keyboard/controller navigation; its current chapter index and bounds checks are separate from checkpoint Up/Down. This is evidence against a one-step progression cap in that save, not a new physical keyboard/controller test. No owner click-count timeline exists for CP-086.
+
+The packaged CP-086 window reproduced a missing second/third action on the same arrow after discrete SDL releases: it rejected multi-click counts before hit-testing. R1 carries the distinction through the pointer bridge so only an enabled chapter arrow can use a repeat; holds, stale events, confirmations, progression locks and the neutral sample between direction presses stay guarded. Stock chapter publications refresh rows and the pointer generation. Same no-game KWin replay on R1: 10/10, including left/right repetition and alternation, boundary, off-arrow and no checkpoint accept. Focused C/C++ menu/hook/pointer/pad/mouse/camera/Aim Assist and 27 Python cases passed. Clean Noble build and portable smoke passed, including LTO; exact artifact hashes and journals in CP-090. No game was started in R1.
+
+Kit `~/Games/order1886-nm6-r1-linux-qualification/`, `KIT-MANIFEST.sha256` `748bcf6e`. Follow its physical checklist for repeated next/previous/alternation, boundaries and locks, no activation or checkpoint move, reopen, Gamma and ordinary menus, launcher↔F1 and camera/ADS recovery. `./play` records the detailed traces; `./launch` uses normal boot logs.
+
 ## Packaging and automated qualification
 
 - `$E/nm6/regress-20261213T184549Z/input.log`: input regression suite exit 0, including the guarded camera mutations and input/ownership checks. C/C++ CPU test outputs in `build-test.log` passed through menu/viewport checks; the command exited 1 in the subsequent receipt step because a linked-worktree `.git` target is not mounted in the old chroot. The independent checkout below produced the receipt normally. Broad host Python invocation was not green (624 tests; 37 failures, 17 errors, 9 skipped): test imports, missing Noble runtime DSOs on Arch and unrelated renderer/toolchain/glyph failures, plus the corrected launcher catalog failure. Do not label it an all-suite pass or use it to qualify renderer/glyph work.
@@ -44,10 +64,24 @@ Delta from CP-084: `55d52759c3` threaded test pacing, `6f2f5f6923` camera mutati
 - `$E/nm6/noble.eUkvBs/build.log`: clean detached checkout including six pinned submodules, Ubuntu 24.04 glibc 2.39, clang/LLVM 18, SDL3 3.2.30, fmt 9, Go 1.25.5, standalone CPython 3.13 and CI-pinned worker dependencies. Fresh native build, verified 163 GPU objects and link with LTO (PGO off), release-tagged Go launcher source build with the shipped frontend, frozen worker, bundled closure (118 libraries), portable smoke all passed. No previous kit supplied libraries. Maintainer image/runner availability and exact GitHub workflow execution are not asserted.
 - Arch build had two distinct problems: loader couldn't resolve the Noble SONAMEs (`libfmt.so.9`, `libavcodec.so.60`) against the host's development environment; the supported Noble package stage resolves its own dependencies and bundles them. Standalone Python's `lib/python3.13/LICENSE.txt` wasn't found by the prefix-only notice collector; the narrow fallback is tested and the clean package collected it without copying a license into the venv. Windows packaging still stages the control schema via `--add-data` and uses the same notice collector. The reviewed Windows workflow checks MSYS2 dependencies, smoke, ABI, receipts and prior-release update; it was not executed for NM-6.
 
+### Archived host Python failure classifications
+
+These account for all 37 failures and 17 errors in the CP-086 archive without modifying assertions. Nine skips remain skips. No unrelated defect was changed.
+
+| Count | Failure group | Classification and evidence |
+| --- | --- | --- |
+| 14 errors | `paths`, `test_content`, `test_order1886_read_backing` imports from explicit `tests.*` module invocation | Environment/invocation: bare-import helpers exist and resolve with `tests` on the search path in both matched trees. |
+| 33 failures | 21 probe, 8 runtime, 4 semaphore cases exited 127 | Environment/dependency: linked Ubuntu executable/test binaries failed to load `libavcodec.so.60` in the Arch host environment. The Noble package smoke is separately green. |
+| 3 errors + 1 failure | SRT ReadConst/offset order, uniform guard, image mode header compilation | Environment/dependency: missing Boost container/intrusive headers, including the standalone ordering fixture's `flat_map.hpp`. Not a rerun or renderer qualification. |
+| 2 failures | Xbox glyph test (`Q` vs `Y`) and HTILE extracted-code fixture (`Ps4Stats` undeclared) | Pre-existing and unrelated: produce the same failures on the `v0.2.76` and CP-086 source snapshots with matched host command and imports. |
+| 1 failure | Controls labels not in the launcher catalog | Newly introduced in NM-5D, already resolved by `6a7ae07f27`; focused catalog/launcher checks passed then and on R1. |
+
+Journals: `$E/nm6/r1.HS9ZAM/python-classification.log`, `python-stable.log` and `python-checkout.log`. No identified relevant Python regression remains open; the broad run is still not a suite pass.
+
 ## Version compatibility
 
 - `v0.2.76.0` **is not a compatible release tag**. `.github/workflows/order1886-release.yml` matches `vX.Y.Z` and `vX.Y.Z-go-preview.N` only; `packaging/order1886_release_receipt.py` and `launcher-go/internal/updates/release.go` reject four parts. An installed v0.2.76 updater can pick the newest eligible asset by publication time and then error on the unrecognized tag rather than skip it. Changing only new code cannot repair those clients.
 - Versioned asset paths interpolate the literal tag; the Windows updater uses the fixed `order1886-go-windows.zip` asset plus a tag-bound receipt. Neither asset naming nor GitHub `ref_name` extraction normalizes the tag. Installed-current comparison uses exact source revision or build-vs-publication time, **not** numeric SemVer comparison.
-- `launcher-go/wails.json` still uses display/product version `0.2.76`; the Windows assembly template appends `.0` to the product version. Making the product version four-part would render a five-part assembly version. Keep display/product at three parts independently of the Windows manifest's four-component form. Existing `v0.2.76` tag is occupied; recommend `v0.2.77` if it is the next authorized stable version, after checking release lineage. No version bump, tag, Windows campaign, or publication in NM-6.
+- `launcher-go/wails.json` continues to use product version `0.2.76`; the Windows assembly template appends `.0`. A four-part product version would make a five-part assembly version. Existing `v0.2.76` is occupied; the owner proposes `v0.2.77`, pending separate final authorization. No version bump, tag, Windows campaign or publication in NM-6-R1.
 
-Stop at the physical checklist. An unavailable scenario, ambiguous policy trace or conflicting owner/telemetry result remains open. Do not promote the candidate until the mandatory R4A acceptance and focused integration results are reconciled and the owner explicitly authorizes the next phase.
+Stop at the focused owner gate. Do not promote until the remaining physical results are reconciled and the owner explicitly authorizes NM-7. Missing or ambiguous evidence is not a pass.

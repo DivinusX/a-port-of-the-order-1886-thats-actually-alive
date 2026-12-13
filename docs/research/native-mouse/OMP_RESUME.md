@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-6 Linux kit at the physical gate
+# OMP resume: native mouse — NM-6-R1 at the focused Linux gate
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,7 +7,29 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
-## 00000. NM-6 Linux kit sealed; physical acceptance pending (CP-086)
+## 00000. NM-6-R1 repeated chapter correction sealed; physical retest pending (CP-090)
+
+CP-086 owner reported **17/18 PASS**, launcher/F1 round trip NOT TESTED, and a repeated
+next-chapter defect (general menu navigation partial). CP-087 authenticates the only
+recorded 120.45 s launcher boot and preserves the exact kit/evidence; per-event Aim
+Assist, ownership, transitions and clicks were not recorded. Do not reopen accepted gameplay
+unless new evidence contradicts the owner. NM-5D's prior 8/8 still stands.
+
+`ca31bdfe7b`: the sealed frontend dropped SDL grouped presses before hit-testing. Retain
+fresh grouped presses only for enabled chapter arrows; keep the neutral sample after each
+chapter acknowledgement. Same-progression stock actions, paired no-game frontend results,
+and Python failure classifications are in the [NM-6 matrix](NM6_QUALIFICATION.md).
+Runtime/GPU rebuilt in Noble; package smoke, focused regressions and no-game SDL replay passed.
+
+Kit `~/Games/order1886-nm6-r1-linux-qualification/`, manifest `748bcf6e`; use `./play` and
+`./launch` per its nine-step checklist. Exact artifact hashes in `$E/checkpoints/CP-090.md`;
+protected at `$E/nm6/protected-nm6-r1-ca31bdfe/`. No gameplay was started in this kit.
+Only the focused chapter/menu/camera and launcher/F1 round trip are outstanding. NM-7
+remains NO-GO. Proposed `v0.2.77` awaits separate final authorization.
+
+## CP-086. Original NM-6 Linux kit (superseded for owner testing)
+
+Cited below is the original package baseline, not a successful physical gate.
 
 Candidate `ff5d22daf5` (tree `75461715`); ELF `42e78722`, packaged GPU `a9a6d656`,
 wrapper `7d368b75` byte-match accepted NM-5D. Launcher/worker were rebuilt in a clean
@@ -15,12 +37,9 @@ Noble checkout. Input suite, focused launcher/F1/packaging tests, portable smoke
 worker/UI probe passed; this is not a broad host Python suite pass.
 See [NM-6 qualification matrix](NM6_QUALIFICATION.md) and `$E/checkpoints/CP-086.md`.
 
-Kit `~/Games/order1886-nm6-linux-qualification/`, manifest `326fc875`; use `./launch` then
-`./play` as directed by `OWNER-TEST-CHECKLIST.md`. No gameplay launched. Protected reference
-`$E/nm6/protected-nm6-ff5d22da/` (`a7e38706`). GO for focused physical testing only:
-deferred R4A mode/ownership/assist validation and integrated gameplay, menus and settings.
-No NM-7 or release. `v0.2.76.0` is rejected by existing tag/receipt/updater contracts;
-`v0.2.76` is occupied, and a future three-component version requires a separate decision.
+Kit `~/Games/order1886-nm6-linux-qualification/`, manifest `326fc875`; protected
+reference `$E/nm6/protected-nm6-ff5d22da/` (`a7e38706`). See CP-087 for the owner boot and
+partial results. Public mouse mode stays Legacy; Aim Assist defaults to Auto.
 
 ## 00000-NM-5D-ACCEPTED. NM-5D accepted 8/8 (CP-084); NM-6 qualification authorized
 

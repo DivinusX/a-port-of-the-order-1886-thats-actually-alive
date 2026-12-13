@@ -544,6 +544,12 @@ Gamma handler writes `0.2 × notch − 1` to the live value read by the renderer
 settings serializer. An isolated probe confirmed the real live value, renderer field and
 stock confirm/cancel branches. Desktop preview and saved-setting behavior still need testing.
 
+**NM-6-R1 (CP-088–090).** Discrete presses grouped by SDL are still distinct physical edges.
+Only Chapter Select admits a grouped left edge; its repeat flag permits the current enabled
+arrow hitbox, not a checkpoint accept, slider or fallback action. The stock chapter value
+refreshes the mirror and pointer generation without skipping the neutral pad sample. Held,
+fading and stale events remain rejected, including across Resume and confirmation.
+
 **Not implemented for mouse.** No independent Brightness control established; Photo Mode
 has separate camera ownership and float/enum values. Armory has nested availability and
 confirmation. No arbitrary key binding dialog was established in Controls. Photo Mode,

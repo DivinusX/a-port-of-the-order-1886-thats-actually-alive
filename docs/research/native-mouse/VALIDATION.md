@@ -427,5 +427,17 @@ an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini pref
 revision/identity boundaries, outstanding R4A tests, and packaging/version decisions.
 Clean Ubuntu 24.04 package and focused input/launcher/receipt checks passed. Source
 `ff5d22daf5`, kit manifest `326fc875`; archived broad-host Python run not green.
-Physical acceptance **not run**. Isolated kit `~/Games/order1886-nm6-linux-qualification/`.
+Owner later reported **17/18 PASS** with launcher/F1 round trip NOT TESTED and a separate
+repeated chapter click defect; general menu navigation is partial (CP-087).
 No NM-7, Windows validation, or publication authorized.
+
+## NM-6-R1 repeated chapter navigation (CP-088–090)
+
+| Check | Result |
+| --- | --- |
+| Authenticated owner session | CP-087: `20261213T204348.090161Z`, 120.45 s and exit 0. Native effective, Aim Assist/camera/menu hooks installed; owner pass list stands separately from the boot logs. No detailed assist, ownership, camera or chapter events recorded. No NM-6 launcher/F1 round trip. |
+| Stock chapter path | Byte-identical copied saves versus CP-081; the earlier stock directional actions were acknowledged 0→1→2→1. The engine applies progression and its own checkpoint reset. No new physical keyboard/pad navigation test. |
+| Reproduced loss | No-game CP-086 packaged SDL frontend: first Right reaches the mirror; fresh clicks tagged 2 and 3 at the same arrow dropped in the window. Independent alternating edges work. Specific original owner click timing is unknowable from boot logs. `nm6/r1.HS9ZAM/repro.rL3k5y/frontend.log`. |
+| Focused correction | `ca31bdfe7b`: carry grouped fresh left presses to the original enabled chapter arrows only; neither selectors nor confirmation use them. Keep the neutral sample after chapter value acknowledgement and retain all generation, focus and held-input guards. |
+| Automated and package results | Menu/mirror/hook, SDL pointer/capture, pad, camera and Aim Assist plus 27 Python checks pass. Rebuilt Noble package portable smoke passes; frontend replay 10/10, including repeated both ways, bounds and no checkpoint accept. Python archive classification in the matrix. |
+| Physical gate | `~/Games/order1886-nm6-r1-linux-qualification/`, kit manifest `748bcf6e`; source and artifact hashes in CP-090. Nine checks only; **not run**. No NM-7 or release. |

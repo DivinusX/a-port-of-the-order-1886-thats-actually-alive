@@ -1,12 +1,14 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6 Linux kit sealed (`ff5d22daf5`, CP-086); physical gate pending.
+**Current private phase:** NM-6-R1 kit sealed (`ca31bdfe7b`, CP-090); focused physical retest pending.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
-Unexecuted R4A desktop steps are in the [NM-6 matrix](docs/research/native-mouse/NM6_QUALIFICATION.md).
+CP-086 owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and a repeated chapter
+failure (CP-087). See [NM-6 matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for the partial
+result, input fix, and nine-step retest.
 Default Aim Assist Auto, public mouse mode Legacy. No NM-7 or release without owner authorization.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`

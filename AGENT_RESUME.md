@@ -14,17 +14,17 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `diag-runtime/bin` — release bin copy; wrapper execs gdb when `ORDER1886_NM_GDB` is passed
     with `--env`; ELF/libps4gpu byte-identical to the release
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
-- Current phase: CP-074 16/16 accepted, protected at `nm5c/protected-click-b6a0b0d`.
+- Accepted menu baselines: CP-074 16/16, protected at `nm5c/protected-click-b6a0b0d`.
   CP-078 14/16, Gamma and chapter arrows failed, protected at `nm5c/protected-special-32d7714e/`.
   R1 `1031653746` physically accepted 12/12 and protected at `nm5c/protected-r1-1031653746/`
   (CP-081). NM-5C closed. NM-5D accepted 8/8 (`1bf761a61b`, CP-084,
-  `nm5d/protected-nm5d-1bf761a/`). NM-6 kit sealed at CP-086; physical acceptance pending.
-  R4A accepted for development (`42ee88f279`, protected at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
-  desktop steps are in the NM-6 matrix. See `OMP_RESUME.md` §00000. R4 accepted 10/10
-  (`9a8075be56`, protected); do not reopen rifle ADS.
+  `nm5d/protected-nm5d-1bf761a/`). CP-086 17/18 owner PASS reported; launcher/F1 round trip
+  not tested and repeated chapter navigation defective (CP-087). R4A gameplay modes and
+  ownership are owner-reported without detailed trace. Do not reopen accepted behavior.
+  NM-6-R1 `ca31bdfe7b` sealed at CP-090; see `OMP_RESUME.md` §00000 and the NM-6 matrix.
 - Owner rules: launch kits on desktop only with explicit current owner authorization; no
   automated headless gameplay. Aim Assist Auto; public mouse default Legacy. Stop at the
-  NM-6 physical gate (`~/Games/order1886-nm6-linux-qualification/`). No NM-7, production
+  NM-6-R1 physical gate (`~/Games/order1886-nm6-r1-linux-qualification/`). No NM-7, production
   deployment or publication.
 
 ## State at CP-008 (2026-12-11)
