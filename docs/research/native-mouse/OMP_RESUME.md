@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C pause and cursor retest pending (latest §00000)
+# OMP resume: native mouse — NM-5C left-click physical gate (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,26 +8,26 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C title hover accepted; pause and cursor retest pending (CP-071)
+## 00000. NM-5C CP-071 accepted; native left-click kit ready (CP-074)
 
-Owner accepted fullscreen, first-open/accurate title hover, wheel/back, gameplay look on
-both axes, ADS after menus, F1 and Alt-Tab on `a3919a361c`. Pause hover and cursor hiding
-on resume failed. Authenticated session `20261213T105711Z-native` (110.1 s, exit 0); source,
-kit and evidence preserved in `$E/nm5c/protected-title-a3919a3/` (CP-070).
+Owner CP-071 12/12 PASS and explicitly authorized left-click. `474dbc1e8b`, authenticated
+`20261213T152404Z-native` (343.1 s, exit 0, session manifest `dcc17242`); telemetry shows
+12 pause pairs, cursor/capture handoffs, 1,565 applied look samples including 569 ADS, and no
+emitted accepts. Read-only source, kit and session references in CP-072. Do not reopen solved
+fullscreen, hover, cursor or recapture. Keep accepted R4A intact.
 
-`474dbc1e8b` corrects pause geometry and cursor ownership. Pause registered all five rows
-before both opens and the absolute pointer reached them; the mirror treated a left-aligned movie
-layout as centered. Same-coordinate replay: 7/23 old hits, 17/23 fixed. The old log shows
-relative mode and native look were restored but did not record cursor visibility. Now the host
-explicitly hides the cursor during capture, shows it on release, and drops pre-handoff events.
-R4A, F1 input ownership and the Wayland fullscreen correction are unchanged.
+`b6a0b0df5e` uses one stock Cross pulse only for a registered, available call row on the current
+visible non-fading page, when the hit-test and actual highlight agree. The engine still owns
+confirmation and gameplay transitions. Chapter rows track the current chapter's verified
+option/value calls. Stale page, highlight, overlay and capture input is discarded. Held or
+multi-click presses from menus cannot cross into gameplay as fire/ADS.
 
-`~/Games/order1886-nm5c-pause-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`), ELF
-`24305fab`, GPU `cb305e8a`, manifest `5abf2c52`. Focused regressions, isolated Wayland
-SDL-state probe and packaged runtime identities passed; no new gameplay. Recheck pause
-hover/wheel/back, cursor hiding and look/ADS over repeated resumes, no stale shot/jump,
-F1 and Alt-Tab. Title/fullscreen are controls in the retest. Left-click remains disabled;
-NM-5D stays gated. See CP-071.
+`~/Games/order1886-nm5c-left-click-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`).
+ELF `9672edc0`, GPU `6d130e8c`, manifest `3200acc9`. Unit, retail hash/prologue, accepted trace
+replay and no-guest Wayland checks passed. The candidate has not booted the game; test physically
+before accepting main, continue, chapter, pause/resume, settings call rows and original
+confirmation. Unsupported special widgets remain keyboard/controller-only. No headless gameplay,
+production changes, push, merge or publication. NM-5D remains blocked until separate owner authorization.
 
 ## 00000-R4A-accept. NM-5AB-R4A accepted for development; NM-5C authorized (CP-060)
 

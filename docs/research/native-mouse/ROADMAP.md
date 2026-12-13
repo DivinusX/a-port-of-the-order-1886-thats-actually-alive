@@ -144,10 +144,11 @@ it works well, but otherwise it does not."
   failures, Aim Assist and hot cheat regressions.
 - Physical desktop testing with owner authorization only; no headless campaigns. Isolated owner
   kit; stop at its physical gate. NM-5D is not started automatically.
-- CP-070/071: fullscreen and first-open title hover physically accepted. Pause hover failed
-  against a centered hit box, and the cursor stayed visible on resume. Corrected kit uses the
-  original pause layout and explicit SDL visibility; physically verify repeated pause/resume.
-  No left-click activation without explicit owner approval.
+- CP-072: CP-071 fullscreen, menu hover, cursor/capture and resume behavior accepted 12/12.
+  Owner explicitly authorized left-click.
+- CP-074: guarded stock accept ready in the isolated left-click kit. Physical acceptance of
+  main/Continue, chapter, pause/Resume, standard settings call rows and confirmation is pending.
+  Keep special widgets on original controls. NM-5D requires separate explicit authorization.
 
 ### NM-5D: Launcher integration
 

@@ -9,9 +9,9 @@ plus accepted transitions, grenade/Blacksight, F1 sensitivity and hot cheats.
 NM-5AB-R4A accepted by the owner for continued development (CP-060): candidate `42ee88f279`
 (F1 > Controls > Aim Assist Off/Auto/On over the game's reader `ae8713`, live; Infinite throwables
 fix), protected at `$E/protected-nm5abr4a-accepted-42ee88f`. Unexecuted desktop checks go to the
-NM-6 final regression matrix. NM-5C fullscreen and first-open title hover physically passed.
-Pause hover and cursor hiding were corrected; `~/Games/order1886-nm5c-pause-calibration/`
-awaits the owner retest (CP-071). Left-click stays disabled. See `docs/research/native-mouse/OMP_RESUME.md` §00000.
+NM-6 final regression matrix. NM-5C CP-071 physically accepted 12/12 and protected (CP-072).
+Native left-click authorized and ready for physical verification in
+`~/Games/order1886-nm5c-left-click-calibration/` (CP-074). See `docs/research/native-mouse/OMP_RESUME.md` §00000.
 NM-5D is not authorized yet; it will share the `aim_assist` preference. Owner tests on the desktop;
 no headless gameplay runs.
 

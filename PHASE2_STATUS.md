@@ -1,7 +1,7 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-5C fullscreen and first-open title hover accepted; pause hover and cursor retest pending (CP-071).
-Private kit `~/Games/order1886-nm5c-pause-calibration/`; click activation remains disabled.
+**Current private phase:** NM-5C CP-071 accepted 12/12; guarded native left-click physical acceptance pending (CP-074).
+Private kit `~/Games/order1886-nm5c-left-click-calibration/`; accepted CP-071 artifacts remain unchanged.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
 Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See

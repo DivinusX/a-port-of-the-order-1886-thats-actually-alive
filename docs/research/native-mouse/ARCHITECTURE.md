@@ -489,8 +489,7 @@ host releases its system cursor in native mode and maps logical window coordinat
 the presenter's actual blit and centered source band. Mouse menu actions are separated from
 Aim Assist controller evidence. Page changes, competing input and F1 cancel pending actions.
 Hover, wheel and back use the existing controller-style actions for calibration, not a new
-selection setter. Left-click accepts only when the observed highlight and verified hit-test
-agree; the production table has no desktop-verified entries yet, so clicks only record evidence.
+selection setter. CP-066 initially recorded but did not activate left-clicks.
 CP-068/069: title Text/Add precede `OpenMenu`. Keep row contents across display transitions;
 the movie's open routine initializes highlight at option 0 without necessarily issuing a separate
 selection wrapper call. `OpenMenu(false)` closes (and can clear the menu stack), whereas `HideMenu`
@@ -505,3 +504,21 @@ owner trace already registered rows and delivered absolute coordinates. The SDL 
 owns the explicit show/hide state instead of assuming relative mode alone will hide the cursor.
 It arms the original-menu pointer only outside relative mode and discards events older than the
 capture/menu handoff. The F1 overlay still owns its input independently.
+
+**CP-072/074 — native left-click.** One accepted edge adds stock Cross to a pad sample after
+overlay and physical-input arbitration; it does not call a game callback directly or skip
+confirmation. The active page must be visible and not fading, the row registered/actionable/
+available, and the hit-test identical to the observed highlight. Both halves of Text/Add are
+required for ordinary call rows. The verified chapter option and value wrappers provide the
+current chapter's row availability and visible scroll window. The generic one-number movie
+dispatcher inhibits accept only when the exact retail FadeOutMenu call is observed.
+
+Page tokens and timestamps discard stale events, including a rebuild of the same menu ID.
+Highlight or availability changes discard pending accepts. The window tracks held buttons and
+menu-origin click series across handoff; pending motion is cleared and a held/double-click Resume
+never becomes an R2/L2 press. The gameplay adapter, overlay hotkeys, renderer and cheats are unchanged.
+
+**Unsupported direct-click widgets.** Value cycling, sliders, shoulder/touchpad controls, chapter
+arrows, gamma, photo mode, armory, save-list dialogs and other special layouts keep their original
+input methods. Only standard call rows on the candidate's listed pages can accept; no guest
+physical results are assumed from unit tests.
