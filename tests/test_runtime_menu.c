@@ -11,7 +11,7 @@ static int failures;
 static void build(int menu, int rows, const int *spacing) {
     for (int i = 0; i < rows; i++) {
         menu_on_text(menu, i, spacing ? spacing[i] : 0);
-        menu_on_add(menu, i, 0);
+        menu_on_add(menu, i, 5); /* kOptionCall */
     }
     menu_on_open(menu); /* production pages send Text/Add before OpenMenu */
 }
@@ -134,9 +134,6 @@ static void test_clicks(void) {
     float x, y;
     centre(MENU_SETTINGS, 0, &x, &y);
     MenuPointer p = {1, x, y, 0, 1, 0, 0};
-    CHECK(sample(MENU_SETTINGS, p) == 0, "unverified geometry: no accept");
-    CHECK(menu_last_reason()[0] == 'c', "the refusal is reported: %s", menu_last_reason());
-    menu_set_verified(MENU_SETTINGS, 1);
     CHECK(sample(MENU_SETTINGS, p) == MENU_PAD_ACCEPT, "verified, highlighted and under the cursor: accept");
     p.left_click = 0;
     CHECK(sample(MENU_SETTINGS, p) == 0, "release sample after the press");
@@ -172,10 +169,8 @@ static void test_clicks(void) {
     build(MENU_SETTINGS, 4, NULL);
     MenuPointer still = {1, 1800.0f, 700.0f, 0, 0, 0, 0};
     CHECK(sample(MENU_SETTINGS, still) == 0, "nothing replays after reopening");
-    menu_set_verified(MENU_SETTINGS, 0);
 
     /* A click during the forced release cannot activate a later highlight. */
-    menu_set_verified(MENU_SETTINGS, 1);
     centre(MENU_SETTINGS, 0, &x, &y);
     CHECK(sample(MENU_SETTINGS, b) == MENU_PAD_BACK, "back starts a release sample");
     CHECK(sample(MENU_SETTINGS, (MenuPointer){1, x, y, 0, 1, 0, 0}) == 0, "busy click is discarded");
@@ -190,11 +185,78 @@ static void test_clicks(void) {
     CHECK(sample(MENU_SETTINGS, still) == 0, "wheel cannot replay on return either");
 }
 
+static void test_activation_coverage(void) {
+    const int pages[] = {MENU_ORDER, MENU_PAUSE, MENU_SETTINGS, MENU_GAME_SETTINGS, MENU_CONTROLS,
+                         MENU_DISPLAY, MENU_AUDIO, MENU_DISPLAY_SETTINGS, MENU_QUIT_TO_TITLE};
+    for (size_t i = 0; i < sizeof pages / sizeof *pages; i++) {
+        const int menu = pages[i];
+        menu_reset();
+        build(menu, 2, NULL);
+        float x, y;
+        centre(menu, 0, &x, &y);
+        const MenuPointer click = {1, x, y, 0, 1, 0, 0};
+        CHECK(sample(menu, click) == MENU_PAD_ACCEPT, "menu %d sends one stock accept", menu);
+        CHECK(menu_pointer_step(NULL) == 0, "release");
+        menu_on_availability(menu, 0, 0);
+        CHECK(sample(menu, click) == 0, "menu %d disabled item", menu);
+        menu_on_availability(menu, 0, 1);
+        menu_on_fade(menu);
+        CHECK(sample(menu, click) == 0, "menu %d fading", menu);
+        menu_on_visibility(menu, 1);
+        CHECK(sample(menu, click) == 0, "menu %d hidden", menu);
+    }
+
+    menu_reset();
+    build(MENU_ORDER, 2, NULL);
+    build(MENU_QUIT_TO_TITLE, 2, NULL);
+    CHECK(menu_active() == MENU_QUIT_TO_TITLE, "the confirmation is a separate page");
+    CHECK(sample(MENU_QUIT_TO_TITLE, (MenuPointer){1, 440, 262, 0, 1, 0, 0}) == MENU_PAD_ACCEPT,
+          "a confirmation needs its own matching click");
+    menu_on_close(MENU_QUIT_TO_TITLE, 0);
+    CHECK(menu_active() == MENU_ORDER, "the original close action returns to the parent");
+
+    menu_on_text(MENU_ORDER, 0, 0);
+    menu_on_add(MENU_ORDER, 0, 10); /* slider: not a click action */
+    menu_on_open(MENU_ORDER);
+    CHECK(sample(MENU_ORDER, (MenuPointer){1, 440, 262, 0, 1, 0, 0}) == 0, "slider is refused");
+    menu_on_selected(MENU_ORDER, 1);
+    CHECK(sample(MENU_ORDER, (MenuPointer){1, 440, 310, 0, 1, 0, 0}) == 0, "row from older build is refused");
+    build(MENU_GAMMA, 1, NULL);
+    CHECK(sample(MENU_GAMMA, (MenuPointer){1, 440, 262, 0, 1, 0, 0}) == 0, "unsupported page");
+}
+
+static void test_chapter_activation(void) {
+    menu_reset();
+    for (int row = 0; row < 7; row++) menu_on_chapter_option(0, row, 1);
+    menu_on_chapter_option(1, 0, 1);
+    menu_on_chapter_option(1, 1, 0);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    const MenuPointer first = {1, 440, 347, 0, 1, 0, 0};
+    CHECK(menu_pointer_step(&first) == 0, "nothing clickable before the chapter value is published");
+    menu_on_chapter_value(0);
+    CHECK(menu_pointer_step(&first) == MENU_PAD_ACCEPT, "first chapter row activates");
+    menu_pointer_step(NULL);
+    for (int row = 1; row < 7; row++) menu_on_selected(MENU_CHAPTER_SELECTION, row);
+    const MenuPointer last = {1, 440, 510, 0, 1, 0, 0};
+    CHECK(menu_pointer_step(&last) == MENU_PAD_ACCEPT, "last chapter row follows the scroll window");
+    menu_pointer_step(NULL);
+    menu_on_selected(MENU_CHAPTER_SELECTION, 0);
+    menu_on_chapter_value(1);
+    CHECK(menu_hit_test(last.x, last.y) == -1, "old chapter rows are no longer visible");
+    menu_on_selected(MENU_CHAPTER_SELECTION, 1);
+    CHECK(menu_pointer_step(&(MenuPointer){1, 440, 385, 0, 1, 0, 0}) == 0, "locked chapter row");
+    menu_on_close(MENU_CHAPTER_SELECTION, 0);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    CHECK(menu_pointer_step(&first) == 0, "a reopened page awaits the current chapter");
+}
+
 int main(void) {
     test_geometry();
     test_stack();
     test_hover_follow();
     test_clicks();
+    test_activation_coverage();
+    test_chapter_activation();
     if (failures) {
         printf("runtime menu: %d failure(s)\n", failures);
         return 1;

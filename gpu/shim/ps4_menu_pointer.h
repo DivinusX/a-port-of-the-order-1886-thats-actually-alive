@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -46,18 +47,23 @@ struct Viewport {
 
 class Pointer {
 public:
-    int Menu() const { return menu_.load(std::memory_order_acquire); }
+    using Page = std::uint64_t;
+    static int Id(Page page) { return static_cast<int>(static_cast<std::uint32_t>(page)); }
+    Page Current() const { return page_.load(std::memory_order_acquire); }
+    int Menu() const { return Id(Current()); }
 
     void SetMenu(int menu) {
         std::scoped_lock lock{mutex_};
         Clear();
         armed_ = false;
-        menu_.store(menu, std::memory_order_release);
+        constexpr Page epoch = Page{1} << 32;
+        page_.store(((Current() + epoch) & ~(epoch - 1)) | static_cast<std::uint32_t>(menu),
+                    std::memory_order_release);
     }
 
-    void Arm(int menu, bool armed) {
+    void Arm(Page page, bool armed) {
         std::scoped_lock lock{mutex_};
-        if (Menu() != menu) return;
+        if (Current() != page) return;
         if (armed_ != armed) Clear();
         armed_ = armed;
     }
@@ -75,25 +81,25 @@ public:
         }
     }
 
-    void Move(int menu, WindowFraction point) {
+    void Move(Page page, WindowFraction point) {
         std::scoped_lock lock{mutex_};
-        if (!armed_ || Menu() != menu) return;
+        if (!armed_ || Current() != page) return;
         if (point != point_) left_ = false; // never retarget an earlier click
         point_ = point;
         moved_ = true;
     }
 
-    void Click(int menu, WindowFraction point, bool left) {
+    void Click(Page page, WindowFraction point, bool left) {
         std::scoped_lock lock{mutex_};
-        if (!armed_ || Menu() != menu) return;
+        if (!armed_ || Current() != page) return;
         point_ = point;
         left_ = left;
         right_ |= !left;
     }
 
-    void Wheel(int menu, WindowFraction point, float delta) {
+    void Wheel(Page page, WindowFraction point, float delta) {
         std::scoped_lock lock{mutex_};
-        if (!armed_ || Menu() != menu || !std::isfinite(delta)) return;
+        if (!armed_ || Current() != page || !std::isfinite(delta)) return;
         if (point != point_) left_ = false;
         point_ = point;
         wheel_ = std::clamp(wheel_ + delta, -16.0f, 16.0f);
@@ -115,6 +121,11 @@ public:
         return taken;
     }
 
+    void DropAccept() {
+        std::scoped_lock lock{mutex_};
+        left_ = false;
+    }
+
     void Discard() {
         std::scoped_lock lock{mutex_};
         Clear();
@@ -127,7 +138,7 @@ private:
         wheel_ = 0;
     }
 
-    std::atomic<int> menu_{0};
+    std::atomic<Page> page_{0};
     std::mutex mutex_;
     Viewport viewport_;
     WindowFraction point_;

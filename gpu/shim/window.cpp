@@ -140,14 +140,15 @@ void WindowSDL::UpdateTextTitle() {
 }
 
 // Only the verified native mode routes original menus to the system cursor.
-static int PointerMenu() {
-    return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) ? Ps4MenuPointer::pointer.Menu() : 0;
+static Ps4MenuPointer::Pointer::Page PointerPage() {
+    return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) ? Ps4MenuPointer::pointer.Current() : 0;
 }
 
 void WindowSDL::UpdateMouseCapture() {
-    const int menu = PointerMenu();
-    const bool page_changed = pointer_menu != menu;
-    pointer_menu = menu;
+    const auto page = PointerPage();
+    const int menu = Ps4MenuPointer::Pointer::Id(page);
+    const bool page_changed = pointer_page != page;
+    pointer_page = page;
     const bool blocked = text_active || Ps4Overlay::CapturesInput();
     const bool input_focus = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
     const bool wanted = Ps4Mouse::WantsCapture(Ps4Settings::Get().mouse_look, mouse_released,
@@ -163,10 +164,16 @@ void WindowSDL::UpdateMouseCapture() {
         relative = SDL_GetWindowRelativeMouseMode(window);
         mouse_captured = applied && wanted && relative;
         Ps4Mouse::input.Capture(mouse_captured, SDL_GetTicksNS() * 1e-9);
+    } else if (page_changed && mouse_captured) {
+        // The menu opened and closed between polls: reset even if SDL stayed relative.
+        const double now = SDL_GetTicksNS() * 1e-9;
+        Ps4Mouse::input.Capture(false, now);
+        Ps4Mouse::input.Capture(true, now);
+        Ps4NativeMouse::accumulator.SetArmed(false);
     }
     if (page_changed || capture_changed) mouse_route_changed = SDL_GetTicksNS();
     const bool absolute = menu && !relative && !blocked && mouse_focused && input_focus;
-    if (menu) Ps4MenuPointer::pointer.Arm(menu, absolute);
+    if (menu) Ps4MenuPointer::pointer.Arm(page, absolute);
 
     // Relative mode and SDL's cursor visibility flag are independent.
     const bool cursor_changed = SDL_CursorVisible() == mouse_captured;
@@ -251,6 +258,7 @@ bool WindowSDL::PollEvents() {
     }
     SDL_Event event;
     UpdateMouseCapture();
+    const auto window_id = SDL_GetWindowID(window);
     const auto menu_point = [&](float x, float y, bool click = false) {
         int w = 0, h = 0;
         if (!SDL_GetWindowSize(window, &w, &h)) return Ps4MenuPointer::WindowFraction{};
@@ -258,7 +266,7 @@ bool WindowSDL::PollEvents() {
         if (click) {
             if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
                 std::printf("Window: menu click menu=%d logical=(%.3f,%.3f)/%dx%d fraction=(%.6f,%.6f)\n",
-                            pointer_menu, x, y, w, h, point.x, point.y);
+                            Ps4MenuPointer::Pointer::Id(pointer_page), x, y, w, h, point.x, point.y);
                 std::fflush(stdout);
             }
         }
@@ -299,23 +307,28 @@ bool WindowSDL::PollEvents() {
             UpdateTextTitle();
             continue;
         }
+        const bool button = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP;
+        const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        const auto mask = button && event.button.windowID == window_id
+            ? (event.button.button == SDL_BUTTON_LEFT ? 1u : event.button.button == SDL_BUTTON_RIGHT ? 2u : 0u)
+            : 0u;
+        const bool fresh_down = mask && mouse_edges.Update(mask, down);
         if (Ps4Overlay::HandleEvent(event)) {
             UpdateMouseCapture(); // F1 can gain or lose input mid-poll.
             continue;
         }
-        const bool pointer_event = event.type == SDL_EVENT_MOUSE_MOTION ||
-            event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP ||
-            event.type == SDL_EVENT_MOUSE_WHEEL;
+        const bool pointer_event = event.type == SDL_EVENT_MOUSE_MOTION || button || event.type == SDL_EVENT_MOUSE_WHEEL;
         if (pointer_event) {
-            if (PointerMenu() != pointer_menu) UpdateMouseCapture();
+            if (PointerPage() != pointer_page) UpdateMouseCapture();
             // Do not deliver queued menu events to newly captured gameplay (or vice versa).
             if (event.common.timestamp < mouse_route_changed) continue;
         }
+        const int pointer_menu = Ps4MenuPointer::Pointer::Id(pointer_page);
         switch (event.type) {
         case SDL_EVENT_MOUSE_MOTION:
-            if (event.motion.windowID == SDL_GetWindowID(window)) {
+            if (event.motion.windowID == window_id) {
                 if (pointer_menu) {
-                    if (!mouse_captured) Ps4MenuPointer::pointer.Move(pointer_menu, menu_point(event.motion.x, event.motion.y));
+                    if (!mouse_captured) Ps4MenuPointer::pointer.Move(pointer_page, menu_point(event.motion.x, event.motion.y));
                     break;
                 }
                 Ps4Mouse::input.Motion(event.motion.xrel, event.motion.yrel);
@@ -324,24 +337,21 @@ bool WindowSDL::PollEvents() {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (event.button.windowID == SDL_GetWindowID(window)) {
+            if (mask) {
                 if (pointer_menu) {
-                    // Even if SDL failed to release relative mode, do not send menu clicks as R2/L2.
-                    if (!mouse_captured && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                        (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+                    // Only a fresh press belongs to this page; a double click can't accept its next dialog.
+                    if (!mouse_captured && fresh_down && (mask == 2 || event.button.clicks <= 1)) {
                         const auto point = menu_point(event.button.x, event.button.y, true);
-                        Ps4MenuPointer::pointer.Click(pointer_menu, point, event.button.button == SDL_BUTTON_LEFT);
+                        Ps4MenuPointer::pointer.Click(pointer_page, point, mask == 1);
                     }
-                    break;
+                } else if (!down || fresh_down) {
+                    Ps4Mouse::input.Button(mask, down);
                 }
-                const auto mask = event.button.button == SDL_BUTTON_LEFT ? 1u :
-                                  event.button.button == SDL_BUTTON_RIGHT ? 2u : 0u;
-                Ps4Mouse::input.Button(mask, event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL:
-            if (event.wheel.windowID == SDL_GetWindowID(window) && pointer_menu && !mouse_captured) {
-                Ps4MenuPointer::pointer.Wheel(pointer_menu, menu_point(event.wheel.mouse_x, event.wheel.mouse_y),
+            if (event.wheel.windowID == window_id && pointer_menu && !mouse_captured) {
+                Ps4MenuPointer::pointer.Wheel(pointer_page, menu_point(event.wheel.mouse_x, event.wheel.mouse_y),
                     event.wheel.y * (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f));
             }
             break;
@@ -351,6 +361,11 @@ bool WindowSDL::PollEvents() {
                 // SDL flags may already reflect a queued focus gain. Every focus-lost
                 // event must still release capture and discard prior motion/buttons.
                 mouse_focused = event.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
+                if (mouse_focused) {
+                    const auto held = SDL_GetMouseState(nullptr, nullptr);
+                    mouse_edges.Sync(((held & SDL_BUTTON_LMASK) ? 1u : 0u) |
+                                     ((held & SDL_BUTTON_RMASK) ? 2u : 0u));
+                }
                 UpdateMouseCapture();
             }
             break;

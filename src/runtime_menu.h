@@ -9,7 +9,9 @@
  * time towards the hovered row, Cross to accept, Circle to go back. The engine therefore keeps
  * every selection, scroll, sound and transition.
  *
- * Accept requires agreement between the active menu, highlight and hit-test on verified geometry.
+ * Accept is restricted to registered call rows on known pages; the game handles the action and
+ * any confirmation. A pointer edge never moves the highlight or carries over to another page.
+ *
  * Pure logic: no guest memory or SDL; the hook adapter serializes all access. */
 #ifndef ORDER1886_RUNTIME_MENU_H
 #define ORDER1886_RUNTIME_MENU_H
@@ -31,10 +33,14 @@ void menu_reset(void);
 void menu_on_open(int menu);
 void menu_on_close(int menu, int clear_stack);
 void menu_on_visibility(int menu, int hidden);
+void menu_on_fade(int menu);
 void menu_on_text(int menu, int option, int spacing_type);
 void menu_on_add(int menu, int option, int option_type);
 void menu_on_availability(int menu, int option, int available);
 void menu_on_selected(int menu, int index);
+/* Chapter rows are registered separately from normal Text/Add options. */
+void menu_on_chapter_option(int chapter, int option, int available);
+void menu_on_chapter_value(int chapter);
 
 /* The menu the pointer works on (the most recently opened one still open), or 0. */
 int menu_active(void);
@@ -47,10 +53,6 @@ typedef struct { float x0, y0, x1, y1; } MenuRect; /* stage units (1920x800) */
 int menu_row_rect(int menu, int option, MenuRect *out);
 /* The row under the stage point in the active menu: its option index, or -1. */
 int menu_hit_test(float stage_x, float stage_y);
-/* Geometry verified physically: only then may a click accept. */
-int menu_geometry_verified(int menu);
-/* Mark a menu's geometry verified (owner calibration table, tests). */
-void menu_set_verified(int menu, int verified);
 
 /* Pointer state for one pad sample (window thread snapshot, stage coordinates). */
 typedef struct {

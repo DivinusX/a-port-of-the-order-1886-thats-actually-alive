@@ -438,6 +438,9 @@ extern "C" int ps4gpu_native_mouse_take(int allowed, double now_seconds, float* 
 extern "C" void ps4gpu_menu_state(int active_menu) {
     Ps4MenuPointer::pointer.SetMenu(active_menu);
 }
+extern "C" void ps4gpu_menu_drop_accept(void) {
+    Ps4MenuPointer::pointer.DropAccept();
+}
 extern "C" int ps4gpu_menu_pointer(float* x, float* y, int* moved, int* left, int* right, int* wheel) {
     *x = *y = 0;
     *moved = *left = *right = *wheel = 0;

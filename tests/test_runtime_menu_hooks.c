@@ -24,10 +24,12 @@ static int failures;
 /* ---- GPU-library bridge stubs ---- */
 static int menu_state_calls, menu_state_open;
 void ps4gpu_menu_state(int open) { menu_state_calls++; menu_state_open = open; }
-static int pointer_valid;
+static int pointer_valid, pointer_click;
+void ps4gpu_menu_drop_accept(void) { pointer_click = 0; }
 static float pointer_x, pointer_y;
 int ps4gpu_menu_pointer(float *x, float *y, int *moved, int *left, int *right, int *wheel) {
-    *x = pointer_x; *y = pointer_y; *moved = pointer_valid; *left = 0; *right = 0; *wheel = 0;
+    *x = pointer_x; *y = pointer_y; *moved = pointer_valid; *left = pointer_click; *right = 0; *wheel = 0;
+    pointer_click = 0;
     return pointer_valid;
 }
 /* runtime_camera.c is linked for camera_verify; its adapter bridge is inert here. */
@@ -45,7 +47,7 @@ void aim_assist_note_native(double now, float yaw, float pitch) { (void)now; (vo
 static const unsigned char wrapper[29] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x48, 0x89, 0xf0, 0x48, 0x01, 0xd0, 0x48,
                                           0x01, 0xc8, 0x4c, 0x01, 0xc0, 0x4c, 0x01, 0xc8, 0x41, 0x5e, 0x41, 0x5f, 0x5d, 0xc3};
 static const char wrapper_sha[] = "7523eede0db5a59509d32ee47ffa9b37d65ac29495dba279abdf6875bb56d93d";
-enum { IMG = 0x1000, AT = 0x100, WRAPPERS = 3, SPAN = 0x40 };
+enum { IMG = 0x1000, AT = 0x100, WRAPPERS = 5, SPAN = 0x40 };
 
 /* Calls the wrapper with every callee-saved register set and checks they survive. */
 typedef struct { uint64_t rbx, r12, r13, r14, r15, rbp, rsp_before, rsp_after, rax; } Out;
@@ -76,7 +78,10 @@ int main(void) {
     memset(img, 0xcc, 2 * IMG);
     for (int i = 0; i < WRAPPERS; i++) memcpy(img + AT + i * SPAN, wrapper, sizeof wrapper);
     CameraRange range = {AT, sizeof wrapper, wrapper_sha};
-    const MenuWrapper wrappers[WRAPPERS] = {{AT, MENU_HOOK_OPEN}, {AT + SPAN, MENU_HOOK_TEXT}, {AT + 2 * SPAN, MENU_HOOK_SELECTED}};
+    const MenuWrapper wrappers[WRAPPERS] = {
+        {AT, MENU_HOOK_OPEN}, {AT + SPAN, MENU_HOOK_TEXT}, {AT + 2 * SPAN, MENU_HOOK_SELECTED},
+        {AT + 3 * SPAN, MENU_HOOK_CHAPTER_OPTION}, {AT + 4 * SPAN, MENU_HOOK_VALUE}
+    };
     const MenuWrapper add_wrapper[1] = {{AT, MENU_HOOK_ADD}};
     MenuHookBuild build = {{"synthetic", &range, 1, NULL, 0}, wrappers, WRAPPERS};
     unsigned char before[2 * IMG];
@@ -135,6 +140,19 @@ int main(void) {
     call_wrapper(img + AT, &o, MENU_GAME_SETTINGS, 1, 0, 0, 0);
     call_wrapper(img + AT, &o, MENU_GAME_SETTINGS, 0, 0, 1, 0);
     CHECK(menu_active() == 0 && menu_state_open == 0, "OpenMenu(false, clearStack) releases the menu cursor");
+
+    call_wrapper(img + AT + 3 * SPAN, &o, 3, 0, 0, 1, 0); /* chapter 3, row 0, available */
+    call_wrapper(img + AT, &o, MENU_CHAPTER_SELECTION, 1, 0, 0, 0);
+    call_wrapper(img + AT + 4 * SPAN, &o, MENU_CHAPTER_SELECTION, 0, 3, 0, 0);
+    pointer_x = 440; pointer_y = 347;
+    pointer_valid = pointer_click = 1;
+    CHECK(runtime_menu_pad_step(1) == 0 && runtime_menu_pad_step(0) == 0, "F1 drains a chapter click");
+    pointer_click = 1;
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_ACCEPT && runtime_menu_pad_step(0) == 0, "chapter ABI yields one stock accept");
+    pointer_click = 1;
+    call_wrapper(img + AT + 2 * SPAN, &o, MENU_CHAPTER_SELECTION, 1, 0, 0, 0);
+    call_wrapper(img + AT + 2 * SPAN, &o, MENU_CHAPTER_SELECTION, 0, 0, 0, 0);
+    CHECK(runtime_menu_pad_step(0) == 0, "a click cannot survive highlight movement away and back");
 
     if (failures) {
         printf("runtime menu hooks: %d failure(s)\n", failures);

@@ -17,6 +17,20 @@ constexpr bool WantsCapture(bool enabled, bool released, bool blocked,
     return enabled && !released && !blocked && event_focus && native_focus;
 }
 
+// Physical edges survive routing changes. Even dropped events update this held mask.
+class ButtonEdges {
+public:
+    bool Update(std::uint32_t mask, bool down) {
+        const bool fresh = down && !(held_ & mask);
+        if (down) held_ |= mask;
+        else held_ &= ~mask;
+        return fresh;
+    }
+    void Sync(std::uint32_t held) { held_ = held; }
+private:
+    std::uint32_t held_{};
+};
+
 struct Sample {
     std::uint8_t x{128}, y{128};
     std::uint32_t buttons{}; // bit 0: left mouse button; bit 1: right

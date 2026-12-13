@@ -33,9 +33,10 @@ static void check_hover_at_desktop_scales() {
         assert(menu_selected(MENU_ORDER) == 0);
         Pointer p;
         p.SetMenu(MENU_ORDER);
-        p.Arm(MENU_ORDER, true);
+        const auto page = p.Current();
+        p.Arm(page, true);
         p.SetViewport(desktop);
-        p.Move(MENU_ORDER, logical);
+        p.Move(page, logical);
         for (int step = 0; step < 6; ++step) {
             const auto got = p.Take();
             assert(got.stage.inside && std::fabs(got.stage.x - 480) < 0.002f &&
@@ -49,7 +50,7 @@ static void check_hover_at_desktop_scales() {
         assert(menu_selected(MENU_ORDER) == 3);
         const auto stage = desktop.Map(logical);
         const MenuPointer click{stage.inside, stage.x, stage.y, 0, 1, 0, 0};
-        assert(menu_pointer_step(&click) == 0 && !menu_geometry_verified(MENU_ORDER));
+        assert(menu_pointer_step(&click) == MENU_PAD_ACCEPT);
     }
 }
 
@@ -69,8 +70,8 @@ static void check_repeated_pause() {
     menu_on_add(MENU_ORDER, 0, 5);
     menu_on_open(MENU_ORDER);
     pointer.SetMenu(menu_active());
-    pointer.Arm(MENU_ORDER, true);
-    pointer.Move(MENU_ORDER, point(450, 270));
+    pointer.Arm(pointer.Current(), true);
+    pointer.Move(pointer.Current(), point(450, 270));
     assert(step() == 0 && menu_hit_test(450, 270) == 0);
     menu_on_close(MENU_ORDER, 1);
     pointer.SetMenu(menu_active());
@@ -86,29 +87,30 @@ static void check_repeated_pause() {
         menu_on_availability(MENU_PAUSE, 3, 0);
         menu_on_open(MENU_PAUSE);
         pointer.SetMenu(menu_active());
-        pointer.Arm(MENU_PAUSE, true);
+        const auto page = pointer.Current();
+        pointer.Arm(page, true);
         assert(menu_selected(MENU_PAUSE) == 0 && step() == 0); // no old absolute position
         const auto row1 = point(432.3f, 328.2f); // physically sampled on the second pause
-        pointer.Move(MENU_PAUSE, row1);
+        pointer.Move(page, row1);
         assert(step() == MENU_PAD_DOWN);
         menu_on_selected(MENU_PAUSE, 1);
         assert(step() == 0 && menu_selected(MENU_PAUSE) == 1);
-        pointer.Move(MENU_PAUSE, point(445, 387)); // unavailable row 3
+        pointer.Move(page, point(445, 387)); // unavailable row 3
         assert(step() == 0);
-        pointer.Click(MENU_PAUSE, row1, true);
-        assert(step() == 0); // matching selection still cannot activate
+        pointer.Click(page, row1, true);
+        assert(step() == MENU_PAD_ACCEPT && step() == 0);
 
-        pointer.Wheel(MENU_PAUSE, row1, 1);
-        pointer.Arm(MENU_PAUSE, false); // F1 owns input, not the pause menu
+        pointer.Wheel(page, row1, 1);
+        pointer.Arm(page, false); // F1 owns input, not the pause menu
         assert(step() == 0);
-        pointer.Arm(MENU_PAUSE, true);
+        pointer.Arm(page, true);
         assert(step() == 0); // no wheel replay after F1
-        pointer.Wheel(MENU_PAUSE, row1, 1);
+        pointer.Wheel(page, row1, 1);
         assert(step() == MENU_PAD_UP && step() == 0);
         menu_on_selected(MENU_PAUSE, 0);
-        pointer.Click(MENU_PAUSE, row1, false);
+        pointer.Click(page, row1, false);
         assert(step() == MENU_PAD_BACK);
-        pointer.Click(MENU_PAUSE, row1, false);
+        pointer.Click(page, row1, false);
         menu_on_close(MENU_PAUSE, 1);
         pointer.SetMenu(menu_active());
         assert(menu_active() == 0 && step() == 0); // queued edge dies on gameplay resume
@@ -134,48 +136,53 @@ int main() {
     Pointer p;
     p.SetViewport(boxed);
     p.SetMenu(3);
-    p.Arm(3, true);
-    p.Click(3, {0.5f, 0.5f}, true); // no prior motion required
+    const auto pause = p.Current();
+    p.Arm(pause, true);
+    p.Click(pause, {0.5f, 0.5f}, true); // no prior motion required
     auto click = p.Take();
     assert(click.left && click.stage.inside && click.stage.x == 960 && !p.Take().left);
-    p.Click(3, {0.5f, 0.5f}, true);
-    p.Move(3, {0.25f, 0.5f});
+    p.Click(pause, {0.5f, 0.5f}, true);
+    p.Move(pause, {0.25f, 0.5f});
     assert(!p.Take().left); // movement cannot transfer the click to another row
 
-    p.Wheel(3, {0.5f, 0.5f}, 0.75f);
+    p.Wheel(pause, {0.5f, 0.5f}, 0.75f);
     assert(p.Take().wheel == 0);
-    p.Wheel(3, {0.5f, 0.5f}, 0.25f);
+    p.Wheel(pause, {0.5f, 0.5f}, 0.25f);
     assert(p.Take().wheel == 1);
-    p.Click(3, {0.5f, 0.5f}, false);
-    p.Wheel(3, {0.5f, 0.5f}, -2);
+    p.Click(pause, {0.5f, 0.5f}, false);
+    p.Wheel(pause, {0.5f, 0.5f}, -2);
     p.SetMenu(4);
-    p.Arm(4, true);
-    p.Click(3, {0.5f, 0.5f}, true); // stale event for the old page
+    const auto old = p.Current();
+    p.SetMenu(4); // rebuilding under the same menu ID is still a new page
+    const auto settings = p.Current();
+    p.Arm(settings, true);
+    p.Click(pause, {0.5f, 0.5f}, true); // stale event for the old page
+    p.Click(old, {0.5f, 0.5f}, true); // stale event for the same menu, older generation
     const auto switched = p.Take();
     assert(!switched.right && !switched.left && switched.wheel == 0);
 
-    p.Wheel(4, {0.5f, 0.5f}, 0.75f);
-    p.Click(4, {0.5f, 0.5f}, true);
-    p.Arm(4, false); // F1 or focus loss
-    p.Arm(4, true);
-    p.Wheel(4, {0.5f, 0.5f}, 0.25f);
+    p.Wheel(settings, {0.5f, 0.5f}, 0.75f);
+    p.Click(settings, {0.5f, 0.5f}, true);
+    p.Arm(settings, false); // F1 or focus loss
+    p.Arm(settings, true);
+    p.Wheel(settings, {0.5f, 0.5f}, 0.25f);
     const auto resumed = p.Take();
     assert(!resumed.left && resumed.wheel == 0);
-    p.Click(4, {0.5f, 0.5f}, true);
+    p.Click(settings, {0.5f, 0.5f}, true);
     const Viewport resized{1600, 900, 0, 0, 1600, 900, 0, 1080, 140, 800};
     p.SetViewport(resized); // windowed resize
     assert(!p.Take().left);
-    p.Move(4, NormalizeWindowPoint(320, 180, 640, 360)); // same drawable fraction at a different logical size
+    p.Move(settings, NormalizeWindowPoint(320, 180, 640, 360)); // same drawable fraction at a different logical size
     assert(p.Take().stage.x == 960);
-    p.Click(4, {0.5f, 0.5f}, true);
+    p.Click(settings, {0.5f, 0.5f}, true);
     p.SetViewport(boxed); // borderless
     assert(!p.Take().left);
-    p.Move(4, NormalizeWindowPoint(512, 288, 1024, 576));
+    p.Move(settings, NormalizeWindowPoint(512, 288, 1024, 576));
     assert(p.Take().stage.y == 400);
-    p.Click(4, {0.5f, 0.5f}, true);
+    p.Click(settings, {0.5f, 0.5f}, true);
     p.SetViewport(band); // fullscreen cropped to the laid-out band
     assert(!p.Take().left);
-    p.Move(4, NormalizeWindowPoint(512, 288, 1024, 576));
+    p.Move(settings, NormalizeWindowPoint(512, 288, 1024, 576));
     assert(p.Take().stage.y == 400);
     std::puts("PASS: logical pointer to actual viewport, title and repeated pause hover, transition isolation");
 }

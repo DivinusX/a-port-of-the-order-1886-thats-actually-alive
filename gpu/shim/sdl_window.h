@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include "common/types.h"
+#include "ps4_mouse.h"
 
 struct SDL_Window;
 
@@ -46,7 +47,8 @@ private:
     void UpdateMouseCapture();
     void UpdateNativeMouse();
     bool mouse_released{}, mouse_captured{}, mouse_focused{};
-    int pointer_menu{};
+    std::uint64_t pointer_page{};
+    Ps4Mouse::ButtonEdges mouse_edges;
     std::uint64_t mouse_route_changed{};
     int text_state{};
     std::string text, text_prompt, base_title;

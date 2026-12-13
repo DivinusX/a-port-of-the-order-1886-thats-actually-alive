@@ -12,18 +12,23 @@
 
 /* ---- Verified build: CUSA00785 01.02 ---- */
 static const CameraRange cusa00785_0102_menu_ranges[] = {
-    /* OpenMenu 0x771930 .. AddMenuOption and SetChapterSelectionOption, 0x773c00 */
-    {0x771930, 8912, "e2a01f192a25827ee7d8851cdb1be0b42a834948b4e005c5cbfac3fec0152817"},
+    /* Open/Hide, row setters and chapter option registration. */
+    {0x771930, 9472, "724372d5fc71608e2ae98e1dba2928e1b84d34a585a643eded8097c7c76590b6"},
+    /* Shared one-number movie dispatcher, observed only for FadeOutMenu. */
+    {0x309310, 128, "1f0d0b58d78859f0cc1c4a61f9d0b2698c4db36f1d222da015ed3d0a43517126"},
 };
 static const MenuWrapper cusa00785_0102_wrappers[] = {
     {0x771930, MENU_HOOK_OPEN},     {0x771bd0, MENU_HOOK_HIDE},         {0x7720e0, MENU_HOOK_SELECTED},
     {0x772340, MENU_HOOK_TEXT},     {0x772b90, MENU_HOOK_AVAILABILITY}, {0x773330, MENU_HOOK_ADD},
+    {0x773b60, MENU_HOOK_CHAPTER_OPTION}, {0x772640, MENU_HOOK_VALUE}, {0x309310, MENU_HOOK_ONE_NUMBER},
 };
 const MenuHookBuild menu_hook_builds[] = {
-    {{"CUSA00785 01.02", cusa00785_0102_menu_ranges, 1, NULL, 0}, cusa00785_0102_wrappers, 6},
+    {{"CUSA00785 01.02", cusa00785_0102_menu_ranges, 2, NULL, 0},
+     cusa00785_0102_wrappers, sizeof cusa00785_0102_wrappers / sizeof *cusa00785_0102_wrappers},
 };
 const size_t menu_hook_build_count = sizeof menu_hook_builds / sizeof *menu_hook_builds;
 static const unsigned char prologue[8] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56};
+static uintptr_t fade_out_method; /* address of the retail call site's literal, not a guest dereference */
 
 /* ---- Stub generation ---- */
 static void put8(unsigned char **p, uint8_t v) { *(*p)++ = v; }
@@ -137,24 +142,47 @@ static void trace(const char *fmt, ...) {
 
 __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     const int menu = (int)(uint32_t)menu64, option = (int)(uint32_t)a;
+    if (kind == MENU_HOOK_ONE_NUMBER && (!fade_out_method || b != fade_out_method)) return;
+    if (kind == MENU_HOOK_VALUE && menu != MENU_CHAPTER_SELECTION) return;
     if (kind >= MENU_HOOK_COUNT) return;
     lock();
     const int previous = menu_active();
+    int page_rebuilt = 0, drop_accept = 0;
+    const int affected = kind == MENU_HOOK_CHAPTER_OPTION ? MENU_CHAPTER_SELECTION : menu;
     switch (kind) {
     case MENU_HOOK_OPEN:
         if ((uint32_t)a) menu_on_open(menu);
         else menu_on_close(menu, (uint32_t)c != 0);
         break;
     case MENU_HOOK_HIDE: menu_on_visibility(menu, (uint32_t)a != 0); break;
-    case MENU_HOOK_SELECTED: menu_on_selected(menu, option); break;
+    case MENU_HOOK_SELECTED:
+        drop_accept = menu_selected(menu) != option;
+        menu_on_selected(menu, option);
+        break;
     case MENU_HOOK_TEXT: menu_on_text(menu, option, (int)(uint32_t)d); break;
-    case MENU_HOOK_AVAILABILITY: menu_on_availability(menu, option, (int)(b & 0xff)); break;
+    case MENU_HOOK_AVAILABILITY:
+        menu_on_availability(menu, option, (int)(b & 0xff));
+        drop_accept = 1;
+        break;
     case MENU_HOOK_ADD: menu_on_add(menu, option, (int)(uint32_t)b); break;
+    case MENU_HOOK_CHAPTER_OPTION:
+        menu_on_chapter_option(menu, option, (uint32_t)c != 0);
+        page_rebuilt = 1;
+        break;
+    case MENU_HOOK_VALUE:
+        menu_on_chapter_value((int)(uint32_t)b);
+        page_rebuilt = 1;
+        break;
+    case MENU_HOOK_ONE_NUMBER: menu_on_fade(menu); drop_accept = 1; break;
     default: break;
     }
     const int open = menu_open_count(), active = menu_active();
-    if (active != previous || (kind == MENU_HOOK_OPEN && (uint32_t)a && active == menu)) ps4gpu_menu_state(active);
-    static const char *const names[] = {"open", "hide", "selected", "text", "availability", "add"};
+    page_rebuilt |= kind == MENU_HOOK_TEXT || kind == MENU_HOOK_ADD ||
+                    (kind == MENU_HOOK_OPEN && (uint32_t)a);
+    if (active != previous || (page_rebuilt && active == affected)) ps4gpu_menu_state(active);
+    else if (drop_accept && active == affected) ps4gpu_menu_drop_accept();
+    static const char *const names[] = {"open", "hide", "selected", "text", "availability", "add",
+                                        "chapter-option", "chapter-value", "fade"};
     trace("wrapper %s menu=%d a=%d b=%d c=%d d=%d active=%d open=%d", names[kind], menu, option,
           (int)(uint32_t)b, (int)(uint32_t)c, (int)(uint32_t)d, active, open);
     unlock();
@@ -206,6 +234,7 @@ int runtime_menu_hooks_setup(unsigned char *image, size_t size, unsigned char *s
         fflush(stdout);
         return 0;
     }
+    fade_out_method = (uintptr_t)(image + 0x149b326);
     const char *path = getenv("ORDER1886_MENU_TRACE");
     if (path && *path) trace_file = fopen(path, "w");
     printf("Menus: original menu pointer installed for %s (%zu wrappers; works in native mouse mode)\n",

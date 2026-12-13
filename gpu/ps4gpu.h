@@ -81,6 +81,8 @@ void ps4gpu_aim_assist_report(uint32_t status);
  * wheel notches are taken once. Returns 1 when the pointer applies (native mode, a menu open, F1
  * closed, cursor over the picture), else 0 with every output zeroed. */
 void ps4gpu_menu_state(int active_menu);
+/* Invalidate an unconsumed accept after a highlight, availability or fade change. */
+void ps4gpu_menu_drop_accept(void);
 int ps4gpu_menu_pointer(float *x, float *y, int *moved, int *left, int *right, int *wheel);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);

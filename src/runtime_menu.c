@@ -21,8 +21,7 @@ typedef struct {
     float y_start;
 } MenuKind;
 
-/* Per menu id: how the movie lays it out, and whether a click may accept there. Verified only
- * after owner calibration (NM-5C physical gate); everything starts unverified. */
+/* Geometry only; activation has a separate page and row check. */
 static MenuKind kind_of(int menu) {
     MenuKind k = {0, 0, 7, OPTION_Y_START};
     switch (menu) {
@@ -42,21 +41,37 @@ static MenuKind kind_of(int menu) {
     return k;
 }
 
+enum { OPTION_CALL = 5, MAX_CHAPTERS = 64 };
+
+static int accepts_regular_clicks(int menu) {
+    switch (menu) {
+    case MENU_ORDER: case MENU_PAUSE: case MENU_SETTINGS: case MENU_GAME_SETTINGS:
+    case MENU_CONTROLS: case MENU_DISPLAY: case MENU_AUDIO: case MENU_DISPLAY_SETTINGS:
+    case MENU_QUIT_TO_TITLE: case MENU_CHAPTER_SELECTION:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 typedef struct {
-    uint8_t present, added, unavailable, spacing;
+    uint8_t present, added, unavailable, spacing, type;
 } Row;
 
 typedef struct {
-    int open, hidden;
+    int open, hidden, fading;
     unsigned order;         /* open sequence: the newest open menu is active */
     int selected;           /* option id the engine highlighted, -1 none */
     int top_visible, highest_selected;
+    uint64_t text_build, add_build, accept_rows; /* complete Text/Add pairs in this build */
     Row rows[MENU_MAX_OPTIONS];
 } MenuState;
 
 static MenuState menus[MENU_MAX_ID];
 static unsigned open_sequence;
 static _Atomic int open_count;
+static struct { uint64_t rows, available; } chapters[MAX_CHAPTERS];
+static int chapter_shown = -1;
 
 /* Pointer pacing (game thread): a step is a one-sample press followed by a released sample. */
 static int release_pending;
@@ -65,7 +80,6 @@ static int release_pending;
  * cursor never fights keyboard or controller navigation. */
 enum { FOLLOW_SAMPLES = 2 * MENU_MAX_OPTIONS };
 static int follow_target = -1, follow_idle;
-static uint8_t verified_menu[MENU_MAX_ID];
 /* Only non-activating edges can wait through the mandatory release sample. */
 static int pending_right, pending_wheel;
 static const char *reason = "idle";
@@ -85,7 +99,8 @@ void menu_reset(void) {
     for (int i = 0; i < MENU_MAX_ID; i++) menus[i].selected = -1;
     open_sequence = 0;
     atomic_store(&open_count, 0);
-    memset(verified_menu, 0, sizeof verified_menu);
+    memset(chapters, 0, sizeof chapters);
+    chapter_shown = -1;
     clear_pointer();
     reason = "idle";
 }
@@ -96,13 +111,20 @@ static void recount(void) {
     atomic_store_explicit(&open_count, n, memory_order_release);
 }
 
+static uint64_t row_bit(int option) { return UINT64_C(1) << option; }
+
 void menu_on_open(int menu) {
     if (!valid_menu(menu)) return;
     clear_pointer();
     MenuState *m = &menus[menu];
+    if (m->text_build || m->add_build) {
+        m->accept_rows = m->text_build & m->add_build;
+        m->text_build = m->add_build = 0;
+    }
+    m->fading = 0;
     /* MenuApp populates rows before OpenMenu, and its open/close animations keep them.
      * OpenMenuAfterTransition applies SetColorPallete, which highlights option 0. */
-    m->selected = m->rows[0].present && m->rows[0].added ? 0 : -1;
+    m->selected = (menu == MENU_CHAPTER_SELECTION || (m->rows[0].present && m->rows[0].added)) ? 0 : -1;
     m->top_visible = 0;
     m->highest_selected = kind_of(menu).max_visible - 1;
     m->open = 1;
@@ -112,13 +134,22 @@ void menu_on_open(int menu) {
 
 void menu_on_close(int menu, int clear_stack) {
     if (!valid_menu(menu)) return;
+    const int previous = menu_active();
+    if (menu == MENU_CHAPTER_SELECTION || clear_stack || menu == MENU_LOADING) {
+        // OpenMenuVis(false) hides the chapter clips until the next value update.
+        chapter_shown = -1;
+        menus[MENU_CHAPTER_SELECTION].accept_rows = 0;
+        memset(menus[MENU_CHAPTER_SELECTION].rows, 0, sizeof menus[MENU_CHAPTER_SELECTION].rows);
+    }
     if (clear_stack || menu == MENU_LOADING) {
         for (int i = 1; i < MENU_MAX_ID; i++) menus[i].open = 0;
         clear_pointer();
     } else {
-        if (menu_active() == menu) clear_pointer();
+        if (previous == menu) clear_pointer();
         menus[menu].open = 0;
     }
+    const int active = menu_active();
+    if (active != previous && active) menus[active].fading = 0;
     recount();
 }
 
@@ -126,8 +157,13 @@ void menu_on_visibility(int menu, int hidden) {
     if (!valid_menu(menu)) return;
     const int previous = menu_active();
     menus[menu].hidden = hidden != 0;
+    if (!hidden) menus[menu].fading = 0;
     if (menu_active() != previous) clear_pointer();
     recount();
+}
+
+void menu_on_fade(int menu) {
+    if (valid_menu(menu)) menus[menu].fading = 1;
 }
 
 void menu_on_text(int menu, int option, int spacing_type) {
@@ -135,17 +171,52 @@ void menu_on_text(int menu, int option, int spacing_type) {
     Row *r = &menus[menu].rows[option];
     r->present = 1;
     r->spacing = (uint8_t)(spacing_type >= 0 && spacing_type <= 3 ? spacing_type : 0);
+    menus[menu].text_build |= row_bit(option);
+    menus[menu].accept_rows &= ~row_bit(option);
 }
 
 void menu_on_add(int menu, int option, int option_type) {
-    (void)option_type;
     if (!valid_menu(menu) || !valid_option(option)) return;
-    menus[menu].rows[option].added = 1;
+    MenuState *m = &menus[menu];
+    m->rows[option].added = 1;
+    m->rows[option].type = (uint8_t)(option_type == OPTION_CALL ? OPTION_CALL : 0);
+    m->add_build |= row_bit(option);
+    m->accept_rows &= ~row_bit(option);
 }
 
 void menu_on_availability(int menu, int option, int available) {
     if (!valid_menu(menu) || !valid_option(option)) return;
     menus[menu].rows[option].unavailable = !available;
+}
+
+static void chapter_row(int row, int available) {
+    menus[MENU_CHAPTER_SELECTION].rows[row] = (Row){1, 1, !available, 0, OPTION_CALL};
+}
+
+void menu_on_chapter_option(int chapter, int option, int available) {
+    if (chapter < 0 || chapter >= MAX_CHAPTERS || !valid_option(option)) return;
+    const uint64_t bit = row_bit(option);
+    chapters[chapter].rows |= bit;
+    if (available) chapters[chapter].available |= bit;
+    else chapters[chapter].available &= ~bit;
+    if (chapter == chapter_shown) {
+        chapter_row(option, available);
+        menus[MENU_CHAPTER_SELECTION].accept_rows |= bit;
+    }
+}
+
+void menu_on_chapter_value(int chapter) {
+    MenuState *m = &menus[MENU_CHAPTER_SELECTION];
+    chapter_shown = chapter >= 0 && chapter < MAX_CHAPTERS ? chapter : -1;
+    memset(m->rows, 0, sizeof m->rows);
+    m->accept_rows = chapter_shown >= 0 ? chapters[chapter].rows : 0;
+    for (int row = 0; row < MENU_MAX_OPTIONS; row++) {
+        const uint64_t bit = row_bit(row);
+        if (m->accept_rows & bit) chapter_row(row, (chapters[chapter].available & bit) != 0);
+    }
+    m->top_visible = 0;
+    m->highest_selected = kind_of(MENU_CHAPTER_SELECTION).max_visible - 1;
+    if (menu_active() == MENU_CHAPTER_SELECTION) clear_pointer();
 }
 
 static int row_count(const MenuState *m) {
@@ -197,10 +268,6 @@ int menu_active(void) {
 
 int menu_open_count(void) { return atomic_load_explicit(&open_count, memory_order_acquire); }
 int menu_selected(int menu) { return valid_menu(menu) ? menus[menu].selected : -1; }
-int menu_geometry_verified(int menu) { return valid_menu(menu) && verified_menu[menu]; }
-void menu_set_verified(int menu, int verified) {
-    if (valid_menu(menu)) verified_menu[menu] = verified != 0;
-}
 
 int menu_row_rect(int menu, int option, MenuRect *out) {
     if (!valid_menu(menu) || !valid_option(option)) return 0;
@@ -284,15 +351,19 @@ uint32_t menu_pointer_step(const MenuPointer *p) {
         reason = "wheel";
     } else if (p->left_click) {
         follow_target = -1;
-        /* Check the click on the same sample; never defer activation to a different highlight. */
-        if (hovered >= 0 && hovered == selected && !menus[menu].rows[hovered].unavailable &&
-            menu_geometry_verified(menu)) {
+        const MenuState *m = &menus[menu];
+        // Activate only the hit-tested call row and only on this sample. Never select-and-accept.
+        if (m->fading) reason = "click refused: fading";
+        else if (!accepts_regular_clicks(menu)) reason = "click refused: unsupported page";
+        else if (hovered < 0) reason = "click refused: no row under cursor";
+        else if (hovered != selected) reason = "click refused: highlight differs";
+        else if (m->rows[hovered].unavailable) reason = "click refused: unavailable";
+        else if (m->text_build || m->add_build || !(m->accept_rows & row_bit(hovered)) ||
+                 m->rows[hovered].type != OPTION_CALL)
+            reason = "click refused: unregistered or unsupported row";
+        else {
             out = MENU_PAD_ACCEPT;
             reason = "accept";
-        } else {
-            reason = !menu_geometry_verified(menu) ? "click refused: geometry unverified"
-                     : hovered < 0                   ? "click refused: no row under cursor"
-                                                     : "click refused: highlight differs";
         }
     } else if (follow_target >= 0 && follow_target == hovered && selected >= 0 && follow_target != selected &&
                !menus[menu].rows[follow_target].unavailable) {
