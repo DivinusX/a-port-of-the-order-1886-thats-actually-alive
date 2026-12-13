@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R1 (Blacksight) at the owner gate (latest section first: §000)
+# OMP resume: native mouse, NM-5AB-R2 (grenade aim) at the owner gate (latest section first: §0000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,57 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 000. NM-5AB-R1 Blacksight (Claude Code, 2026-12-13 03:00 UTC): LATEST, read first
+## 0000. NM-5AB-R2 grenade aim + HANDOFF (Claude Code, 2026-12-13 04:00 UTC): LATEST, read first
+
+**Status.** NM-5AB-R1 (Blacksight) owner-accepted 10/10 (observation; session
+`owner-test-nm5abr1/sessions/20261213T024358Z-saved` authenticated; read-only reference
+`$E/protected-nm5abr1-accepted-a9b9703/`, ELF 16d527e0). Owner then reported: grenade aim from
+cover PASS, outside cover FAIL. Fix b62b5b3 (+ 2d15e0a test-only). Owner kit launched on the desktop
+with explicit authorization at 03:46:59 UTC (session `owner-test-nm5abr2/sessions/20261213T034659Z-saved`);
+**the owner physical result is pending**.
+
+**Identities (R2 candidate).** Kit `~/Games/order1886-nm5abr2-owner-test`: wrapper 7d368b75, runtime
+ELF 29ff87b6, libps4gpu 1e51fd44 (unchanged since NM-5AB), runtime-build.json 791e8979, source
+2d15e0a. Harness runtime `$E/nm5r2-runtime-b62b5b3` (same ELF/lib; its wrapper 5be8b59a is the gdb-capable
+diag wrapper). Launch: `cd ~/Games/order1886-nm5abr2-owner-test && ./play` (saved mode; `./native`,
+`./legacy` force a mode for one launch). Desktop launches need explicit owner authorization.
+
+**Root cause.** Throw aim (hold D-pad down = weapon wheel -> MK IV grenade; L2 aims; R2 throws)
+outside cover settles at input 0x0c (no aim bit 0x20, restricted bit 0x10 clear), blend (0,1,0),
+state+0xa0 exactly -0.80. `guest_accepts_ads` admitted only 0x2c/-0.07, cover 0x2c|0x40/0x80 and the
+constrained 0x1c pair, so every throw-aim frame was discarded (owner trace: 3 throws, 233 frames, 0
+applied). The guest's own stick drives the yaw integrator there (legacy r2f_legacy60: step 3.225 =
+dyaw -3.205), so adding native motion at the stub is the game's own path (unlike Blacksight).
+**Fix.** Settled: flags == 0x0c and a0 in (-0.802, -0.798) -> admitted at the ADS multiplier. Entry:
+the NM-4.4 endpoint estimate scatters +-0.005 for this camera (not a linear lerp), so two consecutive
+estimates in (-0.81, -0.79) admit the blend; out-of-band resets. Release reuses the existing 0x0c rule.
+
+**Validation (headless, gamescope).** R1 baseline r2f_r1base60: throw aim gate 0, 0 applied
+(reproduced). Candidate r2f_cand60/30: throw aim gate open every frame, X motion applied 1:1 (-1.935 rad
+at 60 and 30 fps), Y applied, entry blends admitted, rifle ADS and look afterwards unchanged.
+Unit test `test_throw_aim` (owner-recorded entry, closed cases: 0x1c/0x11c/0x8c/0x4c/0x40c/0x20c/0x80c at
+-0.80, 0x0c at -0.97/-0.60/-0.2/-0.47/+-0.01 off, post-Blacksight release, non-consecutive estimates);
+host + chroot build.sh --test pass; MinGW/Wine camera test pass; 5/5 mutants killed.
+**NOT TESTED headless:** covered throw (circle did not enter cover in the scene; owner: PASS before,
+code path untouched), cover<->open while throw-aiming, smoke grenade (D-pad up), throw at the
+NM-4.4 lockout criteria, NM-4.2 Examine/Cover replays and underground on the R2 runtime (the change
+cannot reach those profiles: exact 0x0c + -0.80 only; unit-tested), kit verify.sh (not run).
+Unknown camera 0x0c a0 -0.60 seen briefly after the weapon wheel (r2g/r2f) stays closed, unidentified.
+
+**Evidence.** Journal `$E/nm5r2/JOURNAL.md`, checkpoints CP-039/CP-040 (+ CP-041 final), batches
+`$E/measure/r2_batch1..3.sh`, ops `r2_gr2_ops.sh` / `r2_gr3_ops.sh` (arg native|legacy), analyzers
+`$E/nm5r1/timeline.py`, `$E/nm5r1/reconcile.py` (accepted/rejected frame classes). Owner save copy
+`$E/saves-nm5abr1-owner-20261213T0253` (read-only; has grenades). The kit launcher records
+`ads_trace.throw_aim` (<= 50 episodes) and `ads_trace.blacksight` in session.json.
+
+**Next agent.** (1) Wait for / ask the owner's R2 physical result; reconcile the session with
+`python3 $E/nm5r1/reconcile.py <session>/camera-trace.bin` and session.json `throw_aim`. (2) If PASS:
+protect the R2 reference (read-only copy like protected-nm5abr1-accepted-a9b9703), then NM-5C (menu
+pointer) and NM-5D (launcher UI) only when the owner authorizes them (ROADMAP). (3) If FAIL: record
+the owner's exact steps; compare the failing segment's input word / a0 / blend in the trace with the
+profile above. No Windows campaign, no push/PR/tag.
+
+## 000. NM-5AB-R1 Blacksight (Claude Code, 2026-12-13 03:00 UTC): owner-accepted 10/10
 
 NM-5AB owner-accepted 20/20 (owner observation; authenticated sessions
 `$E/owner-test-nm5ab/sessions/20261212T231045Z-saved` and `20261212T231558Z-saved`). Protected reference

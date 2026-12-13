@@ -299,3 +299,19 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Kit verification | PASS 4 steps (saved native -> F1 Legacy + 110% saved; saved legacy; launch options), identities ok; step 2 activation.txt kept the previous launch's line (boot log correct; launcher reporting quirk) | owner-test-nm5abr1/verification-20261213T023004Z |
 | Covered ADS after Blacksight, repeated Blacksight in one run, settings change / live switch after Blacksight, F1 persistence with candidate, Insert/R3+L2/controller | NOT TESTED headless (meter allows one Blacksight per run; code paths unchanged); owner checklist | |
 | Native Windows | NOT TESTED | |
+
+## NM-5AB-R2 validation matrix (2026-12-13; runtime ELF 29ff87b6 + libps4gpu 1e51fd44, b62b5b3)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| NM-5AB-R1 physical acceptance | owner 10/10 (observation); session authenticated | owner-test-nm5abr1/sessions/20261213T024358Z-saved |
+| Uncovered throw aim, R1 runtime | gate closed, 0 applied (owner + headless) | E-S1, r2f_r1base60 |
+| Uncovered throw aim, candidate | gate open; X 1:1 at 60/30 fps; Y applied; entry blends admitted | r2f_cand60, r2f_cand30 |
+| Game permits aiming there | legacy stick drives the integrator (step = dyaw) | r2f_legacy60 |
+| Rifle ADS and look after a throw | applied as before | r2f_cand60 |
+| Closed profiles (restricted, cover w/o aim bit, other bits/parameters, post-Blacksight release) | closed (unit) | test_throw_aim |
+| Unit / build / Windows compile | host + chroot build.sh --test pass; MinGW/Wine camera test pass; 5/5 mutants | nm5r2/build-r2.log, wine-b62b5b3.log |
+| Covered throw, cover<->open while throw-aiming, smoke grenade | NOT TESTED headless (owner checklist) | |
+| NM-4.4 lockout, NM-4.2 replays, underground, Blacksight on R2 runtime | NOT RE-RUN (change limited to exact 0x0c/-0.80; R1 evidence applies) | |
+| Kit verify.sh | NOT RUN (accelerated handoff); identities and manifest checked | owner-test-nm5abr2/KIT-MANIFEST.sha256 |
+| Owner physical test | PENDING (session 20261213T034659Z-saved running) | |

@@ -370,3 +370,16 @@ That sample uses the same F1 sensitivity and invert, and holds only a ~6 ms spee
 motion is stored across the hand-off. Trace flags bit 6 marks hand-off frames. Examine, unarmed zoom,
 constrained aim and scripted cameras are untouched. The hand-off cannot bypass a guest restriction:
 the stick is input the game governs, exactly as in legacy mode.
+
+## 13. NM-5AB-R2: throw (grenade) aim
+
+Hold D-pad down opens the weapon wheel and equips the grenade; L2 aims the throw, R2 throws. Outside
+cover the throw-aim camera settles at input 0x0c (no aim bit, restricted bit clear), blend (0,1,0) and
+state+0xa0 = -0.80 exactly; no other measured camera uses -0.80. The guest's stick drives the yaw
+integrator there (legacy step 3.225 = dyaw), so the stub's native step is the game's own path.
+`guest_accepts_ads` admits flags == 0x0c with a0 in (-0.802, -0.798) at the ADS multiplier. The
+entry keeps flags 0x0c, and its parameter is not a linear lerp (NM-4.4 endpoint estimates scatter
++-0.005), so `transition_accepts` admits it after two consecutive estimates in (-0.81, -0.79); an
+out-of-band estimate resets the pair, and only throw-band estimates are stored, so weapon entries
+are unchanged. Release uses the existing aim-verified 0x0c rule. Throw aim in cover keeps the cover
+camera (owner PASS before the change; not re-measured).

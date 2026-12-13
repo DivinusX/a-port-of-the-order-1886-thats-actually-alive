@@ -2,11 +2,14 @@
 
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
-persistence) passed 20/20. NM-5AB-R1 (Blacksight compatibility) is now at the owner gate; NM-5C/5D
-wait for it.
+persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
+cover) is at the owner gate; NM-5C/5D wait for it.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
+
+- NM-5AB-R1 Blacksight (runtime ELF 16d527e0 + libps4gpu 1e51fd44, 2717a38/a9b9703): owner 10/10.
+  Read-only copy `$E/protected-nm5abr1-accepted-a9b9703/`.
 
 - NM-5AB (runtime ELF 784a992a + libps4gpu 1e51fd44, 70dc5ba/e4ae57e/d4330ac, CP-035/CP-036): owner
   20/20 (Controls tab, live sensitivity/ADS/invert, defaults, live mode switch, persistence, F1
@@ -23,7 +26,13 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5AB-R1 (current): Blacksight
+## NM-5AB-R2 (current): grenade aim outside cover
+
+Owner: grenade aim from cover PASS, outside cover FAIL. Cause: the throw-aim camera (0x0c, a0 -0.80)
+was not an admitted ADS profile. Fix b62b5b3 admits that exact profile and its entry. Kit
+~/Games/order1886-nm5abr2-owner-test (ELF 29ff87b6). Physical gate pending; NM-5C/5D after it.
+
+## NM-5AB-R1 (passed 10/10, owner observation): Blacksight
 
 Owner: after Blacksight, ADS stops working. Cause: a stale Blacksight target-marker bit (0x100) in the
 camera input word, which the native gates matched exactly (since NM-4.4). Fix 2717a38: ignore it

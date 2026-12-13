@@ -664,3 +664,17 @@ seeded (`$E/nm5r1/seed-health`) where gdb slowed the run (the player died before
   `r1same_nm5ab60-20261213T015914Z` stick seen 0, yaw -0.010. The guest registers mouse-stick input in
   Blacksight for only ~0.6 s of a 4.8 s stream in legacy mode too, and the ability moves the camera
   little from it in this scene: game behaviour, unchanged by the hand-off.
+
+## NM-5AB-R2 (2026-12-13): grenade aim
+
+Journal `$E/nm5r2/JOURNAL.md`. Ops `$E/measure/r2_gr2_ops.sh`, `r2_gr3_ops.sh` (native|legacy).
+- E-S1 owner session `owner-test-nm5abr1/sessions/20261213T024358Z-saved`: 3 uncovered throws, 0x0c
+  blend (0,1,0) a0 -0.80, gate closed, 0 of 233 applied. No covered throw camera in any owner session.
+- E-S2 `r2gr_*-20261213T0256*/0301*`: R1 is alternate fire, no throw camera (invalid).
+  `r2g_amb_*`, `r2g_own_*-20261213T03*`: D-pad down = weapon wheel (MK IV grenade), L2 = throw aim
+  0x0c a0 -0.80 gate closed on the R1 runtime.
+- E-S3 focused `r2f_cand60-20261213T032740Z`, `r2f_r1base60-20261213T033225Z`,
+  `r2f_legacy60-20261213T033711Z`, `r2f_cand30-20261213T034156Z`: candidate throw aim gate open, X
+  applied -1.935 rad (= dyaw mod 2 pi) at 60 and 30 fps, entry blends admitted, rifle ADS and look
+  after unchanged; R1 baseline 0 applied; legacy stick drives the integrator in throw aim. Circle did
+  not enter cover (covered throw not measured).

@@ -89,7 +89,7 @@ restart, Mods/Controls alternation; Insert, R3+L2, controller and focus loss are
 items. Kit ~/Games/order1886-nm5ab-owner-test (ELF 784a992a, libps4gpu 1e51fd44). Details:
 docs/research/native-mouse/OMP_RESUME.md §00, VALIDATION.md "NM-5A/5B". NM-5C/5D not authorized.
 
-## NM-5AB-R1 (2026-12-13): Blacksight, at the owner physical gate
+## NM-5AB-R1 (2026-12-13): Blacksight (owner 10/10)
 
 NM-5AB owner-accepted 20/20 (observation; protected reference CP-036, ELF 784a992a / libps4gpu
 1e51fd44). Reported: after Blacksight, ADS stops working. Cause, from the owner trace, headless
@@ -101,5 +101,14 @@ from the stick). Measured headless: ADS after Blacksight applied (233/871 frames
 NM-4.4 0), 30 fps and early termination OK, guest stick input during Blacksight as in legacy mode;
 NM-4.4 lockout, Examine, Take Cover and unarmed zoom identical to baseline. Kit
 ~/Games/order1886-nm5abr1-owner-test (ELF 16d527e0, libps4gpu 1e51fd44). Details:
-docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-5AB-R1". NM-5C/5D not authorized.
+docs/research/native-mouse/OMP_RESUME.md §000 (R1), VALIDATION.md "NM-5AB-R1". NM-5C/5D not authorized.
 
+## NM-5AB-R2 (2026-12-13): grenade aim outside cover, at the owner physical gate
+
+NM-5AB-R1 Blacksight owner-accepted 10/10 (observation; protected reference
+protected-nm5abr1-accepted-a9b9703, ELF 16d527e0). Reported: grenade aim outside cover ignores the
+mouse. Cause: throw aim settles at camera input 0x0c with parameter -0.80, which the native ADS gate
+did not admit. b62b5b3 admits that exact profile (and its entry blend); measured headless: mouse X
+applied 1:1 at 60/30 fps in throw aim (R1: 0), rifle ADS and look unchanged. Covered throw not
+re-tested headless. Kit ~/Games/order1886-nm5abr2-owner-test (ELF 29ff87b6, libps4gpu 1e51fd44),
+launched for the owner 2026-12-13 03:46 UTC. Handoff: docs/research/native-mouse/OMP_RESUME.md §0000.
