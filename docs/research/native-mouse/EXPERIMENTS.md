@@ -728,3 +728,34 @@ bounded 32-byte transition trace, not this diagnostic ELF.
   255.140 s applied 35/35 updates, yaw +.07657 and pitch −.00425 rad in the first.
   Grenade release stayed 43/43; fast grenade re-entry again waited for settled aim,
   as in R3 under this replay (not a regression or a remeasurement of the owner pass).
+
+## NM-5AB-R4A: stock Aim Assist setting and identified live readers
+
+CP-050 protects accepted R4; CP-051/052 delimit the read-only investigation. The isolated
+`nm5r4a/retail-diff-20261213T054331Z.cJQTUm` run showed the stock Game menu On → Off → On
+→ Off without a restart, but quitting while the row was open left the disk profile On.
+This menu display is not proof of a gameplay update. Four memory snapshots of the small
+private mappings did not cover the shared guest heap. Use the prepared file's real virtual
+method relocations to follow magic `0x547d43c8` through the profile serialization.
+
+For CUSA00785 01.02 the `0x04` bit in the player input settings dword `+0xfc` is the
+inverted retail mode. `a882b0`/`a884d0` read/write it at profile offset 32; the unrelated
+dword at file offset 8 is not the Aim Assist selector. The Game menu reads the bit at
+`78a0b8` and registers callback `788cf0`; the store at `788d68` clears bit 2 for On and
+sets it for Off. The callback expects a real retail menu context and entity generation
+check; do not call it with fabricated context or overwrite the saved retail choice.
+
+Two runtime sites check the same bit: `ae8713` copies or zeroes the conventional
+slowdown/angle terms (`owner+0xc58/+0xc5c`, i.e. `input+0x300/+0x304` because the
+camera input starts at `owner+0x958`); `6adf13` guards an assisted targeting branch
+inside a combat update. The generic corrections R4 measured at `input+0x308/+0x30c`
+are separate and can remain nonzero with retail Off; do not override them.
+
+Archived unlocked R4 captures retained both pairs. Moderate retail On: 14 native
+entry updates had nonzero `+0x300`, and the legacy stick path showed 59 updates with
+the slowdown/angle terms active (48 settled rifle updates, maximum absolute angle
+term 0.07709). Fast On and Off clips both missed the active assist terms. Directed
+Off had zero stock terms across 4,436 captured updates even while generic correction
+still occurred. These are observations across different facing/target conditions,
+not controlled On/Off proof. Protected mode and effective device ownership still
+have to be verified before altering either reader.
