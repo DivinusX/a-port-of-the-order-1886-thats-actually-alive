@@ -339,6 +339,22 @@ static void test_camera_evidence(void) {
     CHECK(aim_assist_owner() == AIM_OWNER_NONE, "discarded motion (menus, Blacksight, scripted) never claims");
 }
 
+/* The install order (src/probe.c: Aim Assist, then the camera adapter) holds only while the bytes
+ * the override patches lie outside every range and call site the camera adapter verifies. */
+static void test_coexists_with_camera_adapter(void) {
+    for (size_t a = 0; a < aim_assist_build_count; a++) {
+        const AimAssistSite *s = &aim_assist_builds[a].reader;
+        for (size_t c = 0; c < camera_build_count; c++) {
+            const CameraBuild *b = &camera_builds[c];
+            for (size_t i = 0; i < b->range_count; i++)
+                CHECK(s->site + 7 <= b->ranges[i].offset || s->site >= b->ranges[i].offset + b->ranges[i].length,
+                      "reader 0x%llx inside camera range 0x%llx", (unsigned long long)s->site, (unsigned long long)b->ranges[i].offset);
+            for (size_t i = 0; i < b->site_count; i++)
+                CHECK(s->site + 7 <= b->sites[i].site || s->site >= b->sites[i].site + 5, "reader overlaps a camera call site");
+        }
+    }
+}
+
 int main(void) {
     unsigned char *page = exec_alloc(1 << 16);
     CHECK(page != NULL, "executable memory");
@@ -348,6 +364,7 @@ int main(void) {
     test_policy();
     test_ownership();
     test_camera_evidence();
+    test_coexists_with_camera_adapter();
     if (failures) {
         printf("runtime aim assist: %d failure(s)\n", failures);
         return 1;

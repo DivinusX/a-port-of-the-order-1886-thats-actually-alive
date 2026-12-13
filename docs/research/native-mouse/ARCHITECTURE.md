@@ -303,6 +303,7 @@ switch (7a8a56c).
 | `mouse_invert_y` | 0/1 | 0 | launcher setting, imported back from F1 | live, native and legacy |
 | `native_mouse` | 0/1 | 0 (legacy, the public default) | runtime-owned (`RUNTIME_OWNED_SETTINGS`, carried by Play) | next start, or live (below) |
 | `mouse_ads_sensitivity` | 10..200 % of normal while aiming | 60 | runtime-owned, carried by Play | live, native camera |
+| `aim_assist` | 0 Off, 1 Auto, 2 On | 1 (Auto) | runtime-owned, carried by Play | live, every input device (§16) |
 
 Rules (`gpu/shim/ps4_mouse_settings.h`, mirrored by the launcher normalisers and by
 `runtime_camera.c` for the mode): text that is not a whole number keeps the default, a number
@@ -419,3 +420,37 @@ Retail Aim Assist remains untouched. Guest angular correction after the native h
 real (the yaw/pitch counters advance; gain at `input+0x30c`), but it also occurs with the
 retail setting Off. The merged PadData sample is not a per-device ownership signal.
 Do not treat either as the conventional assist gate for R4A.
+
+## 16. NM-5AB-R4A: live conventional Aim Assist
+
+`src/runtime_aim_assist.c` patches one reader, independent of the mouse mode, on every launch of
+the verified executable (one stub page after the image; hash of `ae86dc..ae8771` and the camera
+controller `adfc70`, exact reader bytes, no partial install). It installs before the camera
+adapter, which then patches its two call sites inside `adfc70`; the reader lies outside every
+camera range (tested). The first native run with the opposite order refused the override. At `ae8713` the 7-byte
+`testb $0x4,0xfc(%rcx)` becomes `call stub; 66 90`; the following `je ae8729` stays. The stub saves
+every caller-saved GPR and xmm0-15, calls `aim_assist_hook(rcx = settings, rbx = input owner)`,
+restores them all (the guest's `rax` is live at `ae875a`) and returns ZF = 1 to copy the actor
+terms or ZF = 0 to zero them. The game's own branch writes `input+0x300/+0x304`; the saved bit,
+profile and retail menu are never written, and the combat reader `6adf13` is not touched.
+
+Decision per player-input update (`aim_assist_disabled`): out of scope keeps the game's bit; in
+scope Off zeroes, On copies, Auto zeroes only while the native mouse owns the camera and otherwise
+keeps the game's bit. In scope = the previous update's input profile (`owner+0xc6c` =
+`input+0x314`) has the aim bit `0x20` and not the restricted bit `0x10`, and the Blacksight
+mouse-to-stick hand-off is not active. Throw aim `0x0c`, Blacksight `0x1c/0x11c`, constrained aim,
+Examine and scripted cameras are therefore out of scope.
+
+Ownership (`aim_assist_note_*`) changes only on positive evidence: native = at least 0.012 rad of
+motion the camera adapter actually applied within 0.3 s (`camera_hook`, never in trace mode or
+when discarded); controller = a physical pad sample before the keyboard/mouse merge (or the
+scripted pad file) with a stick held past half travel for 80 ms, a button press edge or a trigger
+past half. Native counts only while `ps4gpu_native_mouse_active()` (adapter live and mouse
+captured), so legacy mode, a released mouse and F1 fall back to the game's setting. Stick drift,
+keyboard keys, the legacy mouse-to-stick path, F1 and Blacksight never claim.
+
+F1 > Controls shows the requested mode, a badge and "While aiming now" with the game's own
+setting and the input in control (`PS4GPU_AIM_*` bits from `ps4gpu_aim_assist_report`). Restore
+Defaults sets Auto. A refused install shows the reason and keeps the choice.
+Developer trace: `ORDER1886_AIM_ASSIST_TRACE=<file>` (status/mode changes and every update with
+nonzero actor terms).

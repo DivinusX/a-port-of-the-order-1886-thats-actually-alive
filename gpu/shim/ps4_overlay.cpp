@@ -2029,7 +2029,7 @@ void Draw() {
     // Controls (NM-5A): what applies at once and what waits for a restart.
     if (active_tab == 3) {
         const char* head = "Changes apply as you make them";
-        const char* body = "Sensitivity, aiming sensitivity and inversion change the moment you set them and "
+        const char* body = "Sensitivity, aiming sensitivity, inversion and Aim Assist change the moment you set them and "
                            "are kept when you close this menu. Only switching on the native camera in a game "
                            "that started in legacy mode waits for the next start.";
         const float wrap = list_w - 84.0f * s;

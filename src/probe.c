@@ -827,8 +827,10 @@ int main(int argc, char **argv) {
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
     if (order_profile) {
-        const int camera = camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area);
+        /* Aim Assist first: it hashes the camera controller, which the camera adapter then patches
+         * at its two call sites; its own reader lies outside every camera range. */
         const int aim = gpu_enabled && runtime_aim_assist_setup(image, size, aim_stubs, aim_area);
+        const int camera = camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area);
         if (!camera && !aim) printf("The Order profile: original executable, no game-specific injection hooks\n");
     }
     if (camera_area) protect(camera_stubs, camera_area, 5);
