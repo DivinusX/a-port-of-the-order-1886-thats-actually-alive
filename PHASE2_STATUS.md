@@ -1,13 +1,13 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** CP-074 16/16 accepted; CP-078 special controls 14/16 (Gamma and chapter arrows failed).
-Both baselines are protected (CP-075/079). R1 (`1031653746`) at the focused desktop gate (CP-080).
-Private kit: `~/Games/order1886-nm5cs-r1-calibration/`. No R1 physical pass or NM-5D authorization yet.
+**Current private phase:** NM-5C-S-R1 accepted 12/12 (CP-081); NM-5D launcher integration authorized.
+R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
+Historical baselines CP-075/079 remain protected; NM-5C is closed.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
 Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See
 `docs/research/native-mouse/OMP_RESUME.md` §00000. Default Aim Assist Auto, public mouse mode
-Legacy. NM-5D waits for its own authorization and reuses the `aim_assist` preference.
+Legacy. NM-5D reuses the `aim_assist` preference and stops at physical testing.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:

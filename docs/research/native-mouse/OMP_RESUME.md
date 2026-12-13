@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C-S-R1 physical gate (latest §00000)
+# OMP resume: native mouse — NM-5C accepted; NM-5D authorized
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,18 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C-S 14/16; Gamma and chapter arrow R1 ready (CP-080)
+## 00000. NM-5C closed, NM-5D launcher integration authorized (CP-081)
+
+Owner R1 **12/12 PASS** (`1031653746139789113ef1ce16e8d183f8308194`).
+Session `20261213T164543Z-native`, exit 0, 302.0 s, seven identities, manifest `de5981a5`.
+Telemetry records fourteen Gamma updates, chapter IDs 0→1→2→1 and zero chapter accepts.
+Visible/persistence results and look/ADS remain the owner report; camera trace empty.
+Exact source, kit and session are protected under `$E/nm5c/protected-r1-1031653746/`.
+Retain CP-075 and CP-079. Do not reopen the menu or extend the unsupported widgets.
+NM-5D may integrate the verified settings in the existing launcher; public Legacy and
+Aim Assist Auto remain defaults. Stop at the NM-5D desktop gate.
+
+## CP-080. NM-5C-S 14/16; Gamma and chapter arrow R1 ready
 
 Owner CP-078: **14/16 PASS**; Gamma click/drag and previous/next chapter arrows failed.
 Session `20261213T162752Z-native`, exit 0, 325.0 s, all seven identities, manifest `f8a20c69`.
@@ -27,7 +38,7 @@ cancel restores and confirm retains. Actual desktop appearance and persistence a
 Kit `~/Games/order1886-nm5cs-r1-calibration/`: `sha256sum -c --quiet KIT-MANIFEST.sha256`,
 then `./play` on explicit authorization. ELF `42e78722`, GPU `e0bd4ea5`, wrapper `7d368b75`,
 manifest `0cbce385`; exact hashes in `identity.json` and CP-080. Follow the short
-`OWNER-TEST-CHECKLIST.md`, not the original 16-step campaign. No game launched; NM-5D stays gated.
+`OWNER-TEST-CHECKLIST.md`; the R1 result is recorded above.
 
 ## CP-078. NM-5C CP-074 accepted; original special controls kit
 

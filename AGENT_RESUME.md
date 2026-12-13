@@ -16,13 +16,14 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Current phase: CP-074 16/16 accepted, protected at `nm5c/protected-click-b6a0b0d`.
   CP-078 14/16, Gamma and chapter arrows failed, protected at `nm5c/protected-special-32d7714e/`.
-  R1 `1031653746` at the focused physical gate (CP-080); no new gameplay launched.
+  R1 `1031653746` physically accepted 12/12 and protected at `nm5c/protected-r1-1031653746/`
+  (CP-081). NM-5C closed; NM-5D launcher integration authorized.
   R4A accepted for development (`42ee88f279`, protected at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
   desktop steps are in the NM-6 matrix. See `OMP_RESUME.md` §00000. R4 accepted 10/10
   (`9a8075be56`, protected); do not reopen rifle ADS.
 - Owner rules now: launch kits on the desktop for the owner to test; no headless runs. Default
-  Auto; public mouse default Legacy. NM-5D waits for explicit authorization. No Windows,
-  production changes or publication.
+  Auto; public mouse default Legacy. NM-5D stops at its owner test gate. No production
+  deployment or publication.
 
 ## State at CP-008 (2026-12-11)
 

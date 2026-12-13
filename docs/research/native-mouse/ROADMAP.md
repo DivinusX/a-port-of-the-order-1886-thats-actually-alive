@@ -150,12 +150,15 @@ it works well, but otherwise it does not."
   frozen at `b6a0b0df5e` (CP-075). Owner authorized investigation and extension of special controls.
 - **NM-5C-S (CP-078):** owner 14/16 PASS, except Gamma and chapter arrows. Preserve the
   authenticated result and tested kit (CP-079); the phase is not yet accepted.
-- **NM-5C-S-R1 (CP-080):** both controls now send the stock horizontal actions. Keep stock
-  Apply, Cancel, chapter progression and confirmation. Focused desktop retest only.
-  Photo Mode, Armory, save lists, shoulder/touchpad and arbitrary remapping retain original
-  controls. NM-5D still needs resolution of the physical gate and explicit authorization.
+- **NM-5C-S-R1:** owner accepted 12/12; CP-081 protects the exact tested source, kit and
+  session. NM-5C closed. Photo Mode, Armory, save lists, shoulder/touchpad and arbitrary
+  remapping retain original controls.
 
 ### NM-5D: Launcher integration
+
+Owner authorized NM-5D in CP-081. Keep public Legacy and Aim Assist Auto defaults.
+Use the existing launcher and runtime.ini shared with F1; no launcher redesign.
+Stop at the physical owner gate; leave outstanding R4A checks in NM-6.
 
 - Expose the verified native mouse settings in the existing launcher, without redesigning it.
 - One shared configuration model for Linux and Windows.

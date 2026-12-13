@@ -11,13 +11,11 @@ NM-5AB-R4A accepted by the owner for continued development (CP-060): candidate `
 fix), protected at `$E/protected-nm5abr4a-accepted-42ee88f`. Unexecuted desktop checks go to the
 NM-6 final regression matrix. CP-071 pause/cursor 12/12 and CP-074 left-click 16/16 accepted.
 CP-075 preserves the exact CP-074 source/runtime/kit/session at `$E/nm5c/protected-click-b6a0b0d/`.
-NM-5C-S (`32d7714e06`) owner **14/16**, Gamma and chapter arrows failed. Session and tested kit
-are protected at `$E/nm5c/protected-special-32d7714e/` (CP-079). R1 (`1031653746`, CP-080) fixes
-the two horizontal action paths; focused `OWNER-TEST-CHECKLIST.md` in
-`~/Games/order1886-nm5cs-r1-calibration/`. No R1 physical acceptance yet. See
-`docs/research/native-mouse/OMP_RESUME.md` §00000 for evidence and limits.
-NM-5D is not authorized yet; it will share the `aim_assist` preference. Owner tests on the desktop;
-no headless gameplay runs.
+NM-5C-S initial 14/16 is protected in CP-079. R1 (`1031653746`) accepted 12/12 and closed in
+CP-081; exact source/kit/session at `$E/nm5c/protected-r1-1031653746/`.
+NM-5D authorized for launcher integration only, with shared `runtime.ini`/F1 controls and
+public Legacy / Aim Assist Auto defaults. See `docs/research/native-mouse/OMP_RESUME.md`
+§00000. Physical testing requires owner launch authorization; no headless gameplay.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
