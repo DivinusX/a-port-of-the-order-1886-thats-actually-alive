@@ -529,7 +529,7 @@ static void test_blacksight(void) {
 }
 
 /* NM-5AB-R2: throw aim outside cover (owner session 20261213T024358Z entry, look a0 0). */
-static int near(float a, float b) { return a > b - 1e-6f && a < b + 1e-6f; }
+static int close_to(float a, float b) { return a > b - 1e-6f && a < b + 1e-6f; }
 static void test_throw_aim(void) {
     set_ads("0.5");
     float p = 0;
@@ -542,7 +542,7 @@ static void test_throw_aim(void) {
     for (size_t k = 0; k < sizeof entry / sizeof *entry; ++k) {
         const float y = tframe(9, entry[k][0], entry[k][1], entry[k][2], 0x0c, 1, &p);
         if (k == 0) CHECK(y == 0, "first entry frame waits for a second estimate");
-        else lerped += near(y, 0.01f * (entry[k][0] + entry[k][1] * 0.5f));
+        else lerped += close_to(y, 0.01f * (entry[k][0] + entry[k][1] * 0.5f));
     }
     CHECK(lerped == 5, "throw entry lerps once two estimates agree (%d)", lerped);
     CHECK(tframe(9, 0, 1, -0.80f, 0x0c, 1, &p) == 0.005f && p == 0.002f, "settled throw aim applies at the ADS multiplier, both axes");
@@ -550,7 +550,7 @@ static void test_throw_aim(void) {
     int released = 0;
     for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
         const float w0 = release_lb[k] / 200.0f;
-        released += near(tframe(9, w0, 1 - w0, blend_a0(w0, 0.0f, -0.80f), 0x0c, 1, &p), 0.01f * (w0 + (1 - w0) * 0.5f));
+        released += close_to(tframe(9, w0, 1 - w0, blend_a0(w0, 0.0f, -0.80f), 0x0c, 1, &p), 0.01f * (w0 + (1 - w0) * 0.5f));
     }
     CHECK(released == (int)(sizeof release_lb / sizeof *release_lb), "throw release lerps every frame (%d)", released);
     /* Closed: restricted, cover without the aim bit, other bits, other parameters, partial settle. */
