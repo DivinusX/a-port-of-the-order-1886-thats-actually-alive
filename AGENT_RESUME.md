@@ -18,8 +18,9 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   `--backend headless`, never the owner's desktop).
 - Gate: NM-5A/5B (F1 Controls tab, live persistent mouse settings; 70dc5ba + e4ae57e) stop at the
   owner physical-test gate. Legacy stays the default mode; never push or open a PR. NM-5C/5D not
-  authorized. Current state: `docs/research/native-mouse/OMP_RESUME.md` §000, newest CP in
-  `checkpoints/`, journal `nm5ab/JOURNAL.md`, kit `~/Games/order1886-nm5ab-owner-test`.
+  authorized. Current state: `docs/research/native-mouse/OMP_RESUME.md` §000 (NM-5AB-R1, Blacksight),
+  newest CP in `checkpoints/`, journal `nm5r1/JOURNAL.md`, kit `~/Games/order1886-nm5abr1-owner-test`.
+  Protected NM-5AB reference: `protected-nm5ab-accepted-d4330ac/` (read-only).
 
 ## State at CP-008 (2026-12-11)
 

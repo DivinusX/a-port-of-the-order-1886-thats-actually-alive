@@ -1,12 +1,17 @@
 # Native PC mouse roadmap (Issue #109)
 
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
-NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (now in progress)
-modify the F1 configuration architecture (NM-5A Controls tab, NM-5B persistence):
-those touch the same F1 menu, settings and graphics.ini paths the cheats use.
+NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
+persistence) passed 20/20. NM-5AB-R1 (Blacksight compatibility) is now at the owner gate; NM-5C/5D
+wait for it.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
+
+- NM-5AB (runtime ELF 784a992a + libps4gpu 1e51fd44, 70dc5ba/e4ae57e/d4330ac, CP-035/CP-036): owner
+  20/20 (Controls tab, live sensitivity/ADS/invert, defaults, live mode switch, persistence, F1
+  capture, ADS transitions, cheats, F1 input, controller). Read-only copy
+  `$E/protected-nm5ab-accepted-d4330ac/`.
 
 - NM-4 normal mouse look (commit 4948990): 8/8 PASS, "feels like a native PC shooter".
 - NM-4.4 native mouse (runtime ELF a6df6ae1, commits a9b2405 + 809a7a5, CP-031): 10/10 PASS,
@@ -18,12 +23,20 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5A/5B (current): F1 Controls tab and live, persistent mouse settings
+## NM-5AB-R1 (current): Blacksight
+
+Owner: after Blacksight, ADS stops working. Cause: a stale Blacksight target-marker bit (0x100) in the
+camera input word, which the native gates matched exactly (since NM-4.4). Fix 2717a38: ignore it
+where the game does (restricted bit clear), and hand the mouse to the stick during the Blacksight aim
+camera. Headless validated (VALIDATION "NM-5AB-R1"). Kit ~/Games/order1886-nm5abr1-owner-test.
+Physical gate pending; NM-5C/5D not authorized until it passes.
+
+## NM-5A/5B (passed 20/20, owner observation): F1 Controls tab and live, persistent mouse settings
 
 Implemented 70dc5ba (+ e4ae57e test fix). Controls tab (mode, sensitivity, ADS, invert, restore
 defaults), one store (runtime.ini), live atomics, launch options win for one launch only, live
 mode switch when the adapter was installed at startup, otherwise Restart. Headless validated (see
-VALIDATION "NM-5A/5B"). Kit ~/Games/order1886-nm5ab-owner-test. Physical gate pending.
+VALIDATION "NM-5A/5B"). Kit ~/Games/order1886-nm5ab-owner-test. Owner 20/20.
 Not authorized: NM-5C (menu pointer), NM-5D (launcher UI), Windows campaign, release.
 Limitation: F1 is English only ("Controles" needs an overlay localization layer).
 

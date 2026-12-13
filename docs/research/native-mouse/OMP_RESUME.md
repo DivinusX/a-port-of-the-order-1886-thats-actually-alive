@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5A/5B at the owner gate (latest section first: §000)
+# OMP resume: native mouse, NM-5AB-R1 (Blacksight) at the owner gate (latest section first: §000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,30 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 000. NM-5A/5B (Claude Code, 2026-12-12 23:00 UTC): LATEST, read first
+## 000. NM-5AB-R1 Blacksight (Claude Code, 2026-12-13 03:00 UTC): LATEST, read first
+
+NM-5AB owner-accepted 20/20 (owner observation; authenticated sessions
+`$E/owner-test-nm5ab/sessions/20261212T231045Z-saved` and `20261212T231558Z-saved`). Protected reference
+CP-036, read-only copy `$E/protected-nm5ab-accepted-d4330ac/` (ELF 784a992a, libps4gpu 1e51fd44,
+70dc5ba/e4ae57e/d4330ac, kit manifest). Owner report: after Blacksight ADS stops working.
+Root cause (ARCHITECTURE §12, EXPERIMENTS E-R1..R8): Blacksight's target-marker bit 0x100 in
+input+0x314 stays set after the ability (setter 0xaea2d0, vtable +0x260, Blacksight update
+0x55064e/0x55067f/0x551b2f); the camera reads it only with restricted 0x10; the native ADS gate and
+NM-4.4 chain compared the word exactly -> every 0x12c weapon aim discarded until the next Blacksight
+or respawn. Pre-existing since NM-4.2/4.4 (NM-4.4 0/819 applied), not introduced by NM-5AB.
+Fix 2717a38: `input_profile()` drops 0x100 only while 0x10 is clear; during the Blacksight aim camera
+(0x1c/0x11c, blend 0,1,0, a0 -1.8..-0.9) the mouse drives the right stick (`camera_mouse_to_stick`,
+runtime_pad.c) until 0.1 s after it. Runtime `$E/nm5r1-runtime-2717a38` (ELF 16d527e0, lib
+1e51fd44 unchanged). Kit ~/Games/order1886-nm5abr1-owner-test (copied NM-5AB state/saves; launcher
+`$E/owner-test-nm5abr1/nm5abr1_owner_launch.py` records a bounded per-episode Blacksight summary).
+Journal `$E/nm5r1/JOURNAL.md`, checkpoints CP-036..CP-038 (CP-038 final). Harness notes: Blacksight needs ~37 s after
+load (tutorial) and the meter, one use per run; gdb slows the run and the player dies without the
+unlimited-health seed (`$E/nm5r1/seed-health`); the NM-4.2 replays flake when chapter-select taps land
+with F1 open (control `r1_regress3.sh`). STOP at the physical gate. Not authorized: NM-5C, NM-5D,
+Windows campaign, release, push/PR.
+
+
+## 00. NM-5A/5B (Claude Code, 2026-12-12 23:00 UTC): owner-accepted 20/20
 
 NM-4.4 and NM-4.5 owner-accepted 10/10 (owner observations). Protected final NM-4 reference
 CP-033 (`$E/checkpoints/CP-033.md`): ELF a6df6ae1, libps4gpu 61daa78a, entry 7d368b75, 7a8a56c,

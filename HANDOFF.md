@@ -807,7 +807,7 @@ every configuration (production b3acad17, v0.2.76, NM-4, NM-4.4 mouse off/on); n
 7a8a56c logs each F1 cheat switch for the next owner session. Kit ~/Games/order1886-nm45-owner-test.
 NM-5A/5B wait for this gate. Details: docs/research/native-mouse/OMP_RESUME.md §000.
 
-## NM-5A/5B (2026-12-12): F1 Controls tab and live, saved mouse settings, at the owner physical gate
+## NM-5A/5B (2026-12-12): F1 Controls tab and live, saved mouse settings (owner 20/20)
 
 NM-4.4 and NM-4.5 owner-accepted 10/10 (observations; protected final NM-4 reference CP-033).
 70dc5ba + e4ae57e add F1 tab 3 "Controls" (mouse input mode with Active/Restart/Unavailable
@@ -816,4 +816,19 @@ status, sensitivity, ADS multiplier, invert vertical axis, restore control defau
 graphics.ini. F1 re-check done headless: open/close via F1 keys, live settings, persistence across a
 restart, Mods/Controls alternation; Insert, R3+L2, controller and focus loss are owner checklist
 items. Kit ~/Games/order1886-nm5ab-owner-test (ELF 784a992a, libps4gpu 1e51fd44). Details:
-docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-5A/5B". NM-5C/5D not authorized.
+docs/research/native-mouse/OMP_RESUME.md §00, VALIDATION.md "NM-5A/5B". NM-5C/5D not authorized.
+
+## NM-5AB-R1 (2026-12-13): Blacksight, at the owner physical gate
+
+NM-5AB owner-accepted 20/20 (observation; protected reference CP-036, ELF 784a992a / libps4gpu
+1e51fd44). Reported: after Blacksight, ADS stops working. Cause, from the owner trace, headless
+reproductions and the guest code: Blacksight leaves its target-marker bit 0x100 set in the camera
+input word, the game ignores it outside restricted cameras, and the native ADS gate (since NM-4.4)
+matched the word exactly. 2717a38 ignores the bit only while the restricted bit is clear, and lets
+the mouse drive the right stick during the Blacksight aim camera (the game turns that camera only
+from the stick). Measured headless: ADS after Blacksight applied (233/871 frames at 60 fps; NM-5AB and
+NM-4.4 0), 30 fps and early termination OK, guest stick input during Blacksight as in legacy mode;
+NM-4.4 lockout, Examine, Take Cover and unarmed zoom identical to baseline. Kit
+~/Games/order1886-nm5abr1-owner-test (ELF 16d527e0, libps4gpu 1e51fd44). Details:
+docs/research/native-mouse/OMP_RESUME.md §000, VALIDATION.md "NM-5AB-R1". NM-5C/5D not authorized.
+

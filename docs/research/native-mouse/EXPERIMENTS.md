@@ -619,3 +619,48 @@ vs settled look per applied update). Inject: `polls dx dy`, measured ~140-150 wi
   native 110% -> native -> legacy (saved choice kept).
 - E-N6 MinGW-w64 static PE under Wine: camera, core pass; settings test failed only on its own LF
   line matcher (runtime writes CRLF in text mode) -> e4ae57e; passes Wine + Linux.
+
+## NM-5AB-R1 (2026-12-12/13): Blacksight
+
+Journal `$E/nm5r1/JOURNAL.md`; tools `$E/nm5r1/timeline.py` (trace segments by input word and camera
+state) and `$E/nm5r1/phases.py` (before/during/after Blacksight: settled weapon aims with 0x100 and
+applied, hand-off frames). Ops `$E/measure/r1_bs*_ops.sh`, batches `r1_batch1..8.sh`. Unlimited health
+seeded (`$E/nm5r1/seed-health`) where gdb slowed the run (the player died before Blacksight).
+
+- E-R1 owner session `owner-test-nm5ab/sessions/20261212T231558Z-saved`: Blacksight at 76.8 s (0x1c a0
+  -1.70 -> 0x11c -> termination blend -> 0x10c look applied); from 86.8 s to the end (261 s) every
+  aim is 0x12c a0 -0.07 blend (0,1,0), gate closed, 0 applied (635 frames after the first episode);
+  second Blacksight at 105.1 s (a0 -0.97), same afterwards. Timeline `$E/nm5r1/owner-231558Z-timeline.txt`.
+- E-R2 `r1bsN60-20261212T232528Z`: Blacksight engages ~37 s after load (tutorial "Press L1 to toggle
+  Blacksight when meter is available"); without shots no 0x100. `r1bs2N60-20261212T233614Z` and
+  `r1bs2L60-20261212T234301Z` (shots in the ability): 0x11c, then 0x10c/0x12c persists in native AND
+  legacy (0x10f): game state, not the hook. Legacy stick in Blacksight turns the view (+0.102/-0.093
+  rad for rx 200/60) with integrator step 0.
+- E-R3 gdb `r1fw60-20261212T235011Z` (write-watch on input+0x314: aim-bit writer 0xae8560/0xae857b;
+  Blacksight not reached under gdb), `r1fs60-20261212T235640Z` (player died), `r1fs60h-20261213T000331Z`
+  (setter breakpoints, health on): 0xaea2d0 esi=0 from 0x55067f at entry, esi=1 from 0x55064e during,
+  esi=0 from 0x551b2f then esi=1 from 0x55064e 1 ms later at the end; afterwards 0x12c aims gate closed.
+- E-R4 matched `r1v_*` (r1_bs3_ops, health on): after-Blacksight settled weapon aim with 0x100 applied:
+  candidate 2717a38 60 fps 233/871, protected NM-5AB 0/804, NM-4.4 809a7a5 0/819, legacy trace 0/792
+  (trace applies nothing); candidate 30 fps 129/436 (marker not left set in that run). Guest stick
+  activity (input bits 0/1) during Blacksight: candidate 15 (60 fps) / 8 (30 fps), legacy 15 (same
+  frames), NM-5AB 0, NM-4.4 0.
+- E-R5 `r1in_cand60-/r1in_legacy60-20261213T004*` (motion inside the ability): stick seen 43/44 frames
+  at the same times; yaw confounded by different facing (native and legacy pre-phases turn the player
+  differently). `r1early_cand60-20261213T005420Z`: second L1 ends Blacksight early; afterwards weapon
+  aim 181/735 applied, look 185 applied. `r1in2_cand60/_nm5ab60-20261213T01*` (left first): stick seen
+  55 vs 0.
+- E-R6 NM-4.4 lockout on the candidate `r1r44osc60a/60b/30-20261213T0*`: every blend longest-unmoved
+  <= 1 frame, longest unanswered motion window 1 frame (= NM-4.4 final). nm42ex/nm42cover/r1r44under of
+  batch6 landed in a cutscene (load flake): invalid, rerun (E-R7).
+- E-R7 replays: `nm42ex-/nm42cover-20261213T0136*/0140*` and r1r44under2's first copies were invalid
+  (chapter-select taps landed with F1 open: the F1 Graphics tab showed 120 FPS). Control
+  `r1_regress3.sh`: protected NM-5AB `nm42ex-20261213T020433Z` / `nm42cover-20261213T020744Z` and the
+  candidate `nm42ex-20261213T021146Z` / `nm42cover-20261213T021457Z` all equal the NM-4.2 baseline
+  (Examine: 2432 records, 1 applied, net +0.138230; Take Cover: net -0.241903, ADS -0.103673).
+  Underground `r1r44under2-20261213T014411Z`: unarmed zoom 0x2c a0 -0.20 closed, 0 applied (= baseline).
+- E-R8 same facing at Blacksight (`r1_bs6_ops.sh`, no input before L1): legacy
+  `r1same_legacy60-20261213T015356Z` 350 Blacksight frames, guest stick seen 43, yaw +0.005; NM-5AB
+  `r1same_nm5ab60-20261213T015914Z` stick seen 0, yaw -0.010. The guest registers mouse-stick input in
+  Blacksight for only ~0.6 s of a 4.8 s stream in legacy mode too, and the ability moves the camera
+  little from it in this scene: game behaviour, unchanged by the hand-off.

@@ -340,3 +340,33 @@ vertical axis (Toggle), Restore control defaults (action: sensitivity 100, ADS 0
 mode, graphics, cheats untouched). Each change prints one `Controls:` line; startup prints the
 requested mode, values and their sources. F1 text is English only (no overlay localization layer
 exists); the Spanish name "Controles" waits for one.
+
+## 12. NM-5AB-R1: Blacksight
+
+**Input profile bit 0x100.** The camera input word `input+0x314` is the player controller's field
+`+0xc6c` (input = ctl+0x958; the aim bits 0x20/0x40/0x80 are copied from player state +0x3b0 at
+0xae8560/0xae857b). Bit 0x100 has its own setter, 0xaea2d0 (`flags = on ? flags|0x100 :
+flags&~0x100`; vtable slot +0x260, reached only virtually). The Blacksight update calls it: 1 while
+the ability holds a valid marked target (0x55064e), otherwise `!0x628` (0x55067f), and 0 from 0x551b2f
+at termination. A last call with 1 follows that clear, so the bit stays set after the ability ends:
+look 0x10c, weapon aim 0x12c, until the next Blacksight entry or a respawn recreates the controller.
+The camera controller FUN_00adfc70 never tests 0x100. Its only camera reader is ae3a96/ae47c9
+(`(f & 0x110) == 0x10` / `== 0x110`), which applies only with the restricted bit 0x10. The adapter's gates
+compare the word exactly, so with the stale bit every weapon aim after Blacksight was discarded.
+This was the case since NM-4.2/4.4, not introduced by NM-5AB. `input_profile()` now drops 0x100 only while 0x10 is
+clear, for the settled ADS gate and the NM-4.4 transition chain. Restricted profiles keep it (0x11c is
+never admitted, not even through the constrained-aim pair).
+
+**Blacksight aim camera.** The ability takes the camera with 0x10 set: input 0x1c, or 0x11c once a target is
+marked, at blend (0,1,0). Its state+0xa0 parameter is far below every other mode measured (-1.70,
+-1.17, -0.97; the stick moves it between -1.17 and -0.97), against -0.47 constrained, -0.2 Examine and
+unarmed zoom, -0.12..+0.475 look and -0.07 weapon aim. The guest turns this camera only from its stick
+input: the yaw integrator step stays 0 even with the stick held, so an added native step would never
+be the game's own motion. `guest_blacksight()` (those flags, settled blend, a0 in (-1.8, -0.9))
+therefore hands the mouse to the right stick instead. It applies nothing natively, the accumulator is
+still consumed (discarded), and `camera_mouse_to_stick()` stays 1 until 0.1 s after the last such
+camera update. `runtime_pad.c` then lets the legacy mouse sample drive the stick, as in legacy mode.
+That sample uses the same F1 sensitivity and invert, and holds only a ~6 ms speed window, so no
+motion is stored across the hand-off. Trace flags bit 6 marks hand-off frames. Examine, unarmed zoom,
+constrained aim and scripted cameras are untouched. The hand-off cannot bypass a guest restriction:
+the stick is input the game governs, exactly as in legacy mode.

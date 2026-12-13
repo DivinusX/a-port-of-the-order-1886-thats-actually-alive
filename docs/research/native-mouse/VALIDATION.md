@@ -280,3 +280,22 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Insert, R3+L2, controller, F7-F10, focus loss | NOT TESTED headless (code paths unchanged); owner checklist | |
 | Spanish "Controles" | NOT DONE: F1 has no localization layer (limitation) | |
 | Native Windows | NOT TESTED (Wine is not native Windows) | |
+
+## NM-5AB-R1 validation matrix (2026-12-13; runtime ELF 16d527e0 + libps4gpu 1e51fd44, 2717a38)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| NM-5AB physical acceptance | owner 20/20 (observation): Controls tab, Native selection and after restart, live sensitivity/ADS/invert, defaults, live mode switch, persistence, F1 capture/recovery, ADS transitions, health/ammo/one-hit/throwables, control/cheat independence, Insert and R3+L2, F7-F10, Alt-Tab, controller | owner report; sessions 20261212T231045Z/231558Z authenticated (identities, manifest, exit 0) |
+| Owner issue reproduced from owner trace | after Blacksight every 0x12c weapon aim gate closed, 0 applied, until session end | owner-231558Z-timeline.txt (E-R1) |
+| Headless reproduction | NM-5AB 0/804, NM-4.4 0/819 settled aims applied after Blacksight (stale 0x100) | r1v_nm5ab60, r1v_nm4460 (E-R4) |
+| Root cause in guest code | setter 0xaea2d0 from Blacksight update; camera reads 0x100 only with 0x10 | r1fs60h gdb + disassembly (E-R3) |
+| ADS after Blacksight (candidate) | 60 fps 233/871 applied (all with stale 0x100); 30 fps 129/436; early termination 181/735; after look applied | r1v_cand60/30, r1early_cand60 |
+| ADS after Blacksight while moving in it | 201/557 applied | r1in_cand60 |
+| Mouse during Blacksight | hand-off 338 frames per episode; guest stick input frames = legacy (15/15, 43/44, 43-44/43); NM-5AB/NM-4.4 0. Camera motion from that stick is small in this scene in legacy too: feel needs physical check | E-R4, E-R5, E-R8 |
+| No burst/stale motion on hand-off | legacy sampler is a 6 ms speed window; accumulator discarded during Blacksight; 130 ms expiry unit test | test_runtime_camera test_blacksight |
+| Restricted cameras unchanged | 0x11c/0x13c/0x112c/0x50c/0x31c/0x32c closed (unit); Examine 1 applied net +0.138230, Take Cover net -0.241903 ADS -0.103673, unarmed zoom 0 applied (= baseline, NM-5AB control identical) | E-R7 |
+| NM-4.4 lockout | longest unmoved <= 1 frame, unanswered window 1 frame (60/60/30 fps) | r1r44osc60a/60b/30 |
+| Unit/mutants/build | host + chroot build.sh --test all pass (identity step fails in chroot, known); MinGW camera test under Wine pass; 4/4 mutants killed | nm5r1/build-r1.log, wine-2717a38.log |
+| Kit verification | PASS 4 steps (saved native -> F1 Legacy + 110% saved; saved legacy; launch options), identities ok; step 2 activation.txt kept the previous launch's line (boot log correct; launcher reporting quirk) | owner-test-nm5abr1/verification-20261213T023004Z |
+| Covered ADS after Blacksight, repeated Blacksight in one run, settings change / live switch after Blacksight, F1 persistence with candidate, Insert/R3+L2/controller | NOT TESTED headless (meter allows one Blacksight per run; code paths unchanged); owner checklist | |
+| Native Windows | NOT TESTED | |
