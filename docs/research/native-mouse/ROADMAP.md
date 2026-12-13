@@ -144,8 +144,9 @@ it works well, but otherwise it does not."
   failures, Aim Assist and hot cheat regressions.
 - Physical desktop testing with owner authorization only; no headless campaigns. Isolated owner
   kit; stop at its physical gate. NM-5D is not started automatically.
-- CP-066: calibration kit built. Capture and row alignment must be observed on the desktop before
-  enabling left-click activation. No physical result or final NM-5C acceptance yet.
+- CP-067: owner menu calibration passed; visual fullscreen failed and camera recapture was not
+  tested. Wayland drawable-size fix verified without gameplay. Recheck both fullscreen modes, menu
+  behavior and actual camera recovery before seeking explicit approval for left-click activation.
 
 ### NM-5D: Launcher integration
 

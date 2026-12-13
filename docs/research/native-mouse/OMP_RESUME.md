@@ -8,19 +8,23 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C original menus: desktop calibration pending (CP-066)
+## 00000. NM-5C owner menu pass; fullscreen and camera recapture retest pending (CP-067)
 
-Private calibration kit: `~/Games/order1886-nm5c-calibration/` (`./play`, `./legacy`,
-`OWNER-TEST-CHECKLIST.md`). Source `99bf34c365`; ELF `15743818`, GPU `5692c1ac`, kit manifest
-`b1e36e11`. Package and non-gameplay launch metadata verified. No game launched.
+Owner passed main/pause cursor, hover, wheel, right-click, Settings, Chapter Select, cursor
+hiding on resume, F1, keyboard/controller and Alt-Tab. Fullscreen looked wrong; actual camera
+recovery was not tested. Authenticated first pass: `$E/nm5c/sessions/20261213T100739Z-native`,
+source `99bf34c365`, manifest `ebef3a47`, exit 0. Trace separately confirms no left-click
+activation and does not establish camera recapture.
 
-Six observe-only wrappers mirror the original MenuApp. The system cursor uses the actual
-presenter blit bounds. Hover, wheel and back use the engine's existing menu input path for
-calibration; left-click activation is disabled on every real menu until the owner confirms
-geometry and highlight agreement. Controller/keyboard are the way into submenus for this pass.
-The first desktop pass must establish wrapper order, visible rows, window/fullscreen mapping and
-capture/release. Archive traces from `$E/nm5c/sessions/` before selecting any trusted rectangles.
-Direct engine selection is not yet proven; do not claim pointer acceptance or start NM-5D.
+`90ceec35b9`: use high-density Wayland drawables and compositor fullscreen instead of an
+explicit SDL desktop mode. At 125% KDE scale, the production frontend now creates a 2560×1440
+drawable and swapchain for a 2048×1152 logical window, verified without booting a guest.
+`~/Games/order1886-nm5c-display-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`), ELF
+`15743818` unchanged, GPU `3a6b1027`, manifest `4bf89d40`. Evidence and identities in CP-067.
+
+Next: owner verifies visual fullscreen, repeats the menu checks and confirms real mouse
+look/ADS immediately after resume. Only enable left-click with correct geometry and explicit
+owner approval. NM-5D stays gated. No headless gameplay.
 
 ## 00000-R4A-accept. NM-5AB-R4A accepted for development; NM-5C authorized (CP-060)
 
