@@ -786,3 +786,16 @@ process, no reload), runtime package `nm5r4a-runtime-58963b7` unless noted:
 | `r4a-native-20261213T071137Z.OHolX5` (`58963b7`) | Both hooks installed. In scope, native live: Auto 11 updates off, Off 4 off, On 4 on. Drift (`rx=150 ry=110`, 3 s) claimed nothing. 46 owner changes, each a scripted L2 press (controller evidence) followed within 10 ms by still-running mouse rotation (native); no change without one of them. F1 text showed "no … native mouse detected" because F1 releases the mouse (fixed in `5d76baf`). No enemy near the reticle, so no term updates. |
 | `r4a-native-20261213T071849Z.mxaCPC` (`5d76baf`, kit binaries) | F1: "While aiming now: off … Input in control: native mouse" in Auto and Off, on in On. In scope: Auto 11 off, Off 4 off, On 3 on, all with the native mouse live. |
 | Kit smoke `owner-test-nm5abr4a/verification-20261213T072422Z.U39JQ3` | Kit launcher, saved mode, copied owner state: six identities OK, NATIVE ACTIVE + AIM ASSIST LIVE, old runtime.ini without `aim_assist` → Auto, saved mouse keys unchanged, watchdog exit 124 as intended. |
+
+## NM-5C (2026-12-13): original game menus — architecture discovery (static only)
+
+No code change and no game launch in this step (CP-061). The menus are RAD Iggy (Flash SWF);
+Iggy's AS3 runtime in the image registers the full `MouseEvent` set (`mouseDown/Move/Up/Wheel`,
+`rightMouseDown/Up`, `rollOver/Out`), `hitTestPoint`, `useHandCursor` and `mouseEnabled`, and its
+tick computes mouse-over (`iggy_set_mouseover`). The engine opens the PS4 mouse at boot
+(`0x9099eb`, handle `0x15c83e4`); its device `0x90df80` keeps a cursor clamped to the display
+(`0x1715290/94`, bounds `0x1749ba0/a4` from `0x89e17f`) and publishes it on the engine's
+`CursorX`/`CursorY` input channels. The runtime's `sceMouseRead` reports "never connected".
+`-dbgmenumouse` ("mouse enabled for the debug menu") is registered at `0x449eac`; its consumer
+is still unknown. Open: whether the menu SWFs carry mouse handlers and whether the engine forwards
+the cursor or mouse events into Iggy.
