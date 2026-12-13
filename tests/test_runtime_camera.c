@@ -18,6 +18,7 @@ static void *exec_alloc(size_t n) { return VirtualAlloc(NULL, n, MEM_COMMIT | ME
 static void exec_free(void *p, size_t n) { (void)n; VirtualFree(p, 0, MEM_RELEASE); }
 #else
 #include <sys/mman.h>
+#include <time.h>
 static void *exec_alloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); return p == MAP_FAILED ? NULL : p; }
 static void exec_free(void *p, size_t n) { munmap(p, n); }
 #endif
@@ -460,6 +461,73 @@ static void put_call(unsigned char *img, uint64_t site, uint64_t target) {
     memcpy(img + site + 1, &rel, 4);
 }
 
+/* NM-5AB-R1 Blacksight. After the ability the game leaves the target-marker bit 0x100 set (0x10c look,
+ * 0x12c weapon aim, owner session 20261212T231558Z): aim, cover aim and both transitions must behave
+ * exactly as without it. Restricted profiles keep 0x100 (0x11c is never admitted). While the guest
+ * holds its Blacksight aim camera (0x1c / 0x11c, a0 -1.70..-0.97, blend 0,1,0) nothing is applied,
+ * motion is consumed once, and the mouse is handed to the stick until 0.1 s after it ends. */
+static void test_blacksight(void) {
+    set_ads("0.5");
+    float p = 0;
+    camera_reset_for_tests();
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    CHECK(!camera_mouse_to_stick(), "no hand-off at start");
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x10c, 1, &p) == 0.01f, "look with stale marker applies 1x");
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x12c, 1, &p) == 0.005f && p == 0.002f, "open weapon aim with stale marker applies ADS");
+    CHECK(tframe(7, 0, 1, -0.2f, 0x12c, 1, &p) == 0, "unarmed zoom with marker stays closed");
+    for (uint32_t cover = 0x40; cover <= 0xc0; cover += 0x40)
+        CHECK(tframe(7, 0, 1, -0.2f, 0x12c | cover, 1, &p) == 0.005f, "cover aim %#x with marker", 0x12c | cover);
+    static const uint32_t closed[] = {0x11c, 0x13c, 0x112c, 0x10c | 0x400, 0x31c, 0x12c | 0x200};
+    for (size_t j = 0; j < sizeof closed / sizeof *closed; ++j)
+        CHECK(tframe(7, 0, 1, AIM_A0, closed[j], 1, &p) == 0 && !camera_mouse_to_stick(), "%#x stays closed", closed[j]);
+    tb[0x94 / 4] = -0.5f; tb[0x98 / 4] = -0.4f;
+    CHECK(tframe(7, 0, 1, -0.47f, 0x1c, 1, &p) == 0.005f, "constrained aim unchanged");
+    CHECK(tframe(7, 0, 1, -0.47f, 0x11c, 1, &p) == 0, "constrained profile with marker stays closed");
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    /* Release then re-entry with the marker: the NM-4.4 chain admits both, lerped as without it. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, LOOK_A0, 0x10c, 1, &p);
+    for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
+        const float w0 = entry_lb[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), 0x12c, 1, &p);
+    }
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x12c, 1, &p) == 0.005f, "aim settles after a marked entry");
+    int released = 0;
+    for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        const float y = tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, AIM_A0), k < 4 ? 0x12c : 0x10c, 1, &p);
+        const float want = 0.01f * (w0 + (1 - w0) * 0.5f);
+        released += y > want - 1e-7f && y < want + 1e-7f;
+    }
+    CHECK(released == (int)(sizeof release_lb / sizeof *release_lb), "marked release lerps every frame (%d)", released);
+    CHECK(camera_stats().transition_applied > 0, "transition frames counted");
+    /* The ability itself: nothing applied, consumed once, mouse handed to the stick. */
+    camera_reset_for_tests();
+    static const struct { float look, aim, a0; uint32_t flags; int stick; } bs[] = {
+        {0, 1, -1.70f, 0x1c, 1}, {0, 1, -1.17f, 0x11c, 1}, {0, 1, -0.97f, 0x1f, 1}, {0, 1, -1.17f, 0x11e, 1},
+        {0, 1, -0.2f, 0x1c, 0}, {0, 1, -0.85f, 0x1c, 0}, {0, 1, -1.85f, 0x1c, 0}, {0.01f, 0.99f, -1.70f, 0x1c, 0},
+        {0, 1, -1.70f, 0x2c, 0}, {0, 1, -1.70f, 0x3c, 0}, {0, 1, -1.70f, 0x9c, 0},
+    };
+    for (size_t j = 0; j < sizeof bs / sizeof *bs; ++j) {
+        const uint64_t before = camera_stats().blacksight_frames;
+        const float y = tframe(7, bs[j].look, bs[j].aim, bs[j].a0, bs[j].flags, 1, &p);
+        CHECK(y == 0 && p == 0, "Blacksight case %zu applies nothing", j);
+        CHECK(camera_mouse_to_stick() == bs[j].stick && camera_stats().blacksight_frames == before + (uint64_t)bs[j].stick,
+              "Blacksight case %zu hand-off %d", j, bs[j].stick);
+    }
+    tframe(7, 0, 1, -1.70f, 0x1c, 1, &p);
+    CHECK(camera_mouse_to_stick(), "hand-off while the ability holds");
+#ifdef _WIN32
+    Sleep(130);
+#else
+    nanosleep(&(struct timespec){0, 130000000}, NULL);
+#endif
+    CHECK(!camera_mouse_to_stick(), "hand-off expires 0.1 s after the last Blacksight update");
+    tframe(7, 0, 1, -1.70f, 0x1c, 1, &p);
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x10c, 1, &p) == 0.01f && !camera_mouse_to_stick(), "look after the ability: hand-off off, motion applies");
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x12c, 1, &p) == 0.005f, "ADS right after the ability");
+}
+
 static void test_install(void) {
     /* image + stub area in one mapping, as the loader lays it out */
     unsigned char *img = exec_alloc(IMG + CAMERA_STUB_AREA);
@@ -664,6 +732,7 @@ int main(void) {
     test_stub_abi();
     test_orphans();
     test_transitions();
+    test_blacksight();
     test_live_ads();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
     printf("runtime_camera: all checks passed\n");

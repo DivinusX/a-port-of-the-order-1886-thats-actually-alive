@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include "runtime.h"
 #include "gpu/ps4gpu.h"
+#include "runtime_camera.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -320,8 +321,10 @@ static void sample_host(PadData *d) {
     uint32_t mouse_buttons=0;
     ps4gpu_mouse_sample(mouse_axes,&mouse_buttons);
     /* Native mouse camera (NM-4): the motion turns the camera directly, so it must not also
-     * drive the stick. Buttons and the physical right stick keep their mapping. */
-    if (!ps4gpu_native_mouse_active()) {
+     * drive the stick. Buttons and the physical right stick keep their mapping. NM-5AB-R1: except
+     * while the guest holds its Blacksight aim camera, which turns only from the stick: there the
+     * mouse drives it as in legacy mode (camera_mouse_to_stick, never set without the adapter). */
+    if (!ps4gpu_native_mouse_active() || camera_mouse_to_stick()) {
         if (abs((int)mouse_axes[0]-128)>abs((int)d->right_x-128)) d->right_x=mouse_axes[0];
         if (abs((int)mouse_axes[1]-128)>abs((int)d->right_y-128)) d->right_y=mouse_axes[1];
     }

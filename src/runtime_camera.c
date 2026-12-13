@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdatomic.h>
 #include <time.h>
 #include "../gpu/ps4gpu.h"
 
@@ -185,6 +186,8 @@ CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *st
 
 /* ---- The hook (guest thread) ---- */
 static CameraStats stats;
+/* NM-5AB-R1: until when (CLOCK_MONOTONIC us) the mouse drives the stick (see guest_blacksight). */
+static _Atomic int64_t stick_until_us;
 /* Measurement mode (developer only): ORDER1886_NATIVE_MOUSE=trace installs the same verified
  * stubs but never takes mouse motion (the legacy stick path stays in charge), so legacy and native
  * runs can be compared on the guest's own camera state. ORDER1886_NATIVE_MOUSE_TRACE=<file> writes
@@ -250,6 +253,7 @@ CameraStats camera_stats(void) { return stats; }
 void camera_reset_for_tests(void) {
     memset(&stats, 0, sizeof stats);
     pending_ctl = 0; pending_valid = 0; pending_pitch = 0;
+    atomic_store(&stick_until_us, 0);
     memset(&transition, 0, sizeof transition);
     ads_sensitivity = read_ads_sensitivity();
 }
@@ -268,17 +272,31 @@ static int guest_accepts_look(uint64_t state) {
     return weight >= 0.999f && weight <= 1.001f;
 }
 
-/* Require a settled aim endpoint and a measured input profile. The two low bits
- * report stick activity. Neither L2 nor the blend distinguishes Examine (E-A8/14).
- * The verified controller reads the arguments at adfcef…adfd62 and ae137e. */
+/* The input profile word input+0x314 without what the gates must not key on. Bits 0/1 report stick
+ * activity. NM-5AB-R1: bit 0x100 is the Blacksight target marker. The player controller's setter
+ * (vtable +0x260, 0xaea2d0) is called from the Blacksight update (0x55064e / 0x55067f / 0x551b2f), and
+ * the game leaves it set after the ability ends: 0x12c weapon aim until the next Blacksight or a
+ * respawn (owner session 20261212T231558Z, r1fs60h). The camera reads it only together with the
+ * restricted bit 0x10 (ae3a96, ae47c9: (f & 0x110) == 0x10 / 0x110), and the controller FUN_00adfc70
+ * never tests it. So it is dropped only while 0x10 is clear, and every restricted profile (0x11c)
+ * stays exactly as strict as before. */
+static uint32_t input_profile(uint64_t input) {
+    uint32_t flags;
+    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
+    flags &= ~3u;
+    if (!(flags & 0x10u)) flags &= ~0x100u;
+    return flags;
+}
+
+/* Require a settled aim endpoint and a measured input profile. Neither L2 nor the blend
+ * distinguishes Examine (E-A8/14). The verified controller reads the arguments at adfcef…adfd62
+ * and ae137e. */
 static int guest_accepts_ads(uint64_t state, uint64_t input) {
     if (!state || !input) return 0;
     float blend[3];
     memcpy(blend, (const void *)(uintptr_t)state, sizeof blend);
     if (blend[0] != 0.0f || blend[1] != 1.0f || blend[2] != 0.0f) return 0;
-    uint32_t flags;
-    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
-    flags &= ~3u;
+    const uint32_t flags = input_profile(input);
     /* Aim from cover: the controller's own aim bit 0x20 (it branches on it at ae1385 and
      * ae1e04), the restricted-input bit 0x10 clear, and a cover bit 0x80 or 0x40 (pistol 0xac
      * E-A10; carbine 0x6c and 0xac, owner-confirmed NM-4.2). Nothing else may be set, so armed
@@ -303,6 +321,36 @@ static int guest_accepts_ads(uint64_t state, uint64_t input) {
     return profile[0] == -0.5f && profile[1] == -0.4f;
 }
 
+/* NM-5AB-R1: settled Blacksight aim. The ability takes the camera with the restricted bit 0x10 (input
+ * 0x1c, with 0x100 once a target is marked: 0x11c) at blend (0,1,0), and its camera parameter
+ * state+0xa0 lies far below every other mode measured: -1.70, -1.17 and -0.97 (owner session, r1bs2,
+ * r1fs60h; the stick moves it between -1.17 and -0.97), against -0.47 constrained aim, -0.2 Examine and
+ * unarmed zoom, -0.12..+0.475 look and -0.07 weapon aim. The guest turns the view there only from its
+ * own stick input (the yaw integrator step stays 0), so native motion is never added: while this
+ * holds, the mouse drives the stick exactly as in legacy mode (camera_mouse_to_stick). */
+static int guest_blacksight(uint64_t state, uint64_t input) {
+    if (!state || !input) return 0;
+    float b[3], a0;
+    uint32_t flags;
+    memcpy(b, (const void *)(uintptr_t)state, sizeof b);
+    memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
+    flags &= ~3u;
+    if (b[0] != 0.0f || b[1] != 1.0f || b[2] != 0.0f) return 0;
+    return (flags == 0x1cu || flags == 0x11cu) && a0 > -1.8f && a0 < -0.9f;
+}
+
+/* The hand-off lasts until the last Blacksight camera update plus 0.1 s, so it ends with the
+ * ability even if camera updates stop. */
+static int64_t now_us_camera(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+int camera_mouse_to_stick(void) {
+    return atomic_load_explicit(&stick_until_us, memory_order_acquire) > now_us_camera();
+}
+
 /* NM-4.4: decide a blend frame (see Transition). Returns 1 to admit it with *w_look and *w_aim the
  * blend weights; 2 for an entry frame still waiting for its second consistent estimate (chain
  * kept, nothing applied); 0 to close. *estimate_q gets the entry estimate x1000 for the trace. */
@@ -310,11 +358,9 @@ static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, floa
     *estimate_q = 0;
     if (!state || !input || ctl != transition.ctl || !transition.chain) return 0;
     float b[3], a0;
-    uint32_t flags;
     memcpy(b, (const void *)(uintptr_t)state, sizeof b);
     memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
-    memcpy(&flags, (const void *)(uintptr_t)(input + 0x314), sizeof flags);
-    flags &= ~3u;
+    const uint32_t flags = input_profile(input);
     if (b[2] != 0.0f || !(b[0] > 0.0f && b[0] < 1.0f) || !(b[1] > 0.0f && b[1] < 1.0f)) return 0;
     if (absf(b[0] + b[1] - 1.0f) > 1e-3f) return 0;
     if (!(absf(b[0] - transition.prev_look) > 1e-6f)) return 0; /* parked partial blend: not a transition */
@@ -383,11 +429,14 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int blend = look || ads ? 0 : transition_accepts(ctl, state, input, &w_look, &w_aim, &estimate_q);
         const int moving = blend == 1;
         const int allowed = look || ads || moving;
+        const int blacksight = !allowed && guest_blacksight(state, input);
+        if (blacksight) stats.blacksight_frames++;
+        atomic_store_explicit(&stick_until_us, blacksight ? now_us_camera() + 100000 : 0, memory_order_release);
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */
         const float ads_now = live_ads();
         const float scale = ads ? ads_now : moving ? w_look + w_aim * ads_now : 1.0f;
-        uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 |
+        uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 | (uint32_t)blacksight << 6 |
                          (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
         /* Chain bookkeeping for the next yaw call of this controller. */
         if (state) memcpy(&transition.prev_look, (const void *)(uintptr_t)state, sizeof transition.prev_look);

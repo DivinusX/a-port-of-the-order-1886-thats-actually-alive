@@ -11,6 +11,8 @@ static uint8_t mouse_axes[2]={128,128};
 static uint32_t mouse_buttons;
 static int native_mouse; /* NM-4: the verified camera adapter owns mouse motion */
 int ps4gpu_native_mouse_active(void) { return native_mouse; }
+static int blacksight; /* NM-5AB-R1: guest in its Blacksight aim camera */
+int camera_mouse_to_stick(void) { return blacksight; }
 void ps4gpu_mouse_sample(uint8_t axes[2],uint32_t *buttons) {
     memcpy(axes,mouse_axes,2); *buttons=mouse_buttons;
 }
@@ -195,6 +197,14 @@ int main(void) {
     native_mouse=1;
     data=read_pad();
     assert(data.right_x==128 && data.l2==255 && data.r2==255);
+    /* NM-5AB-R1: during Blacksight the mouse drives the stick again (the guest turns only from it),
+     * and stops the moment the hand-off ends. */
+    blacksight=1;
+    data=read_pad();
+    assert(data.right_x==200 && data.l2==255 && data.r2==255);
+    blacksight=0;
+    data=read_pad();
+    assert(data.right_x==128);
     assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,-32768));
     pump();
     data=read_pad();
