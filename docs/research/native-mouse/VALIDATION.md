@@ -342,13 +342,15 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Protected controls | No changes to F1, settings, pad, cheat or GPU code. R3 accepted paths not subjected to a new full campaign. | `9a8075be56`, matching GPU hash |
 | R4 focused fast sweep (retail Off) | 34/35 and 35/35 rifle blend updates applied; one (8.5 ms) and zero initial blocked updates. First entry still fails the old frozen-anchor estimate after the aim flag appeared. Second first-update commit yaw +0.07657 rad, pitch −0.00425 rad. Grenade release 43/43; artificial fast grenade re-entry still blocked through blend as on R3. Exit 0. | `r4candidate-20261213T050756Z/transitions.txt` |
 | Isolated R4 `./play` smoke | Kit and session manifests, receipt, five identities, confirmed native activation, same saved 125%/1.00x/invert off before and after, three saved cheats reported applied at boot. 20 s watchdog exit 124 as expected. | `owner-test-nm5abr4/verification-20261213T051223Z.yd6cMl` |
-| R4 physical gate | PENDING: compare clear/combat/off-target/near-target, retail On and Off, both axes; spot-check already accepted release, throw and Blacksight. No production or Windows work. | `~/Games/order1886-nm5abr4-owner-test/OWNER-TEST-CHECKLIST.md` |
+| R4 physical telemetry | Authenticated session exit 0; 4,096 records over 124.8 s, 687 base rifle ADS frames with 493 applied, eight entry blends 217/217 admitted. Trace does not tag retail toggle/target state or independently identify the grenade and Blacksight passes. | `owner-test-nm5abr4/sessions/20261213T053443Z-saved`, CP-050 |
+| R4 owner acceptance | 10/10 PASS: rotating rifle ADS without enemies; with enemies outside aiming region; near enemies with retail On; near enemies with retail Off; horizontal and vertical ADS; rapid release/re-entry; grenade aim/cancel/throw; Blacksight/subsequent ADS; F1 Controls/live sensitivity; F1 hot cheats. | Owner report, separate from trace, CP-050 |
 
-## NM-5AB-R4A validation gate (mandatory; backend approval, not implemented)
+## NM-5AB-R4A validation gate (authorized, backend proof first)
 
-Retail On/Off persistence is not proof of conventional-only camera behavior. No verified
-retail hook or effective device ownership; do not ship a UI-only setting or unscoped
-correction suppression. After R4, resume backend proof at the approval gate, then require
+Retail On/Off persistence is not proof of conventional-only camera behavior. Verify the
+real setting setter and consumer, live application without restart or checkpoint reload,
+and effective device ownership first. Do not ship an inert control or generic camera
+suppression. After backend proof, require
 actual native mouse and physical-controller behavior with Off/Auto/On, legacy mouse, device
 switching without oscillation, near-target ADS in every supported mode, grenade/Blacksight/
 restricted cameras, F1 capture, runtime.ini restart persistence, older configs and Restore

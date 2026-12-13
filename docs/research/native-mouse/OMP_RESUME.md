@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R4 owner gate (latest §00000)
+# OMP resume: native mouse, NM-5AB-R4A hot Aim Assist (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,25 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 00000. NM-5AB-R4: rifle ADS entry candidate, read first
+## 00000. NM-5AB-R4 accepted 10/10; R4A authorized (CP-050)
+
+Owner accepted both-axis rifle ADS without enemies, facing away, and near enemies with
+retail Aim Assist On and Off; rapid release/re-entry, grenade aim/cancel/throw, Blacksight
+and subsequent ADS, F1/live sensitivity, and hot cheats. Do not reopen the rifle ADS fix.
+Protected exact kit, source and finalized session under `$E/protected-nm5abr4-accepted-9a8075b/`.
+Accepted source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`. Authenticated session
+`20261213T053443Z-saved`, exit 0, native active, all five identities and manifests passed.
+The 4,096-frame trace is supporting evidence, not a substitute for the owner results.
+
+R4A is authorized: prove the original conventional Aim Assist setter, live consumer and
+effective gameplay input ownership before adding Off/Auto/On to F1 with a shared runtime.ini
+preference. **Hot application is required**; no restart/checkpoint reload or retail menu
+visit. Auto must preserve original physical-controller and legacy assistance, not count
+menus, drift or Blacksight compatibility input as device changes. Default Auto; public
+mouse default Legacy. Stop with concrete evidence if a safe backend cannot be proved.
+Independent R4A owner gate; NM-5C/5D still on hold; NM-5D must reuse the preference.
+
+## 00000-R4. NM-5AB-R4: rifle ADS candidate handoff, archived (CP-049)
 
 **Owner next step:** `cd ~/Games/order1886-nm5abr4-owner-test && ./play`. Follow
 `OWNER-TEST-CHECKLIST.md`: continuous rifle sweeps on both axes, no enemies / facing

@@ -2,14 +2,14 @@
 
 ## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
 
-NM-5AB-R3 physical result: 6/7; only rifle ADS entry while rotating in combat failed.
-CP-045 protects the authenticated R3 session and exact kit/source. R4 (`9a8075be56`) corrects
-the adapter's failed weapon-blend proof without changing retail Aim Assist. Owner kit:
-`~/Games/order1886-nm5abr4-owner-test/`; start at `docs/research/native-mouse/OMP_RESUME.md` §00000.
-R4A Aim Assist (F1 Off/Auto/On, default Auto) remains mandatory before NM-5C. The retail
-setting is real, but neither its conventional-assistance hook nor safe device ownership is
-verified. Separate approval/physical gate; no F1 row yet. Public mouse default remains Legacy.
-NM-5D shares the same preference. NM-5C/5D remain on hold.
+NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
+CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner
+accepted rifle ADS during rotation with no enemies and near enemies in both retail modes,
+plus accepted transitions, grenade/Blacksight, F1 sensitivity and hot cheats.
+NM-5AB-R4A hot Aim Assist is authorized. Prove the original conventional-only backend
+and stable gameplay input ownership before adding the F1 control. Start at
+`docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
+NM-5C/5D remain gated; NM-5D will share the F1 preference.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

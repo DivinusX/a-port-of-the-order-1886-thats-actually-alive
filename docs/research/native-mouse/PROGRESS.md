@@ -105,3 +105,9 @@ check on advancing open entry and keeps the old proof as a fallback. Same GPU, n
 or config changes to Aim Assist, F1, persistence or cheats. R4 candidate awaits owner tests.
 Mandatory R4A is at backend approval: stock On/Off works as a setting, not proof of a safe
 conventional-only runtime hook or mouse/controller ownership. See OMP_RESUME §00000.
+
+## NM-5AB-R4 accepted; NM-5AB-R4A authorized (CP-050)
+
+Owner 10/10 on `9a8075be56` (ELF `44b4853d`, GPU `1e51fd44`). Authenticated session and
+exact kit protected separately. Preserve R4; R4A requires hot F1 conventional Aim Assist
+with proven device ownership. Evidence and acceptance are separate in VALIDATION.

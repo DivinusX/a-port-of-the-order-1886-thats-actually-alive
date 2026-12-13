@@ -1,12 +1,11 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private gate:** R4 rifle ADS entry candidate `9a8075be56` awaits owner testing.
-R3 owner 6/7: rifle release, grenade entry/cancel/throw and Blacksight passed; rifle entry
-while rotating with enemies failed. CP-045 protects R3. R4 corrects the adapter's moving-anchor
-proof; it does not establish that aim assist causes that motion. See `OMP_RESUME.md` §00000.
-Mandatory R4A is at the backend approval gate: retail Aim Assist verified, conventional-only
-hook and safe effective-device distinction not verified. No F1 or runtime.ini change yet.
-NM-5C/5D remain on hold; NM-5D uses the future shared key. Public mouse mode stays Legacy.
+**Current private phase:** R4A hot Aim Assist authorized. Accepted R4 `9a8075be56` passed
+owner 10/10 (CP-050). Keep the accepted rifle transition code. R4A must prove the retail
+conventional-only setter/consumer, hot application and effective device ownership before
+adding F1 Off/Auto/On. See `docs/research/native-mouse/OMP_RESUME.md` §00000.
+Default Aim Assist Auto, public mouse mode Legacy. NM-5C/5D remain gated; NM-5D uses the
+same future runtime.ini preference.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:

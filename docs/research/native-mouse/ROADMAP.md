@@ -3,10 +3,14 @@
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
 persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
-cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 isolates combat-dependent entry. NM-5C/5D remain on hold.
+cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 passed 10/10; NM-5AB-R4A is authorized.
+NM-5C/5D remain on hold until R4A physical acceptance and explicit owner authorization.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
+
+- NM-5AB-R4: owner 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
+  Read-only kit, source and session: `$E/protected-nm5abr4-accepted-9a8075b/` (CP-050).
 
 - NM-5AB-R1 Blacksight (runtime ELF 16d527e0 + libps4gpu 1e51fd44, 2717a38/a9b9703): owner 10/10.
   Read-only copy `$E/protected-nm5abr1-accepted-a9b9703/`.
@@ -26,29 +30,26 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5AB-R4 (owner gate): combat-dependent rifle ADS entry
+## NM-5AB-R4 (accepted 10/10): combat-dependent rifle ADS entry
 
 R3's only physical failure was rifle ADS entry while rotating with enemies present (owner
 observation). CP-045 protects the exact R3 reference. R4 (`9a8075be56`) admits independently
 verified advancing open-weapon blends when the old look anchor cannot prove the endpoint.
 Retail aim assist is unchanged; its association with the owner's failure is unconfirmed.
-Physical gate covers no enemies, away from and near a potential target, retail On and Off.
-Kit `~/Games/order1886-nm5abr4-owner-test`; evidence and limitations in VALIDATION.
-Do not advance based on an Off-only pass.
+Owner accepted clear/off-target/near-target rifle ADS with retail On and Off, two-axis and
+rapid transitions, grenade and Blacksight paths, F1 sensitivity and hot cheats. Do not reopen
+this fix without new regression evidence. See VALIDATION for owner and trace records.
 
-## NM-5AB-R4A (mandatory after R4): conventional aim assistance
+## NM-5AB-R4A (authorized): hot conventional Aim Assist
 
-F1 Controls adds Off / Auto / On, default Auto. Auto must preserve original assistance for
-legacy and physical controller input and suppress it only for verified native-mouse ownership.
-Persist via runtime.ini; show effective status and any restart requirement; Restore Defaults
-includes Auto. Public mouse mode remains Legacy. Protect Blacksight, grenades, scripted cameras
-and restrictions; stop for approval if the split cannot be verified. Physical gate before NM-5C.
-NM-5D exposes the same preference through the existing launcher backend.
-
-The original Pause → Settings → Game → Aim Assist setting persists, but the original
-conventional-only mechanism and safe effective-device handoff are not verified. Stop at
-approval without an F1 row or runtime.ini key until that backend is established. No
-generic camera/correction suppression. Physical controller and switching tests are still due.
+F1 Off / Auto / On, default Auto; Auto must preserve original legacy and physical-controller
+assistance and suppress it only for active native-mouse aim. Prove the original setter,
+conventional-only consumer and stable device ownership before changing camera state.
+Live gameplay updates without restart, reload or retail menu navigation are mandatory.
+Show effective runtime status, use runtime.ini, and restore Auto via Default Controls.
+Public mouse mode remains Legacy. Do not interfere with Blacksight, grenade/QTE/cinematic
+or scripted cameras. Stop at approval if a safe live/backend or device split cannot be proven.
+R4A has a separate owner gate; NM-5D exposes the same preference through the launcher backend.
 
 ## NM-5AB-R3 (owner 6/7): ADS transitions
 
