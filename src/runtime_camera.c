@@ -215,10 +215,10 @@ static float ads_sensitivity;
  * 50/50 frame 0.02829 measured, 0.02825 predicted). A blend frame is admitted only when both
  * endpoints are proven: the look endpoint always is (guest_accepts_look admits any settled look),
  * the aim endpoint either by an admitted settled aim of this same chain (release, re-entry), by
- * cover-aim flags (NM-4.2 rule), or by the weapon-aim parameter extrapolated from the blended
- * state+0xa0 (a0 = w_look * a0_look + w_aim * a0_aim, measured linear) on two consecutive frames.
- * The chain breaks on any frame no rule admits, a third blend weight, a parked blend, a new
- * controller or restricted flags, so Examine, unarmed zoom and scripted cameras stay closed. */
+ * cover-aim flags (NM-4.2 rule), or by an open-weapon blend profile (NM-5AB-R4) or two
+ * consecutive endpoint estimates from state+0xa0 (NM-4.4). The chain breaks on any frame
+ * no rule admits, a third blend weight, a parked blend, a new controller or restricted flags,
+ * so Examine, unarmed zoom and scripted cameras stay closed. */
 typedef struct {
     uint64_t ctl;
     int chain;          /* previous yaw call of ctl was admitted, or a pending entry candidate */
@@ -238,6 +238,22 @@ static int weapon_aim_parameter(float a0) { return a0 > -0.072f && a0 < -0.068f;
  * estimate scatters about +-0.005 around -0.80, hence the wider entry band. */
 static int throw_aim_parameter(float a0) { return a0 > -0.802f && a0 < -0.798f; }
 static int throw_aim_estimate(float e) { return e > -0.81f && e < -0.79f; }
+
+/* Open weapon blending can move the look-side a0 after the last settled look, invalidating
+ * that endpoint estimate for the whole entry. Verify the other measured weapon blend
+ * parameters instead, only on an advancing 0x2c entry. The 0xdc/e0 pair is zero in this
+ * weapon blend but nonzero in the recorded 0x2c unarmed zoom, which shares the other fields. */
+static int weapon_aim_blend(uint64_t state, float look, float aim, float a0) {
+    /* Reject unrelated a0 profiles even when the secondary parameters happen to agree. */
+    const float offset = a0 + 0.07f * aim;
+    if (!(offset >= -0.12f * look - 0.003f && offset <= 0.475f * look + 0.003f)) return 0;
+    float pair[2], profile, scale;
+    memcpy(pair, (const void *)(uintptr_t)(state + 0xdc), sizeof pair);
+    if (pair[0] != 0.0f || pair[1] != 0.0f) return 0;
+    memcpy(&profile, (const void *)(uintptr_t)(state + 0x70), sizeof profile);
+    memcpy(&scale, (const void *)(uintptr_t)(state + 0x10c), sizeof scale);
+    return absf(profile + 0.1f * aim) < 1e-5f && absf(scale - (0.7f * look + aim)) < 1e-5f;
+}
 
 static float read_ads_sensitivity(void) {
     const char *s = getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY");
@@ -399,6 +415,10 @@ static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, floa
     if ((flags & ~0xc0u) != 0x2cu) return (flags & ~0xe0u) == 0x0cu && !(flags & 0x20u) ? 2 : 0;
     if (flags & 0xc0u) { transition.aim_verified = 1; return 1; } /* cover aim (NM-4.2 rule) */
     if (!transition.look_a0_valid) return 0;
+    if (b[0] < transition.prev_look && weapon_aim_blend(state, b[0], b[1], a0)) {
+        transition.aim_verified = 1;
+        return 1;
+    }
     /* At high refresh the aim flag can arrive before the 2% estimation floor. This is not
      * negative evidence: wait without applying, or the entire entry loses its look anchor. */
     if (b[1] < 0.02f) {

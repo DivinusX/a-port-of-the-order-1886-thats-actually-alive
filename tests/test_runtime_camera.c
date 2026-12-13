@@ -252,7 +252,7 @@ static void test_stub_abi(void) {
 
 
 /* ---- NM-4.4: aim entry and release blends (owner session 20261212T144330Z-native) ---- */
-static float tb[0xa4 / 4];
+static float tb[0x110 / 4];
 static uint32_t tin[0x318 / 4];
 static int tframes_applied;
 /* One controller update: yaw call then pitch call. Returns the yaw added (guest sign removed). */
@@ -545,8 +545,37 @@ static void test_blacksight(void) {
     CHECK(tframe(7, 0, 1, AIM_A0, 0x12c, 1, &p) == 0.005f, "ADS right after the ability");
 }
 
-/* NM-5AB-R2: throw aim outside cover (owner session 20261213T024358Z entry, look a0 0). */
 static int close_to(float a, float b) { return a > b - 1e-6f && a < b + 1e-6f; }
+
+static void test_moving_weapon_entry(void) {
+    set_ads("0.5");
+    /* R3 fast replay at 253.154 s: a0 is not a lerp from the preceding look's +0.3993.
+     * Replay the measured weights/parameter and the independent R4 open-weapon profile. */
+    static const struct { float aim, a0; } moving[] = {
+        {0.0124f, 0.3923f}, {0.0247f, 0.3837f}, {0.045f, 0.3695f}, {0.08f, 0.3486f}, {0.11f, 0.3266f},
+    };
+    for (int variant = 0; variant < 8; ++variant) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, 0.3993f, 0x0c, 1, NULL);
+        for (size_t i = 0; i < sizeof moving / sizeof *moving; ++i) {
+            const float aim = moving[i].aim, look = 1 - aim;
+            tb[0x70 / 4] = variant == 2 ? 0 : -0.1f * aim;
+            tb[0xdc / 4] = variant == 3 ? 0.3f * aim : 0;
+            tb[0xe0 / 4] = variant == 4 ? 0.1f * aim : 0;
+            tb[0x10c / 4] = variant == 5 ? 0.7f : 0.7f * look + aim;
+            const uint32_t flags = variant == 6 ? 0x3cu : variant == 1 ? (i ? 0x12cu : 0x10cu) : 0x2cu;
+            float p;
+            const float a0 = variant == 7 ? -0.60f : moving[i].a0;
+            const float y = tframe(7, look, aim, a0, flags, 1, &p);
+            const float scale = !variant || (variant == 1 && i) ? look + aim * 0.5f : 0;
+            CHECK(close_to(y, 0.01f * scale) && close_to(p, 0.004f * scale),
+                  "moving weapon entry variant %d frame %zu: want scale %f, got %f/%f", variant, i, scale, y, p);
+        }
+    }
+    tb[0x70 / 4] = tb[0xdc / 4] = tb[0xe0 / 4] = tb[0x10c / 4] = 0;
+}
+
+/* NM-5AB-R2: throw aim outside cover (owner session 20261213T024358Z entry, look a0 0). */
 static void test_throw_aim(void) {
     set_ads("0.5");
     float p = 0;
@@ -805,6 +834,7 @@ int main(void) {
     test_orphans();
     test_transitions();
     test_blacksight();
+    test_moving_weapon_entry();
     test_throw_aim();
     test_live_ads();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
