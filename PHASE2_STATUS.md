@@ -1,5 +1,12 @@
 # Native PC mouse research status (Issue #109)
 
+**Current private gate:** R3 owner 6/7; rotating rifle ADS entry fails in combat, while rifle
+release, grenade entry/cancel/throw and Blacksight passed. CP-045 protects the tested R3 kit
+and authenticated session. R4 isolates the combat variable; see `OMP_RESUME.md` §00000.
+NM-5C/5D are on hold.
+R4A is mandatory after R4: F1 conventional Aim Assist Off/Auto/On with verified effective-device
+ownership and a separate physical gate. NM-5D uses the same backend; public mouse mode stays Legacy.
+
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:
 `~/Projects/order1886-native-mouse-evidence`. Nothing pushed;

@@ -16,12 +16,13 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Gate: NM-5A/5B (F1 Controls tab, live persistent mouse settings; 70dc5ba + e4ae57e) stop at the
-  owner physical-test gate. Legacy stays the default mode; never push or open a PR. NM-5C/5D not
-  authorized. Current state and HANDOFF: `docs/research/native-mouse/OMP_RESUME.md` §0000 (NM-5AB-R2,
-  grenade aim; owner physical result pending), newest CP in `checkpoints/` (CP-041), journal
-  `nm5r2/JOURNAL.md`, kit `~/Games/order1886-nm5abr2-owner-test` (`./play`). Protected references (read-only):
-  `protected-nm5ab-accepted-d4330ac/`, `protected-nm5abr1-accepted-a9b9703/`.
+- Current gate: NM-5AB-R4 combat-dependent rifle ADS entry; recover `OMP_RESUME.md` §00000 and
+  `checkpoints/CP-045.md`. R3 owner 6/7; grenade entry/cancel/throw, rotating rifle release,
+  stationary rifle entry and Blacksight/subsequent ADS passed. Preserve
+  `protected-nm5abr3-tested-91190f4/`. Aim assist is unconfirmed. R4 automated gameplay is headless;
+  NM-5C/5D, Windows, production and publication are out of scope.
+  After R4, mandatory R4A verifies device-specific conventional assist before adding F1
+  Off/Auto/On (default Auto; public mouse default Legacy). NM-5C waits; NM-5D exposes the same key.
 
 ## State at CP-008 (2026-12-11)
 

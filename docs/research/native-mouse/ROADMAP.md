@@ -3,7 +3,7 @@
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
 persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
-cover) scored 5/6. NM-5AB-R3 is at the focused transition gate; NM-5C/5D remain on hold.
+cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 isolates combat-dependent entry. NM-5C/5D remain on hold.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
@@ -26,12 +26,24 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5AB-R3 (current): ADS transitions
+## NM-5AB-R4 (current): combat-dependent rifle ADS entry
 
-High-refresh open weapon ADS could close the NM-4.4 chain below the 2% aim-weight floor.
-`91190f4243` waits for usable evidence instead. Grenade release had no closed gate in the
-recorded episodes; recheck the reported pause physically rather than loosening it. Kit:
-`~/Games/order1886-nm5abr3-owner-test`. NM-5C/5D require physical acceptance and explicit owner authorization.
+R3's only physical failure was rifle ADS entry while rotating with enemies present (owner observation).
+Aim assist is unconfirmed. CP-045 protects R3's exact runtime and six accepted behaviors.
+
+## NM-5AB-R4A (mandatory after R4): conventional aim assistance
+
+F1 Controls adds Off / Auto / On, default Auto. Auto must preserve original assistance for
+legacy and physical controller input and suppress it only for verified native-mouse ownership.
+Persist via runtime.ini; show effective status and any restart requirement; Restore Defaults
+includes Auto. Public mouse mode remains Legacy. Protect Blacksight, grenades, scripted cameras
+and restrictions; stop for approval if the split cannot be verified. Physical gate before NM-5C.
+NM-5D exposes the same preference through the existing launcher backend.
+
+## NM-5AB-R3 (owner 6/7): ADS transitions
+
+`91190f4243` keeps the chain pending below the 2% estimate floor. Stationary rifle entry, rotating
+release, grenade entry/cancel/throw and Blacksight/subsequent ADS passed.
 
 ## NM-5AB-R2 (tested, not accepted): grenade aim outside cover
 
@@ -45,7 +57,7 @@ Owner: after Blacksight, ADS stops working. Cause: a stale Blacksight target-mar
 camera input word, which the native gates matched exactly (since NM-4.4). Fix 2717a38: ignore it
 where the game does (restricted bit clear), and hand the mouse to the stick during the Blacksight aim
 camera. Headless validated (VALIDATION "NM-5AB-R1"). Kit ~/Games/order1886-nm5abr1-owner-test.
-Owner physical gate passed 10/10; NM-5C/5D are still on hold for R3.
+Owner physical gate passed 10/10; NM-5C/5D remain on hold.
 
 ## NM-5A/5B (passed 20/20, owner observation): F1 Controls tab and live, persistent mouse settings
 

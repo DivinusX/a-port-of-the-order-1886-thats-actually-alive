@@ -2,6 +2,13 @@
 
 ## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
 
+NM-5AB-R3 physical result: 6/7; only rifle entry while rotating in combat failed.
+The authenticated R3 session and exact kit/source are protected at CP-045. R4 investigates
+the combat-dependent transition; aim assist is a lead, not a finding. Start at
+`docs/research/native-mouse/OMP_RESUME.md` §00000. NM-5C/5D remain on hold.
+R4A Aim Assist (F1 Off/Auto/On, default Auto) is mandatory after the transition root cause and
+before NM-5C. No change to the public Legacy default. NM-5D shares the same preference.
+
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
 lock-free consume-once mouse core, legacy stick path kept when the adapter is not live. Native

@@ -85,11 +85,13 @@ applied 1:1 at 60/30 fps in throw aim (R1: 0), rifle ADS and look unchanged. Cov
 re-tested headless. Kit ~/Games/order1886-nm5abr2-owner-test (ELF 29ff87b6, libps4gpu 1e51fd44),
 owner confirmed grenade aim inside and outside cover, but reported a pause on release (CP-042).
 
-## NM-5AB-R3: high-refresh ADS entry correction, focused physical gate
+## NM-5AB-R3: high-refresh ADS entry correction, owner 6/7
 
 `91190f4243` keeps open weapon ADS pending below a 2% aim weight instead of closing the chain.
 The original endpoint proof is still required. Linux camera harness passes; release applied on
 all 43 blend updates in the focused replay. The reported grenade release pause was not reproduced;
 the replay still shows a separate limit when the moving look parameter defeats endpoint proof.
-See OMP_RESUME §00000 and VALIDATION for scope and pending checks. The isolated kit is staged,
-not owner-accepted. NM-5C/5D require separate authorization after physical acceptance.
+The owner confirmed grenade entry, cancellation and throw recovery, stationary rifle entry,
+rotating rifle release and Blacksight/subsequent ADS. Only rotating rifle entry with enemies
+present failed. CP-045 protects the reference; R4 investigates that remaining case.
+NM-5C/5D require separate authorization after physical acceptance.

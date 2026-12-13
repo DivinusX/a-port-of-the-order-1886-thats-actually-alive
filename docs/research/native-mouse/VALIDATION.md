@@ -327,4 +327,13 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Entry after sustained high-refresh rotation | NOT resolved across all entries: two rifle entries stayed pending (0/35 applied per blend); original extrapolation rejects moving `a0`, not a closed chain. Grenade re-entry in the same run also waited for settled aim | same replay, 253.154 s and 255.154 s (rifle), 244.351 s (grenade) |
 | Protected behavior | Camera unit guards (cover, unarmed zoom, Examine, restrictions, Blacksight, throw aim, live ADS) pass. GPU, F1, persistence and cheat paths unchanged; prior campaigns not repeated | runtime-camera-test; identical GPU hash |
 | Owner kit | PASS: receipt, kit/session manifests, headless saved-mode native activation and saved settings/cheats at boot. Timed smoke exit 124; not physical gameplay | `owner-test-nm5abr3/verification-20261213T040404Z.k9lx01` |
-| Focused physical gate | Pending; grenade release report and continuous-motion ADS entry and release require owner confirmation | kit `OWNER-TEST-CHECKLIST.md` |
+| R3 physical gate | Owner 6/7 (observations): stationary rifle entry, rotating rifle release, rotating grenade entry, grenade cancel, grenade throw/recovery, Blacksight/subsequent ADS PASS. Rotating rifle entry in combat FAIL; no lockout reported without enemies. | authenticated `owner-test-nm5abr3/sessions/20261213T042132Z-saved` (exit 0, 720.1 s, 22,784 records); CP-045 |
+
+## NM-5AB-R4A validation gate (owner-approved, not started)
+
+After R4, verify the actual conventional assist mechanism and effective device ownership.
+Require mouse, physical-controller and legacy behavior with Off/Auto/On, device switching,
+near-target ADS in every supported mode, grenade/Blacksight/restricted cameras, F1 capture,
+runtime.ini restart persistence, older configs and Restore Defaults. Public mouse default
+remains Legacy. Off may not mask an ADS entry defect. Stop for approval if the device split
+cannot be verified. This gate precedes NM-5C; NM-5D shares the runtime.ini preference.

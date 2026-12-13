@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R3 focused physical gate (latest §00000)
+# OMP resume: native mouse, NM-5AB-R4 combat-dependent ADS entry (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,31 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 00000. NM-5AB-R3: focused owner gate (CP-044), read first
+## 00000. NM-5AB-R4: combat-dependent rifle ADS entry (CP-045), read first
+
+**R3 owner result: 6/7 (observation).** PASS rifle stationary entry and rotating release,
+grenade rotating entry, cancellation, throw/recovery, and Blacksight plus subsequent ADS.
+FAIL rifle entry while rotating in combat; owner reports no lockout when no enemies were
+present. Aim assistance is a hypothesis, not a confirmed cause.
+
+**Authenticated session:** `$E/owner-test-nm5abr3/sessions/20261213T042132Z-saved`, exit 0,
+720.1 s, native active, identities and session/kit manifests verified. The trace has 22,784
+records; at 629.621 s, 33 consecutive pending updates (~275 ms) preceded the first admitted
+rifle blend update. The raw trace has no enemy/target or discarded-delta telemetry, and its
+summary does not identify grenade or Blacksight episodes; use owner observations for those passes.
+Protected exact kit, source and session: `$E/protected-nm5abr3-tested-91190f4/` (ELF `fbe8ecff`,
+GPU `1e51fd44`, source `91190f4243`). No physical process remains.
+
+**Scope:** Preserve the six R3 passes. Reuse the headless ambush harness and CP-044; contrast
+clear, off-target, near-target, verified assist-off if available, and legacy controls. Separate
+targeting/correction evidence from the native endpoint estimator and keep legacy assistance
+unchanged. Target at most one blocked update during qualified ADS transitions. Stop at an
+isolated R4 physical gate. R4A is mandatory, but follows the transition investigation and has
+its own physical gate: conventional Aim Assist Off/Auto/On in F1 Controls (default Auto),
+with safe effective-device distinction. Do not use Off to hide an entry defect. Keep public
+mouse default Legacy. NM-5C waits for R4A, and NM-5D reuses its setting in the launcher.
+
+## 00000-R3. NM-5AB-R3: candidate at the owner gate (CP-044, archived)
 
 **Candidate:** `91190f4243` on `research/native-pc-mouse`, runtime ELF `fbe8ecff`, unchanged
 GPU `1e51fd44`. Kit `~/Games/order1886-nm5abr3-owner-test`, copied R2 save/settings and separate
