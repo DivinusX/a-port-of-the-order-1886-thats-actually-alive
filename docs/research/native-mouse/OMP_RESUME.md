@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5D launcher kit at its physical gate
+# OMP resume: native mouse — NM-5D accepted; NM-6 Linux qualification
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,17 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5D implemented; launcher/F1 kit awaits the owner (CP-083)
+## 00000. NM-5D accepted 8/8 (CP-084); NM-6 final Linux qualification authorized
+
+Owner: CP-083 kit **8/8 PASS**; all planned feature phases complete. Accepted source `1bf761a61b`
+(tree `dd933667`), artifacts and session frozen at `$E/nm5d/protected-nm5d-1bf761a/`
+(IDENTITY `72802d35`). Telemetry records one launcher-started boot (31.3 s, Native effective, live
+F1 ADS 2.00x saved, no later launcher overwrite); the other steps are owner reports (CP-084).
+NM-6 is qualification only: no new features, reuse authenticated evidence, complete the deferred
+R4A checks physically, audit packaging and the v0.2.76.0 version, prepare an isolated kit and stop
+at the NM-6 physical gate. Public default stays Legacy. Do not start Windows (NM-7) automatically.
+
+## 00000-NM-5D. NM-5D implemented; launcher/F1 kit (CP-083)
 
 Implementation `1bf761a61b` shares one schema (`scripts/order1886_mouse_controls.def`) between the
 C++ settings, worker and launcher; `runtime.ini` is the only writable authority. The launcher saves
