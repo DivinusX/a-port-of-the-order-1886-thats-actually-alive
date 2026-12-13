@@ -63,5 +63,10 @@ run "$OUT/runtime-aim-assist-test$EXE"
 #    hover pacing that never fights the controller, and the click gate.
 run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_menu.c src/runtime_menu.c -lm -o "$OUT/runtime-menu-test$EXE"
 run "$OUT/runtime-menu-test$EXE"
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_menu_hooks.c src/runtime_menu_hooks.c src/runtime_menu.c src/runtime_camera.c \
+    -o "$OUT/runtime-menu-hooks-test$EXE"
+run "$OUT/runtime-menu-hooks-test$EXE"
+run "$CXX" -std=c++23 "${CWARN[@]}" -pthread -Igpu/shim tests/test_menu_pointer.cpp -o "$OUT/menu-pointer-test$EXE"
+run "$OUT/menu-pointer-test$EXE"
 
 echo "input regressions: all native tests passed"

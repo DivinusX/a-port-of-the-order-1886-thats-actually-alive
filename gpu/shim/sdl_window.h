@@ -2,6 +2,7 @@
 // event pump runs on the port's window thread (see window.cpp).
 #pragma once
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include "common/types.h"
@@ -45,6 +46,8 @@ private:
     void UpdateMouseCapture();
     void UpdateNativeMouse();
     bool mouse_released{}, mouse_captured{}, mouse_focused{};
+    int pointer_menu{};
+    std::uint64_t pointer_menu_changed{};
     int text_state{};
     std::string text, text_prompt, base_title;
     void UpdateTextTitle();

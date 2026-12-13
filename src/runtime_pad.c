@@ -10,6 +10,8 @@
 #include "runtime.h"
 #include "gpu/ps4gpu.h"
 #include "runtime_aim_assist.h"
+#include "runtime_menu.h"
+#include "runtime_menu_hooks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -453,7 +455,11 @@ static void replay_sample(PadData *d) {
 static int hold_after_capture;
 static void sample(PadData *d) {
     sample_host(d);
-    if (ps4gpu_overlay_captures_input()) { hold_after_capture=1; return; }
+    if (ps4gpu_overlay_captures_input()) {
+        hold_after_capture=1;
+        runtime_menu_pad_step(1);
+        return;
+    }
     record_sample(d); /* the click sources as they are: a replay plays them again */
     read_inject();
     replay_sample(d);
@@ -466,11 +472,19 @@ static void sample(PadData *d) {
     for (int i=0;i<4;++i) if (injected.stick[i]>=0 && deflection((uint8_t)injected.stick[i])>claim_deflection) claim_deflection=deflection((uint8_t)injected.stick[i]);
     if (injected.buttons) claim_pressed=1;
     aim_assist_note_controller((double)d->timestamp*1e-6,claim_deflection,claim_pressed);
+    int menu_blocked = hold_after_capture || d->buttons ||
+        deflection(d->left_x) > AIM_STICK_CLAIM_DEFLECTION || deflection(d->left_y) > AIM_STICK_CLAIM_DEFLECTION;
     map_click(d);
     if (hold_after_capture) {
         if (d->buttons) { d->buttons=0; d->touch_count=0; }
         else hold_after_capture=0;
     }
+    /* Synthesized menu actions never claim Aim Assist ownership or defeat the release hold. */
+    const uint32_t menu = runtime_menu_pad_step(menu_blocked);
+    if (menu & MENU_PAD_UP) d->buttons |= BTN_UP;
+    if (menu & MENU_PAD_DOWN) d->buttons |= BTN_DOWN;
+    if (menu & MENU_PAD_ACCEPT) d->buttons |= BTN_CROSS;
+    if (menu & MENU_PAD_BACK) d->buttons |= BTN_CIRCLE;
 }
 
 static ABI int32_t pad_init(void) { pthread_mutex_lock(&lock); initialized=1; pthread_mutex_unlock(&lock); return 0; }

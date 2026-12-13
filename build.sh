@@ -225,5 +225,9 @@ if [[ ${1:-} == --test ]]; then
     out/runtime-aim-assist-test
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_menu.c src/runtime_menu.c -lm -o out/runtime-menu-test
     out/runtime-menu-test
+    "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_menu_hooks.c src/runtime_menu_hooks.c src/runtime_menu.c src/runtime_camera.c -o out/runtime-menu-hooks-test
+    out/runtime-menu-hooks-test
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_menu_pointer.cpp -o out/menu-pointer-test
+    out/menu-pointer-test
 fi
 python3 scripts/runtime_build_identity.py out/order1886-runtime

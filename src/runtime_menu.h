@@ -9,10 +9,8 @@
  * time towards the hovered row, Cross to accept, Circle to go back. The engine therefore keeps
  * every selection, scroll, sound and transition.
  *
- * Safety: a click accepts only when the active menu, the highlighted row and the hit-test agree
- * and the menu's geometry is verified (owner-calibrated). Anything else never triggers an action.
- * Pure logic: no guest memory, no SDL; the hooks and the pad feed it. Game thread only, except the
- * menu_open_count() snapshot the window thread reads. */
+ * Accept requires agreement between the active menu, highlight and hit-test on verified geometry.
+ * Pure logic: no guest memory or SDL; the hook adapter serializes all access. */
 #ifndef ORDER1886_RUNTIME_MENU_H
 #define ORDER1886_RUNTIME_MENU_H
 #include <stdint.h>
@@ -36,7 +34,6 @@ void menu_on_text(int menu, int option, int spacing_type);
 void menu_on_add(int menu, int option, int option_type);
 void menu_on_availability(int menu, int option, int available);
 void menu_on_selected(int menu, int index);
-void menu_on_swap_cross_circle(void);
 
 /* The menu the pointer works on (the most recently opened one still open), or 0. */
 int menu_active(void);

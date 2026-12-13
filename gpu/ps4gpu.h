@@ -74,6 +74,14 @@ enum {
 int ps4gpu_aim_assist_mode(void);
 void ps4gpu_aim_assist_installed(const char *problem);
 void ps4gpu_aim_assist_report(uint32_t status);
+/* NM-5C original menus with a PC mouse. menu_state(): active original menu ID (0 = none);
+ * while one is open in native mouse mode the window releases the mouse and shows the
+ * system cursor. The runtime calls this on a menu transition, dropping old pointer input.
+ * menu_pointer() returns stage coordinates (1920x800), motion and clicks; edges and
+ * wheel notches are taken once. Returns 1 when the pointer applies (native mode, a menu open, F1
+ * closed, cursor over the picture), else 0 with every output zeroed. */
+void ps4gpu_menu_state(int active_menu);
+int ps4gpu_menu_pointer(float *x, float *y, int *moved, int *left, int *right, int *wheel);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);
 /* Number of symbols registered by the vendored libraries (diagnostics). */

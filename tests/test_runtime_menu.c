@@ -159,6 +159,21 @@ static void test_clicks(void) {
     MenuPointer still = {1, 1800.0f, 700.0f, 0, 0, 0, 0};
     CHECK(sample(MENU_SETTINGS, still) == 0, "nothing replays after reopening");
     menu_set_verified(MENU_SETTINGS, 0);
+
+    /* A click during the forced release cannot activate a later highlight. */
+    menu_set_verified(MENU_SETTINGS, 1);
+    centre(MENU_SETTINGS, 0, &x, &y);
+    CHECK(sample(MENU_SETTINGS, b) == MENU_PAD_BACK, "back starts a release sample");
+    CHECK(sample(MENU_SETTINGS, (MenuPointer){1, x, y, 0, 1, 0, 0}) == 0, "busy click is discarded");
+    CHECK(sample(MENU_SETTINGS, (MenuPointer){1, x, y, 0, 0, 0, 0}) == 0, "busy click cannot replay");
+
+    CHECK(sample(MENU_SETTINGS, b) == MENU_PAD_BACK, "back starts another release sample");
+    w.wheel = -2;
+    CHECK(sample(MENU_SETTINGS, w) == 0, "wheel queued on the original page");
+    build(MENU_GAME_SETTINGS, 4, NULL);
+    CHECK(sample(MENU_GAME_SETTINGS, still) == 0, "wheel cannot scroll a newly opened page");
+    menu_on_hide(MENU_GAME_SETTINGS);
+    CHECK(sample(MENU_SETTINGS, still) == 0, "wheel cannot replay on return either");
 }
 
 int main(void) {

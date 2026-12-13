@@ -17,6 +17,7 @@
 #include "ps4_overlay.h"
 #include "ps4_settings.h"
 #include "ps4_graphics.h"
+#include "ps4_menu_pointer.h"
 #include "video_core/renderer_vulkan/vk_temporal_upscaler.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_upscale_providers.h"
@@ -138,7 +139,7 @@ static vk::Rect2D FitImage(s32 frame_width, s32 frame_height, s32 swapchain_widt
 // prompts inside the band). Showing only that band adapts to ANY window shape - 20:9
 // Sunshine/Moonlight streams, 21:9 monitors, 32:9 - instead of boxing a 16:9 frame inside
 // them; FitImage adds whatever thin bars the exact ratio still needs.
-constexpr float UltrawideBandRatio = 12.0f / 5.0f;
+constexpr float UltrawideBandRatio = Ps4MenuPointer::kBandRatio;
 
 static bool UltrawideActive(float frame_ratio) {
     const auto& s = Ps4Settings::Get();
@@ -1062,11 +1063,16 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
         cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer,
                                vk::DependencyFlagBits::eByRegion, clear_done, {}, {});
         const bool band = UltrawideActive(float(frame->width) / float(std::max(frame->height, 1u)));
+        const auto blit = band ? MakeImageBlitBand(frame->width, frame->height, extent.width, extent.height)
+                               : MakeImageBlitFit(frame->width, frame->height, extent.width, extent.height);
+        if (Ps4MenuPointer::pointer.Menu()) {
+            const int band_height = std::min<int>(frame->height, static_cast<int>(frame->width / UltrawideBandRatio));
+            Ps4MenuPointer::pointer.SetViewport({int(extent.width), int(extent.height),
+                blit.dstOffsets[0].x, blit.dstOffsets[0].y, blit.dstOffsets[1].x, blit.dstOffsets[1].y,
+                blit.srcOffsets[0].y, blit.srcOffsets[1].y, (int(frame->height) - band_height) / 2, band_height});
+        }
         cmdbuf.blitImage(frame->image, vk::ImageLayout::eTransferSrcOptimal, swapchain_image,
-                         vk::ImageLayout::eTransferDstOptimal,
-                         band ? MakeImageBlitBand(frame->width, frame->height, extent.width, extent.height)
-                              : MakeImageBlitFit(frame->width, frame->height, extent.width, extent.height),
-                         vk::Filter::eLinear);
+                         vk::ImageLayout::eTransferDstOptimal, blit, vk::Filter::eLinear);
         if (VideoCore::ConsumeGameOnlyScreenshotRequests() != 0) {
             CaptureScreenshot(instance, scheduler, cmdbuf, *frame);
         }

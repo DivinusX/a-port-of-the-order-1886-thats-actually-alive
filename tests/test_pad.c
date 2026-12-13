@@ -18,6 +18,9 @@ static int claim_calls, last_claim_deflection, last_claim_pressed;
 void aim_assist_note_controller(double now,int amount,int pressed) {
     (void)now; claim_calls++; last_claim_deflection=amount; last_claim_pressed=pressed;
 }
+/* NM-5C: the pointer decision the menu module returns for the next sample. */
+static uint32_t menu_bits;
+uint32_t runtime_menu_pad_step(int blocked) { return blocked ? 0 : menu_bits; }
 void ps4gpu_mouse_sample(uint8_t axes[2],uint32_t *buttons) {
     memcpy(axes,mouse_axes,2); *buttons=mouse_buttons;
 }
@@ -261,6 +264,26 @@ int main(void) {
     data=read_pad();
     assert(data.right_x==128 && data.buttons==0 && data.l2==0 && data.r2==0);
     mouse_axes[0]=128; mouse_buttons=0; capture=0;
+    /* NM-5C: a menu pointer decision becomes exactly the controller's D-pad, Cross or Circle,
+     * and is never controller evidence for Aim Assist. A released sample first ends the
+     * after-capture hold that blanks held buttons. */
+    /* Virtual triggers rest at the axis minimum (0 reads as half pressed: L2/R2 held). */
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,-32768));
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,-32768));
+    pump();
+    data=read_pad();
+    assert(!hold_after_capture && data.buttons==0);
+    static const struct { uint32_t bits, buttons; } menu_cases[] = {
+        {MENU_PAD_UP, BTN_UP}, {MENU_PAD_DOWN, BTN_DOWN}, {MENU_PAD_ACCEPT, BTN_CROSS}, {MENU_PAD_BACK, BTN_CIRCLE}};
+    for (size_t i=0;i<sizeof(menu_cases)/sizeof(*menu_cases);++i) {
+        menu_bits=menu_cases[i].bits;
+        data=read_pad();
+        assert((data.buttons & (BTN_UP|BTN_DOWN|BTN_CROSS|BTN_CIRCLE))==menu_cases[i].buttons);
+        assert(!last_claim_pressed && last_claim_deflection==0);
+    }
+    menu_bits=0;
+    data=read_pad();
+    assert(!(data.buttons & (BTN_UP|BTN_DOWN|BTN_CROSS|BTN_CIRCLE)));
     SDL_CloseJoystick(joystick);
     if (gamepad) SDL_CloseGamepad(gamepad);
     gamepad=NULL;

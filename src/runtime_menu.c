@@ -17,14 +17,14 @@
 static const float spacing_by_type[4] = {41.3f, 60.0f, 80.0f, 115.0f}; /* DetermineSpacingAmount */
 
 typedef struct {
-    int centred, scroll, max_visible, verified;
+    int centred, scroll, max_visible;
     float y_start;
 } MenuKind;
 
 /* Per menu id: how the movie lays it out, and whether a click may accept there. Verified only
  * after owner calibration (NM-5C physical gate); everything starts unverified. */
 static MenuKind kind_of(int menu) {
-    MenuKind k = {0, 0, 7, 0, OPTION_Y_START};
+    MenuKind k = {0, 0, 7, OPTION_Y_START};
     switch (menu) {
     case MENU_PAUSE: case MENU_EXTRAS: case MENU_LANGUAGE: case MENU_ARMORY:
         k.centred = 1;
@@ -56,7 +56,6 @@ typedef struct {
 static MenuState menus[MENU_MAX_ID];
 static unsigned open_sequence;
 static _Atomic int open_count;
-static int swapped;
 
 /* Pointer pacing (game thread): a step is a one-sample press followed by a released sample. */
 static int release_pending;
@@ -66,23 +65,27 @@ static int release_pending;
 enum { FOLLOW_SAMPLES = 2 * MENU_MAX_OPTIONS };
 static int follow_target = -1, follow_idle;
 static uint8_t verified_menu[MENU_MAX_ID];
-/* Click and wheel edges wait here while a release sample runs. */
-static int pending_left, pending_right, pending_wheel;
+/* Only non-activating edges can wait through the mandatory release sample. */
+static int pending_right, pending_wheel;
 static const char *reason = "idle";
 
 static int valid_menu(int menu) { return menu > 0 && menu < MENU_MAX_ID; }
 static int valid_option(int option) { return option >= 0 && option < MENU_MAX_OPTIONS; }
+
+static void clear_pointer(void) {
+    release_pending = 0;
+    follow_target = -1;
+    follow_idle = 0;
+    pending_right = pending_wheel = 0;
+}
 
 void menu_reset(void) {
     memset(menus, 0, sizeof menus);
     for (int i = 0; i < MENU_MAX_ID; i++) menus[i].selected = -1;
     open_sequence = 0;
     atomic_store(&open_count, 0);
-    swapped = 0;
-    release_pending = 0;
-    follow_target = -1;
-    follow_idle = 0;
-    pending_left = pending_right = pending_wheel = 0;
+    memset(verified_menu, 0, sizeof verified_menu);
+    clear_pointer();
     reason = "idle";
 }
 
@@ -94,6 +97,7 @@ static void recount(void) {
 
 void menu_on_open(int menu) {
     if (!valid_menu(menu)) return;
+    clear_pointer();
     MenuState *m = &menus[menu];
     if (!m->open) {
         /* A menu is rebuilt when it opens (RemoveAllMenuOptions has no observable wrapper). */
@@ -109,6 +113,7 @@ void menu_on_open(int menu) {
 
 void menu_on_hide(int menu) {
     if (!valid_menu(menu)) return;
+    if (menu_active() == menu) clear_pointer();
     menus[menu].open = 0;
     recount();
 }
@@ -170,8 +175,6 @@ void menu_on_selected(int menu, int index) {
     m->selected = index;
 }
 
-void menu_on_swap_cross_circle(void) { swapped = !swapped; }
-
 int menu_active(void) {
     int best = 0;
     unsigned order = 0;
@@ -182,7 +185,7 @@ int menu_active(void) {
 
 int menu_open_count(void) { return atomic_load_explicit(&open_count, memory_order_acquire); }
 int menu_selected(int menu) { return valid_menu(menu) ? menus[menu].selected : -1; }
-int menu_geometry_verified(int menu) { return valid_menu(menu) && (kind_of(menu).verified || verified_menu[menu]); }
+int menu_geometry_verified(int menu) { return valid_menu(menu) && verified_menu[menu]; }
 void menu_set_verified(int menu, int verified) {
     if (valid_menu(menu)) verified_menu[menu] = verified != 0;
 }
@@ -235,15 +238,13 @@ uint32_t menu_pointer_step(const MenuPointer *p) {
     const int menu = menu_active();
     if (!p || !p->valid || !menu) {
         /* Leaving the menu drops everything: nothing queued replays later. */
-        pending_left = pending_right = pending_wheel = 0;
-        follow_target = -1;
-        release_pending = 0;
+        clear_pointer();
         reason = "no menu";
         return 0;
     }
-    pending_left |= p->left_click != 0;
     pending_right |= p->right_click != 0;
-    pending_wheel += p->wheel;
+    const int wheel = pending_wheel + p->wheel;
+    pending_wheel = wheel < -16 ? -16 : wheel > 16 ? 16 : wheel;
     const int hovered = menu_hit_test(p->x, p->y);
     if (p->moved) {
         follow_target = hovered;
@@ -269,13 +270,11 @@ uint32_t menu_pointer_step(const MenuPointer *p) {
         pending_wheel += pending_wheel > 0 ? -1 : 1;
         follow_target = -1;
         reason = "wheel";
-    } else if (pending_left) {
-        pending_left = 0;
-        MenuRect r;
-        /* Accept only when menu, highlight and hit-test agree on verified geometry. */
+    } else if (p->left_click) {
+        follow_target = -1;
+        /* Check the click on the same sample; never defer activation to a different highlight. */
         if (hovered >= 0 && hovered == selected && !menus[menu].rows[hovered].unavailable &&
-            menu_geometry_verified(menu) && menu_row_rect(menu, hovered, &r) &&
-            p->x >= r.x0 && p->x < r.x1 && p->y >= r.y0 && p->y < r.y1) {
+            menu_geometry_verified(menu)) {
             out = MENU_PAD_ACCEPT;
             reason = "accept";
         } else {
@@ -283,7 +282,7 @@ uint32_t menu_pointer_step(const MenuPointer *p) {
                      : hovered < 0                   ? "click refused: no row under cursor"
                                                      : "click refused: highlight differs";
         }
-    } else if (follow_target >= 0 && selected >= 0 && follow_target != selected &&
+    } else if (follow_target >= 0 && follow_target == hovered && selected >= 0 && follow_target != selected &&
                !menus[menu].rows[follow_target].unavailable) {
         out = follow_target < selected ? MENU_PAD_UP : MENU_PAD_DOWN;
         reason = "follow hover";

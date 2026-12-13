@@ -7,6 +7,7 @@
 #include "ps4_settings.h"
 #include "ps4_mouse.h"
 #include "ps4_native_mouse.h"
+#include "ps4_menu_pointer.h"
 #include "ps4_copy.h"
 #ifndef _WIN32
 #include <sys/resource.h>
@@ -374,6 +375,11 @@ extern "C" int ps4gpu_overlay_captures_input(void) {
     return Ps4Overlay::CapturesInput() ? 1 : 0;
 }
 extern "C" void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t* buttons) {
+    if (Ps4MenuPointer::pointer.Menu() && Ps4NativeMouse::adapter_live.load(std::memory_order_acquire)) {
+        axes[0] = axes[1] = 128;
+        *buttons = 0;
+        return;
+    }
     const auto sample = Ps4Mouse::input.Sample();
     axes[0] = sample.x;
     axes[1] = sample.y;
@@ -419,6 +425,7 @@ extern "C" int ps4gpu_native_mouse_active(void) {
     return Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) && Ps4NativeMouse::accumulator.Armed() ? 1 : 0;
 }
 extern "C" int ps4gpu_native_mouse_take(int allowed, double now_seconds, float* yaw, float* pitch) {
+    if (Ps4MenuPointer::pointer.Menu() && Ps4NativeMouse::adapter_live.load(std::memory_order_acquire)) allowed = 0;
     const auto& s = Ps4Settings::Get();
     const auto settings = Ps4NativeMouse::Settings::From(s.mouse_sensitivity.load(), s.mouse_invert_y.load(),
         Ps4NativeMouse::yaw_scale.load(std::memory_order_relaxed),
@@ -427,6 +434,27 @@ extern "C" int ps4gpu_native_mouse_take(int allowed, double now_seconds, float* 
     *yaw = a.yaw;
     *pitch = a.pitch;
     return a.valid ? 1 : 0;
+}
+extern "C" void ps4gpu_menu_state(int active_menu) {
+    Ps4MenuPointer::pointer.SetMenu(active_menu);
+}
+extern "C" int ps4gpu_menu_pointer(float* x, float* y, int* moved, int* left, int* right, int* wheel) {
+    *x = *y = 0;
+    *moved = *left = *right = *wheel = 0;
+    if (!Ps4MenuPointer::pointer.Menu()) return 0;
+    if (!Ps4NativeMouse::adapter_live.load(std::memory_order_acquire) || Ps4Overlay::CapturesInput()) {
+        Ps4MenuPointer::pointer.Discard();
+        return 0;
+    }
+    const auto taken = Ps4MenuPointer::pointer.Take();
+    if (!taken.stage.inside) return 0;
+    *x = taken.stage.x;
+    *y = taken.stage.y;
+    *moved = taken.moved;
+    *left = taken.left;
+    *right = taken.right;
+    *wheel = taken.wheel;
+    return 1;
 }
 
 extern "C" int ps4gpu_text_input_begin(const char* initial, const char* prompt) {

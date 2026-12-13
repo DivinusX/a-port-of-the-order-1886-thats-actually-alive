@@ -10,6 +10,7 @@
 #include "cpu_check.h"
 #include "isa_rewrite.h"
 #include "runtime_aim_assist.h"
+#include "runtime_menu_hooks.h"
 #include "gpu/ps4gpu.h"
 #ifdef _WIN32
 /* src/pad_diag_windows.c - the runtime wrapper's pad check runs in sh on Linux; the
@@ -743,14 +744,17 @@ int main(int argc, char **argv) {
     if (!isa_table && cpu_missing_sets) { printf("STOP: this CPU lacks %s and no rewrite table matches the image\n", missing); return 20; }
     /* The stubs follow the image in the same low mapping (rel32 jmps reach them). */
     size_t stub_area = isa_table ? round_page(isa_stub_area_size(isa_table)) : 0;
-    /* Native mouse camera stubs (NM-4, ORDER1886_NATIVE_MOUSE=1 only) take one page after them;
-     * the Aim Assist reader override (NM-5AB-R4A, every launch of the verified executable) one more. */
+    /* Native mouse camera stubs (NM-4, ORDER1886_NATIVE_MOUSE=1 only) take one page after them,
+     * the original-menu pointer hooks (NM-5C, native mode only too) one more; the Aim Assist
+     * reader override (NM-5AB-R4A, every launch of the verified executable) one more. */
     size_t camera_area = runtime_camera_requested() ? round_page(CAMERA_STUB_AREA) : 0;
+    size_t menu_area = camera_area ? round_page(MENU_HOOK_STUB_AREA) : 0;
     size_t aim_area = round_page(AIM_ASSIST_STUB_AREA);
-    image = allocate(round_page(size) + stub_area + camera_area + aim_area);
+    image = allocate(round_page(size) + stub_area + camera_area + menu_area + aim_area);
     unsigned char *stubs = image + round_page(size);
     unsigned char *camera_stubs = camera_area ? stubs + stub_area : NULL;
-    unsigned char *aim_stubs = stubs + stub_area + camera_area;
+    unsigned char *menu_stubs = menu_area ? stubs + stub_area + camera_area : NULL;
+    unsigned char *aim_stubs = stubs + stub_area + camera_area + menu_area;
     if (fread(image, 1, size, f) != size || fgetc(f) != EOF) fail("incorrect memory image size");
     fclose(f);
     if (isa_table && isa_table_matches(isa_table, image, size)) {
@@ -831,9 +835,12 @@ int main(int argc, char **argv) {
          * at its two call sites; its own reader lies outside every camera range. */
         const int aim = gpu_enabled && runtime_aim_assist_setup(image, size, aim_stubs, aim_area);
         const int camera = camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area);
+        /* NM-5C: only with the native adapter (the pointer acts in native mode only). */
+        if (camera) runtime_menu_hooks_setup(image, size, menu_stubs, menu_area);
         if (!camera && !aim) printf("The Order profile: original executable, no game-specific injection hooks\n");
     }
     if (camera_area) protect(camera_stubs, camera_area, 5);
+    if (menu_area) protect(menu_stubs, menu_area, 5);
     protect(aim_stubs, aim_area, 5);
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
