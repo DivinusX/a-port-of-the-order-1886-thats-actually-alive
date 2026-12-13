@@ -58,6 +58,21 @@ int ps4gpu_native_mouse_take(int allowed, double now_seconds, float *yaw, float 
 void ps4gpu_native_mouse_unavailable(const char *reason);
 /* NM-5A/5B: this session's ADS multiplier (F1 > Controls, live; launch override or runtime.ini). */
 float ps4gpu_native_mouse_ads_scale(void);
+/* NM-5AB-R4A conventional Aim Assist (F1 > Controls, live). mode(): the requested mode, read by the
+ * runtime's guest hook on every player-input update: 0 Off, 1 Auto (default), 2 On. installed():
+ * the runtime's startup verdict, NULL when its reader override is installed, else why not.
+ * report(): the hook's latest decision as PS4GPU_AIM_* bits, for the F1 status. */
+enum {
+    PS4GPU_AIM_SEEN = 1u << 0,          /* the hook ran at least once */
+    PS4GPU_AIM_STOCK_ON = 1u << 1,      /* the game's own Aim Assist setting is On */
+    PS4GPU_AIM_EFFECTIVE_ON = 1u << 2,  /* the guest used its assistance terms this update */
+    PS4GPU_AIM_IN_SCOPE = 1u << 3,      /* unrestricted weapon aim: the F1 mode applies */
+    PS4GPU_AIM_NATIVE_OWNS = 1u << 4,   /* the native mouse is the active camera input */
+    PS4GPU_AIM_CONTROLLER_OWNS = 1u << 5 /* a controller is the last input device that claimed */
+};
+int ps4gpu_aim_assist_mode(void);
+void ps4gpu_aim_assist_installed(const char *problem);
+void ps4gpu_aim_assist_report(uint32_t status);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);
 /* Number of symbols registered by the vendored libraries (diagnostics). */

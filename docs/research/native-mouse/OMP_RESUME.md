@@ -26,6 +26,12 @@ menus, drift or Blacksight compatibility input as device changes. Default Auto; 
 mouse default Legacy. Stop with concrete evidence if a safe backend cannot be proved.
 Independent R4A owner gate; NM-5C/5D still on hold; NM-5D must reuse the preference.
 
+Backend evidence at `$E/checkpoints/CP-053.md`: stock `settings+0xfc` bit `0x04`
+reached the same live gameplay camera Off and back On without reloading. The conventional
+snapshot terms are `input+0x300/+0x304`, not the generic R4 `+0x308/+0x30c` correction.
+Retail setter/consumer addresses, live run logs, and limits are in EXPERIMENTS and VALIDATION.
+Do not assume headless stock-menu success establishes a safe F1 backend.
+
 ## 00000-R4. NM-5AB-R4: rifle ADS candidate handoff, archived (CP-049)
 
 **Owner next step:** `cd ~/Games/order1886-nm5abr4-owner-test && ./play`. Follow

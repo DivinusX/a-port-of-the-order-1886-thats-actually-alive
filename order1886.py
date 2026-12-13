@@ -652,6 +652,8 @@ RUNTIME_OWNED_SETTINGS = {
     # default) or 1 native, and the ADS multiplier in percent. ps4_mouse_settings.h has the rules.
     'native_mouse': lambda n: n if n in (0, 1) else None,
     'mouse_ads_sensitivity': lambda n: min(max(n, 10), 200),
+    # NM-5AB-R4A: conventional Aim Assist, 0 Off, 1 Auto (the default), 2 On.
+    'aim_assist': lambda n: n if n in (0, 1, 2) else None,
 }
 
 

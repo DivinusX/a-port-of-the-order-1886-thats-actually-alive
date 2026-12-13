@@ -21,6 +21,7 @@
 #include "ps4_cheats.h"
 #include "ps4_mouse_settings.h"
 #include "ps4_native_mouse.h"
+#include "../ps4gpu.h"
 
 extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends this process
 #include "common/elf_info.h"
@@ -1305,6 +1306,45 @@ void ApplyInvert(int index) {
     Ps4Settings::Get().mouse_invert_y = index == 1;
     Log(std::string("invert vertical axis ") + (index == 1 ? "on." : "off."));
 }
+
+// NM-5AB-R4A: the requested mode and what the game's assistance does now. The runtime's hook reads
+// the mode on every player-input update and reports the game's own setting and the input owner.
+struct AimAssistView {
+    const char* badge;
+    int tone;
+    std::string note;
+};
+AimAssistView AimAssistNow(int mode) {
+    const auto& s = Ps4Settings::Get();
+    const int install = s.aim_assist_install.load(std::memory_order_acquire);
+    if (install == 2) {
+        const char* problem = s.aim_assist_problem.load(std::memory_order_acquire);
+        return {"Unavailable", 3,
+                std::string("Unavailable: ") + (problem ? problem : "not installed") +
+                    ". The executable check refused it, so the game's own Aim Assist setting stays in "
+                    "charge. Your choice is kept."};
+    }
+    if (install != 1) {
+        return {"Unavailable", 3, "Not active in this launch: the game's own Aim Assist setting stays in charge."};
+    }
+    const unsigned status = s.aim_assist_status.load(std::memory_order_relaxed);
+    if (!(status & PS4GPU_AIM_SEEN)) {
+        return {"Waiting", 2, "Applies as soon as gameplay starts."};
+    }
+    const bool stock = status & PS4GPU_AIM_STOCK_ON, native = status & PS4GPU_AIM_NATIVE_OWNS;
+    const bool on = AimAssistWhileAiming(mode, stock, native);
+    const char* input = native ? "native mouse"
+                        : status & PS4GPU_AIM_CONTROLLER_OWNS ? "controller"
+                                                              : "legacy mouse or keyboard (no controller or native mouse detected yet)";
+    return {on ? "On" : "Off", 1,
+            std::string("While aiming now: ") + (on ? "on" : "off") + ". Game setting: " + (stock ? "On" : "Off") +
+                ". Input in control: " + input + "."};
+}
+void ApplyAimAssist(int index) {
+    const int mode = std::clamp(index, kAimAssistOff, kAimAssistOn);
+    Ps4Settings::Get().aim_assist = mode;
+    Log(std::string("aim assist ") + AimAssistName(mode) + " chosen; " + AimAssistNow(mode).note);
+}
 void ApplyDefaults(int index) {
     if (index != 1) {
         return;
@@ -1313,8 +1353,9 @@ void ApplyDefaults(int index) {
     s.mouse_sensitivity = kSensitivityDefault;
     SetAds(kAdsDefault);
     s.mouse_invert_y = false;
-    Log(std::string("defaults restored: sensitivity 100%, ADS 0.60x, invert vertical axis off; mouse mode "
-                    "unchanged (running ") + RunningName() + ").");
+    s.aim_assist = kAimAssistDefault;
+    Log(std::string("defaults restored: sensitivity 100%, ADS 0.60x, invert vertical axis off, aim assist Auto; "
+                    "mouse mode unchanged (running ") + RunningName() + ").");
     ShowNotice("Control defaults restored.", 2500);
 }
 
@@ -1404,11 +1445,24 @@ std::vector<Row> Rows() {
                     "game's options.",
                     "", ApplyInvert});
 
+    const int aim = s.aim_assist.load();
+    const AimAssistView view = AimAssistNow(aim);
+    rows.push_back({nullptr, "Aim Assist", Kind::Choice, {"Off", "Auto", "On"},
+                    std::clamp(aim, kAimAssistOff, kAimAssistOn), true, "Aim Assist",
+                    "The game's own aim slowdown near enemies while you aim a weapon. Auto turns it off "
+                    "while the native mouse is turning the camera and keeps the game's own Aim Assist "
+                    "setting for a controller or the legacy mouse. Off and On override the game's setting "
+                    "without changing it. Applies right away. Blacksight, grenade throws and scripted or "
+                    "restricted cameras always keep the game's own behaviour.",
+                    view.note, ApplyAimAssist});
+    rows.back().badge = view.badge;
+    rows.back().badge_tone = view.tone;
+
     rows.push_back({"Defaults", "Restore control defaults", Kind::Toggle, {"", "Restore"}, 0, true,
                     "Restore control defaults",
-                    "Puts mouse sensitivity back to 100%, ADS sensitivity to 0.60x and vertical "
-                    "inversion off. The mouse mode, graphics, display, cheats, mods and controller "
-                    "settings are not touched.",
+                    "Puts mouse sensitivity back to 100%, ADS sensitivity to 0.60x, vertical inversion "
+                    "off and Aim Assist to Auto. The mouse mode, graphics, display, cheats, mods and "
+                    "controller settings are not touched.",
                     "", ApplyDefaults});
     return rows;
 }

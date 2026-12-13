@@ -221,5 +221,7 @@ if [[ ${1:-} == --test ]]; then
     (cd out && ./mouse-settings-test)
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o out/runtime-camera-test
     out/runtime-camera-test
+    "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_aim_assist.c src/runtime_aim_assist.c src/runtime_camera.c -o out/runtime-aim-assist-test
+    out/runtime-aim-assist-test
 fi
 python3 scripts/runtime_build_identity.py out/order1886-runtime

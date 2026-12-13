@@ -356,3 +356,9 @@ switching without oscillation, near-target ADS in every supported mode, grenade/
 restricted cameras, F1 capture, runtime.ini restart persistence, older configs and Restore
 Defaults. Default Auto for Aim Assist, public mouse mode remains Legacy. Off may not mask
 an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini preference.
+
+| Backend check | Current result | Evidence |
+| --- | --- | --- |
+| Stock hot propagation | PASS for the original settings menu: Off and On reached the same player input settings object in resumed gameplay in one process; no reload. Both stock camera terms were zero before filtering in that run, so no causal target-strength comparison. | `nm5r4a/retail-live-20261213T055305Z.d5JpE0`, CP-053 |
+| Conventional terms distinct from generic corrections | Stock `input+0x300/+0x304` observed nonzero in prior On rifle captures, zero in directed Off. Different facing/target conditions: not a controlled On/Off replay. | EXPERIMENTS, `$E/nm5r4a/STOCK-ASSIST-EVIDENCE.md` |
+| Safe live F1 application and device ownership | Not yet verified. Retail callbacks require game menu state; exact protected-mode boundary and mixed-device ownership must be proved before changing targeting or adding F1 controls. | CP-052/053 |

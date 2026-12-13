@@ -94,6 +94,14 @@ struct Values {
     std::atomic<float> mouse_ads_scale{0.6f};
     std::atomic<int> mouse_ads_saved{60};
     std::atomic<bool> mouse_ads_forced{false};
+    /// NM-5AB-R4A conventional Aim Assist (Ps4MouseSettings::kAimAssist*): the F1 mode, read by the
+    /// runtime's hook on every player-input update, and saved in runtime.ini. The runtime reports
+    /// its install verdict (0 not attempted, 1 installed, 2 refused with aim_assist_problem) and
+    /// its latest decision (PS4GPU_AIM_* bits).
+    std::atomic<int> aim_assist{1};
+    std::atomic<int> aim_assist_install{0};
+    std::atomic<const char*> aim_assist_problem{nullptr};
+    std::atomic<unsigned> aim_assist_status{0};
     // Startup: run.py turns them into patches and environment variables; "Apply and restart".
     std::atomic<bool> deferred_readback{false};
     std::atomic<bool> stale_readback{false};

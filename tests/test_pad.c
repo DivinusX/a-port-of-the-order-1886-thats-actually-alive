@@ -13,6 +13,11 @@ static int native_mouse; /* NM-4: the verified camera adapter owns mouse motion 
 int ps4gpu_native_mouse_active(void) { return native_mouse; }
 static int blacksight; /* NM-5AB-R1: guest in its Blacksight aim camera */
 int camera_mouse_to_stick(void) { return blacksight; }
+/* NM-5AB-R4A: the controller evidence each sample reports to the Aim Assist owner. */
+static int claim_calls, last_claim_deflection, last_claim_pressed;
+void aim_assist_note_controller(double now,int amount,int pressed) {
+    (void)now; claim_calls++; last_claim_deflection=amount; last_claim_pressed=pressed;
+}
 void ps4gpu_mouse_sample(uint8_t axes[2],uint32_t *buttons) {
     memcpy(axes,mouse_axes,2); *buttons=mouse_buttons;
 }
@@ -216,6 +221,42 @@ int main(void) {
     pump();
     data=read_pad();
     assert(data.right_x==200); /* legacy mouse-to-stick path back once native is off */
+    /* NM-5AB-R4A Aim Assist ownership: only the physical (or scripted) pad is controller evidence;
+     * the mouse driving the virtual stick and the mouse buttons (L2/R2) are not. */
+    assert(data.r2==255 && last_claim_deflection==0 && !last_claim_pressed);
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,-32768));
+    pump();
+    data=read_pad();
+    assert(last_claim_deflection==128 && !last_claim_pressed);
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,0));
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,32767));
+    pump();
+    data=read_pad();
+    assert(last_claim_deflection==0 && last_claim_pressed);
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,0));
+    assert(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_SOUTH,true));
+    pump();
+    data=read_pad();
+    assert(last_claim_pressed);
+    assert(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_SOUTH,false));
+    pump();
+    data=read_pad();
+    assert(last_claim_deflection==0 && !last_claim_pressed);
+    inject(path,"ry=255");
+    data=read_pad();
+    assert(last_claim_deflection==127 && !last_claim_pressed);
+    inject(path,"square");
+    data=read_pad();
+    assert(last_claim_deflection==0 && last_claim_pressed);
+    inject(path,"");
+    data=read_pad();
+    const int calls=claim_calls;
+    capture=1; /* the F1 menu holds the pad neutral: no evidence at all */
+    data=read_pad();
+    assert(claim_calls==calls);
+    capture=0;
+    data=read_pad();
+    assert(data.right_x==200);
     capture=1;
     data=read_pad();
     assert(data.right_x==128 && data.buttons==0 && data.l2==0 && data.r2==0);

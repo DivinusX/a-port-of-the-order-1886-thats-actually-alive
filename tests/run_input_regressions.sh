@@ -54,5 +54,10 @@ run "$OUT/native-mouse-core-test$EXE"
 run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o "$OUT/runtime-camera-test$EXE"
 run "$OUT/runtime-camera-test$EXE"
 run bash tests/mutate_runtime_camera.sh "$CC"
+# 7. Live conventional Aim Assist (NM-5AB-R4A, src/runtime_aim_assist.c): verified install on a
+#    synthetic reader, the flag-only stub run as guest code, Off/Auto/On decisions, scope, ownership.
+run "$CC" -std=c11 -O2 "${CWARN[@]}" -I. -Isrc tests/test_runtime_aim_assist.c src/runtime_aim_assist.c src/runtime_camera.c \
+    -o "$OUT/runtime-aim-assist-test$EXE"
+run "$OUT/runtime-aim-assist-test$EXE"
 
 echo "input regressions: all native tests passed"

@@ -9,7 +9,7 @@
 #include "runtime_loading_diagnostics.h"
 #include "cpu_check.h"
 #include "isa_rewrite.h"
-#include "runtime_camera.h"
+#include "runtime_aim_assist.h"
 #include "gpu/ps4gpu.h"
 #ifdef _WIN32
 /* src/pad_diag_windows.c - the runtime wrapper's pad check runs in sh on Linux; the
@@ -743,11 +743,14 @@ int main(int argc, char **argv) {
     if (!isa_table && cpu_missing_sets) { printf("STOP: this CPU lacks %s and no rewrite table matches the image\n", missing); return 20; }
     /* The stubs follow the image in the same low mapping (rel32 jmps reach them). */
     size_t stub_area = isa_table ? round_page(isa_stub_area_size(isa_table)) : 0;
-    /* Native mouse camera stubs (NM-4, ORDER1886_NATIVE_MOUSE=1 only) take one page after them. */
+    /* Native mouse camera stubs (NM-4, ORDER1886_NATIVE_MOUSE=1 only) take one page after them;
+     * the Aim Assist reader override (NM-5AB-R4A, every launch of the verified executable) one more. */
     size_t camera_area = runtime_camera_requested() ? round_page(CAMERA_STUB_AREA) : 0;
-    image = allocate(round_page(size) + stub_area + camera_area);
+    size_t aim_area = round_page(AIM_ASSIST_STUB_AREA);
+    image = allocate(round_page(size) + stub_area + camera_area + aim_area);
     unsigned char *stubs = image + round_page(size);
     unsigned char *camera_stubs = camera_area ? stubs + stub_area : NULL;
+    unsigned char *aim_stubs = stubs + stub_area + camera_area;
     if (fread(image, 1, size, f) != size || fgetc(f) != EOF) fail("incorrect memory image size");
     fclose(f);
     if (isa_table && isa_table_matches(isa_table, image, size)) {
@@ -823,9 +826,13 @@ int main(int argc, char **argv) {
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
-    if (order_profile && !(camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area)))
-        printf("The Order profile: original executable, no game-specific injection hooks\n");
+    if (order_profile) {
+        const int camera = camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area);
+        const int aim = gpu_enabled && runtime_aim_assist_setup(image, size, aim_stubs, aim_area);
+        if (!camera && !aim) printf("The Order profile: original executable, no game-specific injection hooks\n");
+    }
     if (camera_area) protect(camera_stubs, camera_area, 5);
+    protect(aim_stubs, aim_area, 5);
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif

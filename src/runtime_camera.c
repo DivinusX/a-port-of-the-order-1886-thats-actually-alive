@@ -7,6 +7,7 @@
 #include <stdatomic.h>
 #include <time.h>
 #include "../gpu/ps4gpu.h"
+#include "runtime_aim_assist.h"
 
 /* ---- SHA-256 (FIPS 180-4), for the code-range check; only digests are stored ---- */
 static uint32_t ror32(uint32_t x, int n) { return x >> n | x << (32 - n); }
@@ -514,7 +515,8 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
          * pitch left over from an update whose pitch call never came is dropped, not replayed. */
         if (pending_valid) stats.pitch_orphans++;
         pending_valid = 0;
-        const int got = ps4gpu_native_mouse_take(allowed, now_seconds(), &yaw, &pitch);
+        const double now = now_seconds();
+        const int got = ps4gpu_native_mouse_take(allowed, now, &yaw, &pitch);
         if (got) {
             yaw *= scale;
             pitch *= scale;
@@ -523,6 +525,7 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
             pending_ctl = ctl; pending_pitch = pitch; pending_valid = 1;
             stats.applied++;
             if (moving) stats.transition_applied++;
+            aim_assist_note_native(now, yaw, pitch); /* NM-5AB-R4A: native motion reached the camera */
         } else if (!allowed) {
             stats.discarded_gate++;
         }

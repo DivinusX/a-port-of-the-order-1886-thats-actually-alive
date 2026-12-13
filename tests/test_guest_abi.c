@@ -120,6 +120,7 @@ static void test_isa_emulate(void) {
 static uint8_t mouse_axes[2] = {128, 128};
 int ps4gpu_native_mouse_active(void) { return 0; }
 int camera_mouse_to_stick(void) { return 0; }
+void aim_assist_note_controller(double now, int amount, int pressed) { (void)now; (void)amount; (void)pressed; }
 void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons) {
     memcpy(axes, mouse_axes, 2);
     *buttons = 0;

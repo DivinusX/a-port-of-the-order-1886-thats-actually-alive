@@ -23,6 +23,7 @@ RUNTIME_SAVE_DEFAULTS = {
     'overlay_scale': '100', 'overlay_corner': '1', 'overlay_opacity': '50', 'overlay_layout': '1',
     'mouse_look': '1', 'mouse_sensitivity': '100', 'mouse_invert_y': '0',
     'native_mouse': '0', 'mouse_ads_sensitivity': '60',  # NM-5B (F1 > Controls)
+    'aim_assist': '1',  # NM-5AB-R4A (F1 > Controls): Auto
     'sun_sync': '1', 'htile_expand': '1',
     'hdr': '0', 'hdr_paper_white': '200', 'hdr_peak': '1000', 'hdr_knee': '80',
     'output_res': 'automatic', 'menu_settings': '2',
@@ -140,7 +141,9 @@ class LauncherRoundTripBaselineTests(unittest.TestCase):
 RUNTIME_OWNED = {'overlay_scale': '150', 'overlay_corner': '3', 'overlay_opacity': '80',
                  'overlay_layout': '0', 'vibration': '40',
                  # NM-5A/5B, F1 > Controls: the mouse mode and the ADS multiplier.
-                 'native_mouse': '1', 'mouse_ads_sensitivity': '85'}
+                 'native_mouse': '1', 'mouse_ads_sensitivity': '85',
+                 # NM-5AB-R4A: Aim Assist Off (Auto is the default).
+                 'aim_assist': '0'}
 
 
 class RuntimeOwnedSettingsTests(unittest.TestCase):
@@ -169,7 +172,8 @@ class RuntimeOwnedSettingsTests(unittest.TestCase):
                  'overlay_layout': [('1', 1), ('0', 0), ('7', 0)],
                  'vibration': [('0', 0), ('150', 100), ('-3', 0)],
                  'native_mouse': [('0', 0), ('1', 1), ('2', None), ('-1', None)],
-                 'mouse_ads_sensitivity': [('60', 60), ('5', 10), ('900', 200), ('100', 100)]}
+                 'mouse_ads_sensitivity': [('60', 60), ('5', 10), ('900', 200), ('100', 100)],
+                 'aim_assist': [('0', 0), ('1', 1), ('2', 2), ('3', None), ('-1', None)]}
         for key, pairs in cases.items():
             for text, expected in pairs:
                 with self.subTest(key=key, text=text), tempfile.TemporaryDirectory() as temporary:

@@ -124,6 +124,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         if (const int flag = Ps4MouseSettings::NativeFlag(value); flag >= 0) v.native_mouse_saved = flag == 1;
     } else if (key == "mouse_ads_sensitivity") {
         v.mouse_ads_saved = Ps4MouseSettings::AdsPercent(value);
+    } else if (key == "aim_assist") {
+        v.aim_assist = Ps4MouseSettings::AimAssistMode(value);
     } else if (key == "restart_unconfirmed") {
         v.restart_unconfirmed = i != 0;
 
@@ -224,10 +226,11 @@ void Load() {
         const double ads = Ps4MouseSettings::AdsEnv(std::getenv("ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY"));
         v.mouse_ads_forced = ads > 0.0;
         v.mouse_ads_scale = ads > 0.0 ? float(ads) : float(v.mouse_ads_saved.load()) / 100.0f;
-        std::printf("Controls: mouse %s requested (%s), sensitivity %d%%, ADS %.2fx (%s), invert Y %s\n",
+        std::printf("Controls: mouse %s requested (%s), sensitivity %d%%, ADS %.2fx (%s), invert Y %s, aim assist %s\n",
                     v.native_mouse ? "native" : "legacy", v.native_mouse_forced ? "launch option" : "saved",
                     v.mouse_sensitivity.load(), v.mouse_ads_scale.load(),
-                    v.mouse_ads_forced ? "launch option" : "saved", v.mouse_invert_y ? "on" : "off");
+                    v.mouse_ads_forced ? "launch option" : "saved", v.mouse_invert_y ? "on" : "off",
+                    Ps4MouseSettings::AimAssistName(v.aim_assist.load()));
     }
     // No inherited engine reconstruction, cheats, HUD, or speculative readbacks. Sharpening
     // (rcas) and asynchronous shaders are launcher settings and keep the values read above.
@@ -341,6 +344,8 @@ void Save() {
     // NM-5B: the saved choices, never a launch override nobody changed in F1.
     std::fprintf(file, "native_mouse=%d\nmouse_ads_sensitivity=%d\n", int(v.native_mouse_saved.load()),
         v.mouse_ads_saved.load());
+    // NM-5AB-R4A: 0 Off, 1 Auto, 2 On.
+    std::fprintf(file, "aim_assist=%d\n", v.aim_assist.load());
     // The sun-shadow chain (theorder1886-port#26): an in-game save must keep the launcher's
     // readback mode and expand switch, or the next launch silently reverts the flicker fix.
     std::fprintf(file, "sun_sync=%d\nhtile_expand=%d\n",

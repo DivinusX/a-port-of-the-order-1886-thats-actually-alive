@@ -7,7 +7,9 @@
 //   mouse_invert_y         0/1, default 0 (both mouse modes; existing key)
 //   native_mouse           0/1, default 0 = legacy (the public default; existing key-less builds)
 //   mouse_ads_sensitivity  10..200 percent of normal while aiming, default 60 (native mode)
-// A value that is not a whole number keeps the default; a number outside the range is clamped.
+//   aim_assist             0 Off, 1 Auto (default), 2 On: conventional Aim Assist (NM-5AB-R4A)
+// A value that is not a whole number keeps the default; a number outside the range is clamped
+// (aim_assist: any other value keeps Auto).
 #pragma once
 #include <algorithm>
 #include <cerrno>
@@ -48,6 +50,22 @@ inline int AdsPercent(const std::string& text) {
 inline int NativeFlag(const std::string& text) {
     long v;
     return ParseWhole(text, v) && (v == 0 || v == 1) ? int(v) : -1;
+}
+/// Aim Assist (NM-5AB-R4A, runtime_aim_assist.h): Off, Auto or On; anything else Auto.
+inline constexpr int kAimAssistOff = 0, kAimAssistAuto = 1, kAimAssistOn = 2, kAimAssistDefault = kAimAssistAuto;
+inline int AimAssistMode(const std::string& text) {
+    long v;
+    return ParseWhole(text, v) && v >= kAimAssistOff && v <= kAimAssistOn ? int(v) : kAimAssistDefault;
+}
+inline const char* AimAssistName(int mode) {
+    return mode == kAimAssistOff ? "Off" : mode == kAimAssistOn ? "On" : "Auto";
+}
+/// What the game's assistance does while aiming a weapon: true when the F1 mode leaves it on.
+/// Mirrors aim_assist_disabled (runtime_aim_assist.c) for an in-scope update.
+inline bool AimAssistWhileAiming(int mode, bool stock_on, bool native_owns) {
+    if (mode == kAimAssistOff) return false;
+    if (mode == kAimAssistOn) return true;
+    return stock_on && !native_owns;
 }
 /// The developer ADS variable: a multiplier in [0.05, 20], or a negative value when unusable.
 inline double AdsEnv(const char* text) {

@@ -6,6 +6,7 @@
 int ps4gpu_overlay_captures_input(void) { return 0; }
 int ps4gpu_native_mouse_active(void) { return 0; }
 int camera_mouse_to_stick(void) { return 0; }
+void aim_assist_note_controller(double now,int amount,int pressed) { (void)now; (void)amount; (void)pressed; }
 void ps4gpu_mouse_sample(uint8_t axes[2],uint32_t *buttons) {
     axes[0]=axes[1]=128; *buttons=0;
 }

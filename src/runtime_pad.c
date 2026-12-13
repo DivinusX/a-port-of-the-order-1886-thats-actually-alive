@@ -9,7 +9,7 @@
 #define _GNU_SOURCE
 #include "runtime.h"
 #include "gpu/ps4gpu.h"
-#include "runtime_camera.h"
+#include "runtime_aim_assist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -274,7 +274,12 @@ static void load_button_maps(void) {
 static void key_axis(uint8_t *axis, bool negative, bool positive) {
     if (negative || positive) *axis=(uint8_t)(128-(negative ? 128 : 0)+(positive ? 127 : 0));
 }
+/* NM-5AB-R4A Aim Assist ownership: this sample's controller evidence, before the keyboard and mouse
+ * are merged (sample() adds scripted pad input and reports it once per sample). */
+static int claim_deflection, claim_pressed;
+static int deflection(uint8_t v) { return abs((int)v-128); }
 static void sample_host(PadData *d) {
+    claim_deflection=0; claim_pressed=0;
     memset(d,0,sizeof(*d));
     d->left_x=d->left_y=d->right_x=d->right_y=128;
     d->orientation[3]=1.0f;
@@ -306,6 +311,9 @@ static void sample_host(PadData *d) {
                 }
             }
         }
+        const uint8_t sticks[4]={d->left_x,d->left_y,d->right_x,d->right_y};
+        for (int i=0;i<4;++i) if (deflection(sticks[i])>claim_deflection) claim_deflection=deflection(sticks[i]);
+        claim_pressed=mapped!=0 || d->l2>128 || d->r2>128;
     }
     /* The keyboard works with or without a gamepad: its buttons add to the pad's, and a stick
      * follows the keys only while one of them is held. */
@@ -454,6 +462,10 @@ static void sample(PadData *d) {
     if (injected.buttons & BTN_R2) d->r2=255;
     uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
     for (int i=0;i<4;++i) if (injected.stick[i]>=0) *axes[i]=(uint8_t)injected.stick[i];
+    /* Scripted pad input stands in for a controller (automated runs). */
+    for (int i=0;i<4;++i) if (injected.stick[i]>=0 && deflection((uint8_t)injected.stick[i])>claim_deflection) claim_deflection=deflection((uint8_t)injected.stick[i]);
+    if (injected.buttons) claim_pressed=1;
+    aim_assist_note_controller((double)d->timestamp*1e-6,claim_deflection,claim_pressed);
     map_click(d);
     if (hold_after_capture) {
         if (d->buttons) { d->buttons=0; d->touch_count=0; }

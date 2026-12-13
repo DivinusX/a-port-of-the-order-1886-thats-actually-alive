@@ -52,6 +52,12 @@ int ps4gpu_native_mouse_take(int allowed, double now, float *yaw, float *pitch) 
     return 1;
 }
 
+/* NM-5AB-R4A: native motion the adapter applied, reported to the Aim Assist owner. */
+static int native_notes;
+static float native_note_yaw, native_note_pitch;
+void aim_assist_note_native(double now, float yaw, float pitch) {
+    (void)now; native_notes++; native_note_yaw = yaw; native_note_pitch = pitch;
+}
 /* ---- Production stub: run it as the guest would ---- */
 /* The "original integrator" the stub jumps to: records xmm0 and every argument register, and
  * returns xmm0 * 1 in xmm0 plus a sentinel in rax so the caller can see it ran exactly once. */
@@ -136,7 +142,7 @@ static void test_stub_abi(void) {
     current_state = (uintptr_t)blend;
     current_input = (uintptr_t)input;
     set_ads("0.5");
-    bridge_pending = 1; bridge_yaw = 0.25f; bridge_pitch = -0.125f; bridge_takes = 0; target_calls = 0;
+    bridge_pending = 1; bridge_yaw = 0.25f; bridge_pitch = -0.125f; bridge_takes = 0; target_calls = 0; native_notes = 0;
     RegOut r;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1, "original called exactly once, got %u", target_calls);
@@ -150,6 +156,8 @@ static void test_stub_abi(void) {
     CHECK(r.xmm[1] == 1.5f && r.xmm[6] == 1.5f && r.xmm[15] == 1.5f, "xmm1/6/15 preserved through stub (%f %f %f)", r.xmm[1], r.xmm[6], r.xmm[15]);
     CHECK(r.rax == 0x5151515151515151ull, "integrator's return value reaches the caller");
     CHECK(bridge_takes == 1, "one take per yaw call");
+    CHECK(native_notes == 1 && native_note_yaw == -0.25f && native_note_pitch == -0.125f,
+          "the applied motion (guest signs, scaled) is the Aim Assist native evidence");
 
     /* pitch half of the same update, same controller */
     const size_t m = camera_emit_stub(page + 2048, CAMERA_STUB_BYTES, CAMERA_AXIS_PITCH, (uintptr_t)camera_hook, (uintptr_t)fake_integrator);
@@ -165,8 +173,10 @@ static void test_stub_abi(void) {
     /* Examine: the exact same weights as weapon aim, but a scripted input snapshot. */
     blend[0] = 0; blend[1] = 1; *flags = 0x1c; bridge_pending = 1; target_calls = 0;
     blend[0x94 / 4] = -0.3f; blend[0x98 / 4] = -0.47f;
+    native_notes = 0;
     call_through(page, 1.5f, &r);
     CHECK(target_calls == 1 && target_xmm0 == 1.5f && bridge_last_allowed == 0 && bridge_pending == 0, "gate closed: discarded, not queued");
+    CHECK(native_notes == 0, "discarded motion is no native evidence");
     blend[0] = 1; blend[1] = 0; bridge_pending = 0;
     call_through(page, 1.5f, &r);
     CHECK(target_xmm0 == 1.5f, "nothing replayed after the gate reopens");

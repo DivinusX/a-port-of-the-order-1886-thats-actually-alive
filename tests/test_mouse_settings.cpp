@@ -62,6 +62,7 @@ void Fresh(const std::string& text) {
     v.mouse_ads_saved = 60;
     v.mouse_ads_scale = 0.6f;
     v.mouse_ads_forced = false;
+    v.aim_assist = kAimAssistDefault;
     v.cheat_mask = 0;
     std::remove(ini.c_str());
     if (!text.empty()) Write(ini, text);
@@ -94,6 +95,17 @@ void TestRules() {
     assert(ToIndex(100, 10, 500, 5) == 18 && ToIndex(102, 10, 500, 5) == 18 && ToIndex(103, 10, 500, 5) == 19);
     assert(ToIndex(60, kAdsMin, kAdsMax, kAdsStep) == 10 && FromIndex(10, kAdsMin, kAdsMax, kAdsStep) == 60);
     assert(EffectiveAdsPercent(100, 0.6) == 60 && EffectiveAdsPercent(150, 0.6) == 90 && EffectiveAdsPercent(200, 2.0) == 400);
+    // NM-5AB-R4A Aim Assist: 0 Off, 1 Auto, 2 On; anything else Auto.
+    assert(AimAssistMode("0") == kAimAssistOff && AimAssistMode("1") == kAimAssistAuto && AimAssistMode("2") == kAimAssistOn);
+    assert(AimAssistMode("3") == kAimAssistAuto && AimAssistMode("-1") == kAimAssistAuto);
+    assert(AimAssistMode("on") == kAimAssistAuto && AimAssistMode("") == kAimAssistAuto && AimAssistMode("1.5") == kAimAssistAuto);
+    // While aiming: Off and On override the game's setting; Auto is off only for the native mouse.
+    for (bool stock : {false, true})
+        for (bool native : {false, true}) {
+            assert(!AimAssistWhileAiming(kAimAssistOff, stock, native));
+            assert(AimAssistWhileAiming(kAimAssistOn, stock, native));
+            assert(AimAssistWhileAiming(kAimAssistAuto, stock, native) == (stock && !native));
+        }
 }
 
 void TestDefaultsAndCompatibility() {
@@ -102,11 +114,20 @@ void TestDefaultsAndCompatibility() {
     auto& v = Ps4Settings::Get();
     Fresh("");
     assert(!v.native_mouse && !v.native_mouse_saved && v.mouse_sensitivity == 100 && !v.mouse_invert_y);
-    assert(v.mouse_ads_saved == 60 && v.mouse_ads_scale == 0.6f);
+    assert(v.mouse_ads_saved == 60 && v.mouse_ads_scale == 0.6f && v.aim_assist == kAimAssistAuto);
     // A file written before NM-5 (no native_mouse, no mouse_ads_sensitivity): its keys kept,
     // the new ones take their defaults; legacy stays the default mode.
     Fresh("# old\ndisplay_mode=borderless\nmouse_look=1\nmouse_sensitivity=140\nmouse_invert_y=1\nhdr=1\n");
     assert(v.mouse_sensitivity == 140 && v.mouse_invert_y && !v.native_mouse && v.mouse_ads_saved == 60);
+    assert(v.aim_assist == kAimAssistAuto); // a file without aim_assist: Auto
+    Fresh("aim_assist=0\n");
+    assert(v.aim_assist == kAimAssistOff);
+    Fresh("aim_assist=2\r\n");
+    assert(v.aim_assist == kAimAssistOn);
+    Fresh("aim_assist=7\n");
+    assert(v.aim_assist == kAimAssistAuto);
+    Fresh("aim_assist=0\naim_assist=x\n");
+    assert(v.aim_assist == kAimAssistAuto); // the last line wins; unusable means the default
     // Saved choices.
     Fresh("native_mouse=1\nmouse_ads_sensitivity=85\n");
     assert(v.native_mouse && v.native_mouse_saved && !v.native_mouse_forced && v.mouse_ads_saved == 85);
@@ -159,12 +180,13 @@ void TestPersistenceAndSeparation() {
     v.native_mouse = v.native_mouse_saved = true;
     v.mouse_ads_saved = 90;
     v.mouse_ads_scale = 0.9f;
+    v.aim_assist = kAimAssistOff;
     Ps4Settings::Save();
     assert(Read(graphics) == before_graphics);
     std::string text = Read(ini);
     for (const char* line : {"mouse_sensitivity=135", "mouse_invert_y=1", "native_mouse=1", "mouse_ads_sensitivity=90",
-                             "display_mode=borderless", "hdr=1", "hdr_paper_white=250", "overlay_scale=150",
-                             "vibration=40"})
+                             "aim_assist=0", "display_mode=borderless", "hdr=1", "hdr_paper_white=250",
+                             "overlay_scale=150", "vibration=40"})
         assert(Has(text, line));
     // A cheat switch (Mods tab) saves graphics.ini only: the mouse keys are untouched.
     const std::string before_ini = Read(ini);
@@ -176,6 +198,7 @@ void TestPersistenceAndSeparation() {
     v.mouse_invert_y = false;
     Fresh(before_ini);
     assert(v.mouse_sensitivity == 135 && v.mouse_invert_y && v.native_mouse && v.mouse_ads_saved == 90);
+    assert(v.aim_assist == kAimAssistOff);
     assert(std::fabs(v.mouse_ads_scale - 0.9f) < 1e-6f && v.cheat_mask == Ps4Cheats::MaskFromIds("unlimited-health"));
     assert(v.display_mode == 1 && v.hdr && v.hdr_paper_white == 250 && v.overlay_scale == 150 && v.vibration == 40);
 }

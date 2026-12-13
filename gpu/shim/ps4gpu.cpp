@@ -393,6 +393,21 @@ extern "C" void ps4gpu_native_mouse_unavailable(const char* reason) {
 extern "C" float ps4gpu_native_mouse_ads_scale(void) {
     return Ps4Settings::Get().mouse_ads_scale.load(std::memory_order_relaxed);
 }
+extern "C" int ps4gpu_aim_assist_mode(void) {
+    return Ps4Settings::Get().aim_assist.load(std::memory_order_relaxed);
+}
+extern "C" void ps4gpu_aim_assist_installed(const char* problem) {
+    auto& s = Ps4Settings::Get();
+    static std::string kept;
+    if (problem) {
+        kept = problem[0] ? problem : "not installed";
+        s.aim_assist_problem.store(kept.c_str(), std::memory_order_release);
+    }
+    s.aim_assist_install.store(problem ? 2 : 1, std::memory_order_release);
+}
+extern "C" void ps4gpu_aim_assist_report(uint32_t status) {
+    Ps4Settings::Get().aim_assist_status.store(status, std::memory_order_relaxed);
+}
 extern "C" void ps4gpu_native_mouse_configure(double yaw_scale, double pitch_scale) {
     Ps4NativeMouse::yaw_scale.store(yaw_scale, std::memory_order_relaxed);
     Ps4NativeMouse::pitch_scale.store(pitch_scale, std::memory_order_relaxed);
