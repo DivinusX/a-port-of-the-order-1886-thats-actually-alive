@@ -75,7 +75,7 @@ NM-4.4 lockout, Examine, Take Cover and unarmed zoom identical to baseline. Kit
 ~/Games/order1886-nm5abr1-owner-test (ELF 16d527e0, libps4gpu 1e51fd44). Details:
 docs/research/native-mouse/OMP_RESUME.md §000 (R1), VALIDATION.md "NM-5AB-R1". NM-5C/5D not authorized.
 
-## NM-5AB-R2 (2026-12-13): grenade aim outside cover, at the owner physical gate
+## NM-5AB-R2 (2026-12-13): grenade aim outside cover, owner 5/6
 
 NM-5AB-R1 Blacksight owner-accepted 10/10 (observation; protected reference
 protected-nm5abr1-accepted-a9b9703, ELF 16d527e0). Reported: grenade aim outside cover ignores the
@@ -83,4 +83,13 @@ mouse. Cause: throw aim settles at camera input 0x0c with parameter -0.80, which
 did not admit. b62b5b3 admits that exact profile (and its entry blend); measured headless: mouse X
 applied 1:1 at 60/30 fps in throw aim (R1: 0), rifle ADS and look unchanged. Covered throw not
 re-tested headless. Kit ~/Games/order1886-nm5abr2-owner-test (ELF 29ff87b6, libps4gpu 1e51fd44),
-launched for the owner 2026-12-13 03:46 UTC. Handoff: docs/research/native-mouse/OMP_RESUME.md §0000.
+owner confirmed grenade aim inside and outside cover, but reported a pause on release (CP-042).
+
+## NM-5AB-R3: high-refresh ADS entry correction, focused physical gate
+
+`91190f4243` keeps open weapon ADS pending below a 2% aim weight instead of closing the chain.
+The original endpoint proof is still required. Linux camera harness passes; release applied on
+all 43 blend updates in the focused replay. The reported grenade release pause was not reproduced;
+the replay still shows a separate limit when the moving look parameter defeats endpoint proof.
+See OMP_RESUME §00000 and VALIDATION for scope and pending checks. The isolated kit is staged,
+not owner-accepted. NM-5C/5D require separate authorization after physical acceptance.

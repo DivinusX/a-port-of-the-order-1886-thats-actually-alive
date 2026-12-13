@@ -3,7 +3,7 @@
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
 persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
-cover) is at the owner gate; NM-5C/5D wait for it.
+cover) scored 5/6. NM-5AB-R3 is at the focused transition gate; NM-5C/5D remain on hold.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
@@ -26,11 +26,18 @@ All existing engineering, checkpoint, regression and release-authorization rules
 - NM-4.2 ADS from cover (runtime 3193254): horizontal, vertical, sensitivity 0.6, small corrections,
   flicks, shot/crosshair correspondence and repeated aim/release all PASS.
 
-## NM-5AB-R2 (current): grenade aim outside cover
+## NM-5AB-R3 (current): ADS transitions
 
-Owner: grenade aim from cover PASS, outside cover FAIL. Cause: the throw-aim camera (0x0c, a0 -0.80)
-was not an admitted ADS profile. Fix b62b5b3 admits that exact profile and its entry. Kit
-~/Games/order1886-nm5abr2-owner-test (ELF 29ff87b6). Physical gate pending; NM-5C/5D after it.
+High-refresh open weapon ADS could close the NM-4.4 chain below the 2% aim-weight floor.
+`91190f4243` waits for usable evidence instead. Grenade release had no closed gate in the
+recorded episodes; recheck the reported pause physically rather than loosening it. Kit:
+`~/Games/order1886-nm5abr3-owner-test`. NM-5C/5D require physical acceptance and explicit owner authorization.
+
+## NM-5AB-R2 (tested, not accepted): grenade aim outside cover
+
+Fix `b62b5b3` admits the exact throw-aim profile (`0x0c`, a0 -0.80) and its entry. Owner confirmed
+grenade aim inside and outside cover; releasing aim was reported to pause mouse movement. The
+tested ELF `29ff87b6` and kit are preserved as the R2 reference (CP-042).
 
 ## NM-5AB-R1 (passed 10/10, owner observation): Blacksight
 
@@ -38,7 +45,7 @@ Owner: after Blacksight, ADS stops working. Cause: a stale Blacksight target-mar
 camera input word, which the native gates matched exactly (since NM-4.4). Fix 2717a38: ignore it
 where the game does (restricted bit clear), and hand the mouse to the stick during the Blacksight aim
 camera. Headless validated (VALIDATION "NM-5AB-R1"). Kit ~/Games/order1886-nm5abr1-owner-test.
-Physical gate pending; NM-5C/5D not authorized until it passes.
+Owner physical gate passed 10/10; NM-5C/5D are still on hold for R3.
 
 ## NM-5A/5B (passed 20/20, owner observation): F1 Controls tab and live, persistent mouse settings
 

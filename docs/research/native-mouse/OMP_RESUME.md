@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R2 owner 5/6, handoff (latest section first: §00000)
+# OMP resume: native mouse, NM-5AB-R3 focused physical gate (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,11 +8,52 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 00000. NM-5AB-R2 owner result 5/6 + MODEL HANDOFF to Astra/OMP (2026-12-13): LATEST, read first
+## 00000. NM-5AB-R3: focused owner gate (CP-044), read first
+
+**Candidate:** `91190f4243` on `research/native-pc-mouse`, runtime ELF `fbe8ecff`, unchanged
+GPU `1e51fd44`. Kit `~/Games/order1886-nm5abr3-owner-test`, copied R2 save/settings and separate
+state. Owner launch: `cd ~/Games/order1886-nm5abr3-owner-test && ./play`. Do not launch on the
+desktop without explicit owner authorization. Follow the kit's `OWNER-TEST-CHECKLIST.md`.
+
+**Conventional ADS entry:** 15 of 16 weapon entries after 78 s in the R2 physical trace were
+fully rejected; all 15 began at quantized aim weight 1–3/200 with flags `0x12c` (normalized
+`0x2c`). At 126.260 s, 35 updates / 298 ms were rejected after 0.226 rad of native yaw over
+the previous eight updates. The NM-4.4 `< 0.02f` estimation floor used to close the chain.
+It now waits without applying; two usable endpoint estimates still have to agree, with no
+change to cover, settled guards or restricted cameras. Linux `runtime-camera-test` passed;
+the same test against R2 code failed the four new high-refresh assertions.
+
+**Separately observed entry limit:** unlocked candidate replay `r3candidate120-20261213T040324Z`
+kept two 35-update weapon transitions pending, but applied nothing until settled aim. On that
+run the aim bit trailed the first low-weight update; the retained look `a0` anchor did not
+predict the changing blend, so the original estimate test never proved the aim endpoint.
+The first sweep committed 24.3 rad in 2.4 s. One grenade re-entry likewise did not obtain a
+throw-band estimate until settled. Do not treat the threshold fix as solving those cases;
+loosening proof could also admit unarmed zoom or a scripted camera.
+
+**Grenade release:** owner releases at trace 81.436 and 84.544 s had 39/39 and 59/59 eligible
+updates. The first applied yaw and pitch immediately; the second had 17 eligible updates with
+no applied motion. The recorded trace cannot distinguish absent input from invalid/disarmed
+accumulation there. On the unlocked candidate replay, an under-motion release applied 43/43
+blend updates, committed both axes on the first update and continued into ordinary look.
+The unidentified `0x0c/-0.60` camera did not settle in the owner release episodes; do not
+admit it speculatively. No release gate or smoother change. The reported physical pause remains unexplained.
+
+**Verification and next step:** Kit/receipt identities, kit and smoke session manifests checked.
+Headless `./play` smoke verified saved native activation (125% look/1.00x ADS) and saved cheats
+at startup; watchdog stopped it at 20 s (exit 124 as expected). No gameplay or test processes
+remain. Compare physical grenade release/cancel versus throw in and out of cover and rifle/pistol
+entry and release during sweeps at the owner's original cap. Report weapon, stance, whether
+throw or cancel, and approximate time of any pause; new traces under `$E/owner-test-nm5abr3/sessions/`.
+Use `$E/nm5r3_transitions.py` and the existing R1 timeline/reconciliation. Journal and CP-043/044
+are outside Git. Do not rerun accepted campaigns. NM-5C/5D remain on hold until physical
+acceptance and explicit authorization. No Windows campaign, production changes or publication.
+
+## 00000-R2. NM-5AB-R2 owner result 5/6 (CP-042, archived)
 
 **Owner physical result (observation): 5/6 PASS.** Grenade aim outside cover works on both axes;
 grenade aim from cover works; switching back to normal weapons works; Blacksight works.
-**FAIL: releasing grenade aim temporarily blocks mouse movement.** Not investigated (owner
+**FAIL: releasing grenade aim temporarily blocks mouse movement.** Not investigated at R2 (owner
 instruction). Likely area: the throw-aim release blend / the camera after the throw (input 0x0c,
 a0 leaving -0.80) and the unidentified 0x0c a0 -0.60 camera seen after the weapon wheel (r2g/r2f runs);
 check `python3 $E/nm5r1/timeline.py <trace> 5` around each throw_aim episode end and
@@ -24,28 +65,14 @@ check `python3 $E/nm5r1/timeline.py <trace> 5` around each throw_aim episode end
 runtime-build.json 791e8979, src 2d15e0a). Launch: `cd ~/Games/order1886-nm5abr2-owner-test && ./play`
 (explicit owner authorization needed for desktop launches).
 
-**Physical session evidence.** `$E/owner-test-nm5abr2/sessions/20261213T034659Z-saved/`: started
-03:46:59 UTC, identities ok, native active; at handoff the game was STILL RUNNING (pid 650089, started
-by the agent at the owner's request; do not kill it, the owner closes it), so session.json is not
-finalized (no exit code, no `ads_trace.throw_aim`, no MANIFEST yet); camera-trace.bin 925696 bytes at
-handoff and growing. When the owner closes the game the launcher finalizes session.json, MANIFEST.sha256
-and the throw_aim / blacksight summaries.
+**Finalized physical session:** `$E/owner-test-nm5abr2/sessions/20261213T034659Z-saved/`,
+exit 0, 373.5 s, identities and manifest verified; 2 episodes, 353 settled throw-aim frames,
+353 eligible, 292 applied; 1 Blacksight episode; no F1 or cheat changes.
 
-**Session finalized after handoff** (owner closed the game): exit 0, 373.5 s, identities ok,
-MANIFEST ok; `ads_trace.throw_aim` 2 episodes, 353 settled throw-aim frames, gate open 353, motion
-applied 292; 1 Blacksight episode; no F1 control or cheat changes. No game process running.
+**Recovery baseline:** branch `research/native-pc-mouse`, HEAD `0b13d9b` over d29e009 (docs),
+2d15e0a (test), b62b5b3 (fix). No game process remained after finalization.
 
-**Git.** Branch research/native-pc-mouse, HEAD = this handoff commit on top of d29e009 (docs), 2d15e0a
-(test), b62b5b3 (fix). Clean tree. Nothing pushed; no PR/tag/merge.
-
-**Active processes at handoff.** Only the owner's game (kit runtime, pid 650089). No headless runs.
-
-**Next (Astra/OMP).** Reproduce the release block headless with `$E/measure/r2_gr3_ops.sh native` on
-`$E/nm5r2-runtime-b62b5b3` (add mouse motion right after releasing L2 from throw aim), find the closed
-profile in the trace, fix minimally, keep all R1/R2 PASS behaviour. NM-5C/5D only after R2 passes and
-the owner authorizes them.
-
-## 0000. NM-5AB-R2 grenade aim + HANDOFF (Claude Code, 2026-12-13 04:00 UTC): LATEST, read first
+## 0000. NM-5AB-R2 grenade aim + Claude Code handoff (archived, before owner result)
 
 **Status.** NM-5AB-R1 (Blacksight) owner-accepted 10/10 (observation; session
 `owner-test-nm5abr1/sessions/20261213T024358Z-saved` authenticated; read-only reference

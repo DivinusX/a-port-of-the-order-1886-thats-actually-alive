@@ -314,4 +314,17 @@ angles measured from the camera trace (base 0.066 deg per count at 100%). Run di
 | Covered throw, cover<->open while throw-aiming, smoke grenade | NOT TESTED headless (owner checklist) | |
 | NM-4.4 lockout, NM-4.2 replays, underground, Blacksight on R2 runtime | NOT RE-RUN (change limited to exact 0x0c/-0.80; R1 evidence applies) | |
 | Kit verify.sh | NOT RUN (accelerated handoff); identities and manifest checked | owner-test-nm5abr2/KIT-MANIFEST.sha256 |
-| Owner physical test | PENDING (session 20261213T034659Z-saved running) | |
+| Owner physical test | 5/6 (owner observation); release pause reported, settled grenade aim 353/353 eligible, 292 applied | authenticated session 20261213T034659Z-saved |
+
+## NM-5AB-R3 targeted validation (CP-043/044; ELF fbe8ecff, libps4gpu 1e51fd44)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Conventional weapon entry on R2 | 15 of 16 complete open-weapon entries after 78 s shut entirely; those 15 began below 2% aim weight | same authenticated owner trace, `$E/nm5r3_transitions.py` |
+| High-refresh floor regression | PASS: weapon and stale-marker entries wait, then apply both axes at the existing blend scale; negative profiles stay closed. Same suite against R2 code fails four new assertions | Linux `runtime-camera-test`, `out/nm5abr3.SV3100/r2-regression.log` |
+| Grenade release, owner R2 | Both releases eligible throughout (39/39, 59/59); second starts with 17 eligible but unapplied updates; cannot localize reported pause | trace 81.436 s, 84.544 s |
+| Grenade release, R3 replay | 43/43 blend updates applied under continuous motion, first-update committed yaw +0.01738 and pitch -0.00348 rad | `measure/r3candidate120-20261213T040324Z`, 245.242 s |
+| Entry after sustained high-refresh rotation | NOT resolved across all entries: two rifle entries stayed pending (0/35 applied per blend); original extrapolation rejects moving `a0`, not a closed chain. Grenade re-entry in the same run also waited for settled aim | same replay, 253.154 s and 255.154 s (rifle), 244.351 s (grenade) |
+| Protected behavior | Camera unit guards (cover, unarmed zoom, Examine, restrictions, Blacksight, throw aim, live ADS) pass. GPU, F1, persistence and cheat paths unchanged; prior campaigns not repeated | runtime-camera-test; identical GPU hash |
+| Owner kit | PASS: receipt, kit/session manifests, headless saved-mode native activation and saved settings/cheats at boot. Timed smoke exit 124; not physical gameplay | `owner-test-nm5abr3/verification-20261213T040404Z.k9lx01` |
+| Focused physical gate | Pending; grenade release report and continuous-motion ADS entry and release require owner confirmation | kit `OWNER-TEST-CHECKLIST.md` |

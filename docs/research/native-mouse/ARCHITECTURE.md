@@ -383,3 +383,18 @@ entry keeps flags 0x0c, and its parameter is not a linear lerp (NM-4.4 endpoint 
 out-of-band estimate resets the pair, and only throw-band estimates are stored, so weapon entries
 are unchanged. Release uses the existing aim-verified 0x0c rule. Throw aim in cover keeps the cover
 camera (owner PASS before the change; not re-measured).
+
+## 14. NM-5AB-R3: high-refresh open weapon ADS entry
+
+The NM-4.4 estimate divides by the aim weight. For open weapon aim (`0x2c` after normalization),
+an aim weight below 2% is too small to estimate, not evidence against aim. The old hard-close
+discarded the chain, so all remaining updates were rejected until settled ADS. At high refresh
+the owner trace shows the flag already present at 1–1.5% aim weight, even after a continuous sweep.
+The same-controller chain now stays pending below 2% (no applied motion; estimate pair reset).
+The existing two consecutive estimates still prove the endpoint before motion starts.
+Cover, restricted profiles, settled endpoints and the aim-verified release rule are unchanged.
+
+The two recorded R2 grenade releases stayed eligible throughout. Added motion reached committed
+yaw and pitch on the first release's first update; the second initially applied nothing despite
+an open gate. The trace cannot tell whether physical mouse deltas reached the accumulator during
+that gap. Do not open another release profile or bypass guest camera smoothing on this evidence.
