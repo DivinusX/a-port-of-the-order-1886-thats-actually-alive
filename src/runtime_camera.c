@@ -365,8 +365,8 @@ int camera_mouse_to_stick(void) {
 }
 
 /* NM-4.4: decide a blend frame (see Transition). Returns 1 to admit it with *w_look and *w_aim the
- * blend weights; 2 for an entry frame still waiting for its second consistent estimate (chain
- * kept, nothing applied); 0 to close. *estimate_q gets the entry estimate x1000 for the trace. */
+ * blend weights; 2 for an entry frame still waiting for usable endpoint evidence (chain kept,
+ * nothing applied); 0 to close. *estimate_q gets the entry estimate x1000 for the trace. */
 static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, float *w_look, float *w_aim, int *estimate_q) {
     *estimate_q = 0;
     if (!state || !input || ctl != transition.ctl || !transition.chain) return 0;
@@ -398,7 +398,13 @@ static int transition_accepts(uint64_t ctl, uint64_t state, uint64_t input, floa
     }
     if ((flags & ~0xc0u) != 0x2cu) return (flags & ~0xe0u) == 0x0cu && !(flags & 0x20u) ? 2 : 0;
     if (flags & 0xc0u) { transition.aim_verified = 1; return 1; } /* cover aim (NM-4.2 rule) */
-    if (!transition.look_a0_valid || b[1] < 0.02f) return 0;
+    if (!transition.look_a0_valid) return 0;
+    /* At high refresh the aim flag can arrive before the 2% estimation floor. This is not
+     * negative evidence: wait without applying, or the entire entry loses its look anchor. */
+    if (b[1] < 0.02f) {
+        transition.estimate_valid = 0;
+        return 2;
+    }
     const float e = (a0 - b[0] * transition.look_a0) / b[1];
     const float q = e * 1000.0f;
     *estimate_q = !(q == q) ? 0 : q > 127.0f ? 127 : q < -128.0f ? -128 : (int)(q < 0 ? q - 0.5f : q + 0.5f);

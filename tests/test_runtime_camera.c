@@ -318,6 +318,22 @@ static void test_transitions(void) {
     CHECK(tframes_applied == 16, "entry: 16 of 17 blend frames applied (%d)", tframes_applied);
     CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f, "aim settles admitted");
 
+    /* The owner trace starts open weapon ADS at ~1% aim weight at high refresh, before a
+     * usable estimate. Keep the chain, but don't apply until two usable estimates agree. */
+    for (uint32_t marker = 0; marker <= 0x100; marker += 0x100) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, LOOK_A0, 0x0c | marker, 1, &p);
+        static const float weights[] = {0.0125f, 0.025f, 0.045f, 0.08f};
+        for (size_t k = 0; k < sizeof weights / sizeof *weights; ++k) {
+            const float w1 = weights[k], w0 = 1 - w1;
+            const float y = tframe(7, w0, w1, blend_a0(w0, LOOK_A0, AIM_A0), 0x2c | marker, 1, &p);
+            const float want = k < 2 ? 0 : w0 + w1 * 0.5f;
+            CHECK(y > 0.01f * want - 1e-7f && y < 0.01f * want + 1e-7f &&
+                  p > 0.004f * want - 1e-7f && p < 0.004f * want + 1e-7f,
+                  "high-refresh entry %#x frame %zu applies %f of both axes (got %f, %f)", marker, k, want, y, p);
+        }
+    }
+
     /* Entry into cover aim: the cover bit proves the weapon from the first frame. */
     static const uint32_t cover[] = {0x6c, 0xac};
     for (size_t c = 0; c < 2; ++c) {
@@ -355,6 +371,7 @@ static void test_transitions(void) {
         camera_reset_for_tests();
         tframe(7, 1, 0, looks[l], 0x0c, 1, &p);
         tframes_applied = 0;
+        tframe(7, 0.9875f, 0.0125f, blend_a0(0.9875f, looks[l], closed[c].aim_a0), closed[c].flags, 1, &p);
         for (size_t k = 0; k < sizeof entry_lb / sizeof *entry_lb; ++k) {
             const float w0 = entry_lb[k] / 200.0f;
             tframe(7, w0, 1 - w0, blend_a0(w0, looks[l], closed[c].aim_a0), closed[c].flags, 1, &p);
