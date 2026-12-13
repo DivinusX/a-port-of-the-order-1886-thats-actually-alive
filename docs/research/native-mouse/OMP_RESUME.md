@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R4A live Aim Assist at the owner gate (latest §00000)
+# OMP resume: native mouse — R4A at the owner gate; infinite throwables fix paused (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,12 +8,27 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 00000. NM-5AB-R4A implemented; waiting for the physical owner gate (CP-054)
+## 00000. PAUSED: R4A positive informal feedback; frag throwables cheat diagnosis (CP-055)
+
+Owner after a 10-minute R4A gameplay session: "Works so good" (informal; the checklist PASS/FAIL
+per step is still owed, so the gate is not formally closed). Kit state now starts with Aim Assist Off.
+
+Open bug, not yet fixed: F1 Mods "Infinite throwables" (`gpu/shim/ps4_cheats.cpp`, unchanged here).
+With it on, an aimed frag throw still lowers both HUD numbers (in hand `+0x310`, reserve `+0x314`).
+Owner-run desktop diagnostics showed none of the four patched sites (`0x6ed30d`, `0x6e7c0b`,
+`0x3d07e6`, `0x491ce1`) runs on that throw, so the spend is in unpatched code. Rules from the owner:
+no headless tests; launch the diagnostic kit on the desktop and the owner throws and reports.
+Full state, probe status and next steps: `$E/checkpoints/CP-055.md` (diag kit
+`~/Games/order1886-nm5abr4a-diag`, launcher `$E/owner-test-nm5abr4a/nm5abr4a_diag_launch.py`,
+probe `$E/nm5r4a/cheat_gdb.py` — the 17 HUD-event breakpoints are defined but not yet wired;
+point `NM_OUT` at a fresh dir and refresh the diag identity in a separate step before launching).
+
+## 00000-R4A. NM-5AB-R4A implemented; waiting for the physical owner gate (CP-054)
 
 **Owner next step:** `cd ~/Games/order1886-nm5abr4a-owner-test && ./play`, then follow
 `OWNER-TEST-CHECKLIST.md` (F1 > Controls > Aim Assist Off/Auto/On with the native mouse, the
 8BitDo controller and `./legacy`; game setting On and Off; grenade/Blacksight; persistence and
-Restore Defaults). Sessions land in `$E/owner-test-nm5abr4a/sessions/`. No desktop launch by an agent.
+Restore Defaults). Sessions land in `$E/owner-test-nm5abr4a/sessions/`. The owner asked the agent to open the kit on the desktop for testing (2026-12-13); headless runs are not wanted.
 
 Source `5d76baf185` (implementation `ffaf147`; fixes `36f189e`, `87a595d`, `58963b7`, `5d76baf`).
 Kit ELF `b8aeb763`, GPU `c99d8c07`, wrapper unchanged `7d368b75`, receipt `9dd946c7`, launcher
