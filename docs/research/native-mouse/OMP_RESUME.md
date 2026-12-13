@@ -31,6 +31,10 @@ finalized (no exit code, no `ads_trace.throw_aim`, no MANIFEST yet); camera-trac
 handoff and growing. When the owner closes the game the launcher finalizes session.json, MANIFEST.sha256
 and the throw_aim / blacksight summaries.
 
+**Session finalized after handoff** (owner closed the game): exit 0, 373.5 s, identities ok,
+MANIFEST ok; `ads_trace.throw_aim` 2 episodes, 353 settled throw-aim frames, gate open 353, motion
+applied 292; 1 Blacksight episode; no F1 control or cheat changes. No game process running.
+
 **Git.** Branch research/native-pc-mouse, HEAD = this handoff commit on top of d29e009 (docs), 2d15e0a
 (test), b62b5b3 (fix). Clean tree. Nothing pushed; no PR/tag/merge.
 
