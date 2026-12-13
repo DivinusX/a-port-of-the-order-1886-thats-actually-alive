@@ -6,14 +6,13 @@ NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
 CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner
 accepted rifle ADS during rotation with no enemies and near enemies in both retail modes,
 plus accepted transitions, grenade/Blacksight, F1 sensitivity and hot cheats.
-NM-5AB-R4A live Aim Assist is implemented (`5d76baf185`) and waits for the physical owner
-gate: kit `~/Games/order1886-nm5abr4a-owner-test` (`./play`, checklist in the kit). F1 > Controls
-> Aim Assist Off/Auto/On (default Auto) overrides only the game's own reader at `ae8713`, live.
+NM-5AB-R4A accepted by the owner for continued development (CP-060): candidate `42ee88f279`
+(F1 > Controls > Aim Assist Off/Auto/On over the game's reader `ae8713`, live; Infinite throwables
+fix), protected at `$E/protected-nm5abr4a-accepted-42ee88f`. Unexecuted desktop checks go to the
+NM-6 final regression matrix. NM-5C (native original game menus) is authorized and starting.
 Start at `docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
-NM-5C/5D remain gated; NM-5D will share the `aim_assist` preference.
-R4A final checklist pending (CP-057): kit `42ee88f279` adds the Infinite throwables fix (the throw
-function emptied the last grenade in hand at `0x6e7b82`; now kept, owner-confirmed). Owner tests on
-the desktop; no headless gameplay runs.
+NM-5D is not authorized yet; it will share the `aim_assist` preference. Owner tests on the desktop;
+no headless gameplay runs.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

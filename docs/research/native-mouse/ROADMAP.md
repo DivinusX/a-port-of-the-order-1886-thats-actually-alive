@@ -3,8 +3,8 @@
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
 persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
-cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 passed 10/10; NM-5AB-R4A is implemented and
-at its physical owner gate. NM-5C/5D remain on hold until R4A acceptance and explicit owner authorization.
+cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 passed 10/10; NM-5AB-R4A was accepted by the
+owner for continued development (CP-060). NM-5C is authorized and in progress; NM-5D waits for its own authorization.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
@@ -40,7 +40,7 @@ Owner accepted clear/off-target/near-target rifle ADS with retail On and Off, tw
 rapid transitions, grenade and Blacksight paths, F1 sensitivity and hot cheats. Do not reopen
 this fix without new regression evidence. See VALIDATION for owner and trace records.
 
-## NM-5AB-R4A (implemented, owner gate pending): hot conventional Aim Assist
+## NM-5AB-R4A (owner-accepted for development, CP-060): hot conventional Aim Assist
 
 F1 Off / Auto / On, default Auto; Auto must preserve original legacy and physical-controller
 assistance and suppress it only for active native-mouse aim. Prove the original setter,
@@ -52,6 +52,12 @@ or scripted cameras. Stop at approval if a safe live/backend or device split can
 R4A has a separate owner gate; NM-5D exposes the same preference through the launcher backend.
 Implemented in `5d76baf185` (ARCHITECTURE §16): verified reader override at `ae8713`, Auto
 ownership with hysteresis, F1 status and persistence; headless proof in EXPERIMENTS/VALIDATION.
+Accepted candidate `42ee88f279` (adds the Infinite throwables fix), protected at
+`protected-nm5abr4a-accepted-42ee88f`. Steps not individually executed on the desktop move to the
+NM-6 final regression matrix (required before release, not blocking NM-5C): Aim Assist Auto/On with
+the native mouse, controller on/switching/drift, Legacy Mouse, game setting Off with F1 Auto/On,
+Restore Defaults → Auto, restart persistence of a changed choice, F1 sensitivity sliders live,
+Blacksight → ADS and grenade aim/cancel stepwise.
 
 ## NM-5AB-R3 (owner 6/7): ADS transitions
 
@@ -118,7 +124,7 @@ it works well, but otherwise it does not."
   inconsistent values.
 - Preserve the owner-confirmed normal mouse feel and covered ADS behavior.
 
-### NM-5C: Original game menu pointer
+### NM-5C: Original game menu pointer (authorized 2026-12-13, CP-060)
 
 - Investigate real mouse navigation in the pause menu, main menu, settings and chapter select.
   Do not assume touchscreen emulation is needed.
@@ -129,7 +135,15 @@ it works well, but otherwise it does not."
   ratios; automatic cursor capture and release; no weapon fire or gameplay input leaking while in
   menus; works alongside keyboard, physical controllers and the F1 overlay.
 - Prefer genuine pointer interaction over controller-button emulation where the architecture
-  supports it.
+  supports it. If the original UI cannot safely support genuine pointer interaction, document the
+  limitation and present evidence-supported alternatives before any fallback.
+- Menus: main, pause, settings, chapter select. Separate from F1; F1, F7–F10 tools, settings
+  persistence, launcher and the public Legacy default stay intact.
+- Regressions to prevent: weapon fire from menu clicks, camera movement in menus, stale mouse
+  motion on return to gameplay, F1/menu conflicts, broken keyboard/controller navigation, capture
+  failures, Aim Assist and hot cheat regressions.
+- Physical desktop testing with owner authorization only; no headless campaigns. Isolated owner
+  kit; stop at its physical gate. NM-5D is not started automatically.
 
 ### NM-5D: Launcher integration
 

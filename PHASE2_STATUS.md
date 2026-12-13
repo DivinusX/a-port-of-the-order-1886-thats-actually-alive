@@ -1,11 +1,11 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** R4A final physical checklist. Kit `~/Games/order1886-nm5abr4a-owner-test`
-at `42ee88f279`: Aim Assist (`5d76baf185`, F1 > Controls Off/Auto/On over the game's reader
-`ae8713`; owner "works so good") plus the Infinite throwables fix (last grenade in hand kept;
-owner confirmed). Accepted R4 `9a8075be56` stays protected. See
+**Current private phase:** NM-5C (native original game menus) authorized and starting (CP-060).
+NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
+`5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
+Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See
 `docs/research/native-mouse/OMP_RESUME.md` §00000. Default Aim Assist Auto, public mouse mode
-Legacy. NM-5C/5D remain gated; NM-5D uses the same `aim_assist` preference.
+Legacy. NM-5D waits for its own authorization and reuses the `aim_assist` preference.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:

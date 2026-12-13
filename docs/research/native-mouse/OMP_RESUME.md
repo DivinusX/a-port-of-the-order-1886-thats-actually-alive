@@ -1,4 +1,4 @@
-# OMP resume: native mouse — R4A final owner checklist; throwables fixed (latest §00000)
+# OMP resume: native mouse — R4A accepted for development; NM-5C authorized (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,23 +8,35 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. R4A final physical checklist pending; Infinite throwables fixed (CP-057)
+## 00000. NM-5AB-R4A accepted for development; NM-5C (original menus) authorized (CP-060)
 
-**Owner next step:** `cd ~/Games/order1886-nm5abr4a-owner-test && ./play` and the 17-step
-`OWNER-TEST-CHECKLIST.md` in the kit (Aim Assist Off/Auto/On, controller switching, legacy,
-game setting Off, grenade/Blacksight, persistence, defaults, hot cheats incl. throwables).
+Owner accepted the R4A candidate for continued development after the final session
+`$E/owner-test-nm5abr4a/sessions/20261213T084549Z-saved` (146 s, exit 0, authenticated: manifest
+`d3e1cd56`, 6/6 identities, NATIVE ACTIVE + AIM ASSIST LIVE, Off: 783/783 terms zeroed). Owner report
+is recorded separately from telemetry in VALIDATION. Accepted candidate `42ee88f279` (Aim Assist
+`5d76baf185` + Infinite throwables fix): ELF `b8aeb763`, GPU `07b8e466`, wrapper `7d368b75`,
+KIT-MANIFEST `6d1c60a3`; protected read-only at `$E/protected-nm5abr4a-accepted-42ee88f/`
+(IDENTITY.sha256 digest `4cbed702`). Do not redesign Aim Assist or the throwables fix without
+regression evidence. Throwables root cause: the throw function `0x6e7ae0` emptied the hand at
+`0x6e7b82`; exact 11-byte nop (CP-057).
 
-Kit source `42ee88f279` = Aim Assist `5d76baf185` + throwables fix; ELF `b8aeb763` (unchanged),
-GPU `07b8e466`, wrapper `7d368b75`, KIT-MANIFEST `14697e30`. Owner R4A feedback so far: "works so good"
-(Aim Assist Off session: 7,749 in-scope term updates all zeroed); formal per-step results still owed.
+Carried into the NM-6 final regression matrix (required before release, not blocking NM-5C; never
+mark them as individually verified): native Auto/On, controller on/switching/drift, Legacy Mouse,
+game setting Off with F1 Auto/On, Restore Defaults → Auto, restart persistence of a changed
+choice, live F1 sliders, Blacksight → ADS and grenade aim/cancel stepwise.
 
-Throwables: the throw function `0x6e7ae0` empties the hand at `0x6e7b82` when the reserve is 0;
-the cheat only patched the reserve path. Fixed by an exact 11-byte nop there (CP-057). Verified
-both ways in owner-run gdb sessions: on, 15 aimed throws kept in hand 1; off, a throw empties the hand.
-Frag pickup does not raise the count even with ALL mods off (no write by the game at all; CP-058):
-separate open item, not a cheat effect, not investigated further.
-Diagnostic kit `~/Games/order1886-nm5abr4a-diag` (gdb entry, `nm5abr4a_diag_launch.py`,
-probe `$E/nm5r4a/cheat_gdb.py`): owner-run only; fresh `NM_OUT` and identity refresh before launch.
+Frag pickup: internal note only (not a public known issue) — not reproduced in the latest owner
+test, root cause unconfirmed, investigation deferred; evidence kept (CP-058). No further work without
+new evidence or owner authorization. Diagnostic kit `~/Games/order1886-nm5abr4a-diag` (gdb entry,
+probe `$E/nm5r4a/cheat_gdb.py`) stays for owner-run diagnostics only.
+
+**NM-5C (now):** make the original game menus (main, pause, settings, chapter select) work like a
+native PC game with the mouse — visible cursor, hover, left-click, right-click back, wheel, correct
+coordinates with letterboxing, automatic capture/release — separate from F1. Investigate the UI
+architecture first (selection/focus, navigation, action dispatch, coordinates); prefer genuine
+pointer interaction; if unsafe, document and propose evidence-based alternatives before any
+fallback. Physical desktop tests only with owner authorization; isolated owner kit; stop at its
+gate. NM-5D is not started automatically. Requirements: ROADMAP NM-5C.
 
 ## 00000-pause. CP-055 pause (throwables diagnosis), superseded by CP-057
 
