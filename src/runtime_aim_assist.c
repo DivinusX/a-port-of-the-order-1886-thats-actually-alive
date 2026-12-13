@@ -189,7 +189,8 @@ static void trace_update(uint64_t owner_obj, uint32_t status, int mode, uint32_t
     if (change == trace_last && terms[0] == 0.0f && terms[1] == 0.0f) return;
     trace_last = change;
     fprintf(trace_file, "%.6f 0x%02x %d 0x%04x %.9g %.9g\n", now_seconds(), status, mode, profile & 0xffffu, terms[0], terms[1]);
-    if (++trace_lines % 64 == 0) fflush(trace_file);
+    trace_lines++;
+    fflush(trace_file); /* rare lines; a run ends with SIGTERM */
 }
 
 __attribute__((sysv_abi)) int aim_assist_hook(uint64_t settings, uint64_t owner_obj) {
