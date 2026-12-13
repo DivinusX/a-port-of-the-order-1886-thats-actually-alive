@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C hover retest pending (latest §00000)
+# OMP resume: native mouse — NM-5C pause and cursor retest pending (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,24 +8,26 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C fullscreen accepted; corrected hover kit at the physical gate (CP-069)
+## 00000. NM-5C title hover accepted; pause and cursor retest pending (CP-071)
 
-Authenticated `20261213T102722Z-native` on `90ceec35b9`: owner passed fullscreen visuals,
-wheel/back, F1 and Alt-Tab, but hover failed. Cursor hiding, look and ADS on gameplay resume
-were not tested. First menu pass and fullscreen candidate are preserved independently under
-`$E/nm5c/protected-hover-99bf34c/` and `$E/nm5c/protected-fullscreen-90ceec3/` (CP-068).
+Owner accepted fullscreen, first-open/accurate title hover, wheel/back, gameplay look on
+both axes, ADS after menus, F1 and Alt-Tab on `a3919a361c`. Pause hover and cursor hiding
+on resume failed. Authenticated session `20261213T105711Z-native` (110.1 s, exit 0); source,
+kit and evidence preserved in `$E/nm5c/protected-title-a3919a3/` (CP-070).
 
-`a3919a361c` fixes the row lifecycle: first `OpenMenu(2)` erased six preloaded title rows;
-offline replay of the same 66 stage points now hits 65 rows versus zero, with no coordinate
-rescale. `OpenMenu(false)` closes rather than reopens, and `HideMenu` changes visibility
-without destroying rows. Pointer coordinates still normalize once and use the actual blit.
-Wayland native-density fullscreen and accepted R4A are unchanged.
+`474dbc1e8b` corrects pause geometry and cursor ownership. Pause registered all five rows
+before both opens and the absolute pointer reached them; the mirror treated a left-aligned movie
+layout as centered. Same-coordinate replay: 7/23 old hits, 17/23 fixed. The old log shows
+relative mode and native look were restored but did not record cursor visibility. Now the host
+explicitly hides the cursor during capture, shows it on release, and drops pre-handoff events.
+R4A, F1 input ownership and the Wayland fullscreen correction are unchanged.
 
-Kit: `~/Games/order1886-nm5c-hover-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`).
-ELF `c041205a`, GPU `96ac5f5d`, manifest `7a4b1435`; build, focused checks and package
-verified. No gameplay run on this candidate. Test fullscreen, first-open hover before any
-wheel/key step, wheel/back, cursor hiding and actual camera/ADS after resume, F1 and Alt-Tab.
-Stop with left-click disabled until explicit approval; NM-5D is not authorized.
+`~/Games/order1886-nm5c-pause-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`), ELF
+`24305fab`, GPU `cb305e8a`, manifest `5abf2c52`. Focused regressions, isolated Wayland
+SDL-state probe and packaged runtime identities passed; no new gameplay. Recheck pause
+hover/wheel/back, cursor hiding and look/ADS over repeated resumes, no stale shot/jump,
+F1 and Alt-Tab. Title/fullscreen are controls in the retest. Left-click remains disabled;
+NM-5D stays gated. See CP-071.
 
 ## 00000-R4A-accept. NM-5AB-R4A accepted for development; NM-5C authorized (CP-060)
 

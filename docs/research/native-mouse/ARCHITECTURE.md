@@ -498,3 +498,10 @@ changes visibility. A replay of the owner's failed trace restored 65/66 hits wit
 recorded stage coordinates. SDL event coordinates and logical window size form a fraction once;
 the presenter supplies the physical destination rectangle and source band. No extra density
 multiplier, new render path or original asset change. Exact centered-label bounds remain unverified.
+
+CP-070/071: pause uses the original left-aligned `AddMenuOption` path, which calls the
+overridden `AddMenuOptionCenter` with `false`; it does not center the rows. Both pauses in the
+owner trace already registered rows and delivered absolute coordinates. The SDL frontend now
+owns the explicit show/hide state instead of assuming relative mode alone will hide the cursor.
+It arms the original-menu pointer only outside relative mode and discards events older than the
+capture/menu handoff. The F1 overlay still owns its input independently.

@@ -144,9 +144,10 @@ it works well, but otherwise it does not."
   failures, Aim Assist and hot cheat regressions.
 - Physical desktop testing with owner authorization only; no headless campaigns. Isolated owner
   kit; stop at its physical gate. NM-5D is not started automatically.
-- CP-068/069: owner accepted the Wayland fullscreen fix, but hover failed on first opening because
-  the mirror discarded existing rows. Corrected kit retains them; recheck fullscreen, first-open
-  hover and real camera recovery. No left-click activation without explicit owner approval.
+- CP-070/071: fullscreen and first-open title hover physically accepted. Pause hover failed
+  against a centered hit box, and the cursor stayed visible on resume. Corrected kit uses the
+  original pause layout and explicit SDL visibility; physically verify repeated pause/resume.
+  No left-click activation without explicit owner approval.
 
 ### NM-5D: Launcher integration
 
