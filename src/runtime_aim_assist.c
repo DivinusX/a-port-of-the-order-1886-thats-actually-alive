@@ -206,7 +206,8 @@ __attribute__((sysv_abi)) int aim_assist_hook(uint64_t settings, uint64_t owner_
     const int disabled = aim_assist_disabled(mode, stock_disabled, in_scope, native);
     const uint32_t status = PS4GPU_AIM_SEEN | (stock_disabled ? 0u : PS4GPU_AIM_STOCK_ON) |
                             (disabled ? 0u : PS4GPU_AIM_EFFECTIVE_ON) | (in_scope ? PS4GPU_AIM_IN_SCOPE : 0u) |
-                            (native ? PS4GPU_AIM_NATIVE_OWNS : 0u) |
+                            (device == AIM_OWNER_NATIVE ? PS4GPU_AIM_NATIVE_OWNS : 0u) |
+                            (native ? PS4GPU_AIM_NATIVE_LIVE : 0u) |
                             (device == AIM_OWNER_CONTROLLER ? PS4GPU_AIM_CONTROLLER_OWNS : 0u);
     ps4gpu_aim_assist_report(status);
     if (trace_file) trace_update(owner_obj, status, mode, profile);

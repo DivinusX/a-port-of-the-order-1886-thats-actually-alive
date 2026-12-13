@@ -450,7 +450,9 @@ captured), so legacy mode, a released mouse and F1 fall back to the game's setti
 keyboard keys, the legacy mouse-to-stick path, F1 and Blacksight never claim.
 
 F1 > Controls shows the requested mode, a badge and "While aiming now" with the game's own
-setting and the input in control (`PS4GPU_AIM_*` bits from `ps4gpu_aim_assist_report`). Restore
+setting and the input in control (`PS4GPU_AIM_*` bits from `ps4gpu_aim_assist_report`). The hook
+decides on `NATIVE_LIVE` (owner and captured now); F1 shows the last device (`NATIVE_OWNS` with the
+adapter running), because opening F1 itself releases the mouse. Restore
 Defaults sets Auto. A refused install shows the reason and keeps the choice.
 Developer trace: `ORDER1886_AIM_ASSIST_TRACE=<file>` (status/mode changes and every update with
 nonzero actor terms).

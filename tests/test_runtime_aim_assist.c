@@ -252,11 +252,12 @@ static void test_install_and_live_decision(unsigned char *img) {
     bridge_mode = AIM_ASSIST_AUTO;
     aim_assist_note_native(10.0, 0.02f, 0.0f);
     bridge_native_active = 1;
-    CHECK(run(img) == 1 && (bridge_status & PS4GPU_AIM_NATIVE_OWNS), "Auto + native mouse: off");
+    CHECK(run(img) == 1 && (bridge_status & PS4GPU_AIM_NATIVE_OWNS) && (bridge_status & PS4GPU_AIM_NATIVE_LIVE), "Auto + native mouse: off");
     settings_obj[0xfc] = 0x04; CHECK(run(img) == 1, "Auto + native mouse with the game's Off: off");
     settings_obj[0xfc] = 0x00;
     bridge_native_active = 0; /* switched to legacy in F1, or the mouse released */
-    CHECK(run(img) == 0 && !(bridge_status & PS4GPU_AIM_NATIVE_OWNS), "Auto + legacy mouse: the game's On");
+    CHECK(run(img) == 0 && (bridge_status & PS4GPU_AIM_NATIVE_OWNS) && !(bridge_status & PS4GPU_AIM_NATIVE_LIVE),
+          "Auto + legacy mouse (or released): the game's On; the mouse is still the last device");
     bridge_native_active = 1;
     aim_assist_note_controller(11.0, 0, 1);
     CHECK(run(img) == 0 && (bridge_status & PS4GPU_AIM_CONTROLLER_OWNS), "Auto + controller: the game's On");

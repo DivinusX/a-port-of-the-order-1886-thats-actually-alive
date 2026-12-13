@@ -67,8 +67,9 @@ enum {
     PS4GPU_AIM_STOCK_ON = 1u << 1,      /* the game's own Aim Assist setting is On */
     PS4GPU_AIM_EFFECTIVE_ON = 1u << 2,  /* the guest used its assistance terms this update */
     PS4GPU_AIM_IN_SCOPE = 1u << 3,      /* unrestricted weapon aim: the F1 mode applies */
-    PS4GPU_AIM_NATIVE_OWNS = 1u << 4,   /* the native mouse is the active camera input */
-    PS4GPU_AIM_CONTROLLER_OWNS = 1u << 5 /* a controller is the last input device that claimed */
+    PS4GPU_AIM_NATIVE_OWNS = 1u << 4,   /* the native mouse is the input device that last claimed */
+    PS4GPU_AIM_CONTROLLER_OWNS = 1u << 5, /* a controller is the input device that last claimed */
+    PS4GPU_AIM_NATIVE_LIVE = 1u << 6    /* native owns and turns the camera now (adapter live, captured) */
 };
 int ps4gpu_aim_assist_mode(void);
 void ps4gpu_aim_assist_installed(const char *problem);

@@ -759,3 +759,27 @@ Off had zero stock terms across 4,436 captured updates even while generic correc
 still occurred. These are observations across different facing/target conditions,
 not controlled On/Off proof. Protected mode and effective device ownership still
 have to be verified before altering either reader.
+
+### R4A backend probes that did not prove anything (kept for the record)
+
+`retail-active-20261213T055852Z.Fos9X2` and `retail-watch-20261213T060534Z.4MBFyC` replayed the
+ambush with stock On → Off → On, but the menu cursor no longer matched the CP-053 script after an
+extra pause/close: the first menu shot is black, the second stops on Aim and Fire, and bit 0x04
+never changed. The watch armed on the boot-time profile copy (`0x10016d27e0`), whose only writes
+came from the Controls page entry and the profile writer (bits 0x80/0x40). Under three per-frame
+hardware breakpoints the actor terms also stayed zero in bg_24. Neither run is On/Off evidence.
+
+### R4A implementation (`ffaf147`, fixes `36f189e`, `87a595d`, `58963b7`)
+
+The reader `ae8713` is patched through a flag-only stub (ARCHITECTURE §16); `6adf13` is excluded
+(never reached in about ten minutes of conventional rifle ADS across bg_24/bg_25; separate
+`+0x101 & 0x08` combat gate). Headless gameplay (gamescope `--backend headless`, ambush, rifle,
+scripted pad L2 sweeps plus mouse rotation, F1 changed with `key F1/q/Down/Left/Right`, one
+process, no reload), runtime package `nm5r4a-runtime-58963b7` unless noted:
+
+| Run | Result |
+| --- | --- |
+| `r4a-legacy-20261213T064930Z.cl9tsH` (`87a595d`) | Auto, game On, controller: 55 in-scope updates with nonzero actor terms, all copied. F1 Off: 18, all zeroed. On/Auto windows had no target near the reticle. `aim_assist=1` saved. One owner change (controller, first scripted press). |
+| `r4a-legacy-gdb-20261213T065944Z.kGo3WT` (`87a595d`) | Game side at `ae8750`: 7 Auto updates actor `1,0` → snapshot `1,0`. No Off update had terms. gdb exit 1 at SIGTERM detach, after 298 s of play. |
+| `r4a-native-20261213T065429Z.clbz9h` (`87a595d`) | **Defect:** with the camera adapter installed first, the override refused (`code range does not match a verified build`): the adapter patches its call sites inside `adfc70`, which the override hashes. F1 showed Unavailable with the reason; nothing was patched. Fixed in `58963b7` (Aim Assist installs first; reader outside every camera range, tested). |
+| `r4a-legacy-gdb-20261213T070536Z.EzovCf` | Seeded `aim_assist=0`: startup line `F1 mode Off`. Game side: 23 updates actor `1,0` → snapshot `0,0`; after F1 On, 24 updates `1,0` → `1,0`. Retail bit stayed 0 (game On) throughout. `aim_assist=0` saved. |

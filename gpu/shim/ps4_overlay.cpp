@@ -1331,11 +1331,15 @@ AimAssistView AimAssistNow(int mode) {
     if (!(status & PS4GPU_AIM_SEEN)) {
         return {"Waiting", 2, "Applies as soon as gameplay starts."};
     }
-    const bool stock = status & PS4GPU_AIM_STOCK_ON, native = status & PS4GPU_AIM_NATIVE_OWNS;
+    // The last device that claimed, not whether the mouse is captured this instant: F1 itself
+    // releases the mouse, and the camera takes it back when the menu closes.
+    const bool stock = status & PS4GPU_AIM_STOCK_ON, mouse = status & PS4GPU_AIM_NATIVE_OWNS;
+    const bool native = mouse && Running();
     const bool on = AimAssistWhileAiming(mode, stock, native);
     const char* input = native ? "native mouse"
                         : status & PS4GPU_AIM_CONTROLLER_OWNS ? "controller"
-                                                              : "legacy mouse or keyboard (no controller or native mouse detected yet)";
+                        : mouse ? "mouse in legacy stick emulation"
+                                : "legacy mouse or keyboard (no controller or native mouse detected yet)";
     return {on ? "On" : "Off", 1,
             std::string("While aiming now: ") + (on ? "on" : "off") + ". Game setting: " + (stock ? "On" : "Off") +
                 ". Input in control: " + input + "."};
