@@ -13,24 +13,26 @@
 #pragma once
 #include <algorithm>
 #include <cerrno>
+#include <cstdint>
 #include <cmath>
 #include <cstdlib>
 #include <string>
 
 namespace Ps4MouseSettings {
 
-inline constexpr int kSensitivityMin = 10, kSensitivityMax = 500, kSensitivityDefault = 100,
-                     kSensitivityStep = 5;
-inline constexpr int kAdsMin = 10, kAdsMax = 200, kAdsDefault = 60, kAdsStep = 5;
-/// The developer variable ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY keeps its NM-4 range.
-inline constexpr double kAdsEnvMin = 0.05, kAdsEnvMax = 20.0;
+#define MOUSE_CONTROL(Name, key, low, high, value, step, kind, reset) \
+    inline constexpr int k##Name##Min = low, k##Name##Max = high, k##Name##Default = value, k##Name##Step = step;
+#define MOUSE_ADS_OVERRIDE(low, high) inline constexpr double kAdsEnvMin = low, kAdsEnvMax = high;
+#include "../../scripts/order1886_mouse_controls.def"
+#undef MOUSE_ADS_OVERRIDE
+#undef MOUSE_CONTROL
 
 /// A whole decimal number (surrounding blanks allowed), or false.
-inline bool ParseWhole(const std::string& text, long& out) {
+inline bool ParseWhole(const std::string& text, std::int64_t& out) {
     const char* begin = text.c_str();
     char* end = nullptr;
     errno = 0;
-    const long value = std::strtol(begin, &end, 10);
+    const auto value = std::strtoll(begin, &end, 10);
     if (end == begin || errno == ERANGE) return false;
     while (*end == ' ' || *end == '\t') ++end;
     if (*end) return false;
@@ -39,22 +41,26 @@ inline bool ParseWhole(const std::string& text, long& out) {
 }
 
 inline int Sensitivity(const std::string& text) {
-    long v;
-    return ParseWhole(text, v) ? int(std::clamp<long>(v, kSensitivityMin, kSensitivityMax)) : kSensitivityDefault;
+    std::int64_t v;
+    return ParseWhole(text, v) ? int(std::clamp<std::int64_t>(v, kSensitivityMin, kSensitivityMax)) : kSensitivityDefault;
 }
 inline int AdsPercent(const std::string& text) {
-    long v;
-    return ParseWhole(text, v) ? int(std::clamp<long>(v, kAdsMin, kAdsMax)) : kAdsDefault;
+    std::int64_t v;
+    return ParseWhole(text, v) ? int(std::clamp<std::int64_t>(v, kAdsMin, kAdsMax)) : kAdsDefault;
+}
+inline bool Boolean(const std::string& text, bool fallback) {
+    std::int64_t value;
+    return ParseWhole(text, value) ? value != 0 : fallback;
 }
 /// native_mouse: 1 native, 0 legacy, anything else -1 (keep what was there).
 inline int NativeFlag(const std::string& text) {
-    long v;
+    std::int64_t v;
     return ParseWhole(text, v) && (v == 0 || v == 1) ? int(v) : -1;
 }
 /// Aim Assist (NM-5AB-R4A, runtime_aim_assist.h): Off, Auto or On; anything else Auto.
-inline constexpr int kAimAssistOff = 0, kAimAssistAuto = 1, kAimAssistOn = 2, kAimAssistDefault = kAimAssistAuto;
+inline constexpr int kAimAssistOff = kAimAssistMin, kAimAssistAuto = kAimAssistDefault, kAimAssistOn = kAimAssistMax;
 inline int AimAssistMode(const std::string& text) {
-    long v;
+    std::int64_t v;
     return ParseWhole(text, v) && v >= kAimAssistOff && v <= kAimAssistOn ? int(v) : kAimAssistDefault;
 }
 inline const char* AimAssistName(int mode) {

@@ -224,6 +224,7 @@ foreach ($name in @('prepare.py','link_modules.py','link_libc.py','save_backup.p
         # order1886.py imports this by name from the shipped scripts/ directory; without it
         # every packaged Play fails on the import, before any game file is read.
         'order1886_patches.py','order1886_editions.py',
+        'order1886_mouse_controls.def',
         # The Button prompts option builds its artwork from the player's game files.
         'order1886_prompts.py','order1886_glyph_mod.py','order1886_ui_extract.py',
         # The prompt build names this repair for dumps whose 1.02 update sits beside the base tree.

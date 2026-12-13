@@ -4,6 +4,7 @@ import sys
 
 from launcher.order1886_lang import LANGUAGES
 from scripts.order1886_input import BUTTONS, UNBOUND
+from scripts.order1886_mouse_controls import SCHEMA as MOUSE_CONTROLS, default as mouse_default
 
 # Six pages; each field's page, section and one-line summary are set in LAYOUT at the end.
 PAGES = [
@@ -212,9 +213,25 @@ for key, label, detail in (
         ("speculative_readbacks", "Deferred image readbacks (unqualified)",
          "Copy GPU-written images back to guest memory later, in batches, instead of waiting at each CPU access.")):
     field(key, label, "performance", "boolean", False, detail + " " + UNQUALIFIED)
-field("mouse_look", "Mouse camera", "controls", "boolean", True, "Map mouse movement to the game camera; release capture when focus is lost.")
-field("mouse_sensitivity", "Mouse sensitivity", "controls", "number", 100, "Camera sensitivity in percent.", minimum=10, maximum=500)
-field("mouse_invert_y", "Invert vertical camera", "controls", "boolean", False, "Invert vertical mouse movement.")
+field("mouse_look", "Mouse camera", "controls", "boolean", mouse_default("mouse_look"),
+      "Map mouse movement to the game camera; release capture when focus is lost.")
+field("native_mouse", "Mouse Input Mode", "controls", "select", mouse_default("native_mouse"),
+      "Legacy emulates the right stick. Native uses a direct camera and the original-menu mouse pointer "
+      "on the verified game build. Selecting Native before Play allows its hooks to install.",
+      [(0, "Legacy", ""), (1, "Native", "")])
+for _key, _label, _description in (
+    ("mouse_sensitivity", "Mouse Sensitivity (%)", "Camera turn speed in either mouse mode."),
+    ("mouse_ads_sensitivity", "ADS Sensitivity Multiplier (%)",
+     "Percent of normal mouse sensitivity while aiming in Native mode. 60% is 0.60×."),
+):
+    _low, _high, _default, _step, _, _ = MOUSE_CONTROLS[_key]
+    field(_key, _label, "controls", "number", _default, _description, minimum=_low, maximum=_high, step=_step)
+field("mouse_invert_y", "Invert Mouse Y-axis", "controls", "boolean", mouse_default("mouse_invert_y"),
+      "Invert vertical mouse movement in either mode.")
+field("aim_assist", "Aim Assist", "controls", "select", mouse_default("aim_assist"),
+      "Auto uses the game's Aim Assist preference for controller or legacy input, and disables conventional "
+      "assist while native mouse owns weapon aim. Off and On override conventional weapon aim only.",
+      [(0, "Off", ""), (1, "Auto", ""), (2, "On", "")])
 field("button_prompts", "Button prompts", "controls", "select", "playstation",
       "The buttons the game shows in prompts, menus and quick-time events. Xbox and Keyboard and mouse are built from your own game files on the first launch with them (up to a minute) and leave the original files unchanged. Keyboard and mouse also uses its own key layout, listed in docs/order1886-button-prompts.md, in place of custom keyboard buttons.",
       [("playstation", "PlayStation (original)", ""), ("xbox", "Xbox", ""), ("keyboard", "Keyboard and mouse", "")])
@@ -298,8 +315,11 @@ LAYOUT = {
     "skip_reload": ("game", "Patches and cheats", "Skip reload."),
     # Controls
     "mouse_look": ("controls", "Mouse", "Move the camera with the mouse."),
+    "native_mouse": ("controls", "Mouse", "Select the mouse mode for the next launch."),
     "mouse_sensitivity": ("controls", "Mouse", "Camera speed in percent."),
+    "mouse_ads_sensitivity": ("controls", "Mouse", "Adjust Native mouse speed while aiming."),
     "mouse_invert_y": ("controls", "Mouse", "Invert up and down."),
+    "aim_assist": ("controls", "Mouse", "Set conventional weapon aim assist."),
     "button_prompts": ("controls", "Buttons", "PlayStation, Xbox or keyboard prompts in the game."),
     "vibration": ("controls", "Buttons", "Controller vibration."),
     "keyboard_bindings": ("controls", "Buttons", "Choose a key for each PS4 button."),

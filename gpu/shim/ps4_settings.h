@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include "ps4_mouse_settings.h"
 #include "ps4_perf_stats.h"
 
 namespace Ps4Settings {
@@ -84,21 +85,22 @@ struct Values {
     std::atomic<int> frames_queued{1};
     /// Controller vibration strength in percent; 0 turns it off (runtime_pad.c). Live.
     std::atomic<int> vibration{100};
-    std::atomic<bool> mouse_look{true}, mouse_invert_y{false};
-    std::atomic<int> mouse_sensitivity{100};
+    std::atomic<bool> mouse_look{bool(Ps4MouseSettings::kLookDefault)}, mouse_invert_y{bool(Ps4MouseSettings::kInvertDefault)};
+    std::atomic<int> mouse_sensitivity{Ps4MouseSettings::kSensitivityDefault};
     /// NM-5A/5B mouse mode and ADS (rules: ps4_mouse_settings.h). *_saved is what runtime.ini
     /// keeps; native_mouse / mouse_ads_scale are this session's live values, which a launch
     /// variable (ORDER1886_NATIVE_MOUSE, ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY) may override for
     /// this launch only (*_forced). Changing either in F1 sets both and ends the override.
-    std::atomic<bool> native_mouse{false}, native_mouse_saved{false}, native_mouse_forced{false};
-    std::atomic<float> mouse_ads_scale{0.6f};
-    std::atomic<int> mouse_ads_saved{60};
+    std::atomic<bool> native_mouse{bool(Ps4MouseSettings::kNativeDefault)}, native_mouse_saved{bool(Ps4MouseSettings::kNativeDefault)},
+                      native_mouse_forced{false};
+    std::atomic<float> mouse_ads_scale{Ps4MouseSettings::kAdsDefault / 100.0f};
+    std::atomic<int> mouse_ads_saved{Ps4MouseSettings::kAdsDefault};
     std::atomic<bool> mouse_ads_forced{false};
     /// NM-5AB-R4A conventional Aim Assist (Ps4MouseSettings::kAimAssist*): the F1 mode, read by the
     /// runtime's hook on every player-input update, and saved in runtime.ini. The runtime reports
     /// its install verdict (0 not attempted, 1 installed, 2 refused with aim_assist_problem) and
     /// its latest decision (PS4GPU_AIM_* bits).
-    std::atomic<int> aim_assist{1};
+    std::atomic<int> aim_assist{Ps4MouseSettings::kAimAssistDefault};
     std::atomic<int> aim_assist_install{0};
     std::atomic<const char*> aim_assist_problem{nullptr};
     std::atomic<unsigned> aim_assist_status{0};

@@ -38,6 +38,7 @@ import order1886_resolution as resolution
 import order1886_post_effects as post_effects
 import order1886_mods as mods
 import order1886_input as inputs
+from scripts import order1886_mouse_controls as mouse_controls
 import order1886_patches as patch_catalogue
 import order1886_editions as editions
 import order1886_prompts as prompts
@@ -482,6 +483,7 @@ DIAGNOSTIC_ENVIRONMENT = frozenset({'ORDER1886_DIAG_RESOURCE_SHARPS', 'ORDER1886
                                     'ORDER1886_GPU_LOG', 'ORDER1886_PERF_DIAG',
                                     # Issue #40: bounded save/dialog/callsite evidence, explicit opt-in.
                                     'ORDER1886_DIAG_SAVE',
+                                    'ORDER1886_NATIVE_MOUSE', 'ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY',
                                     # Issue #79 A/B check: replay cached SRT-fallback shader variants.
                                     'ORDER1886_REPLAY_SRT_FALLBACK'})
 
@@ -627,9 +629,6 @@ MENU_SETTING_MAP = {
     'vsync': ('vsync', None),
     'show_fps': ('show_fps', None),
     'presentation_filter': ('presentation_filter', PRESENTATION_FILTERS),
-    'mouse_look': ('mouse_look', None),
-    'mouse_invert_y': ('mouse_invert_y', None),
-    'mouse_sensitivity': ('mouse_sensitivity', None),
     # HDR10 (#66): F1 > Graphics > HDR.
     'hdr': ('hdr', None),
     'hdr_paper_white': ('hdr_paper_white', None),
@@ -637,7 +636,7 @@ MENU_SETTING_MAP = {
     'hdr_knee': ('hdr_knee', None),
 }
 # Integer menu settings and their accepted ranges; every other entry without choices is on/off.
-MENU_INTEGER_RANGES = {'mouse_sensitivity': (10, 500), **HDR_RANGES}
+MENU_INTEGER_RANGES = HDR_RANGES
 # Keys only the runtime owns (G3-F16): no launcher setting holds them, but the runtime reads them
 # from runtime.ini and its own Save writes them back. Play regenerates that file, so a stored value
 # is carried forward instead of silently reset. Each normaliser mirrors Ps4Settings::Set
@@ -648,12 +647,6 @@ RUNTIME_OWNED_SETTINGS = {
     'overlay_opacity': lambda n: min(max(n, 0), 100),
     'overlay_layout': lambda n: 1 if n == 1 else 0,
     'vibration': lambda n: min(max(n, 0), 100),
-    # NM-5A/5B (F1 > Controls; no launcher control before NM-5D): the mouse mode, 0 legacy (the
-    # default) or 1 native, and the ADS multiplier in percent. ps4_mouse_settings.h has the rules.
-    'native_mouse': lambda n: n if n in (0, 1) else None,
-    'mouse_ads_sensitivity': lambda n: min(max(n, 10), 200),
-    # NM-5AB-R4A: conventional Aim Assist, 0 Off, 1 Auto (the default), 2 On.
-    'aim_assist': lambda n: n if n in (0, 1, 2) else None,
 }
 
 
@@ -814,9 +807,16 @@ def graphics_settings(settings):
 
 
 def write_runtime_config(user, settings):
-    sensitivity = settings.get('mouse_sensitivity', 100)
-    if type(sensitivity) is not int or not 10 <= sensitivity <= 500:
-        raise ValueError('Mouse sensitivity must be an integer from 10 to 500 percent')
+    user = Path(user)
+    controls = mouse_controls.read(user)
+    # Direct callers may set the historical mouse flags explicitly. The launcher instead uses
+    # the authoritative file under the session lock, not a copy captured in its argv.
+    for key in mouse_controls.LEGACY_KEYS:
+        if settings.get(key) is not None:
+            controls[key] = settings[key]
+    lo, hi, *_ = mouse_controls.SCHEMA['mouse_sensitivity']
+    if type(controls['mouse_sensitivity']) is not int or not lo <= controls['mouse_sensitivity'] <= hi:
+        raise ValueError(f'Mouse sensitivity must be an integer from {lo} to {hi} percent')
     mode = settings.get('display_mode', 'windowed')
     if mode not in ('windowed', 'borderless', 'fullscreen'):
         raise ValueError('Invalid display mode')
@@ -860,15 +860,11 @@ def write_runtime_config(user, settings):
               'overlay_fps': 1, 'overlay_frametime': int(graphics['overlay_frametime']),
               'overlay_gpu': int(graphics['overlay_gpu']),
               'overlay_cpu': int(graphics['overlay_cpu']), 'overlay_ram': memory, 'overlay_vram': memory,
-              'mouse_look': int(bool(settings.get('mouse_look', True))),
-              'mouse_sensitivity': sensitivity,
-              'mouse_invert_y': int(bool(settings.get('mouse_invert_y', False)))}
+              **controls}
     # Runtime-owned keys (G3-F16) stay as the runtime last saved them; read before overwriting.
     values.update(runtime_owned_settings(user))
-    Path(user).mkdir(parents=True, exist_ok=True)
-    (Path(user) / 'runtime.ini').write_text(
-        '# The Order: 1886 requested settings; applied timing recipe is recorded in prepared.json.\n'
-        + ''.join(f'{k}={v}\n' for k, v in values.items()), encoding='utf-8')
+    mouse_controls.update_ini(user, values,
+                              remove=('upscaler', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
 
 
 def dlc_folders(folder):
@@ -1127,10 +1123,10 @@ def argument_parser():
     parser.add_argument('--sun-sync', type=int, choices=[0, 1, 2], default=1,
                         help='Sun shadow readback: 0 off, 1 staging (default, fixes The Chase '
                              'flicker), 2 legacy synchronous drain')
-    parser.add_argument('--mouse-look', type=int, choices=[0, 1], default=1)
-    parser.add_argument('--mouse-sensitivity', type=int, default=100,
-                        help='Mouse-to-stick sensitivity, 10 to 500 percent (default: 100)')
-    parser.add_argument('--mouse-invert-y', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--mouse-look', type=int, choices=[0, 1])
+    parser.add_argument('--mouse-sensitivity', type=int,
+                        help='Override saved mouse sensitivity in percent')
+    parser.add_argument('--mouse-invert-y', type=int, choices=[0, 1])
     parser.add_argument('--keyboard-bindings', default='{}', help='JSON object mapping PS4 digital buttons to SDL key names')
     parser.add_argument('--controller-bindings', default='{}', help='JSON object mapping PS4 digital buttons to SDL gamepad button names')
     parser.add_argument('--mods-dir', default='', help='Folder containing explicitly selected asset mod folders')
@@ -1164,8 +1160,9 @@ def argument_parser():
 def main(argv=None):
     parser = argument_parser()
     args = parser.parse_args(argv)
-    if not 10 <= args.mouse_sensitivity <= 500:
-        parser.error('--mouse-sensitivity must be from 10 to 500')
+    lo, hi, *_ = mouse_controls.SCHEMA['mouse_sensitivity']
+    if args.mouse_sensitivity is not None and not lo <= args.mouse_sensitivity <= hi:
+        parser.error(f'--mouse-sensitivity must be from {lo} to {hi}')
     if not math.isfinite(args.timeout) or args.timeout < 0:
         parser.error('--timeout must be a finite nonnegative number')
     try:
@@ -1259,6 +1256,7 @@ def main(argv=None):
             if not args.check_imports:
                 save_backup.backup(user)
             env = runtime_environment(runtime, user, vars(args))
+            mouse_startup = mouse_controls.launch_view(mouse_controls.read(user, {}), env)
             mode = 'imports' if args.check_imports else 'precompile' if args.precompile else 'boot'
             if args.precompile:
                 # Nothing to replay is not a warm-up: say so instead of booting a game to idle.
@@ -1301,6 +1299,7 @@ def main(argv=None):
                       'shader_cache_abi': Path(env['ORDER1886_GPU_USER_DIR']).name,
                       'log': str(log), 'status': 'running', 'gameplay_verified': False,
                       'command': command, 'config_sha256': sha256(user / 'runtime.ini'),
+                      'mouse_startup': {'requested': mouse_startup['requested'], 'effective': None},
                       'runtime_environment': {k: v for k, v in env.items() if k.startswith('ORDER1886_')},
                        'frame_rate_profile': prepared.get('frame_rate_profile'),
                        'display_profile': prepared.get('display_profile'),
@@ -1359,6 +1358,7 @@ def main(argv=None):
                 emit_status(f'Runtime {report["status"]}: {report["stop_reason"]}', error=True, fallback=diagnostic_log)
                 return report['exit_code']
             tail = log.read_text(encoding='utf-8', errors='replace')
+            report['mouse_startup'] = mouse_controls.observed_startup(mouse_startup['requested'], tail)
             missing = re.search(r'Imports: (\d+) missing', tail)
             report['missing_imports'] = int(missing[1]) if missing else None
             stops = [line for line in tail.splitlines() if 'STOP:' in line or 'unresolved' in line.lower()]

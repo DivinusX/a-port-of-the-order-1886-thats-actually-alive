@@ -22,9 +22,10 @@ import order1886
 from launcher import order1886_common as legacy
 from launcher.order1886_lang import LANGUAGES, table
 from launcher.order1886_options import FIELDS, PAGES
+from order1886 import mouse_controls
 
 MAX_REQUEST = 64 * 1024
-METHODS = frozenset(("state.get", "settings.set", "settings.reset", "session.start", "session.stop",
+METHODS = frozenset(("state.get", "settings.set", "settings.reset", "controls.reset", "session.start", "session.stop",
                      "saves.list", "saves.backup", "saves.restore", "saves.import", "cache.clear", "mods.list",
                      "steam.add", "shortcut.create", "updates.preflight", "performance.report",
                      "patches.list", "patches.apply"))
@@ -111,15 +112,26 @@ class Worker:
                 self._state_locked = False
 
     def settings(self):
-        defaults = legacy.load_launch_settings(self.state, {})
-        values = {**defaults, **legacy.read_settings(self.state / "settings.json")}
-        # A change made in the in-game menu lives in runtime.ini; adopt it once so both
-        # surfaces agree instead of the next Play silently discarding it.
-        imported = order1886.menu_settings_import(self.state, values)
-        if imported:
-            values.update(imported)
+        def load():
+            raw = legacy.read_settings(self.state / "settings.json")
+            values = legacy.load_launch_settings(self.state, raw)
+            return raw, values, order1886.menu_settings_import(self.state, values)
+
+        raw, values, imported = load()
+        if imported and not self.busy:
+            # Re-read under the session lock before writing anything. Only the old graphics
+            # bridge imports into JSON; read-only Controls are always the current runtime.ini.
             with self.state_lock():
-                legacy.save_settings(self.state / "settings.json", values)
+                raw, values, imported = load()
+                if imported:
+                    legacy.validate_settings_path(self.state / "settings.json", values)
+                    migrate = raw.keys() & mouse_controls.SCHEMA.keys()
+                    if migrate:
+                        mouse_controls.update_ini(self.state, {key: values[key] for key in migrate},
+                                                  preserve_mtime=True)
+                        raw = {key: value for key, value in raw.items() if key not in mouse_controls.SCHEMA}
+                    legacy.save_settings(self.state / "settings.json", {**raw, **imported})
+        values.update(imported)
         return values
 
     def readback_policy_reason(self, values, policy):
@@ -239,7 +251,15 @@ class Worker:
                                name="" if secret else info["name"], detail="" if secret else info["detail"])
         else:
             trophy_catalog_error = "Select a valid game folder to show installed achievement artwork."
+        controls = mouse_controls.launch_view(values, os.environ)
+        try:
+            last_run = json.loads((self.state / "logs/last-run.json").read_text(encoding="utf-8"))
+            if last_run.get("mode") == "boot":
+                controls["last_startup"] = last_run.get("mouse_startup")
+        except (OSError, ValueError, AttributeError):
+            pass
         return {"version": 1, "settings": values, "fields": fields, "pages": PAGES,
+                "controls": controls,
                 "trophies": trophies, "trophy_error": trophy_error,
                 "trophy_catalog": trophy_catalog, "trophy_catalog_error": trophy_catalog_error,
                 "languages": LANGUAGES, "translations": table(values.get("ui_language", "en")),
@@ -443,6 +463,56 @@ class Worker:
                              "game normally so the trace is closed." % logs)
         return perf.summarize(paths[:count])
 
+    def change_settings(self, method, params):
+        with self.state_lock():
+            patch = params.get("values")
+            if method == "controls.reset":
+                patch = mouse_controls.reset_patch()
+            elif method == "settings.reset":
+                page = params.get("page")
+                if page not in {p["id"] for p in PAGES}:
+                    raise ValueError("Unknown settings page.")
+                defaults = legacy.load_launch_settings(self.state, {})
+                patch = {f["key"]: defaults.get(f["key"], f["default"]) for f in FIELDS if f["page"] == page and
+                         f["available"] and f["key"] not in mouse_controls.SCHEMA}
+            validate_patch(patch)
+            saved = self.settings()
+            values = {**saved, **patch}
+            mapping_keys = {kind + '_bindings' for kind in ('keyboard', 'controller')}
+            if mapping_keys & patch.keys() or 'runtime' in patch:
+                selected = {key: values.get(key, {}) for key in mapping_keys
+                            if key in patch or 'runtime' in patch}
+                runtime = order1886.find_runtime(values.get('runtime') or None) if any(selected.values()) else None
+                order1886.validate_input_settings(runtime, selected)
+            if ({"runtime", "readbacks"} & patch.keys() and
+                    values.get("readbacks") in ("selective", "precise")):
+                reason = self.readback_policy_reason(values, values["readbacks"])
+                if reason:
+                    raise ValueError(reason)
+            for setting, capability in (("performance_capture", "performance_capture"),
+                                        ("htile_unqualified", "htile_control")):
+                if ({"runtime", setting} & patch.keys()) and values.get(setting):
+                    reason = self.native_option_reason(values, capability)
+                    if reason:
+                        raise ValueError(reason)
+            switches = {"synchronous_recording", "texture_update_locking"}
+            if (({"runtime"} | switches) & patch.keys()) and any(values.get(key) for key in switches):
+                reason = self.native_option_reason(values, "effect_toggles")
+                if reason:
+                    raise ValueError(reason)
+            order1886.mods.validate_config(order1886.mods.resolve_root(values.get("mods_dir", ""), self.installation),
+                                          values.get("mods_enabled", False), values.get("mod_order", []))
+            legacy.validate_settings_path(self.state / "settings.json", values)
+            raw = legacy.read_settings(self.state / "settings.json")
+            migrate = raw.keys() & mouse_controls.SCHEMA.keys()
+            controls = {key: values[key] for key in (patch.keys() & mouse_controls.SCHEMA.keys()) | migrate}
+            if controls:
+                mouse_controls.update_ini(self.state, controls, preserve_mtime=True)
+            if migrate or patch.keys() - mouse_controls.SCHEMA.keys():
+                legacy.save_settings(self.state / "settings.json",
+                                     {key: value for key, value in values.items() if key not in mouse_controls.SCHEMA})
+        return self.snapshot()
+
     def dispatch(self, method, params):
         if method not in METHODS:
             raise ValueError("Unknown worker method.")
@@ -475,48 +545,8 @@ class Worker:
             # The helper must reacquire and hold this lock across replacement.
             with order1886.session_lock(self.state):
                 return {"ready": True}
-        if method in ("settings.set", "settings.reset"):
-            patch = params.get("values")
-            if method == "settings.reset":
-                page = params.get("page")
-                if page not in {p["id"] for p in PAGES}:
-                    raise ValueError("Unknown settings page.")
-                defaults = legacy.load_launch_settings(self.state, {})
-                patch = {f["key"]: defaults.get(f["key"], f["default"]) for f in FIELDS
-                         if f["page"] == page and f["available"]}
-            validate_patch(patch)
-            values = {**self.settings(), **patch}
-            mapping_keys = {kind + '_bindings' for kind in ('keyboard', 'controller')}
-            if mapping_keys & patch.keys() or 'runtime' in patch:
-                selected = {key: values.get(key, {}) for key in mapping_keys
-                            if key in patch or 'runtime' in patch}
-                runtime = order1886.find_runtime(values.get('runtime') or None) if any(selected.values()) else None
-                order1886.validate_input_settings(runtime, selected)
-            if ({"runtime", "readbacks"} & patch.keys() and
-                    values.get("readbacks") in ("selective", "precise")):
-                reason = self.readback_policy_reason(values, values["readbacks"])
-                if reason:
-                    raise ValueError(reason)
-            if ({"runtime", "performance_capture"} & patch.keys() and
-                    values.get("performance_capture")):
-                reason = self.native_option_reason(values, "performance_capture")
-                if reason:
-                    raise ValueError(reason)
-            if ({"runtime", "htile_unqualified"} & patch.keys() and
-                    values.get("htile_unqualified")):
-                reason = self.native_option_reason(values, "htile_control")
-                if reason:
-                    raise ValueError(reason)
-            if ({"runtime", "synchronous_recording", "texture_update_locking"} & patch.keys() and
-                    (values.get("synchronous_recording") or values.get("texture_update_locking"))):
-                reason = self.native_option_reason(values, "effect_toggles")
-                if reason:
-                    raise ValueError(reason)
-            order1886.mods.validate_config(order1886.mods.resolve_root(values.get("mods_dir", ""), self.installation),
-                                          values.get("mods_enabled", False), values.get("mod_order", []))
-            with self.state_lock():
-                legacy.save_settings(self.state / "settings.json", values)
-            return self.snapshot()
+        if method in ("settings.set", "settings.reset", "controls.reset"):
+            return self.change_settings(method, params)
         if method == "saves.restore":
             self.confirm(params)
             self.restore(params.get("name", ""))

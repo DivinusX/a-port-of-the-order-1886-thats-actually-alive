@@ -42,13 +42,17 @@ def read_settings(path: Path) -> dict:
         return {}
 
 
-def save_settings(path: Path, values: dict) -> None:
+def validate_settings_path(path: Path, values: dict) -> None:
     if values.get("game_dir"):
         game = Path(values["game_dir"])
         game = (game if game.is_absolute() else ROOT / game).resolve()
         state = path.parent.resolve()
         if state == game or game in state.parents:
             raise ValueError("Launcher state must be outside the selected game folder.")
+
+
+def save_settings(path: Path, values: dict) -> None:
+    validate_settings_path(path, values)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
@@ -92,9 +96,6 @@ def backend_command(values: dict, mode: str = "play", state: Path = STATE,
                  "--frame-rate", str(values.get("frame_rate", 30)),
                 "--aspect-ratio", values.get("aspect_ratio", "original"),
                 "--render-width", str(render_width(values)),
-                "--mouse-look", str(int(values.get("mouse_look", True))),
-                "--mouse-sensitivity", str(values.get("mouse_sensitivity", 100)),
-                "--mouse-invert-y", str(int(values.get("mouse_invert_y", False))),
                 "--button-prompts", values.get("button_prompts", "playstation"),
                 "--system-language", str(language)]
     command += ["--readbacks", values.get("readbacks", "relaxed")]
@@ -238,9 +239,7 @@ def load_launch_settings(state: Path, saved: dict | None = None) -> dict:
         "aspect_ratio": saved.get("aspect_ratio", "original"),
         "render_width": saved.get("render_width", 1920),
         "custom_render_width": saved.get("custom_render_width", 3200),
-        "mouse_look": bool(saved.get("mouse_look", True)),
-        "mouse_sensitivity": saved.get("mouse_sensitivity", 100),
-        "mouse_invert_y": bool(saved.get("mouse_invert_y", False)),
+        **order1886.mouse_controls.read(state, saved),
         "button_prompts": saved.get("button_prompts", "playstation"),
         "ui_language": saved.get("ui_language", "en"),
         "htile_unqualified": bool(saved.get("htile_unqualified", False)),
@@ -274,8 +273,6 @@ def load_launch_settings(state: Path, saved: dict | None = None) -> dict:
         raise ValueError(
             f"Saved game frame rate {values['frame_rate']!r} is not supported: the backend accepts 30, "
             "60 or 90 FPS, or Unlocked (#14).")
-    if type(values["mouse_sensitivity"]) is not int or not 10 <= values["mouse_sensitivity"] <= 500:
-        values["mouse_sensitivity"] = 100
     return values
 
 

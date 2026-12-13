@@ -26,8 +26,7 @@ class ImportTests(unittest.TestCase):
             state = Path(temporary)
             (state / 'settings.json').write_text('{}', encoding='utf-8')
             write_ini(state, display_mode='fullscreen', vsync='0', show_fps='1',
-                      presentation_filter='linear', mouse_look='0', mouse_invert_y='1',
-                      mouse_sensitivity='250', fps_limit='60')
+                      presentation_filter='linear', fps_limit='60')
             age(state, 'runtime.ini', 5)
             changed = order1886.menu_settings_import(state, {'display_mode': 'borderless',
                                                              'vsync': True, 'frame_rate': 30})
@@ -35,9 +34,6 @@ class ImportTests(unittest.TestCase):
             self.assertIs(changed['vsync'], False)
             self.assertIs(changed['show_fps'], True)
             self.assertEqual(changed['presentation_filter'], 'linear')
-            self.assertIs(changed['mouse_look'], False)
-            self.assertIs(changed['mouse_invert_y'], True)
-            self.assertEqual(changed['mouse_sensitivity'], 250)
             self.assertEqual(changed['frame_rate'], 60)
 
     def test_hdr_menu_choices_are_imported_within_their_ranges(self):

@@ -230,7 +230,7 @@ function control(field) {
     case "order":
         return `<textarea ${attrs}${disabled} rows="3" spellcheck="false">${escape(value.join("\n"))}</textarea>`;
     case "number":
-        return `<input type="number" ${attrs}${disabled} value="${escape(value)}" min="${field.minimum}" max="${field.maximum}" step="${field.multiple ?? 1}">`;
+        return `<input type="number" ${attrs}${disabled} value="${escape(value)}" min="${field.minimum}" max="${field.maximum}" step="${field.step ?? field.multiple ?? 1}">`;
     case "secret":
         return `<input type="password" ${attrs}${disabled} value="${escape(value)}" autocomplete="off" spellcheck="false">`;
     default: {
@@ -436,7 +436,7 @@ function homePage() {
 
 function pageHeading(title, detail, reset) {
     return `<div class="section-heading"><div><h1 tabindex="-1">${escape(title)}</h1><p>${escape(detail)}</p></div>
- ${reset ? `<button class="quiet" data-action="reset"${snapshot.busy || pendingSaves ? " disabled" : ""}>${escape(t("Reset section"))}</button>` : ""}</div>`;
+ ${reset ? `<button class="quiet" data-action="reset"${locked() ? " disabled" : ""}>${escape(t(page === "controls" ? "Reset button settings" : "Reset section"))}</button>` : ""}</div>`;
 }
 
 function searchPage() {
@@ -447,6 +447,23 @@ function searchPage() {
     return `<section class="settings-page">${pageHeading(t("Search settings"), `${matching.length} ${t("matching options")}`, false)}
  ${matching.length ? `<div class="rows">${matching.map((f) => fieldRow(f).replace('<div class="setting-copy">', `<div class="setting-copy"><p class="breadcrumb">${escape(pageTitle(f.page))} › ${escape(t(f.section))}</p>`)).join("")}</div>`
         : `<p class="empty-state">${escape(t("No matching settings. Try a different search."))}</p>`}</section>`;
+}
+
+function mouseStatus() {
+    const c = snapshot.controls;
+    if (!c) return "";
+    const ads = c.measurement ? t("Inactive in measurement mode")
+        : c.requested === "Native" ? `${c.effective_ads_percent}%` : t("Inactive in Legacy");
+    const override = () => ` — ${escape(t("launch override"))}`;
+    return `<div class="setting-row">
+  <div class="setting-copy">
+  <h2>${escape(t("Effective ADS Sensitivity"))}: ${escape(ads)}${c.ads_override ? override() : ""}</h2>
+  <p>${escape(t("Next launch request"))}: ${escape(t(c.requested))}${c.mode_override ? override() : ""}${c.measurement ? ` — ${escape(t("measurement only"))}` : ""}</p>
+  ${c.last_startup ? `<p>${escape(t("Last game startup"))}: ${escape(t(c.last_startup.requested))} ${escape(t("requested"))}; ${escape(t(c.last_startup.effective ?? "Unknown"))} ${escape(t("effective"))}.</p>` : ""}
+  <p>${escape(t("F1 shows the current mode. Installing Native hooks can require a restart."))}</p>
+  </div>
+  <div class="setting-control"><button data-action="controls.reset"${locked() ? " disabled" : ""}>${escape(t("Restore Control Defaults"))}</button></div>
+ </div>`;
 }
 
 function settingsPage() {
@@ -461,6 +478,7 @@ function settingsPage() {
         if (page === "achievements" && section === "Achievements") continue; // drawn with the trophy list
         let extra = "";
         if (page === "game" && section === "Patches and cheats") extra = patchCatalogue(snapshot.patches);
+        if (page === "controls" && section === "Mouse") extra = mouseStatus();
         blocks.push(sectionBlock(section, fields, extra));
     }
     if (page === "achievements") {
@@ -693,6 +711,11 @@ async function runAction(action) {
             if (!await confirmAction(t("Restore the previous version?"), t("The interrupted update is rolled back from its verified backup. Choose this only after reading the recorded failure."), t("Restore previous version"))) return;
             await bridge().UpdateRestore();
             return;
+        case "controls.reset":
+            if (!await confirmAction(t("Restore Control Defaults"), t("Reset sensitivity, ADS, invert Y and Aim Assist. Mouse mode and button bindings stay unchanged."), t("Restore Control Defaults"))) return;
+            snapshot = await call(action);
+            feedback = t("Control defaults restored.");
+            break;
         case "reset":
             if (!await confirmAction(t("Reset section?"), t("Reset this section to validated defaults?"), t("Reset"))) return;
             snapshot = await call("settings.reset", { page });

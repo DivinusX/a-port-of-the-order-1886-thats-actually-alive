@@ -10,8 +10,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace Ps4Settings {
 
@@ -27,6 +31,16 @@ float Clamp(float v, float lo, float hi) {
 }
 
 void Set(Values& v, const std::string& key, const std::string& value) {
+    using namespace Ps4MouseSettings;
+    if (key == "mouse_look") { v.mouse_look = Boolean(value, kLookDefault); return; }
+    if (key == "mouse_invert_y") { v.mouse_invert_y = Boolean(value, kInvertDefault); return; }
+    if (key == "mouse_sensitivity") { v.mouse_sensitivity = Sensitivity(value); return; }
+    if (key == "native_mouse") {
+        if (const int flag = NativeFlag(value); flag >= 0) v.native_mouse_saved = flag == 1;
+        return;
+    }
+    if (key == "mouse_ads_sensitivity") { v.mouse_ads_saved = AdsPercent(value); return; }
+    if (key == "aim_assist") { v.aim_assist = AimAssistMode(value); return; }
     const float f = float(std::atof(value.c_str()));
     const int i = std::atoi(value.c_str());
     static const char* const overlay_keys[] = {"overlay_fps", "overlay_frametime", "overlay_upscaler",
@@ -113,19 +127,6 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.anisotropy = Ps4Graphics::ParseAnisotropy(i);
     } else if (key == "vibration") {
         v.vibration = value.empty() ? 100 : std::clamp(i, 0, 100);
-    } else if (key == "mouse_look") {
-        v.mouse_look = i != 0;
-    } else if (key == "mouse_invert_y") {
-        v.mouse_invert_y = i != 0;
-    } else if (key == "mouse_sensitivity") {
-        // NM-5B: text that is not a whole number keeps the default (atoi made "abc" 10%).
-        v.mouse_sensitivity = Ps4MouseSettings::Sensitivity(value);
-    } else if (key == "native_mouse") {
-        if (const int flag = Ps4MouseSettings::NativeFlag(value); flag >= 0) v.native_mouse_saved = flag == 1;
-    } else if (key == "mouse_ads_sensitivity") {
-        v.mouse_ads_saved = Ps4MouseSettings::AdsPercent(value);
-    } else if (key == "aim_assist") {
-        v.aim_assist = Ps4MouseSettings::AimAssistMode(value);
     } else if (key == "restart_unconfirmed") {
         v.restart_unconfirmed = i != 0;
 
@@ -326,8 +327,11 @@ bool MenuEnabled() {
 
 
 void Save() {
+    static std::mutex save_mutex;
+    const std::scoped_lock guard(save_mutex);
     const auto& v = Get();
-    FILE* file = std::fopen(Path(), "w");
+    const std::filesystem::path path(Path()), temp = path.string() + ".tmp";
+    FILE* file = std::fopen(temp.string().c_str(), "w+");
     if (!file) { std::printf("Settings: cannot write %s\n", Path()); return; }
     std::fprintf(file,
         "# The Order: 1886 runtime settings\n"
@@ -372,7 +376,42 @@ void Save() {
     if (const int rate = v.menu_frame_rate; rate >= 0) {
         std::fprintf(file, "menu_frame_rate=%d\n", rate);
     }
-    std::fclose(file);
+    // Retain entries this writer does not own. Conditional keys are owned even when omitted.
+    std::unordered_set<std::string> owned{"upscaler", "menu_frame_rate"};
+    auto key_of = [](const std::string& line) {
+        const auto eq = line.find('=');
+        if (line.empty() || line[0] == '#' || eq == std::string::npos) return std::string{};
+        return line.substr(0, eq);
+    };
+    bool ok = !std::ferror(file) && std::fseek(file, 0, SEEK_SET) == 0;
+    if (ok) {
+        char line[256];
+        while (std::fgets(line, sizeof(line), file)) owned.insert(key_of(line));
+        ok = !std::ferror(file) && std::fseek(file, 0, SEEK_END) == 0;
+    }
+    if (ok) {
+        std::ifstream previous(path, std::ios::binary);
+        std::string line;
+        while (std::getline(previous, line)) {
+            auto key = key_of(line);
+            if (!key.empty() && !owned.contains(key)) {
+                // Text output translates newlines on Windows; remove the original CR, if any.
+                if (line.back() == '\r') line.pop_back();
+                if (std::fwrite(line.data(), 1, line.size(), file) != line.size() || std::fputc('\n', file) == EOF) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        ok = ok && !previous.bad();
+    }
+    ok = std::fclose(file) == 0 && ok;
+    std::error_code error;
+    if (ok) std::filesystem::rename(temp, path, error);
+    if (!ok || error) {
+        std::filesystem::remove(temp, error);
+        std::printf("Settings: cannot replace %s\n", Path());
+    }
 }
 
 namespace {

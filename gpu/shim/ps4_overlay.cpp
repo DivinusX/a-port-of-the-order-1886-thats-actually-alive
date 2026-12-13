@@ -1356,7 +1356,7 @@ void ApplyDefaults(int index) {
     auto& s = Ps4Settings::Get();
     s.mouse_sensitivity = kSensitivityDefault;
     SetAds(kAdsDefault);
-    s.mouse_invert_y = false;
+    s.mouse_invert_y = kInvertDefault;
     s.aim_assist = kAimAssistDefault;
     Log(std::string("defaults restored: sensitivity 100%, ADS 0.60x, invert vertical axis off, aim assist Auto; "
                     "mouse mode unchanged (running ") + RunningName() + ").");

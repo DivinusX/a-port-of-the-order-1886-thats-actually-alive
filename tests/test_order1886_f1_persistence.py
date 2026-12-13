@@ -61,9 +61,9 @@ def runtime_session(state, **menu_changes):
 
 
 def play(app, state):
-    """Launcher Play: read (and import) the settings, then regenerate runtime.ini from them."""
+    """Launcher reads/imports settings; Play reads the control file itself, not an argv copy."""
     values = app.settings()
-    order1886.write_runtime_config(state, values)
+    order1886.write_runtime_config(state, {k: v for k, v in values.items() if k not in order1886.mouse_controls.SCHEMA})
     return values
 
 
@@ -139,11 +139,7 @@ class LauncherRoundTripBaselineTests(unittest.TestCase):
 
 
 RUNTIME_OWNED = {'overlay_scale': '150', 'overlay_corner': '3', 'overlay_opacity': '80',
-                 'overlay_layout': '0', 'vibration': '40',
-                 # NM-5A/5B, F1 > Controls: the mouse mode and the ADS multiplier.
-                 'native_mouse': '1', 'mouse_ads_sensitivity': '85',
-                 # NM-5AB-R4A: Aim Assist Off (Auto is the default).
-                 'aim_assist': '0'}
+                 'overlay_layout': '0', 'vibration': '40'}
 
 
 class RuntimeOwnedSettingsTests(unittest.TestCase):
@@ -170,10 +166,7 @@ class RuntimeOwnedSettingsTests(unittest.TestCase):
                  'overlay_corner': [('0', 0), ('3', 3), ('4', None), ('-1', None)],
                  'overlay_opacity': [('-5', 0), ('101', 100), ('0', 0)],
                  'overlay_layout': [('1', 1), ('0', 0), ('7', 0)],
-                 'vibration': [('0', 0), ('150', 100), ('-3', 0)],
-                 'native_mouse': [('0', 0), ('1', 1), ('2', None), ('-1', None)],
-                 'mouse_ads_sensitivity': [('60', 60), ('5', 10), ('900', 200), ('100', 100)],
-                 'aim_assist': [('0', 0), ('1', 1), ('2', 2), ('3', None), ('-1', None)]}
+                 'vibration': [('0', 0), ('150', 100), ('-3', 0)]}
         for key, pairs in cases.items():
             for text, expected in pairs:
                 with self.subTest(key=key, text=text), tempfile.TemporaryDirectory() as temporary:
@@ -220,20 +213,6 @@ class RuntimeOwnedSettingsTests(unittest.TestCase):
             fresh = (Path(plain) / 'runtime.ini').read_text(encoding='utf-8').splitlines()
             self.assertEqual(carried[:len(fresh)], fresh)  # launcher keys and order unchanged
             self.assertEqual(carried[len(fresh):], ['overlay_corner=2', 'vibration=0'])
-
-    def test_the_runtime_still_reads_and_saves_the_carried_keys(self):
-        source = (ROOT / 'gpu' / 'shim' / 'ps4_settings.cpp').read_text(encoding='utf-8')
-        for key in RUNTIME_OWNED:
-            self.assertIn(f'key == "{key}"', source)
-            self.assertIn(f'{key}=%d', source)
-        self.assertIn('v.overlay_scale = std::clamp(i, 50, 300)', source)
-        self.assertIn('v.overlay_corner = i >= 0 && i <= 3 ? i : 1', source)
-        self.assertIn('v.overlay_opacity = std::clamp(i, 0, 100)', source)
-        self.assertIn('v.overlay_layout = i == 1 ? 1 : 0', source)
-        self.assertIn('std::clamp(i, 0, 100)', source)
-        rules = (ROOT / 'gpu' / 'shim' / 'ps4_mouse_settings.h').read_text(encoding='utf-8')
-        self.assertIn('kAdsMin = 10, kAdsMax = 200, kAdsDefault = 60', rules)
-        self.assertIn('v == 0 || v == 1', rules)
 
 
 class MissingLauncherSettingsTests(unittest.TestCase):

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// C++ constants and launcher catalogue use the same runtime.ini schema.
+// Name, key, minimum, maximum, default, F1 step, type, included in F1 restore defaults.
+MOUSE_CONTROL(Look, mouse_look, 0, 1, 1, 1, boolean, 0)
+MOUSE_CONTROL(Native, native_mouse, 0, 1, 0, 1, choice, 0)
+MOUSE_CONTROL(Sensitivity, mouse_sensitivity, 10, 500, 100, 5, range, 1)
+MOUSE_CONTROL(Ads, mouse_ads_sensitivity, 10, 200, 60, 5, range, 1)
+MOUSE_CONTROL(Invert, mouse_invert_y, 0, 1, 0, 1, boolean, 1)
+MOUSE_CONTROL(AimAssist, aim_assist, 0, 2, 1, 1, choice, 1)
+MOUSE_ADS_OVERRIDE(0.05, 20.0)

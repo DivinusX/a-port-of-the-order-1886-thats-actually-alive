@@ -170,7 +170,7 @@ void TestPersistenceAndSeparation() {
     Write(graphics, "# q\npreset=4\nshadows=1\ntemporal_aa=1\ntexture_quality=2\nanisotropy=0\nultrawide=0\n"
                     "cheats=unlimited-health,unlimited-ammo\n");
     Fresh("display_mode=borderless\nhdr=1\nhdr_paper_white=250\noverlay_scale=150\nvibration=40\n"
-          "mouse_sensitivity=100\nnative_mouse=0\n");
+          "mouse_sensitivity=100\nnative_mouse=0\nfuture_feature=keep=encoded\n");
     const unsigned cheats = v.cheat_mask;
     assert(cheats == Ps4Cheats::MaskFromIds("unlimited-health,unlimited-ammo"));
     const std::string before_graphics = Read(graphics);
@@ -188,6 +188,7 @@ void TestPersistenceAndSeparation() {
                              "aim_assist=0", "display_mode=borderless", "hdr=1", "hdr_paper_white=250",
                              "overlay_scale=150", "vibration=40"})
         assert(Has(text, line));
+    assert(Has(text, "future_feature=keep=encoded"));
     // A cheat switch (Mods tab) saves graphics.ini only: the mouse keys are untouched.
     const std::string before_ini = Read(ini);
     v.cheat_mask = Ps4Cheats::MaskFromIds("unlimited-health");
