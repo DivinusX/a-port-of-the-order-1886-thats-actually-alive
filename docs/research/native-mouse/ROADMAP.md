@@ -171,3 +171,7 @@ Stabilization only. Requirement-to-evidence matrix, deferred R4A physical checks
 integration regression, packaging reproducibility, v0.2.76.0 version audit, isolated kit, stop at the
 physical gate. No new features; NM-7 (Windows) waits for explicit authorization.
 
+CP-086: clean Noble package, isolated Linux kit and [qualification matrix](NM6_QUALIFICATION.md)
+ready for the owner. The physical R4A/combined regression checks are pending. Four-component
+release tags are incompatible with existing clients and workflow. Do not start NM-7 or publish.
+

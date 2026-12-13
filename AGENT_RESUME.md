@@ -18,12 +18,13 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   CP-078 14/16, Gamma and chapter arrows failed, protected at `nm5c/protected-special-32d7714e/`.
   R1 `1031653746` physically accepted 12/12 and protected at `nm5c/protected-r1-1031653746/`
   (CP-081). NM-5C closed. NM-5D accepted 8/8 (`1bf761a61b`, CP-084,
-  `nm5d/protected-nm5d-1bf761a/`). NM-6 final Linux qualification in progress.
+  `nm5d/protected-nm5d-1bf761a/`). NM-6 kit sealed at CP-086; physical acceptance pending.
   R4A accepted for development (`42ee88f279`, protected at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
   desktop steps are in the NM-6 matrix. See `OMP_RESUME.md` §00000. R4 accepted 10/10
   (`9a8075be56`, protected); do not reopen rifle ADS.
-- Owner rules now: launch kits on the desktop for the owner to test; no headless runs. Default
-  Auto; public mouse default Legacy. NM-5D stops at its owner test gate. No production
+- Owner rules: launch kits on desktop only with explicit current owner authorization; no
+  automated headless gameplay. Aim Assist Auto; public mouse default Legacy. Stop at the
+  NM-6 physical gate (`~/Games/order1886-nm6-linux-qualification/`). No NM-7, production
   deployment or publication.
 
 ## State at CP-008 (2026-12-11)

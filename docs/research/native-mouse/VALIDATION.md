@@ -420,3 +420,12 @@ an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini pref
 | No-game UI probe | Shipped frontend + packaged frozen worker, throwaway state: Native/150/80/On saved to runtime.ini, reload shows effective ADS 120%, Restore Control Defaults → 100/60/off/Auto with mode unchanged; packaged launcher `--worker-smoke` PASS. `nm5d/ui-probe-20261213T183039Z`. |
 | Physical owner gate — owner report (CP-084) | **8/8 PASS**: launcher interface, all Controls configurable, Play through the launcher, F1 reflects launcher values, live F1 changes, launcher reflects F1 after shutdown, relaunch persistence and effect, Restore Control Defaults preserves unrelated settings. |
 | Physical owner gate — telemetry (CP-084) | Kit `598393e9`: one launcher-started boot `20261213T183747.500735Z`, 31.3 s, exit 0, normal close; Native requested = effective; start values 125%/1.00x/invert off/Aim Assist Off; live F1 ADS 2.00x saved to runtime.ini (13:38:17) and not overwritten by the still-open launcher. No second boot or launcher reopen was recorded, so launcher-configured-values-in-F1, reopen/relaunch persistence and desktop Restore Defaults rest on the owner report plus the automated UI probe. Protected `nm5d/protected-nm5d-1bf761a/` (IDENTITY `72802d35`). |
+
+## NM-6 final Linux qualification (CP-086)
+
+[Consolidated matrix](NM6_QUALIFICATION.md): requirement-level automated and owner evidence,
+revision/identity boundaries, outstanding R4A tests, and packaging/version decisions.
+Clean Ubuntu 24.04 package and focused input/launcher/receipt checks passed. Source
+`ff5d22daf5`, kit manifest `326fc875`; archived broad-host Python run not green.
+Physical acceptance **not run**. Isolated kit `~/Games/order1886-nm6-linux-qualification/`.
+No NM-7, Windows validation, or publication authorized.

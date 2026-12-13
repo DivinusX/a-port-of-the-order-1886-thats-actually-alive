@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5D accepted; NM-6 Linux qualification
+# OMP resume: native mouse — NM-6 Linux kit at the physical gate
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,16 +7,29 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
+## 00000. NM-6 Linux kit sealed; physical acceptance pending (CP-086)
 
-## 00000. NM-5D accepted 8/8 (CP-084); NM-6 final Linux qualification authorized
+Candidate `ff5d22daf5` (tree `75461715`); ELF `42e78722`, packaged GPU `a9a6d656`,
+wrapper `7d368b75` byte-match accepted NM-5D. Launcher/worker were rebuilt in a clean
+Noble checkout. Input suite, focused launcher/F1/packaging tests, portable smoke and new
+worker/UI probe passed; this is not a broad host Python suite pass.
+See [NM-6 qualification matrix](NM6_QUALIFICATION.md) and `$E/checkpoints/CP-086.md`.
+
+Kit `~/Games/order1886-nm6-linux-qualification/`, manifest `326fc875`; use `./launch` then
+`./play` as directed by `OWNER-TEST-CHECKLIST.md`. No gameplay launched. Protected reference
+`$E/nm6/protected-nm6-ff5d22da/` (`a7e38706`). GO for focused physical testing only:
+deferred R4A mode/ownership/assist validation and integrated gameplay, menus and settings.
+No NM-7 or release. `v0.2.76.0` is rejected by existing tag/receipt/updater contracts;
+`v0.2.76` is occupied, and a future three-component version requires a separate decision.
+
+## 00000-NM-5D-ACCEPTED. NM-5D accepted 8/8 (CP-084); NM-6 qualification authorized
 
 Owner: CP-083 kit **8/8 PASS**; all planned feature phases complete. Accepted source `1bf761a61b`
 (tree `dd933667`), artifacts and session frozen at `$E/nm5d/protected-nm5d-1bf761a/`
 (IDENTITY `72802d35`). Telemetry records one launcher-started boot (31.3 s, Native effective, live
 F1 ADS 2.00x saved, no later launcher overwrite); the other steps are owner reports (CP-084).
-NM-6 is qualification only: no new features, reuse authenticated evidence, complete the deferred
-R4A checks physically, audit packaging and the v0.2.76.0 version, prepare an isolated kit and stop
-at the NM-6 physical gate. Public default stays Legacy. Do not start Windows (NM-7) automatically.
+NM-6 was authorized for qualification only. Outstanding R4A checks carry into the physical
+gate above. Public mouse default stays Legacy; no automatic NM-7 authorization.
 
 ## 00000-NM-5D. NM-5D implemented; launcher/F1 kit (CP-083)
 
@@ -29,8 +42,7 @@ Checks: Python launcher/F1/worker/packaging (80), C++ settings, Go (incl. Python
 packaged smoke, no-game UI probe with the frozen worker (`$E/nm5d/ui-probe-20261213T183039Z`).
 Kit `~/Games/order1886-nm5d-launcher-calibration/` (`./launch`, eight-step `OWNER-TEST-CHECKLIST.md`),
 KIT-MANIFEST `598393e9`. Runtime ELF unchanged (`42e78722`); GPU and launcher rebuilt.
-Next: owner launches the kit (needs explicit authorization to open it on the desktop). NM-5D is
-not accepted; R4A outstanding checks stay in NM-6.
+Historical kit: superseded for owner testing by CP-086. CP-084 acceptance is recorded above.
 
 ## 00000-NM-5C. NM-5C closed, NM-5D launcher integration authorized (CP-081)
 

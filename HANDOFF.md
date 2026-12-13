@@ -1,6 +1,6 @@
 # Handoff
 
-## Native PC mouse research (Issue #109, v0.2.76.0) — branch `research/native-pc-mouse`
+## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
 NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
 CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner
@@ -14,9 +14,10 @@ CP-075 preserves the exact CP-074 source/runtime/kit/session at `$E/nm5c/protect
 NM-5C-S initial 14/16 is protected in CP-079. R1 (`1031653746`) accepted 12/12 and closed in
 CP-081; exact source/kit/session at `$E/nm5c/protected-r1-1031653746/`.
 NM-5D accepted 8/8 (`1bf761a61b`, CP-084), protected at `$E/nm5d/protected-nm5d-1bf761a/`.
-NM-6 final Linux qualification authorized: no new features; stop at its physical gate. See
-`docs/research/native-mouse/OMP_RESUME.md` §00000. Physical testing requires owner launch
-authorization; no headless gameplay.
+NM-6 candidate `ff5d22daf5` sealed at CP-086. Kit `~/Games/order1886-nm6-linux-qualification/`;
+see [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) and
+`docs/research/native-mouse/OMP_RESUME.md` §00000. Physical test pending; no desktop launch
+without current owner authorization, no headless gameplay, no NM-7 or release.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),
