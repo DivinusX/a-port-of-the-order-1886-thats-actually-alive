@@ -14,6 +14,9 @@
 #include "ps4_mouse.h"
 #include "ps4_native_mouse.h"
 #include "ps4_menu_pointer.h"
+extern "C" {
+#include "../../src/runtime_menu.h"
+}
 
 namespace Frontend {
 
@@ -341,10 +344,11 @@ bool WindowSDL::PollEvents() {
         case SDL_EVENT_MOUSE_BUTTON_UP:
             if (mask) {
                 if (pointer_menu) {
-                    // Only a fresh press belongs to this page; a double click can't accept its next dialog.
-                    if (!mouse_captured && fresh_down && (mask == 2 || event.button.clicks <= 1)) {
+                    // Grouped clicks may repeat a chapter arrow, never a row or confirmation.
+                    const bool repeat = mask == 1 && event.button.clicks > 1;
+                    if (!mouse_captured && fresh_down && (!repeat || pointer_menu == MENU_CHAPTER_SELECTION)) {
                         const auto point = menu_point(event.button.x, event.button.y, true);
-                        Ps4MenuPointer::pointer.Click(pointer_page, point, mask == 1);
+                        Ps4MenuPointer::pointer.Click(pointer_page, point, mask == 1, repeat);
                     } else if (mask == 1 && !down) {
                         Ps4MenuPointer::pointer.ReleaseLeft(pointer_page);
                     }

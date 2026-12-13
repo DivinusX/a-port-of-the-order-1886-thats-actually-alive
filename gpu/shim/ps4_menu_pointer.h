@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include "../ps4gpu.h"
 
 namespace Ps4MenuPointer {
 
@@ -87,18 +88,18 @@ public:
         if (left_ && point != point_) {
             // Reject the regular click, but let a held press start a slider at its original point.
             drag_origin_ = point_;
-            drag_start_ = left_held_;
-            left_ = false;
+            drag_start_ = left_ == PS4GPU_MENU_CLICK && left_held_;
+            left_ = 0;
         }
         point_ = point;
         moved_ = true;
     }
 
-    void Click(Page page, WindowFraction point, bool left) {
+    void Click(Page page, WindowFraction point, bool left, bool repeat = false) {
         std::scoped_lock lock{mutex_};
         if (!armed_ || Current() != page) return;
         point_ = point;
-        left_ = left;
+        left_ = !left ? 0 : repeat ? PS4GPU_MENU_REPEAT_CLICK : PS4GPU_MENU_CLICK;
         drag_start_ = false;
         if (left) left_held_ = true;
         right_ |= !left;
@@ -112,7 +113,7 @@ public:
     void Wheel(Page page, WindowFraction point, float delta) {
         std::scoped_lock lock{mutex_};
         if (!armed_ || Current() != page || !std::isfinite(delta)) return;
-        if (point != point_) left_ = false;
+        if (point != point_) left_ = 0;
         drag_start_ = false;
         point_ = point;
         wheel_ = std::clamp(wheel_ + delta, -16.0f, 16.0f);
@@ -120,7 +121,9 @@ public:
 
     struct Taken {
         Stage stage;
-        bool moved{}, left{}, right{};
+        bool moved{};
+        int left{}; // PS4GPU_MENU_CLICK or PS4GPU_MENU_REPEAT_CLICK
+        bool right{};
         int wheel{};
         bool left_held{}, reset{};
         bool drag_start{};
@@ -134,14 +137,15 @@ public:
             drag_start_ = false;
             const Stage origin = viewport_.Map(drag_origin_);
             if (origin.inside) {
-                const Taken taken{origin, false, false, right_, notches, true, reset_, true};
+                const Taken taken{origin, false, 0, right_, notches, true, reset_, true};
                 right_ = reset_ = false;
                 wheel_ -= notches;
                 return taken; // next sample still sees the latest position and its motion
             }
         }
         const Taken taken{viewport_.Map(point_), moved_, left_, right_, notches, left_held_, reset_};
-        moved_ = left_ = right_ = false;
+        moved_ = right_ = false;
+        left_ = 0;
         reset_ = false;
         wheel_ -= notches;
         return taken;
@@ -149,7 +153,8 @@ public:
 
     void DropAccept() {
         std::scoped_lock lock{mutex_};
-        left_ = drag_start_ = false;
+        left_ = 0;
+        drag_start_ = false;
     }
 
     void Discard() {
@@ -160,7 +165,8 @@ public:
 private:
     void Clear() {
         point_ = {};
-        moved_ = left_ = right_ = false;
+        moved_ = right_ = false;
+        left_ = 0;
         left_held_ = drag_start_ = false;
         reset_ = true;
         wheel_ = 0;
@@ -171,7 +177,8 @@ private:
     Viewport viewport_;
     WindowFraction point_, drag_origin_;
     float wheel_{};
-    bool armed_{}, moved_{}, left_{}, right_{};
+    int left_{};
+    bool armed_{}, moved_{}, right_{};
     bool left_held_{}, reset_{}, drag_start_{};
 };
 

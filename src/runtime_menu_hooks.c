@@ -221,11 +221,13 @@ uint32_t runtime_menu_pad_step(int blocked) {
         /* Trace decision changes and every click, not the steady state. */
         static int last_menu = -2, last_hovered = -2, last_selected = -2;
         static const char *last_reason;
-        if (out || (left & (PS4GPU_MENU_CLICK | PS4GPU_MENU_DRAG_START)) || right || wheel ||
+        const int repeat = (left & PS4GPU_MENU_REPEAT_CLICK) != 0;
+        const int click = (left & PS4GPU_MENU_CLICK) != 0 || repeat;
+        if (out || click || (left & PS4GPU_MENU_DRAG_START) || right || wheel ||
             menu != last_menu || hovered != last_hovered || selected != last_selected || why != last_reason) {
-            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u moved=%d blocked=%d left=%d right=%d wheel=%d held=%d reset=%d drag_start=%d reason=%s",
-                  menu, p.x, p.y, hovered, selected, out, moved, blocked, !!(left & PS4GPU_MENU_CLICK),
-                  right, wheel, !!(left & PS4GPU_MENU_HELD), !!(left & PS4GPU_MENU_RESET), !!(left & PS4GPU_MENU_DRAG_START), why);
+            trace("pointer menu=%d x=%.1f y=%.1f hovered=%d selected=%d out=%u moved=%d blocked=%d left=%d right=%d wheel=%d held=%d reset=%d drag_start=%d repeat=%d reason=%s",
+                  menu, p.x, p.y, hovered, selected, out, moved, blocked, click, right, wheel,
+                  !!(left & PS4GPU_MENU_HELD), !!(left & PS4GPU_MENU_RESET), !!(left & PS4GPU_MENU_DRAG_START), repeat, why);
             last_menu = menu; last_hovered = hovered; last_selected = selected; last_reason = why;
         }
     }

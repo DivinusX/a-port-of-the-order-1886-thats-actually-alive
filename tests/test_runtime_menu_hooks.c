@@ -17,6 +17,7 @@ static void *exec_alloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRI
 #endif
 #include "runtime_menu.h"
 #include "runtime_menu_hooks.h"
+#include "../gpu/ps4gpu.h"
 
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -158,6 +159,14 @@ int main(void) {
     call_wrapper(img + AT + 5 * SPAN, &o, 8, 0, 0, 0, 0);
     pointer_x = 902; pointer_y = 297; pointer_click = 1;
     CHECK(runtime_menu_pad_step(0) == MENU_PAD_RIGHT, "chapter name order enables the authored next arrow");
+    call_wrapper(img + AT + 5 * SPAN, &o, 11, 0, 0, 0, 0);
+    const int before_chapter = menu_state_calls;
+    call_wrapper(img + AT + 4 * SPAN, &o, MENU_CHAPTER_SELECTION, 0, 8, 0, 0);
+    CHECK(menu_state_calls == before_chapter + 1 && menu_state_open == MENU_CHAPTER_SELECTION,
+          "observed chapter value renews the pointer generation without leaving the page");
+    CHECK(runtime_menu_pad_step(0) == 0, "release after stock chapter change");
+    pointer_click = PS4GPU_MENU_REPEAT_CLICK;
+    CHECK(runtime_menu_pad_step(0) == MENU_PAD_RIGHT, "grouped press can advance from the acknowledged chapter");
     call_wrapper(img + AT, &o, MENU_CHAPTER_SELECTION, 0, 0, 1, 0);
     call_wrapper(img + AT, &o, MENU_GAMMA, 1, 0, 0, 0);
     pointer_x = 1002.25f; pointer_y = 624; pointer_click = 1;

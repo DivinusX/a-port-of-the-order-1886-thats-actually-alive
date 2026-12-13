@@ -359,23 +359,48 @@ static void test_language_and_arrows(void) {
     CHECK(widget(1110, 762, 1, 0, 0) == MENU_PAD_BACK, "authored language Cancel text");
 
     menu_reset();
-    const float middley = 297;
-    menu_on_chapter_name(3);
-    menu_on_chapter_name(9);
+    const float y = 297;
+    const int click = PS4GPU_MENU_CLICK, repeat = PS4GPU_MENU_REPEAT_CLICK;
+    const int chapters[] = {3, 9, 18, 25}; // registration order, not ID arithmetic
+    for (int i = 0; i < 4; ++i) {
+        menu_on_chapter_name(chapters[i]);
+        menu_on_chapter_option(chapters[i], 0, i != 3);
+    }
     menu_on_chapter_name(9); /* duplicate names update text, not the order */
-    menu_on_chapter_option(3, 0, 1);
-    menu_on_chapter_option(9, 0, 0);
     menu_on_open(MENU_CHAPTER_SELECTION);
-    menu_on_chapter_value(3);
-    CHECK(widget(296, middley, 1, 0, 0) == 0, "first chapter cannot decrement");
-    CHECK(widget(900, 305, 1, 0, 0) == 0, "outside authored next arrow");
-    CHECK(widget(898, 304.49f, PS4GPU_MENU_CLICK | PS4GPU_MENU_HELD, 0, 0) == MENU_PAD_RIGHT,
-          "physical next-arrow hit sends horizontal navigation, never checkpoint movement or accept");
-    menu_on_chapter_value(9);
-    CHECK(widget(900, middley, PS4GPU_MENU_HELD, 0, 0) == 0, "held arrow doesn't dispatch again on the new chapter");
-    CHECK(widget(900, middley, 1, 0, 0) == 0, "last chapter cannot increment");
-    CHECK(widget(440, 348, 1, 0, 0) == 0, "locked checkpoint still cannot accept");
-    CHECK(widget(296, middley, PS4GPU_MENU_CLICK, 0, 0) == MENU_PAD_LEFT, "previous arrow sends stock Left only");
+    menu_on_chapter_value(chapters[0]);
+    CHECK(widget(296, y, repeat, 0, 0) == 0, "first chapter cannot decrement");
+    CHECK(widget(900, 305, repeat, 0, 0) == 0, "outside authored next arrow");
+    CHECK(widget(898, 304.49f, click | PS4GPU_MENU_HELD, 0, 0) == MENU_PAD_RIGHT,
+          "first next-arrow hit sends horizontal navigation only");
+    for (int i = 1; i < 3; ++i) {
+        menu_on_chapter_value(chapters[i]);
+        CHECK(widget(900, y, repeat, 0, 0) == 0, "acknowledgement cannot skip the mandatory release");
+        CHECK(widget(900, y, PS4GPU_MENU_HELD, 0, 0) == 0, "holding never repeats");
+        CHECK(widget(900, y, repeat, 0, 0) == MENU_PAD_RIGHT, "repeat next arrow from chapter %d", chapters[i]);
+    }
+    menu_on_chapter_value(chapters[3]);
+    CHECK(widget(900, y, 0, 0, 0) == 0 && widget(900, y, repeat, 0, 0) == 0,
+          "last chapter cannot increment");
+    CHECK(widget(440, 348, click, 0, 0) == 0, "locked checkpoint still cannot accept");
+    for (int i = 3; i > 0; --i) {
+        CHECK(widget(296, y, repeat, 0, 0) == MENU_PAD_LEFT, "repeat previous arrow from chapter %d", chapters[i]);
+        menu_on_chapter_value(chapters[i - 1]);
+        CHECK(widget(296, y, 0, 0, 0) == 0, "released sample after previous");
+    }
+    CHECK(widget(440, 348, repeat, 0, 0) == 0 && menu_selected(MENU_CHAPTER_SELECTION) == 0,
+          "a repeat cannot accept an unlocked checkpoint or move its highlight");
+    CHECK(widget(900, y, repeat, 0, 0) == MENU_PAD_RIGHT, "alternate to next");
+    menu_on_chapter_value(chapters[1]);
+    CHECK(widget(296, y, 0, 0, 0) == 0 && widget(296, y, repeat, 0, 0) == MENU_PAD_LEFT,
+          "alternate to previous after release");
+    menu_on_fade(MENU_CHAPTER_SELECTION);
+    CHECK(widget(900, y, repeat, 0, 0) == 0, "transition cannot queue a chapter press");
+    menu_on_close(MENU_CHAPTER_SELECTION, 0);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    CHECK(widget(900, y, repeat, 0, 0) == 0, "reopen awaits current chapter publication");
+    menu_on_chapter_value(chapters[0]);
+    CHECK(widget(900, y, click, 0, 0) == MENU_PAD_RIGHT, "reopened chapter arrows resume from stock state");
 }
 
 int main(void) {

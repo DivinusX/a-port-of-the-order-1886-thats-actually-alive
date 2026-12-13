@@ -248,7 +248,12 @@ void menu_on_chapter_value(int chapter) {
     }
     m->top_visible = 0;
     m->highest_selected = kind_of(MENU_CHAPTER_SELECTION).max_visible - 1;
-    if (menu_active() == MENU_CHAPTER_SELECTION) clear_pointer();
+    if (menu_active() == MENU_CHAPTER_SELECTION) {
+        // The chapter changes within the same page; the emitted direction still needs release.
+        const int release = release_pending;
+        clear_pointer();
+        release_pending = release;
+    }
 }
 
 void menu_on_chapter_name(int chapter) {
@@ -467,6 +472,10 @@ static int click_widget(int menu, int hovered, int selected, const MenuPointer *
             return 1;
         }
     }
+    if (p->left_click & PS4GPU_MENU_REPEAT_CLICK) {
+        reason = "repeat refused: no enabled chapter arrow";
+        return 1;
+    }
     if (menu == MENU_LANGUAGE && !m->fading) {
         // Next/Cancel use the authored button icon and text field separately.
         if (contains((MenuRect){829.05f, 750.05f, 861.05f, 782.05f}, x, y) ||
@@ -555,7 +564,7 @@ uint32_t menu_pointer_step(const MenuPointer *p) {
         reason = "no menu";
         return 0;
     }
-    const int pressed = p->left_click & PS4GPU_MENU_CLICK;
+    const int pressed = p->left_click & (PS4GPU_MENU_CLICK | PS4GPU_MENU_REPEAT_CLICK);
     const int drag_start = p->left_click & PS4GPU_MENU_DRAG_START;
     const int hovered = menu_hit_test(p->x, p->y);
     const int selected = menus[menu].selected;

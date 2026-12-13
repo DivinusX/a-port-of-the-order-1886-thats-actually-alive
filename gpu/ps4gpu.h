@@ -84,7 +84,9 @@ void ps4gpu_aim_assist_report(uint32_t status);
 void ps4gpu_menu_state(int active_menu);
 /* Invalidate an unconsumed accept after a highlight, availability or fade change. */
 void ps4gpu_menu_drop_accept(void);
-enum { PS4GPU_MENU_CLICK = 1, PS4GPU_MENU_HELD = 2, PS4GPU_MENU_RESET = 4, PS4GPU_MENU_DRAG_START = 8 };
+/* REPEAT_CLICK carries a fresh grouped left edge, usable only on chapter arrows. */
+enum { PS4GPU_MENU_CLICK = 1, PS4GPU_MENU_HELD = 2, PS4GPU_MENU_RESET = 4,
+       PS4GPU_MENU_DRAG_START = 8, PS4GPU_MENU_REPEAT_CLICK = 16 };
 int ps4gpu_menu_pointer(float *x, float *y, int *moved, int *left, int *right, int *wheel);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int ps4gpu_vibration_percent(void);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ps4_menu_pointer.h"
-#include "../gpu/ps4gpu.h"
+#include "ps4_mouse.h"
 #include <cassert>
 #include <cstdio>
 extern "C" {
@@ -65,7 +65,7 @@ static void check_hover_at_desktop_scales() {
         };
         const auto dispatch = [&] {
             const auto s = p.Take();
-            const int flags = (s.left ? PS4GPU_MENU_CLICK : 0) |
+            const int flags = s.left |
                               (s.left_held ? PS4GPU_MENU_HELD : 0) |
                               (s.reset ? PS4GPU_MENU_RESET : 0) | (s.drag_start ? PS4GPU_MENU_DRAG_START : 0);
             const MenuPointer event{s.stage.inside, s.stage.x, s.stage.y, s.moved, flags, s.right, s.wheel};
@@ -165,9 +165,47 @@ static void check_repeated_pause() {
     }
 }
 
+static void check_repeated_chapter_press() {
+    menu_reset();
+    for (int ch = 0; ch < 3; ++ch) menu_on_chapter_name(ch);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    menu_on_chapter_value(0);
+    const Ps4MenuPointer::WindowFraction arrow{900.f / 1920, 437.f / 1080};
+    Pointer p;
+    Ps4Mouse::ButtonEdges edges;
+    p.SetViewport({1920, 1080, 0, 0, 1920, 1080, 0, 1080, 140, 800});
+    p.SetMenu(MENU_CHAPTER_SELECTION);
+    p.Arm(p.Current(), true);
+    const auto press = [&](unsigned count) {
+        if (edges.Update(1, true, count, true)) p.Click(p.Current(), arrow, true, count > 1);
+    };
+    const auto dispatch = [&] {
+        const auto s = p.Take();
+        const MenuPointer event{s.stage.inside, s.stage.x, s.stage.y, s.moved, s.left, s.right, s.wheel};
+        return menu_pointer_step(&event);
+    };
+    press(1);
+    assert(dispatch() == MENU_PAD_RIGHT);
+    const auto old = p.Current();
+    menu_on_chapter_value(1);
+    p.SetMenu(MENU_CHAPTER_SELECTION);
+    p.Arm(p.Current(), true);
+    assert(dispatch() == 0); // neutral sample after the first Right
+    p.Click(old, arrow, true, true);
+    assert(dispatch() == 0); // no edge carries across the same-ID generation
+    press(2);
+    assert(dispatch() == 0); // the button hasn't physically released
+    assert(!edges.Update(1, false, 1, true));
+    p.ReleaseLeft(p.Current());
+    press(2);
+    assert(dispatch() == MENU_PAD_RIGHT);
+    assert(dispatch() == 0); // one fresh press, one action
+}
+
 int main() {
     check_hover_at_desktop_scales();
     check_repeated_pause();
+    check_repeated_chapter_press();
     // 1920x1080 source, centered in a 2560x1080 swapchain. The 800-line stage begins at y=140.
     const Viewport boxed{2560, 1080, 320, 0, 2240, 1080, 0, 1080, 140, 800};
     assert(!boxed.Map({319.0f / 2560, 0.5f}).inside);
