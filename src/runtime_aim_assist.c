@@ -185,8 +185,9 @@ static void trace_update(uint64_t owner_obj, uint32_t status, int mode, uint32_t
     uint64_t actor;
     memcpy(&actor, (const void *)(uintptr_t)(owner_obj + 0x80), sizeof actor);
     if (actor) memcpy(terms, (const void *)(uintptr_t)(actor + 0x4d8), sizeof terms);
-    if (status == trace_last && terms[0] == 0.0f && terms[1] == 0.0f) return;
-    trace_last = status;
+    const uint32_t change = status | (uint32_t)(mode & 0xff) << 8; /* an F1 change is on record too */
+    if (change == trace_last && terms[0] == 0.0f && terms[1] == 0.0f) return;
+    trace_last = change;
     fprintf(trace_file, "%.6f 0x%02x %d 0x%04x %.9g %.9g\n", now_seconds(), status, mode, profile & 0xffffu, terms[0], terms[1]);
     if (++trace_lines % 64 == 0) fflush(trace_file);
 }
