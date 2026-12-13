@@ -138,14 +138,32 @@ static void sensitivity_invert_large() {
 }
 
 static void threaded_exactly_once() {
-    // Producer and consumer race; every count must arrive exactly once.
+    // Producer and consumer race; every count must arrive exactly once. The producer pauses
+    // every 1000 events until the consumer has completed two more takes, so a starved consumer
+    // never sees a backlog anywhere near kMaxCountsPerTake (which would be discarded as junk,
+    // correctly, and make the test depend on scheduling).
     Accumulator a; a.SetArmed(true);
     std::atomic<bool> done{false};
+    std::atomic<int> takes{0};
     const int events = 200000;
     double consumed = 0; double t = 7.0;
     a.Take(t, true, kDefault);
-    std::thread producer([&] { for (int i = 0; i < events; ++i) a.Motion(1.0f, -1.0f); done = true; });
-    while (!done.load()) { t += 0.001; auto g = a.Take(t, true, kDefault); if (g.valid) consumed += g.yaw; }
+    std::thread producer([&] {
+        for (int i = 0; i < events; ++i) {
+            a.Motion(1.0f, -1.0f);
+            if (i % 1000 == 999) {
+                const int seen = takes.load();
+                while (takes.load() < seen + 2) std::this_thread::yield();
+            }
+        }
+        done = true;
+    });
+    while (!done.load()) {
+        t += 0.001;
+        auto g = a.Take(t, true, kDefault);
+        takes.fetch_add(1);
+        if (g.valid) consumed += g.yaw;
+    }
     producer.join();
     t += 0.001; auto g = a.Take(t, true, kDefault); if (g.valid) consumed += g.yaw;
     CHECK(near(consumed / kBaseRadPerCount, events, 1e-6), "threaded: %f of %d counts", consumed / kBaseRadPerCount, events);
