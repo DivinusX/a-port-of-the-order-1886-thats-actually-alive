@@ -9,12 +9,11 @@ static int failures;
 #define CHECK(c, ...) do { if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static void build(int menu, int rows, const int *spacing) {
-    menu_on_open(menu);
     for (int i = 0; i < rows; i++) {
         menu_on_text(menu, i, spacing ? spacing[i] : 0);
         menu_on_add(menu, i, 0);
     }
-    menu_on_selected(menu, 0);
+    menu_on_open(menu); /* production pages send Text/Add before OpenMenu */
 }
 
 /* Centre of a row in stage units. */
@@ -77,10 +76,19 @@ static void test_stack(void) {
     build(MENU_PAUSE, 3, NULL);
     build(MENU_SETTINGS, 3, NULL);
     CHECK(menu_active() == MENU_SETTINGS && menu_open_count() == 2, "newest open menu is active");
-    menu_on_hide(MENU_SETTINGS);
+    menu_on_visibility(MENU_SETTINGS, 1);
     CHECK(menu_active() == MENU_PAUSE && menu_open_count() == 1, "back to the pause menu");
-    menu_on_hide(MENU_PAUSE);
-    CHECK(menu_active() == 0 && menu_open_count() == 0, "gameplay");
+    menu_on_visibility(MENU_SETTINGS, 0);
+    CHECK(menu_active() == MENU_SETTINGS && menu_open_count() == 2, "unhide restores the same page");
+    menu_on_close(MENU_SETTINGS, 0);
+    CHECK(menu_active() == MENU_PAUSE && menu_open_count() == 1, "child close restores its parent");
+    menu_on_visibility(MENU_SETTINGS, 0);
+    CHECK(menu_active() == MENU_PAUSE, "visibility cannot open a closed page");
+    menu_on_open(MENU_SETTINGS);
+    CHECK(menu_selected(MENU_SETTINGS) == 0 && menu_row_rect(MENU_SETTINGS, 0, &(MenuRect){0}),
+          "rows persist through close and reopen, highlight initializes at row 0");
+    menu_on_close(MENU_SETTINGS, 1);
+    CHECK(menu_active() == 0 && menu_open_count() == 0, "clear stack returns to gameplay");
 }
 
 static void test_hover_follow(void) {
@@ -153,7 +161,7 @@ static void test_clicks(void) {
     /* Leaving the menus drops anything pending. */
     MenuPointer late = {1, 1800.0f, 700.0f, 0, 0, 1, 0};
     sample(MENU_SETTINGS, late);
-    menu_on_hide(MENU_SETTINGS);
+    menu_on_close(MENU_SETTINGS, 0);
     CHECK(menu_pointer_step(&late) == 0, "no menu: nothing");
     build(MENU_SETTINGS, 4, NULL);
     MenuPointer still = {1, 1800.0f, 700.0f, 0, 0, 0, 0};
@@ -172,7 +180,7 @@ static void test_clicks(void) {
     CHECK(sample(MENU_SETTINGS, w) == 0, "wheel queued on the original page");
     build(MENU_GAME_SETTINGS, 4, NULL);
     CHECK(sample(MENU_GAME_SETTINGS, still) == 0, "wheel cannot scroll a newly opened page");
-    menu_on_hide(MENU_GAME_SETTINGS);
+    menu_on_close(MENU_GAME_SETTINGS, 0);
     CHECK(sample(MENU_SETTINGS, still) == 0, "wheel cannot replay on return either");
 }
 

@@ -29,7 +29,8 @@ enum {
 /* Mirror updates (from the wrapper hooks, game thread). */
 void menu_reset(void);
 void menu_on_open(int menu);
-void menu_on_hide(int menu);
+void menu_on_close(int menu, int clear_stack);
+void menu_on_visibility(int menu, int hidden);
 void menu_on_text(int menu, int option, int spacing_type);
 void menu_on_add(int menu, int option, int option_type);
 void menu_on_availability(int menu, int option, int available);
@@ -37,7 +38,7 @@ void menu_on_selected(int menu, int index);
 
 /* The menu the pointer works on (the most recently opened one still open), or 0. */
 int menu_active(void);
-/* Open menus right now; the window thread reads it to release the mouse (atomic snapshot). */
+/* Open and not explicitly hidden menus (atomic early-out for pad sampling). */
 int menu_open_count(void);
 int menu_selected(int menu);
 

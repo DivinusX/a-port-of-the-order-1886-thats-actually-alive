@@ -98,8 +98,8 @@ int main(void) {
     CHECK(img[AT] == 0xe9 && img[AT + 5] == 0x0f && !memcmp(img + AT + 8, wrapper + 8, sizeof wrapper - 8), "entry patch layout");
     Out o;
     memset(&o, 0, sizeof o);
-    call_wrapper(img + AT, &o, MENU_SETTINGS, 0, 0, 0, 0);
-    CHECK(o.rax == MENU_SETTINGS, "wrapper result unchanged: %llu", (unsigned long long)o.rax);
+    call_wrapper(img + AT, &o, MENU_SETTINGS, 1, 0, 0, 0);
+    CHECK(o.rax == MENU_SETTINGS + 1, "wrapper result unchanged: %llu", (unsigned long long)o.rax);
     CHECK(o.rbx == 0x1111111111111111ull && o.rbp == 0x2222222222222222ull && o.r12 == 0x3333333333333333ull &&
           o.r13 == 0x4444444444444444ull && o.r14 == 0x5555555555555555ull && o.r15 == 0x6666666666666666ull,
           "callee-saved preserved");
@@ -127,6 +127,14 @@ int main(void) {
     pointer_y = (r.y0 + r.y1) / 2;
     CHECK(runtime_menu_pad_step(0) == 0, "hovering the highlighted row: nothing to do");
     pointer_valid = 0;
+
+    call_wrapper(img + AT, &o, MENU_PAUSE, 1, 0, 0, 0);
+    call_wrapper(img + AT, &o, MENU_PAUSE, 0, 0, 0, 0);
+    CHECK(menu_active() == MENU_SETTINGS && menu_state_open == MENU_SETTINGS,
+          "OpenMenu(false) closes the submenu without losing the parent");
+    call_wrapper(img + AT, &o, MENU_GAME_SETTINGS, 1, 0, 0, 0);
+    call_wrapper(img + AT, &o, MENU_GAME_SETTINGS, 0, 0, 1, 0);
+    CHECK(menu_active() == 0 && menu_state_open == 0, "OpenMenu(false, clearStack) releases the menu cursor");
 
     if (failures) {
         printf("runtime menu hooks: %d failure(s)\n", failures);

@@ -136,14 +136,16 @@ static void trace(const char *fmt, ...) {
 }
 
 __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
-    (void)c;
     const int menu = (int)(uint32_t)menu64, option = (int)(uint32_t)a;
     if (kind >= MENU_HOOK_COUNT) return;
     lock();
     const int previous = menu_active();
     switch (kind) {
-    case MENU_HOOK_OPEN: menu_on_open(menu); break;
-    case MENU_HOOK_HIDE: menu_on_hide(menu); break;
+    case MENU_HOOK_OPEN:
+        if ((uint32_t)a) menu_on_open(menu);
+        else menu_on_close(menu, (uint32_t)c != 0);
+        break;
+    case MENU_HOOK_HIDE: menu_on_visibility(menu, (uint32_t)a != 0); break;
     case MENU_HOOK_SELECTED: menu_on_selected(menu, option); break;
     case MENU_HOOK_TEXT: menu_on_text(menu, option, (int)(uint32_t)d); break;
     case MENU_HOOK_AVAILABILITY: menu_on_availability(menu, option, (int)(b & 0xff)); break;
@@ -151,10 +153,10 @@ __attribute__((sysv_abi)) void menu_hook(uint32_t kind, uint64_t menu64, uint64_
     default: break;
     }
     const int open = menu_open_count(), active = menu_active();
-    if (active != previous || (kind == MENU_HOOK_OPEN && active == menu)) ps4gpu_menu_state(active);
+    if (active != previous || (kind == MENU_HOOK_OPEN && (uint32_t)a && active == menu)) ps4gpu_menu_state(active);
     static const char *const names[] = {"open", "hide", "selected", "text", "availability", "add"};
-    trace("wrapper %s menu=%d a=%d b=%d d=%d active=%d open=%d", kind < MENU_HOOK_COUNT ? names[kind] : "?", menu, option,
-          (int)(uint32_t)b, (int)(uint32_t)d, active, open);
+    trace("wrapper %s menu=%d a=%d b=%d c=%d d=%d active=%d open=%d", names[kind], menu, option,
+          (int)(uint32_t)b, (int)(uint32_t)c, (int)(uint32_t)d, active, open);
     unlock();
 }
 

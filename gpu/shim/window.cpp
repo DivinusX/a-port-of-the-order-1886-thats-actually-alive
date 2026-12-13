@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <utility>
 #include <vector>
 #include <SDL3/SDL.h>
 #include "common/assert.h"
@@ -244,10 +243,18 @@ bool WindowSDL::PollEvents() {
     }
     SDL_Event event;
     UpdateMouseCapture();
-    const auto menu_point = [&](float x, float y) {
+    const auto menu_point = [&](float x, float y, bool click = false) {
         int w = 0, h = 0;
-        if (!SDL_GetWindowSize(window, &w, &h) || w <= 0 || h <= 0) return std::pair{-1.0f, -1.0f};
-        return std::pair{x / w, y / h};
+        if (!SDL_GetWindowSize(window, &w, &h)) return Ps4MenuPointer::WindowFraction{};
+        const auto point = Ps4MenuPointer::NormalizeWindowPoint(x, y, w, h);
+        if (click) {
+            if (const char* trace = std::getenv("ORDER1886_MENU_TRACE"); trace && *trace) {
+                std::printf("Window: menu click menu=%d logical=(%.3f,%.3f)/%dx%d fraction=(%.6f,%.6f)\n",
+                            pointer_menu, x, y, w, h, point.x, point.y);
+                std::fflush(stdout);
+            }
+        }
+        return point;
     };
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !text_active &&
@@ -300,8 +307,7 @@ bool WindowSDL::PollEvents() {
         case SDL_EVENT_MOUSE_MOTION:
             if (event.motion.windowID == SDL_GetWindowID(window)) {
                 if (pointer_menu) {
-                    const auto [x, y] = menu_point(event.motion.x, event.motion.y);
-                    if (!mouse_captured) Ps4MenuPointer::pointer.Move(pointer_menu, x, y);
+                    if (!mouse_captured) Ps4MenuPointer::pointer.Move(pointer_menu, menu_point(event.motion.x, event.motion.y));
                     break;
                 }
                 Ps4Mouse::input.Motion(event.motion.xrel, event.motion.yrel);
@@ -315,8 +321,8 @@ bool WindowSDL::PollEvents() {
                     // Even if SDL failed to release relative mode, do not send menu clicks as R2/L2.
                     if (!mouse_captured && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
-                        const auto [x, y] = menu_point(event.button.x, event.button.y);
-                        Ps4MenuPointer::pointer.Click(pointer_menu, x, y, event.button.button == SDL_BUTTON_LEFT);
+                        const auto point = menu_point(event.button.x, event.button.y, true);
+                        Ps4MenuPointer::pointer.Click(pointer_menu, point, event.button.button == SDL_BUTTON_LEFT);
                     }
                     break;
                 }
@@ -327,8 +333,7 @@ bool WindowSDL::PollEvents() {
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             if (event.wheel.windowID == SDL_GetWindowID(window) && pointer_menu && !mouse_captured) {
-                const auto [x, y] = menu_point(event.wheel.mouse_x, event.wheel.mouse_y);
-                Ps4MenuPointer::pointer.Wheel(pointer_menu, x, y,
+                Ps4MenuPointer::pointer.Wheel(pointer_menu, menu_point(event.wheel.mouse_x, event.wheel.mouse_y),
                     event.wheel.y * (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f));
             }
             break;

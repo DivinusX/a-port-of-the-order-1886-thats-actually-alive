@@ -46,7 +46,7 @@ typedef struct {
 } Row;
 
 typedef struct {
-    int open;
+    int open, hidden;
     unsigned order;         /* open sequence: the newest open menu is active */
     int selected;           /* option id the engine highlighted, -1 none */
     int top_visible, highest_selected;
@@ -91,7 +91,7 @@ void menu_reset(void) {
 
 static void recount(void) {
     int n = 0;
-    for (int i = 1; i < MENU_MAX_ID; i++) n += menus[i].open;
+    for (int i = 1; i < MENU_MAX_ID; i++) n += menus[i].open && !menus[i].hidden;
     atomic_store_explicit(&open_count, n, memory_order_release);
 }
 
@@ -99,22 +99,33 @@ void menu_on_open(int menu) {
     if (!valid_menu(menu)) return;
     clear_pointer();
     MenuState *m = &menus[menu];
-    if (!m->open) {
-        /* A menu is rebuilt when it opens (RemoveAllMenuOptions has no observable wrapper). */
-        memset(m->rows, 0, sizeof m->rows);
-        m->selected = -1;
-        m->top_visible = 0;
-        m->highest_selected = kind_of(menu).max_visible - 1;
-    }
+    /* MenuApp populates rows before OpenMenu, and its open/close animations keep them.
+     * OpenMenuAfterTransition applies SetColorPallete, which highlights option 0. */
+    m->selected = m->rows[0].present && m->rows[0].added ? 0 : -1;
+    m->top_visible = 0;
+    m->highest_selected = kind_of(menu).max_visible - 1;
     m->open = 1;
     m->order = ++open_sequence;
     recount();
 }
 
-void menu_on_hide(int menu) {
+void menu_on_close(int menu, int clear_stack) {
     if (!valid_menu(menu)) return;
-    if (menu_active() == menu) clear_pointer();
-    menus[menu].open = 0;
+    if (clear_stack || menu == MENU_LOADING) {
+        for (int i = 1; i < MENU_MAX_ID; i++) menus[i].open = 0;
+        clear_pointer();
+    } else {
+        if (menu_active() == menu) clear_pointer();
+        menus[menu].open = 0;
+    }
+    recount();
+}
+
+void menu_on_visibility(int menu, int hidden) {
+    if (!valid_menu(menu)) return;
+    const int previous = menu_active();
+    menus[menu].hidden = hidden != 0;
+    if (menu_active() != previous) clear_pointer();
     recount();
 }
 
@@ -179,7 +190,7 @@ int menu_active(void) {
     int best = 0;
     unsigned order = 0;
     for (int i = 1; i < MENU_MAX_ID; i++)
-        if (menus[i].open && menus[i].order >= order) { best = i; order = menus[i].order; }
+        if (menus[i].open && !menus[i].hidden && menus[i].order >= order) { best = i; order = menus[i].order; }
     return best;
 }
 
