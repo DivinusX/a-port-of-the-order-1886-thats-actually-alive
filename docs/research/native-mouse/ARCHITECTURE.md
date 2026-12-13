@@ -491,5 +491,10 @@ Aim Assist controller evidence. Page changes, competing input and F1 cancel pend
 Hover, wheel and back use the existing controller-style actions for calibration, not a new
 selection setter. Left-click accepts only when the observed highlight and verified hit-test
 agree; the production table has no desktop-verified entries yet, so clicks only record evidence.
-The static mirror does not yet prove the original movie's timing, menu rebuild order, visibility
-or the exact clickable extent of centered labels. No original assets are modified.
+CP-068/069: title Text/Add precede `OpenMenu`. Keep row contents across display transitions;
+the movie's open routine initializes highlight at option 0 without necessarily issuing a separate
+selection wrapper call. `OpenMenu(false)` closes (and can clear the menu stack), whereas `HideMenu`
+changes visibility. A replay of the owner's failed trace restored 65/66 hits without changing the
+recorded stage coordinates. SDL event coordinates and logical window size form a fraction once;
+the presenter supplies the physical destination rectangle and source band. No extra density
+multiplier, new render path or original asset change. Exact centered-label bounds remain unverified.

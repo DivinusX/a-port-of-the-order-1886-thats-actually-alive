@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C desktop calibration pending (latest §00000)
+# OMP resume: native mouse — NM-5C hover retest pending (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,23 +8,24 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C owner menu pass; fullscreen and camera recapture retest pending (CP-067)
+## 00000. NM-5C fullscreen accepted; corrected hover kit at the physical gate (CP-069)
 
-Owner passed main/pause cursor, hover, wheel, right-click, Settings, Chapter Select, cursor
-hiding on resume, F1, keyboard/controller and Alt-Tab. Fullscreen looked wrong; actual camera
-recovery was not tested. Authenticated first pass: `$E/nm5c/sessions/20261213T100739Z-native`,
-source `99bf34c365`, manifest `ebef3a47`, exit 0. Trace separately confirms no left-click
-activation and does not establish camera recapture.
+Authenticated `20261213T102722Z-native` on `90ceec35b9`: owner passed fullscreen visuals,
+wheel/back, F1 and Alt-Tab, but hover failed. Cursor hiding, look and ADS on gameplay resume
+were not tested. First menu pass and fullscreen candidate are preserved independently under
+`$E/nm5c/protected-hover-99bf34c/` and `$E/nm5c/protected-fullscreen-90ceec3/` (CP-068).
 
-`90ceec35b9`: use high-density Wayland drawables and compositor fullscreen instead of an
-explicit SDL desktop mode. At 125% KDE scale, the production frontend now creates a 2560×1440
-drawable and swapchain for a 2048×1152 logical window, verified without booting a guest.
-`~/Games/order1886-nm5c-display-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`), ELF
-`15743818` unchanged, GPU `3a6b1027`, manifest `4bf89d40`. Evidence and identities in CP-067.
+`a3919a361c` fixes the row lifecycle: first `OpenMenu(2)` erased six preloaded title rows;
+offline replay of the same 66 stage points now hits 65 rows versus zero, with no coordinate
+rescale. `OpenMenu(false)` closes rather than reopens, and `HideMenu` changes visibility
+without destroying rows. Pointer coordinates still normalize once and use the actual blit.
+Wayland native-density fullscreen and accepted R4A are unchanged.
 
-Next: owner verifies visual fullscreen, repeats the menu checks and confirms real mouse
-look/ADS immediately after resume. Only enable left-click with correct geometry and explicit
-owner approval. NM-5D stays gated. No headless gameplay.
+Kit: `~/Games/order1886-nm5c-hover-calibration/` (`./play`, `OWNER-TEST-CHECKLIST.md`).
+ELF `c041205a`, GPU `96ac5f5d`, manifest `7a4b1435`; build, focused checks and package
+verified. No gameplay run on this candidate. Test fullscreen, first-open hover before any
+wheel/key step, wheel/back, cursor hiding and actual camera/ADS after resume, F1 and Alt-Tab.
+Stop with left-click disabled until explicit approval; NM-5D is not authorized.
 
 ## 00000-R4A-accept. NM-5AB-R4A accepted for development; NM-5C authorized (CP-060)
 

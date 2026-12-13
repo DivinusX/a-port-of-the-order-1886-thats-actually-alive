@@ -1,7 +1,7 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-5C menu calibration passed; Wayland fullscreen/camera recapture retest pending (CP-067).
-Private kit `~/Games/order1886-nm5c-display-calibration/`; click activation remains disabled.
+**Current private phase:** NM-5C Wayland fullscreen accepted; corrected hover and recapture retest pending (CP-069).
+Private kit `~/Games/order1886-nm5c-hover-calibration/`; click activation remains disabled.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist
 `5d76baf185` + Infinite throwables fix), protected at `protected-nm5abr4a-accepted-42ee88f`.
 Unexecuted R4A desktop steps moved to the NM-6 final regression matrix. See
