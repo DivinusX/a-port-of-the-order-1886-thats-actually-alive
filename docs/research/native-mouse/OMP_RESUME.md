@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-6-R1 at the focused Linux gate
+# OMP resume: native mouse — NM-6-R1 accepted; NM-6-R2 investigation
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,7 +7,21 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
-## 00000. NM-6-R1 repeated chapter correction sealed; physical retest pending (CP-090)
+## 00000. NM-6-R1 owner accepted 9/9; wheel cycling investigation authorized (CP-091)
+
+CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
+the owner evidence separately from the exact CP-090 kit and source. The trace shows
+repeated chapter actions in both directions, endpoint refusals, reopen, and applied
+look/ADS. The launcher opened after diagnostic exit; the launcher↔F1 round trip and
+Gamma remain owner-reported passes. Aim Assist records only Off and one none→Native
+claim; this is not new proof of mixed-device, Auto or On behavior.
+
+NM-6-R2 is a scoped owner extension for Native-only wheel weapon cycling. Establish
+stock selection, validity and transition acknowledgement before touching input code.
+Stop without implementation if a safe stock path cannot be proven. No gameplay
+launches, Windows/NM-7, or publication; `v0.2.77` remains proposed only.
+
+## CP-090. NM-6-R1 repeated chapter correction and sealed kit
 
 CP-086 owner reported **17/18 PASS**, launcher/F1 round trip NOT TESTED, and a repeated
 next-chapter defect (general menu navigation partial). CP-087 authenticates the only
@@ -23,9 +37,8 @@ Runtime/GPU rebuilt in Noble; package smoke, focused regressions and no-game SDL
 
 Kit `~/Games/order1886-nm6-r1-linux-qualification/`, manifest `748bcf6e`; use `./play` and
 `./launch` per its nine-step checklist. Exact artifact hashes in `$E/checkpoints/CP-090.md`;
-protected at `$E/nm6/protected-nm6-r1-ca31bdfe/`. No gameplay was started in this kit.
-Only the focused chapter/menu/camera and launcher/F1 round trip are outstanding. NM-7
-remains NO-GO. Proposed `v0.2.77` awaits separate final authorization.
+protected at `$E/nm6/protected-nm6-r1-ca31bdfe/`. This exact candidate was later accepted
+in CP-091. NM-7 remains NO-GO.
 
 ## CP-086. Original NM-6 Linux kit (superseded for owner testing)
 

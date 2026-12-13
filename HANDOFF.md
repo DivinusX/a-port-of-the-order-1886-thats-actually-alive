@@ -16,10 +16,11 @@ CP-081; exact source/kit/session at `$E/nm5c/protected-r1-1031653746/`.
 NM-5D accepted 8/8 (`1bf761a61b`, CP-084), protected at `$E/nm5d/protected-nm5d-1bf761a/`.
 NM-6 CP-086 owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and repeated
 chapter navigation failure (general menu navigation partial); protected in CP-087.
-NM-6-R1 `ca31bdfe7b` is sealed at CP-090 (`~/Games/order1886-nm6-r1-linux-qualification/`);
-see [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) and
-`docs/research/native-mouse/OMP_RESUME.md` §00000. No gameplay launch without current owner
-authorization; no headless gameplay, NM-7 or release.
+NM-6-R1 `ca31bdfe7b` accepted 9/9 in CP-091; CP-090 retains the exact tested kit.
+See [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for what
+the diagnostic and launcher records do and do not confirm. NM-6-R2 is a scoped
+investigation of Native wheel weapon cycling through verified retail mechanisms.
+No gameplay launch without current owner authorization; no headless gameplay, NM-7 or release.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

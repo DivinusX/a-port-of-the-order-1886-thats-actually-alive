@@ -1,6 +1,6 @@
 # NM-6 — consolidated Linux qualification (private, Issue #109)
 
-**CP-090: GO to the isolated NM-6-R1 physical retest; NO-GO for NM-7 or publication.** `PASS` applies only to the cited revision and scope. CP-086 was partially exercised by the owner; no NM-6-R1 gameplay was launched. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
+**CP-091: owner accepted NM-6-R1 9/9. NM-6-R2 weapon cycling is an explicit extension; NM-7 and publication remain NO-GO.** `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
 
 ## Physical references and reuse
 
@@ -12,7 +12,7 @@
 | Special menus, CP-081 | `1031653746` / `42e78722` / `e0bd4ea5` | Owner 12/12 after the CP-079 14/16 failure. `20261213T164543Z-native`: Gamma updates, chapter 0→1→2→1 and no chapter accept; no camera samples. Visible Gamma, Cancel/Confirm/persistence and look/ADS are owner reports. |
 | Launcher NM-5D, CP-084 | `1bf761a61b` / `42e78722` / `a9a6d656` (packaged) | Owner 8/8. One launcher boot: Native effective, ADS changed to 2.00x in F1 and persisted without stale overwrite. No recorded reopen/relaunch. The no-game worker/UI probe covers the round trip and Restore Defaults in isolation. |
 | NM-6 CP-086 | `ff5d22daf5` / `42e78722` / `a9a6d656` | Owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and repeated Next clicks failed (general menu navigation partial). Authenticated launcher boot and limits below (CP-087). |
-| NM-6-R1 CP-090 | `ca31bdfe7b` / `1d88b1c7` / `7e487d55` | Corrected chapter input and sealed a clean Noble package. Launcher, worker and wrapper byte-match CP-086. Focused physical confirmation pending. |
+| NM-6-R1 CP-090/091 | `ca31bdfe7b` / `1d88b1c7` / `7e487d55` | Owner 9/9 on the sealed Noble package. Diagnostic boot authenticated; launcher, worker and wrapper byte-match CP-086. |
 
 CP-086 delta from CP-084 was test pacing/mutations, launcher catalog and CPython license discovery, not runtime/GPU behavior. NM-6-R1 changes only chapter press routing, the release invariant on chapter value acknowledgement and its diagnostics/tests. CP-050 predates R4A's reader and NM-5C's SDL ownership changes; CP-075 predates special widgets; CP-081 exercises them, and NM-5D changes settings I/O and F1 copy. Carry accepted evidence only within these boundaries. No new gameplay or scheduler work is in R1.
 
@@ -57,6 +57,21 @@ The packaged CP-086 window reproduced a missing second/third action on the same 
 
 Kit `~/Games/order1886-nm6-r1-linux-qualification/`, `KIT-MANIFEST.sha256` `748bcf6e`. Follow its physical checklist for repeated next/previous/alternation, boundaries and locks, no activation or checkpoint move, reopen, Gamma and ordinary menus, launcher↔F1 and camera/ADS recovery. `./play` records the detailed traces; `./launch` uses normal boot logs.
 
+**CP-091 reconciliation.** Owner reports all nine checklist items PASS. Authenticated
+diagnostic boot `20261213T212206Z-saved`, 167.86 s, exit 0: ten Next and nine Previous
+actions (18 grouped), 0→9→0 then reopen and Next to 1, two left-endpoint refusals, and
+only horizontal arrow pulses. An explicit on-row accept is a separate dispatch. Camera:
+502 normal and 381 ADS applications, six entries and six releases. Gamma and full lock
+coverage remain owner observations. The launcher handoff is recorded after normal exit;
+no additional boot or changes to Controls values were logged, so the bidirectional round
+trip is an owner pass, not a telemetry-confirmed pass.
+
+Aim Assist trace is F1 Off only; the stock setting was On, and all 327 recorded in-scope
+term updates were effectively Off. The only ownership change was none→Native. Do not
+upgrade the CP-086 owner reports of Auto, On, mixed devices, Legacy or stock preference
+transitions based on this trace. CP-087 and CP-090 remain unchanged; CP-091 links the
+immutable kit and new protected session archive.
+
 ## Packaging and automated qualification
 
 - `$E/nm6/regress-20261213T184549Z/input.log`: input regression suite exit 0, including the guarded camera mutations and input/ownership checks. C/C++ CPU test outputs in `build-test.log` passed through menu/viewport checks; the command exited 1 in the subsequent receipt step because a linked-worktree `.git` target is not mounted in the old chroot. The independent checkout below produced the receipt normally. Broad host Python invocation was not green (624 tests; 37 failures, 17 errors, 9 skipped): test imports, missing Noble runtime DSOs on Arch and unrelated renderer/toolchain/glyph failures, plus the corrected launcher catalog failure. Do not label it an all-suite pass or use it to qualify renderer/glyph work.
@@ -84,4 +99,4 @@ Journals: `$E/nm6/r1.HS9ZAM/python-classification.log`, `python-stable.log` and 
 - Versioned asset paths interpolate the literal tag; the Windows updater uses the fixed `order1886-go-windows.zip` asset plus a tag-bound receipt. Neither asset naming nor GitHub `ref_name` extraction normalizes the tag. Installed-current comparison uses exact source revision or build-vs-publication time, **not** numeric SemVer comparison.
 - `launcher-go/wails.json` continues to use product version `0.2.76`; the Windows assembly template appends `.0`. A four-part product version would make a five-part assembly version. Existing `v0.2.76` is occupied; the owner proposes `v0.2.77`, pending separate final authorization. No version bump, tag, Windows campaign or publication in NM-6-R1.
 
-Stop at the focused owner gate. Do not promote until the remaining physical results are reconciled and the owner explicitly authorizes NM-7. Missing or ambiguous evidence is not a pass.
+NM-6-R2 must pass its own physical gate before NM-7 can be considered. Missing or ambiguous evidence is not a pass; NM-7 and release each require separate owner authorization.

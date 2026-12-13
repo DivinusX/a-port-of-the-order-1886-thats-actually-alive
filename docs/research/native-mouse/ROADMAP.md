@@ -173,7 +173,14 @@ physical gate. No new features; NM-7 (Windows) waits for explicit authorization.
 
 CP-086: owner reported 17/18 PASS and launcher/F1 round trip NOT TESTED; repeated
 next-chapter clicking makes general menu navigation partial. CP-087 preserves the run.
-CP-090: [qualification matrix](NM6_QUALIFICATION.md) and isolated NM-6-R1 owner kit ready.
-Retest repeated chapter arrows, normal menus/Gamma, camera recovery and the launcher/F1
-round trip. NM-7 is NO-GO. Proposed `v0.2.77` requires separate final release authorization.
+CP-090 sealed the NM-6-R1 kit; CP-091 accepted it **9/9 owner PASS**. See the
+[qualification matrix](NM6_QUALIFICATION.md) for independently authenticated evidence.
+
+### NM-6-R2: Native Mouse Weapon Cycling (owner extension, CP-091)
+
+Native gameplay only: wheel down/next and up/previous through verified selectable
+weapon slots using stock actions and equip acknowledgement. Do not assume grenades
+belong to the cycle or change menus, Legacy, controls settings or keyboard/pad actions.
+Prove the retail inventory/transition boundary before implementation; then stop at a
+focused physical gate. NM-7 is NO-GO. Proposed `v0.2.77` requires separate release authorization.
 
