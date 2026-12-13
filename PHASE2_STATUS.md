@@ -1,11 +1,11 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** R4A hot Aim Assist authorized. Accepted R4 `9a8075be56` passed
-owner 10/10 (CP-050). Keep the accepted rifle transition code. R4A must prove the retail
-conventional-only setter/consumer, hot application and effective device ownership before
-adding F1 Off/Auto/On. See `docs/research/native-mouse/OMP_RESUME.md` §00000.
-Default Aim Assist Auto, public mouse mode Legacy. NM-5C/5D remain gated; NM-5D uses the
-same future runtime.ini preference.
+**Current private phase:** R4A live Aim Assist implemented (`5d76baf185`), waiting for the
+physical owner gate (kit `~/Games/order1886-nm5abr4a-owner-test`). F1 > Controls > Aim Assist
+Off/Auto/On overrides only the game's reader at `ae8713` through a flag-only stub; saved retail
+setting untouched. Accepted R4 `9a8075be56` stays protected. See
+`docs/research/native-mouse/OMP_RESUME.md` §00000. Default Aim Assist Auto, public mouse mode
+Legacy. NM-5C/5D remain gated; NM-5D uses the same `aim_assist` preference.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:

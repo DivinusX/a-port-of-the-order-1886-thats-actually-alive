@@ -769,7 +769,7 @@ never changed. The watch armed on the boot-time profile copy (`0x10016d27e0`), w
 came from the Controls page entry and the profile writer (bits 0x80/0x40). Under three per-frame
 hardware breakpoints the actor terms also stayed zero in bg_24. Neither run is On/Off evidence.
 
-### R4A implementation (`ffaf147`, fixes `36f189e`, `87a595d`, `58963b7`)
+### R4A implementation (`ffaf147`, fixes `36f189e`, `87a595d`, `58963b7`, `5d76baf`)
 
 The reader `ae8713` is patched through a flag-only stub (ARCHITECTURE §16); `6adf13` is excluded
 (never reached in about ten minutes of conventional rifle ADS across bg_24/bg_25; separate
@@ -783,3 +783,6 @@ process, no reload), runtime package `nm5r4a-runtime-58963b7` unless noted:
 | `r4a-legacy-gdb-20261213T065944Z.kGo3WT` (`87a595d`) | Game side at `ae8750`: 7 Auto updates actor `1,0` → snapshot `1,0`. No Off update had terms. gdb exit 1 at SIGTERM detach, after 298 s of play. |
 | `r4a-native-20261213T065429Z.clbz9h` (`87a595d`) | **Defect:** with the camera adapter installed first, the override refused (`code range does not match a verified build`): the adapter patches its call sites inside `adfc70`, which the override hashes. F1 showed Unavailable with the reason; nothing was patched. Fixed in `58963b7` (Aim Assist installs first; reader outside every camera range, tested). |
 | `r4a-legacy-gdb-20261213T070536Z.EzovCf` | Seeded `aim_assist=0`: startup line `F1 mode Off`. Game side: 23 updates actor `1,0` → snapshot `0,0`; after F1 On, 24 updates `1,0` → `1,0`. Retail bit stayed 0 (game On) throughout. `aim_assist=0` saved. |
+| `r4a-native-20261213T071137Z.OHolX5` (`58963b7`) | Both hooks installed. In scope, native live: Auto 11 updates off, Off 4 off, On 4 on. Drift (`rx=150 ry=110`, 3 s) claimed nothing. 46 owner changes, each a scripted L2 press (controller evidence) followed within 10 ms by still-running mouse rotation (native); no change without one of them. F1 text showed "no … native mouse detected" because F1 releases the mouse (fixed in `5d76baf`). No enemy near the reticle, so no term updates. |
+| `r4a-native-20261213T071849Z.mxaCPC` (`5d76baf`, kit binaries) | F1: "While aiming now: off … Input in control: native mouse" in Auto and Off, on in On. In scope: Auto 11 off, Off 4 off, On 3 on, all with the native mouse live. |
+| Kit smoke `owner-test-nm5abr4a/verification-20261213T072422Z.U39JQ3` | Kit launcher, saved mode, copied owner state: six identities OK, NATIVE ACTIVE + AIM ASSIST LIVE, old runtime.ini without `aim_assist` → Auto, saved mouse keys unchanged, watchdog exit 124 as intended. |

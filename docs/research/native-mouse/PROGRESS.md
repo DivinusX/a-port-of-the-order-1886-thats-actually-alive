@@ -111,3 +111,11 @@ conventional-only runtime hook or mouse/controller ownership. See OMP_RESUME §0
 Owner 10/10 on `9a8075be56` (ELF `44b4853d`, GPU `1e51fd44`). Authenticated session and
 exact kit protected separately. Preserve R4; R4A requires hot F1 conventional Aim Assist
 with proven device ownership. Evidence and acceptance are separate in VALIDATION.
+
+## NM-5AB-R4A implemented; owner gate (CP-054)
+
+`5d76baf185`: F1 > Controls > Aim Assist Off/Auto/On (default Auto, runtime.ini `aim_assist`).
+The game's own reader `ae8713` decides through a flag-only stub; the retail setting is never
+written. Headless: game-side zeroing with Off and copying with On in one process; Auto off with
+the native mouse live; drift never claims. A native run found and fixed an install-order
+conflict with the camera adapter. Kit `~/Games/order1886-nm5abr4a-owner-test`.

@@ -6,10 +6,11 @@ NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
 CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner
 accepted rifle ADS during rotation with no enemies and near enemies in both retail modes,
 plus accepted transitions, grenade/Blacksight, F1 sensitivity and hot cheats.
-NM-5AB-R4A hot Aim Assist is authorized. Prove the original conventional-only backend
-and stable gameplay input ownership before adding the F1 control. Start at
-`docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
-NM-5C/5D remain gated; NM-5D will share the F1 preference.
+NM-5AB-R4A live Aim Assist is implemented (`5d76baf185`) and waits for the physical owner
+gate: kit `~/Games/order1886-nm5abr4a-owner-test` (`./play`, checklist in the kit). F1 > Controls
+> Aim Assist Off/Auto/On (default Auto) overrides only the game's own reader at `ae8713`, live.
+Start at `docs/research/native-mouse/OMP_RESUME.md` §00000. Keep the public mouse default Legacy.
+NM-5C/5D remain gated; NM-5D will share the `aim_assist` preference.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

@@ -16,14 +16,13 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   - `runs/` — headless runs (`<name>`, `<name>-work`, `<name>-gdb`, `<name>-state`)
 - Headless run command: see `docs/research/native-mouse/EXPERIMENTS.md` (gamescope
   `--backend headless`, never the owner's desktop).
-- Current phase: NM-5AB-R4A hot Aim Assist before a separate physical gate. Recover
-  `OMP_RESUME.md` §00000 and CP-050. R4 owner accepted 10/10 (`9a8075be56`); immutable
-  exact kit/session/source at `protected-nm5abr4-accepted-9a8075b/`. Do not reopen rifle ADS.
-- Verify the retail conventional-only setter and live consumer, then stable effective
-  gameplay input ownership before exposing F1 Off/Auto/On. No restart-only control,
-  generic angular suppression or cosmetic row. Default Auto; public mouse default Legacy.
-  NM-5C waits; NM-5D exposes the same key. No desktop launch without authorization,
-  Windows, production changes or publication.
+- Current phase: NM-5AB-R4A at its physical owner gate. Recover `OMP_RESUME.md` §00000 and
+  CP-054. Source `5d76baf185`, kit `~/Games/order1886-nm5abr4a-owner-test`, sessions in
+  `owner-test-nm5abr4a/sessions/`. R4 accepted 10/10 (`9a8075be56`, protected at
+  `protected-nm5abr4-accepted-9a8075b/`); do not reopen rifle ADS.
+- Wait for owner results; no new code without a reported failure. Default Auto; public mouse
+  default Legacy. NM-5C waits; NM-5D exposes the same key. No desktop launch without
+  authorization, Windows, production changes or publication.
 
 ## State at CP-008 (2026-12-11)
 

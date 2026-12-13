@@ -3,8 +3,8 @@
 Order: NM-4 native mouse movement and ADS passed the owner's physical gate (NM-4.4, 10/10, 2026-12-12).
 NM-4.5 (hot cheat activation) passed the owner's physical test 10/10; NM-5A/5B (F1 Controls tab,
 persistence) passed 20/20; NM-5AB-R1 (Blacksight) passed 10/10. NM-5AB-R2 (grenade aim outside
-cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 passed 10/10; NM-5AB-R4A is authorized.
-NM-5C/5D remain on hold until R4A physical acceptance and explicit owner authorization.
+cover) scored 5/6; NM-5AB-R3 scored 6/7. NM-5AB-R4 passed 10/10; NM-5AB-R4A is implemented and
+at its physical owner gate. NM-5C/5D remain on hold until R4A acceptance and explicit owner authorization.
 All existing engineering, checkpoint, regression and release-authorization rules still apply.
 
 ## Protected references (owner-confirmed physical)
@@ -40,7 +40,7 @@ Owner accepted clear/off-target/near-target rifle ADS with retail On and Off, tw
 rapid transitions, grenade and Blacksight paths, F1 sensitivity and hot cheats. Do not reopen
 this fix without new regression evidence. See VALIDATION for owner and trace records.
 
-## NM-5AB-R4A (authorized): hot conventional Aim Assist
+## NM-5AB-R4A (implemented, owner gate pending): hot conventional Aim Assist
 
 F1 Off / Auto / On, default Auto; Auto must preserve original legacy and physical-controller
 assistance and suppress it only for active native-mouse aim. Prove the original setter,
@@ -50,6 +50,8 @@ Show effective runtime status, use runtime.ini, and restore Auto via Default Con
 Public mouse mode remains Legacy. Do not interfere with Blacksight, grenade/QTE/cinematic
 or scripted cameras. Stop at approval if a safe live/backend or device split cannot be proven.
 R4A has a separate owner gate; NM-5D exposes the same preference through the launcher backend.
+Implemented in `5d76baf185` (ARCHITECTURE §16): verified reader override at `ae8713`, Auto
+ownership with hysteresis, F1 status and persistence; headless proof in EXPERIMENTS/VALIDATION.
 
 ## NM-5AB-R3 (owner 6/7): ADS transitions
 

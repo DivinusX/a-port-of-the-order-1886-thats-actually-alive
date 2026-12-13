@@ -1,4 +1,4 @@
-# OMP resume: native mouse, NM-5AB-R4A hot Aim Assist (latest §00000)
+# OMP resume: native mouse, NM-5AB-R4A live Aim Assist at the owner gate (latest §00000)
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,27 @@ gameplay runs are headless gamescope only; never open the game on the owner's de
 owner explicitly asks.
 
 
-## 00000. NM-5AB-R4 accepted 10/10; R4A authorized (CP-050)
+## 00000. NM-5AB-R4A implemented; waiting for the physical owner gate (CP-054)
+
+**Owner next step:** `cd ~/Games/order1886-nm5abr4a-owner-test && ./play`, then follow
+`OWNER-TEST-CHECKLIST.md` (F1 > Controls > Aim Assist Off/Auto/On with the native mouse, the
+8BitDo controller and `./legacy`; game setting On and Off; grenade/Blacksight; persistence and
+Restore Defaults). Sessions land in `$E/owner-test-nm5abr4a/sessions/`. No desktop launch by an agent.
+
+Source `5d76baf185` (implementation `ffaf147`; fixes `36f189e`, `87a595d`, `58963b7`, `5d76baf`).
+Kit ELF `b8aeb763`, GPU `c99d8c07`, wrapper unchanged `7d368b75`, receipt `9dd946c7`, launcher
+`order1886.py` `08c451d1`; `KIT-MANIFEST.sha256` digest `3aa8b5e9`. Design: ARCHITECTURE §16. Headless
+proof: EXPERIMENTS (R4A implementation) and VALIDATION (R4A gate). Kit smoke
+`$E/owner-test-nm5abr4a/verification-20261213T072422Z.U39JQ3`: identities OK, NATIVE ACTIVE + AIM ASSIST
+LIVE, old runtime.ini without `aim_assist` → Auto, saved settings unchanged.
+
+At the gate: physical controller switching and drift on the real 8BitDo are unmeasured; in the
+native headless runs no enemy was near the reticle, so native-mode term zeroing is shown only by the
+decision trace (the legacy gdb run shows the game zeroing and copying). If the owner reports a
+failure, compare `aim-assist-trace.txt` in the session against the checklist step before changing
+code. NM-5C/5D stay on hold until acceptance and explicit authorization; NM-5D reuses `aim_assist`.
+
+## 00000-R4A-auth. NM-5AB-R4 accepted 10/10; R4A authorized (CP-050)
 
 Owner accepted both-axis rifle ADS without enemies, facing away, and near enemies with
 retail Aim Assist On and Off; rapid release/re-entry, grenade aim/cancel/throw, Blacksight
