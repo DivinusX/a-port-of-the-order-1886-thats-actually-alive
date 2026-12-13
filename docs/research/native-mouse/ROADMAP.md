@@ -159,6 +159,9 @@ it works well, but otherwise it does not."
 Owner authorized NM-5D in CP-081. Keep public Legacy and Aim Assist Auto defaults.
 Use the existing launcher and runtime.ini shared with F1; no launcher redesign.
 Stop at the physical owner gate; leave outstanding R4A checks in NM-6.
+Implemented in `1bf761a61b` (CP-083): one control schema, runtime.ini as the only writable
+authority, launcher status and Restore Control Defaults. Kit
+`~/Games/order1886-nm5d-launcher-calibration/` awaits physical acceptance.
 
 - Expose the verified native mouse settings in the existing launcher, without redesigning it.
 - One shared configuration model for Linux and Windows.

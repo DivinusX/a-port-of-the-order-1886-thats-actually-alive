@@ -1,6 +1,6 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-5C-S-R1 accepted 12/12 (CP-081); NM-5D launcher integration authorized.
+**Current private phase:** NM-5D launcher integration implemented (`1bf761a61b`); isolated kit at the owner gate (CP-083). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.
 NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f279` (live Aim Assist

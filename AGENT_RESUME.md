@@ -17,7 +17,8 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
 - Current phase: CP-074 16/16 accepted, protected at `nm5c/protected-click-b6a0b0d`.
   CP-078 14/16, Gamma and chapter arrows failed, protected at `nm5c/protected-special-32d7714e/`.
   R1 `1031653746` physically accepted 12/12 and protected at `nm5c/protected-r1-1031653746/`
-  (CP-081). NM-5C closed; NM-5D launcher integration authorized.
+  (CP-081). NM-5C closed. NM-5D implemented (`1bf761a61b`); its launcher kit waits at the
+  owner gate (CP-083).
   R4A accepted for development (`42ee88f279`, protected at `protected-nm5abr4a-accepted-42ee88f`); unexecuted R4A
   desktop steps are in the NM-6 matrix. See `OMP_RESUME.md` §00000. R4 accepted 10/10
   (`9a8075be56`, protected); do not reopen rifle ADS.

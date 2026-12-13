@@ -13,9 +13,10 @@ NM-6 final regression matrix. CP-071 pause/cursor 12/12 and CP-074 left-click 16
 CP-075 preserves the exact CP-074 source/runtime/kit/session at `$E/nm5c/protected-click-b6a0b0d/`.
 NM-5C-S initial 14/16 is protected in CP-079. R1 (`1031653746`) accepted 12/12 and closed in
 CP-081; exact source/kit/session at `$E/nm5c/protected-r1-1031653746/`.
-NM-5D authorized for launcher integration only, with shared `runtime.ini`/F1 controls and
-public Legacy / Aim Assist Auto defaults. See `docs/research/native-mouse/OMP_RESUME.md`
-§00000. Physical testing requires owner launch authorization; no headless gameplay.
+NM-5D implemented in `1bf761a61b` (shared `runtime.ini`/F1 controls, launcher no longer passes
+stale CLI copies); kit `~/Games/order1886-nm5d-launcher-calibration/` awaits the owner's eight-step
+check (CP-083). See `docs/research/native-mouse/OMP_RESUME.md` §00000. Physical testing requires
+owner launch authorization; no headless gameplay.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

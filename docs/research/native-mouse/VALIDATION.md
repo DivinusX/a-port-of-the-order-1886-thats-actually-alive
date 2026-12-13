@@ -410,3 +410,12 @@ an ADS entry defect. This gate precedes NM-5C; NM-5D shares the runtime.ini pref
 | Regressions | Menu mirror/hook, chapter direction/endpoints/locked checkpoint and no held activation, volume/sensitivity, hover/standard click, viewport/transitions, pad, ownership and native camera tests passed. No ownership, renderer, fullscreen or stock confirmation changes. `nm5c/r1-check.8aHcmL.log`. |
 | Build and focused owner gate | Source `1031653746`, ELF `42e78722`, unchanged GPU `e0bd4ea5` and wrapper `7d368b75`, manifest `0cbce385`. Compiled in the Ubuntu build root, receipt bound on host; 783 files, `./play --help` and `--runtime-info` verified. `nm5c/r1-build.4c18fX.log`, `nm5c/r1-kit.xYRxpu.log`. |
 | Owner acceptance (CP-081) | **12/12 PASS**; Gamma click/drag, visible change, endpoints, Cancel/Confirm, both chapter arrows without activation, volume/sensitivity, ordinary navigation, look/ADS. Authenticated `20261213T164543Z-native`, 302.0 s, exit 0, seven identities, session manifest `de5981a5`. Trace records fourteen Gamma updates (3–10 observed), two next and one previous arrow with chapter IDs 0→1→2→1, no chapter accepts. Visible effects, exact minimum, cancel/save-reopen and look/ADS are owner reports where not independently captured; camera trace empty. Protected at `$E/nm5c/protected-r1-1031653746/` (`510bb923`). NM-5C closed; NM-5D authorized. |
+
+## NM-5D launcher integration (CP-083)
+
+| Check | Result |
+| --- | --- |
+| Configuration | Fresh, legacy launcher-only keys (migrated), invalid values (defaults/clamps) and unknown keys (kept) covered by `tests/test_order1886_launcher_controls.py`, F1 persistence, menu-import and plumbing tests (80 Python tests OK) and `tests/test_mouse_settings.cpp`. `nm5d/check.HnQfZ0.log`, `nm5d/f1-runtime.wkozoH.log`. |
+| Launcher build | Go tests including Python session-lock interop PASS (`nm5d/go-tests.XDK0hf.log`); Linux package from clean `1bf761a61b`, portable smoke PASS (`nm5d/package-build.yPUX7L/package.log`). Runtime ELF unchanged `42e78722`. |
+| No-game UI probe | Shipped frontend + packaged frozen worker, throwaway state: Native/150/80/On saved to runtime.ini, reload shows effective ADS 120%, Restore Control Defaults → 100/60/off/Auto with mode unchanged; packaged launcher `--worker-smoke` PASS. `nm5d/ui-probe-20261213T183039Z`. |
+| Physical owner gate | **Not run.** Kit `~/Games/order1886-nm5d-launcher-calibration/`, KIT-MANIFEST `598393e9`, eight-step checklist. |

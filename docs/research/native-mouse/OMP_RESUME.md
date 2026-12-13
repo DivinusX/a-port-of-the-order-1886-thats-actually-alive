@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-5C accepted; NM-5D authorized
+# OMP resume: native mouse — NM-5D launcher kit at its physical gate
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -8,7 +8,21 @@ tests physically on the desktop and asks the agent to launch kits there; do not 
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
 
-## 00000. NM-5C closed, NM-5D launcher integration authorized (CP-081)
+## 00000. NM-5D implemented; launcher/F1 kit awaits the owner (CP-083)
+
+Implementation `1bf761a61b` shares one schema (`scripts/order1886_mouse_controls.def`) between the
+C++ settings, worker and launcher; `runtime.ini` is the only writable authority. The launcher saves
+Controls there and Play no longer passes stale CLI copies over a newer F1 change. Launcher shows
+the next-launch request, effective ADS and the last startup's actual mode; Restore Control Defaults
+resets sensitivity/ADS/invert/Aim Assist only. Pre-NM-5D launcher-only keys migrate; unknown keys stay.
+Checks: Python launcher/F1/worker/packaging (80), C++ settings, Go (incl. Python lock interop),
+packaged smoke, no-game UI probe with the frozen worker (`$E/nm5d/ui-probe-20261213T183039Z`).
+Kit `~/Games/order1886-nm5d-launcher-calibration/` (`./launch`, eight-step `OWNER-TEST-CHECKLIST.md`),
+KIT-MANIFEST `598393e9`. Runtime ELF unchanged (`42e78722`); GPU and launcher rebuilt.
+Next: owner launches the kit (needs explicit authorization to open it on the desktop). NM-5D is
+not accepted; R4A outstanding checks stay in NM-6.
+
+## 00000-NM-5C. NM-5C closed, NM-5D launcher integration authorized (CP-081)
 
 Owner R1 **12/12 PASS** (`1031653746139789113ef1ce16e8d183f8308194`).
 Session `20261213T164543Z-native`, exit 0, 302.0 s, seven identities, manifest `de5981a5`.
