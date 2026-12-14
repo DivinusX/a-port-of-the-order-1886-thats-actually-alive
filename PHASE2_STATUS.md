@@ -1,6 +1,6 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** CP-095 Linux accepted; NM-7-WINE partial and Windows release package blocked. CP-096 transfer verified independently. NM-6-R2 deferred, not implemented, no R2A (CP-093 preserves CP-092).
+**Current private phase:** CP-095 Linux accepted; NM-7-CI Windows artifact run `49208945089` dispatched at the frozen source. CP-099 Wine results preserved; NM-6-R2 deferred, no R2A.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.
@@ -27,7 +27,7 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-4.1 | `ee5404f`, Take Cover and constrained ADS, private kit `~/Games/order1886-nm41-owner-test` |
 | NM-5C original-menu cursor | Accepted through NM-5C-S-R1, CP-081 |
 | NM-6 final Linux scope | NM-6-R1 9/9, CP-091; wheel cycling deferred |
-| NM-7 Windows | Wine PE checks partial; Windows artifact CI, real update, paired receipt and owner smoke pending |
+| NM-7 Windows | Authorized native artifact CI; validate Windows ZIP, updater, paired receipt and owner Wine smoke |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)
 

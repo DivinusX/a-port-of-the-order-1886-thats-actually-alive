@@ -182,15 +182,14 @@ CP-092 traced stock direct selection without establishing the player equip ackno
 and lifetime boundary. No implementation, no physical R2 failure, no R2A. Preserve the
 research for a future independent decision. Not a v0.2.77 requirement.
 
-### NM-7-WINE: Windows package qualification on CachyOS
+### NM-7-CI: native Windows artifact, isolated Wine qualification
 
-CP-095 Linux and CP-096 source transfer are accepted. After Windows MSVC installer
-1602, the owner moved qualification to [isolated Wine](NM7_WINE.md), not new
-implementation. Keep `53efcee2af` frozen. Use the existing Windows artifact CI for
-the complete runtime, worker and MSVC-built DLSS bridge. Resolve Windows test-host
-findings only with owner authorization; no test weakening. Finish the actual v0.2.76
-forward update, paired receipt and 14-step owner Wine smoke. Native Windows remains
-separate and untested.
+CP-095 Linux and CP-096 transfer are accepted; keep CP-099 Wine findings. Use the
+[existing Windows artifact workflow](NM7_WINE.md#nm-7-ci-cp-100101), not complete
+Linux cross-compilation. Owner-authorized run `49208945089` uses `53efcee2af`;
+the verified local test-only differences do not enter this artifact run.
+Finish the real v0.2.76 forward update, paired receipt and 14-step owner Wine
+smoke. Native Windows hardware validation remains separate.
 
 ### v0.2.77 publication — not authorized
 

@@ -2,9 +2,28 @@
 
 **NO-GO for publication.** The owner stopped the local Windows MSVC installation after exit 1602 and moved qualification to Wine (CP-097). CP-095/096 and prior Linux acceptance are unchanged. No feature work, weapon cycling, gameplay automation, or changes to the candidate. Build and validate both archives from `53efcee2af9e2ab134239325774eb172275d97aa` (tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`). Windows independently verified the 32 CP-096 transfer files, Git objects, exact tree, six gitlinks, clean source and v0.2.76 ancestry. The **complete** Git bundle is `ac8676ea02ab02621c5cb9f5aa86d058f5de9e47e95274b34f79472620fefb63`, not the historical thin bundle.
 
+## NM-7-CI (CP-100/101)
+
+The owner authorized the dedicated `qualification/nm7-v0.2.77` ref and
+[`windows-2025` artifact run 49208945089](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/49208945089).
+The run uses the original CP-095 source. No tag, public branch update, merge, PR
+or publication. An approved artifact source change would require rebuilding
+both platform archives; do not edit either platform's receipt to force a match.
+
+Local commits `5ad6e1e21c` and `3eac7f7d08` fix only test fixtures. The Aim
+Assist/menu harnesses now declare their actual SysV ABI; the settings test
+uses `std::int64_t` rather than LLP64 `long`; the scripted pad button uses
+trailing whitespace so Windows distinguishes two same-second writes by size.
+Both Linux ELF and Wine PE passed all four corrected tests. Assertions and
+production code are unchanged. The pending artifact run has none of those
+commits. `pad-map-test` Wine timeout, the two pre-existing launcher test
+fixtures and Wine junction cleanup remain separate from the fixed cases.
+
+Private CI evidence: `~/Projects/order1886-nm7-wine-evidence/nm7-ci/`.
+
 ## Supported build route
 
-Use the existing `windows-2025` [`order1886-go-package.yml`](../../../.github/workflows/order1886-go-package.yml) on an owner-authorized ref at the approved SHA. It builds the runtime, statically linked GPU code and FSR providers with MSYS2 CLANG64 + LTO, the DLSS bridge with x64 MSVC `/MT` against pinned NVIDIA SDK 310.9.16, the resource-stamped Wails launcher and the Python 3.13 PyInstaller worker. It checks imports, ABI and provider presence, runs portable smoke and tests the older packaged helper. No ref was uploaded or dispatched; v0.2.76 CI is not candidate evidence.
+Use the existing `windows-2025` [`order1886-go-package.yml`](../../../.github/workflows/order1886-go-package.yml) on the owner-authorized ref. It builds the runtime, statically linked GPU code and FSR providers with MSYS2 CLANG64 + LTO, the DLSS bridge with x64 MSVC `/MT` against pinned NVIDIA SDK 310.9.16, the resource-stamped Wails launcher and the Python 3.13 PyInstaller worker. It checks imports, ABI and provider presence, runs portable smoke and tests the older packaged helper. v0.2.76 CI is not candidate evidence.
 
 Only after the owner authorizes a ref upload and dispatch, check the remote SHA and run the artifact-only workflow (not the tag/release workflow):
 
@@ -40,7 +59,7 @@ The Linux CMake cross-build is a diagnostic, not the package route. The exact ca
 | Published baseline v0.2.76 only | 670 file hashes and provider identities verified. Existing portable smoke passed under Wine with both launcher entry points, frozen worker, clean updater recovery and relocated state. Nothing was updated to v0.2.77. |
 | Wine gameplay / native Windows | **Not run.** No candidate archive, updater receipt, or launchable owner kit. |
 
-`tests/test_runtime_aim_assist.c:105–106,171` and `tests/test_runtime_menu_hooks.c:55` declare assembly entry points with the default MS x64 ABI whereas their bodies read SysV register/stack arguments. The camera test has the explicit SysV declaration and passed. Do not infer a retail gameplay defect or a production hook pass from the two failed harnesses. The test-source fixes require explicit authorization and a new candidate for both platforms; do not silently change declarations, types, flags, or expected outcomes to pass the gate. The original broad Linux Python classification remains 37 failures, 17 errors, nine skips.
+CP-099 identified the mismatch between default MS x64 declarations and SysV assembly in the Aim Assist and original-menu test harnesses. The repair verified above did not change any production guest code. The original broad Linux Python classification remains 37 failures, 17 errors, nine skips.
 
 Cross-probe SHA-256s: FSR 3.1 `d8f76624d76a0fe6ee311b00197476d4d5ae1959b6f1ea80dcc1088b8ab4af70`; FSR 4 `1d8bece7ed2982507b9e727d0eb2dd291cbd7c3d62f44fa5d11e07b1f268a8d0`; Go launcher `427b9605186724264157086be2e94989267c774bb7e976a3c4109f12ba17b9b8`. These are not release package identities. See the private evidence `cross-runtime.log`, `cross-fsr-pe-contract.log`, `pe-input-wine.log`, `pe-sdl-wine.log`, `pe-input-link.log`, `pe-go-wine.log`, `pe-python-wine.log` and `v0.2.76/pe-package-smoke.log`.
 

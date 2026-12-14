@@ -30,6 +30,6 @@ Accepted physical baseline is CP-091: `ca31bdfe7beffb358f182302dda24b2280f64835`
 
 ## Pending Windows and publication
 
-[NM-7-WINE results and supported artifact-CI route](../research/native-mouse/NM7_WINE.md). The owner stopped local native Windows MSVC setup after installer 1602 and authorized isolated Wine tests. Exact PE probes and the published v0.2.76 baseline smoke are not a v0.2.77 package or physical acceptance. Windows runtime cross-build, full MSVC/DLSS package, real forward update, paired receipt and owner smoke are not qualified. Native Windows remains untested. No source requalification or remote dispatch authorized.
+[NM-7-CI status and Wine results](../research/native-mouse/NM7_WINE.md). Owner-authorized native Windows artifact run `49208945089` was dispatched on the isolated qualification branch at the exact Linux build SHA. Independent test-only fixes do not change either artifact source. CP-099 Wine PE probes and v0.2.76 baseline smoke do not qualify a Windows release archive, forward update, paired receipt or owner gameplay.
 
-[Draft release body](../releases/v0.2.77.md). No README release history or CHANGES.md entry claims v0.2.77 shipped: add the actual publication date and working official notes link only at the separate publish gate. No merge, push, tag, draft release, PR or production install was performed.
+[Draft release body](../releases/v0.2.77.md). Add the actual release history and CHANGES.md entries only at the separate publish gate. Only the temporary branch and artifact dispatch were authorized; no release tag, public branch merge, PR, publication or production install.

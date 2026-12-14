@@ -26,11 +26,12 @@ CP-096's complete portable source bundle is under `$E/nm7-transfer-cp096/`; do n
 the older thin bundle by mistake. The Windows agent verified the transfer and clean
 source; local Windows MSVC installation stopped at 1602. Do not reopen it.
 
-Resume at [NM-7-WINE](NM7_WINE.md): isolated Wine probe evidence in
-`~/Projects/order1886-nm7-wine-evidence/`. Complete Windows package not built; native
-artifact CI still needed to retain the MSVC DLSS bridge. Wine ABI and settings test
-failures are recorded, not bypassed. No source edits, headless/owner gameplay launch,
-remote ref upload, workflow dispatch or publication without separate authorization.
+Resume at [NM-7-CI](NM7_WINE.md#nm-7-ci-cp-100101). CP-099 Wine results are preserved;
+do not resume full Linux cross-compilation. Owner-authorized Windows artifact run
+`49208945089` was dispatched from frozen source on `qualification/nm7-v0.2.77`.
+Local portability commits `5ad6e1e21c` / `3eac7f7d08` affect only tests and passed
+targeted Linux ELF and Wine PE checks. They are not the build source for that run.
+Keep the same source for both packages. No gameplay launch, publication, tags or PR.
 
 ## CP-090. NM-6-R1 repeated chapter correction and sealed kit
 
