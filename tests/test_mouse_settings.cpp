@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -70,7 +71,7 @@ void Fresh(const std::string& text) {
 }
 
 void TestRules() {
-    long n = 0;
+    std::int64_t n = 0;
     assert(ParseWhole("120", n) && n == 120);
     assert(ParseWhole(" 7 ", n) && n == 7);
     assert(!ParseWhole("", n) && !ParseWhole("abc", n) && !ParseWhole("1.5", n) && !ParseWhole("12x", n));

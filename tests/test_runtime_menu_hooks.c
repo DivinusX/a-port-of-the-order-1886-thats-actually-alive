@@ -52,7 +52,7 @@ enum { IMG = 0x1000, AT = 0x100, WRAPPERS = 7, SPAN = 0x40 };
 
 /* Calls the wrapper with every callee-saved register set and checks they survive. */
 typedef struct { uint64_t rbx, r12, r13, r14, r15, rbp, rsp_before, rsp_after, rax; } Out;
-void call_wrapper(void *fn, Out *out, uint64_t menu, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+__attribute__((sysv_abi)) void call_wrapper(void *fn, Out *out, uint64_t menu, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 __asm__(".text\n.globl call_wrapper\ncall_wrapper:\n"
         /* rdi=fn rsi=out rdx=menu rcx=a r8=b r9=c [rsp+8]=d */
         "  push %rbx; push %rbp; push %r12; push %r13; push %r14; push %r15\n"

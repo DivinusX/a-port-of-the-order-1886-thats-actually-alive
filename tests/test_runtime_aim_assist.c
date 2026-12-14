@@ -102,11 +102,11 @@ unsigned char xmm_in[16][16];
     "  ret\n"
 __asm__(STUB_THROUGH("stub_through_aligned", "8", "8"));
 __asm__(STUB_THROUGH("stub_through_offset", "0", "0"));
-void stub_through_aligned(void *stub, AimRegs *out);
-void stub_through_offset(void *stub, AimRegs *out);
+__attribute__((sysv_abi)) void stub_through_aligned(void *stub, AimRegs *out);
+__attribute__((sysv_abi)) void stub_through_offset(void *stub, AimRegs *out);
 
-/* Trashes every caller-saved register, as any C hook may. */
-void clobber_caller_saved(void);
+/* Trashes every SysV caller-saved register, as the guest hook may. */
+__attribute__((sysv_abi)) void clobber_caller_saved(void);
 __asm__(".text\n.globl clobber_caller_saved\nclobber_caller_saved:\n"
         "  mov $0xdead, %eax; mov %rax, %rcx; mov %rax, %rdx; mov %rax, %rsi; mov %rax, %rdi\n"
         "  mov %rax, %r8; mov %rax, %r9; mov %rax, %r10; mov %rax, %r11\n"
@@ -168,7 +168,7 @@ static const char reader_tail_sha[] = "a6a8dfcf2400ee3f5e545354e25afd1741a2c9d2a
 enum { IMG = 0x1000, AT = 0x100 };
 
 /* Calls the reader like FUN_00ae83c0: settings in rcx, the input owner in rbx. */
-int call_reader(void *fn, uint64_t settings, uint64_t owner);
+__attribute__((sysv_abi)) int call_reader(void *fn, uint64_t settings, uint64_t owner);
 __asm__(".text\n.globl call_reader\ncall_reader:\n"
         "  push %rbx\n  mov %rdx, %rbx\n  mov %rsi, %rcx\n  call *%rdi\n  pop %rbx\n  ret\n");
 
