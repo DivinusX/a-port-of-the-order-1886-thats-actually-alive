@@ -1,6 +1,6 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6 Linux scope accepted at CP-091; v0.2.77 local build and NM-7 Windows qualification authorized. NM-6-R2 deferred, not implemented, no R2A (CP-093 preserves CP-092).
+**Current private phase:** CP-095 Linux accepted; NM-7-WINE partial and Windows release package blocked. CP-096 transfer verified independently. NM-6-R2 deferred, not implemented, no R2A (CP-093 preserves CP-092).
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.
@@ -9,8 +9,9 @@ NM-5AB-R4A accepted by the owner for continued development: candidate `42ee88f27
 CP-086 owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and a repeated chapter
 failure (CP-087). See [NM-6 matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for the partial
 result, R1 correction, and owner-vs-trace reconciliation.
-Default Aim Assist Auto, public mouse mode Legacy. Package both platforms from `53efcee2af`
-using [the NM-7 handoff](docs/research/native-mouse/NM7_WINDOWS.md). Publication is not authorized.
+Default Aim Assist Auto, public mouse mode Legacy. Frozen source `53efcee2af`.
+See the [Wine and Windows artifact build handoff](docs/research/native-mouse/NM7_WINE.md).
+Publication is not authorized.
 
 NM-4.1 private native ADS research (2026-12-12). Start at `docs/research/native-mouse/OMP_RESUME.md`
 for the checkpoint, physical gate and scope. Evidence outside Git:
@@ -26,7 +27,7 @@ the CI workflow change is local only. Native motion is off by default (`ORDER188
 | NM-4.1 | `ee5404f`, Take Cover and constrained ADS, private kit `~/Games/order1886-nm41-owner-test` |
 | NM-5C original-menu cursor | Accepted through NM-5C-S-R1, CP-081 |
 | NM-6 final Linux scope | NM-6-R1 9/9, CP-091; wheel cycling deferred |
-| NM-7 Windows | Native build/update and owner smoke pending |
+| NM-7 Windows | Wine PE checks partial; Windows artifact CI, real update, paired receipt and owner smoke pending |
 
 # v0.2.75 Release Recovery & Candidate Status (`PHASE2_STATUS.md`)
 

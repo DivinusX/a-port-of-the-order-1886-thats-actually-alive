@@ -182,16 +182,20 @@ CP-092 traced stock direct selection without establishing the player equip ackno
 and lifetime boundary. No implementation, no physical R2 failure, no R2A. Preserve the
 research for a future independent decision. Not a v0.2.77 requirement.
 
-### NM-7: Focused native Windows qualification — authorized
+### NM-7-WINE: Windows package qualification on CachyOS
 
-Use the exact shared release source `53efcee2af` atop the public v0.2.76 Vulkan Stability
-line. [NM-7 handoff](NM7_WINDOWS.md): native compile, shared deterministic tests, package,
-real v0.2.76 packaged-helper update on disposable paths, then a 10–15 minute owner smoke.
-No full Linux replay. Release receipt requires matched source revisions and clean packages.
+CP-095 Linux and CP-096 source transfer are accepted. After Windows MSVC installer
+1602, the owner moved qualification to [isolated Wine](NM7_WINE.md), not new
+implementation. Keep `53efcee2af` frozen. Use the existing Windows artifact CI for
+the complete runtime, worker and MSVC-built DLSS bridge. Resolve Windows test-host
+findings only with owner authorization; no test weakening. Finish the actual v0.2.76
+forward update, paired receipt and 14-step owner Wine smoke. Native Windows remains
+separate and untested.
 
 ### v0.2.77 publication — not authorized
 
-Final GO requires native Windows acceptance, paired receipt and checksum proof, and
-separate owner authorization. Only publish after the README history, CHANGES.md and
+Final GO requires clean paired packages, passing applicable gates and separate owner
+authorization. Wine does not substitute for native Windows; the owner decides on any
+remaining native hardware risk. Only publish after the README history, CHANGES.md and
 release body agree; use the actual publication date and verify public links. No features
 beyond the frozen Native Mouse scope.

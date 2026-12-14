@@ -21,8 +21,10 @@ See [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for w
 the diagnostic and launcher records do and do not confirm. NM-6 is closed for this scope.
 NM-6-R2 is deferred, not implemented and not a v0.2.77 blocker; preserve CP-092, no R2A.
 `53efcee2af` is the private same-source candidate based directly on public v0.2.76.
-[NM-7](docs/research/native-mouse/NM7_WINDOWS.md) is authorized for private qualification;
-native package and owner smoke required. No public writes or agent-launched gameplay.
+[NM-7-WINE](docs/research/native-mouse/NM7_WINE.md) is the current qualification path.
+Local native Windows MSVC setup stopped at installer 1602. Wine PE checks are partial;
+no verified Windows ZIP, paired receipt, or owner gameplay kit. Use the authorized
+Windows artifact workflow for the complete build; no ref upload, dispatch or publication.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

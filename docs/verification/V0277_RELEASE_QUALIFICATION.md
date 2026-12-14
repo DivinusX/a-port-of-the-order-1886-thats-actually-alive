@@ -1,6 +1,6 @@
 # v0.2.77 — private release qualification
 
-**GO for Linux qualification and native Windows handoff. NO-GO for publication.** Candidate source `53efcee2af9e2ab134239325774eb172275d97aa`, tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`. Base is the exact public v0.2.76 Vulkan Stability tag and release branch `77321152650e4ee0d4f1a6cf354361377f75cb23`. Use the candidate SHA for both packages; later evidence-only commits do not change the build source.
+**Linux qualified; Windows qualification partial under Wine. NO-GO for publication.** Candidate source `53efcee2af9e2ab134239325774eb172275d97aa`, tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`. Base is the exact public v0.2.76 Vulkan Stability tag and release branch `77321152650e4ee0d4f1a6cf354361377f75cb23`. Use the candidate SHA for both packages; later evidence-only commits do not change the build source.
 
 ## Linux
 
@@ -30,6 +30,6 @@ Accepted physical baseline is CP-091: `ca31bdfe7beffb358f182302dda24b2280f64835`
 
 ## Pending Windows and publication
 
-[Exact-source Windows transfer and 12-step owner checklist](../research/native-mouse/NM7_WINDOWS.md). The verified Git bundle is **not** a Windows binary package. GitHub Windows package run [48898621599](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/actions/runs/48898621599) is for the public v0.2.76 SHA only; no candidate ref was uploaded. Build natively, test the real v0.2.76 packaged helper on a disposable installation, then run the 10–15 minute Lenovo LOQ smoke. A release receipt cannot truthfully be generated without the exact matching Windows archive. No Windows hashes, native runtime pass or physical result exist yet.
+[NM-7-WINE results and supported artifact-CI route](../research/native-mouse/NM7_WINE.md). The owner stopped local native Windows MSVC setup after installer 1602 and authorized isolated Wine tests. Exact PE probes and the published v0.2.76 baseline smoke are not a v0.2.77 package or physical acceptance. Windows runtime cross-build, full MSVC/DLSS package, real forward update, paired receipt and owner smoke are not qualified. Native Windows remains untested. No source requalification or remote dispatch authorized.
 
 [Draft release body](../releases/v0.2.77.md). No README release history or CHANGES.md entry claims v0.2.77 shipped: add the actual publication date and working official notes link only at the separate publish gate. No merge, push, tag, draft release, PR or production install was performed.

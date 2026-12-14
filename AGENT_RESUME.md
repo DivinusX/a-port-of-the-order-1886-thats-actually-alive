@@ -27,8 +27,10 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   automated headless gameplay. Aim Assist Auto; public mouse default Legacy. NM-6 closed;
   NM-6-R2 deferred, unimplemented and not a blocker (CP-093); retain CP-092, no R2A.
 - v0.2.77 private build source `53efcee2af`, not this later documentation commit.
-  [NM-7 native Windows build and smoke](docs/research/native-mouse/NM7_WINDOWS.md) now authorized.
-  No public merge, push, tag, draft, release or PR. Use `OMP_RESUME.md` for evidence and status.
+  [NM-7-WINE](docs/research/native-mouse/NM7_WINE.md) replaces local Windows toolchain setup.
+  CP-095/096 stay frozen. Full package requires the existing MSVC-backed Windows artifact
+  workflow; Wine PE results are partial and distinct from native or gameplay acceptance.
+  No public merge, push, tag, dispatch, draft, release or PR without authorization.
 
 ## State at CP-008 (2026-12-11)
 

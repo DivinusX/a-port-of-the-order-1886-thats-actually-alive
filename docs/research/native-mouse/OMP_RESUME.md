@@ -1,4 +1,4 @@
-# OMP resume: v0.2.77 qualification — Linux scope accepted, NM-7 authorized
+# OMP resume: v0.2.77 qualification — Linux accepted, Windows Wine checks partial
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,7 +7,7 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
-## 00000. Final release qualification (CP-093–095)
+## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
 the owner evidence separately from the exact CP-090 kit and source. The trace shows
@@ -20,13 +20,17 @@ The owner closed NM-6 and **deferred NM-6-R2**. Preserve the [CP-092 inventory f
 no implementation, R2 kit or R2A. CP-087/090/091/092 stay immutable. Linux acceptance
 applies to the historical `ca31bdfe7b` kit, not a new desktop run of the release archive.
 
-`v0.2.77` private clean build source `53efcee2af9e2ab134239325774eb172275d97aa` is based
-directly on published v0.2.76. Keep mode defaults and launcher appearance. Windows
-qualification now authorized: [NM-7 handoff](NM7_WINDOWS.md). No native Windows package
-or paired receipt until a native runner builds that exact SHA. Never dispatch the
-tag workflow or publish to get an artifact. See the [NM-6 matrix](NM6_QUALIFICATION.md).
-Linux archive, exact component hashes and check results: [v0.2.77 qualification](../../verification/V0277_RELEASE_QUALIFICATION.md).
-Keep the package and thin Windows bundle under `$E/nm6/v0277.ugdTyp/`.
+The private build source `53efcee2af9e2ab134239325774eb172275d97aa` is based directly on
+published v0.2.76. CP-095 seals the [Linux archive and component hashes](../../verification/V0277_RELEASE_QUALIFICATION.md).
+CP-096's complete portable source bundle is under `$E/nm7-transfer-cp096/`; do not use
+the older thin bundle by mistake. The Windows agent verified the transfer and clean
+source; local Windows MSVC installation stopped at 1602. Do not reopen it.
+
+Resume at [NM-7-WINE](NM7_WINE.md): isolated Wine probe evidence in
+`~/Projects/order1886-nm7-wine-evidence/`. Complete Windows package not built; native
+artifact CI still needed to retain the MSVC DLSS bridge. Wine ABI and settings test
+failures are recorded, not bypassed. No source edits, headless/owner gameplay launch,
+remote ref upload, workflow dispatch or publication without separate authorization.
 
 ## CP-090. NM-6-R1 repeated chapter correction and sealed kit
 
