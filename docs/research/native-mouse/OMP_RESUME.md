@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-6-R1 accepted; NM-6-R2 blocked before implementation
+# OMP resume: v0.2.77 qualification — Linux scope accepted, NM-7 authorized
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -7,7 +7,7 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
-## 00000. NM-6-R1 owner accepted 9/9; wheel cycling investigation authorized (CP-091)
+## 00000. Final release qualification (CP-093–095)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
 the owner evidence separately from the exact CP-090 kit and source. The trace shows
@@ -16,11 +16,17 @@ look/ADS. The launcher opened after diagnostic exit; the launcher↔F1 round tri
 Gamma remain owner-reported passes. Aim Assist records only Off and one none→Native
 claim; this is not new proof of mixed-device, Auto or On behavior.
 
-NM-6-R2 audit ended at CP-092. The [retail inventory path](ARCHITECTURE.md#18-nm-6-r2-stock-weapon-selection-audit)
-has direct conventional selections, but no verified player equip settle/rejection
-and lifetime boundary for queued actions. No wheel code or R2 kit. Resume only with
-read-only stock diagnostics on a separately authorized desktop run. No headless
-gameplay, Windows/NM-7, or publication; `v0.2.77` remains proposed only.
+The owner closed NM-6 and **deferred NM-6-R2**. Preserve the [CP-092 inventory findings](ARCHITECTURE.md#18-nm-6-r2-stock-weapon-selection-audit);
+no implementation, R2 kit or R2A. CP-087/090/091/092 stay immutable. Linux acceptance
+applies to the historical `ca31bdfe7b` kit, not a new desktop run of the release archive.
+
+`v0.2.77` private clean build source `53efcee2af9e2ab134239325774eb172275d97aa` is based
+directly on published v0.2.76. Keep mode defaults and launcher appearance. Windows
+qualification now authorized: [NM-7 handoff](NM7_WINDOWS.md). No native Windows package
+or paired receipt until a native runner builds that exact SHA. Never dispatch the
+tag workflow or publish to get an artifact. See the [NM-6 matrix](NM6_QUALIFICATION.md).
+Linux archive, exact component hashes and check results: [v0.2.77 qualification](../../verification/V0277_RELEASE_QUALIFICATION.md).
+Keep the package and thin Windows bundle under `$E/nm6/v0277.ugdTyp/`.
 
 ## CP-090. NM-6-R1 repeated chapter correction and sealed kit
 
@@ -39,7 +45,7 @@ Runtime/GPU rebuilt in Noble; package smoke, focused regressions and no-game SDL
 Kit `~/Games/order1886-nm6-r1-linux-qualification/`, manifest `748bcf6e`; use `./play` and
 `./launch` per its nine-step checklist. Exact artifact hashes in `$E/checkpoints/CP-090.md`;
 protected at `$E/nm6/protected-nm6-r1-ca31bdfe/`. This exact candidate was later accepted
-in CP-091. NM-7 remains NO-GO.
+in CP-091; CP-093 authorizes NM-7 separately.
 
 ## CP-086. Original NM-6 Linux kit (superseded for owner testing)
 

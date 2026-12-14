@@ -442,9 +442,15 @@ No NM-7, Windows validation, or publication authorized.
 | Automated and package results | Menu/mirror/hook, SDL pointer/capture, pad, camera and Aim Assist plus 27 Python checks pass. Rebuilt Noble package portable smoke passes; frontend replay 10/10, including repeated both ways, bounds and no checkpoint accept. Python archive classification in the matrix. |
 | Physical gate (CP-091) | Owner **9/9 PASS**. `20261213T212206Z-saved`, exit 0; 10 Next/9 Previous, 18 grouped, only horizontal actions from arrows, two left boundary refusals and a separate on-row accept. Camera: 502 normal/381 ADS applications. Launcher opened after diagnostic exit; no independent round-trip or Gamma confirmation. Aim Assist records Off only and none→Native once, not device handoffs or Auto/On. Exact tested candidate protected; see [matrix](NM6_QUALIFICATION.md). |
 
-## NM-6-R2 pre-implementation audit (CP-092)
+## NM-6-R2 pre-implementation audit (CP-092, deferred CP-093)
 
 Read-only checks matched retail slot order, API registrations and resolved action blocks
-in the accepted prepared image. Existing R1 checks apply to that candidate only. No
-weapon-wheel implementation or R2 regression runs. Player equip acknowledgement and
-protected-state/lifetime invalidation must be verified before implementation and calibration.
+in the accepted prepared image. No weapon-wheel implementation or R2 regression runs.
+The unproven player equip acknowledgement and protected-state/lifetime boundary remain
+future research. Owner deferred the feature; no R2A and no release dependency.
+
+## v0.2.77 candidate
+
+The [Linux matrix](NM6_QUALIFICATION.md) separates package checks and prior owner evidence
+from live telemetry. [NM-7](NM7_WINDOWS.md) is a separate physical gate; neither a Linux
+binary nor a Windows workflow run on the v0.2.76 baseline stands in for that gate.

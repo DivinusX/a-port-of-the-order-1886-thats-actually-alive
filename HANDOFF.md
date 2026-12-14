@@ -18,10 +18,11 @@ NM-6 CP-086 owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and re
 chapter navigation failure (general menu navigation partial); protected in CP-087.
 NM-6-R1 `ca31bdfe7b` accepted 9/9 in CP-091; CP-090 retains the exact tested kit.
 See [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for what
-the diagnostic and launcher records do and do not confirm. NM-6-R2 stopped at CP-092:
-stock direct selections are identified, but player equip acknowledgement and protected-state
-invalidation are unproven. No wheel code or R2 test kit.
-No gameplay launch without current owner authorization; no headless gameplay, NM-7 or release.
+the diagnostic and launcher records do and do not confirm. NM-6 is closed for this scope.
+NM-6-R2 is deferred, not implemented and not a v0.2.77 blocker; preserve CP-092, no R2A.
+`53efcee2af` is the private same-source candidate based directly on public v0.2.76.
+[NM-7](docs/research/native-mouse/NM7_WINDOWS.md) is authorized for private qualification;
+native package and owner smoke required. No public writes or agent-launched gameplay.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the
 game's own yaw/pitch integrator calls (CUSA00785 01.02 only, SHA-256 verified, no partial install),

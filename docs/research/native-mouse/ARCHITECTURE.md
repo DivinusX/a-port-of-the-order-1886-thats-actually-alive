@@ -579,3 +579,6 @@ normalized fractional accumulator and queue bound to the route and player lifeti
 Consume only through a verified stock player action, after confirming availability and
 readiness; no raw global pad injection, forced equip, or delay guessed from animation
 length. Until the player contract is verified, CP-092 is **NO-GO for implementation**.
+
+CP-093: the owner deferred this feature. This section is a preserved research record, not
+an implementation task, pending qualification item, or authorization to begin R2A.

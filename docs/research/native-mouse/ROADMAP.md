@@ -176,12 +176,22 @@ next-chapter clicking makes general menu navigation partial. CP-087 preserves th
 CP-090 sealed the NM-6-R1 kit; CP-091 accepted it **9/9 owner PASS**. See the
 [qualification matrix](NM6_QUALIFICATION.md) for independently authenticated evidence.
 
-### NM-6-R2: Native Mouse Weapon Cycling (owner extension, CP-091)
+### NM-6-R2: Native Mouse Weapon Cycling — DEFERRED (CP-093)
 
-Native gameplay only: wheel down/next and up/previous through verified selectable
-weapon slots using stock actions and equip acknowledgement. Do not assume grenades
-belong to the cycle or change menus, Legacy, controls settings or keyboard/pad actions.
-CP-092: stock direct slots traced, but the player equip acknowledgement and lifecycle
-boundary are unproven. Do not implement or build a wheel candidate until that is resolved.
-NM-7 is NO-GO. Proposed `v0.2.77` requires separate release authorization.
+CP-092 traced stock direct selection without establishing the player equip acknowledgement
+and lifetime boundary. No implementation, no physical R2 failure, no R2A. Preserve the
+research for a future independent decision. Not a v0.2.77 requirement.
 
+### NM-7: Focused native Windows qualification — authorized
+
+Use the exact shared release source `53efcee2af` atop the public v0.2.76 Vulkan Stability
+line. [NM-7 handoff](NM7_WINDOWS.md): native compile, shared deterministic tests, package,
+real v0.2.76 packaged-helper update on disposable paths, then a 10–15 minute owner smoke.
+No full Linux replay. Release receipt requires matched source revisions and clean packages.
+
+### v0.2.77 publication — not authorized
+
+Final GO requires native Windows acceptance, paired receipt and checksum proof, and
+separate owner authorization. Only publish after the README history, CHANGES.md and
+release body agree; use the actual publication date and verify public links. No features
+beyond the frozen Native Mouse scope.

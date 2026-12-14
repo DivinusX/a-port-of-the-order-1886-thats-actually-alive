@@ -1,6 +1,6 @@
 # NM-6 — consolidated Linux qualification (private, Issue #109)
 
-**CP-091: owner accepted NM-6-R1 9/9. CP-092: NM-6-R2 wheel cycling blocked before implementation; NM-7 and publication remain NO-GO.** `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
+**NM-6 closed: NM-6-R1 accepted by the owner 9/9 (CP-091). NM-6-R2 deferred, not implemented, and not a release blocker (CP-093).** `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
 
 ## Physical references and reuse
 
@@ -72,7 +72,7 @@ upgrade the CP-086 owner reports of Auto, On, mixed devices, Legacy or stock pre
 transitions based on this trace. CP-087 and CP-090 remain unchanged; CP-091 links the
 immutable kit and new protected session archive.
 
-## NM-6-R2 entry gate (CP-092)
+## NM-6-R2 archived audit (CP-092); deferred (CP-093)
 
 Verified the stock slot enum, script registrations and separated action-intent, request
 and equipped-slot paths against the accepted R1 prepared executable/container. The audit
@@ -80,6 +80,7 @@ did not establish an authoritative player equip acknowledgement or protected-sta
 invalidation signal. No input implementation, wheel test passes, or R2 calibration kit.
 See the [architecture findings](ARCHITECTURE.md#18-nm-6-r2-stock-weapon-selection-audit)
 and `$E/nm6/R2-INVESTIGATION.md`.
+The owner removed wheel cycling from v0.2.77. Preserve CP-092; do not start NM-6-R2A.
 
 ## Packaging and automated qualification
 
@@ -106,6 +107,11 @@ Journals: `$E/nm6/r1.HS9ZAM/python-classification.log`, `python-stable.log` and 
 
 - `v0.2.76.0` **is not a compatible release tag**. `.github/workflows/order1886-release.yml` matches `vX.Y.Z` and `vX.Y.Z-go-preview.N` only; `packaging/order1886_release_receipt.py` and `launcher-go/internal/updates/release.go` reject four parts. An installed v0.2.76 updater can pick the newest eligible asset by publication time and then error on the unrecognized tag rather than skip it. Changing only new code cannot repair those clients.
 - Versioned asset paths interpolate the literal tag; the Windows updater uses the fixed `order1886-go-windows.zip` asset plus a tag-bound receipt. Neither asset naming nor GitHub `ref_name` extraction normalizes the tag. Installed-current comparison uses exact source revision or build-vs-publication time, **not** numeric SemVer comparison.
-- `launcher-go/wails.json` continues to use product version `0.2.76`; the Windows assembly template appends `.0`. A four-part product version would make a five-part assembly version. Existing `v0.2.76` is occupied; the owner proposes `v0.2.77`, pending separate final authorization. No version bump, tag, Windows campaign or publication in NM-6-R1.
+- Windows resource input is `0.2.77` in the private source; the Windows assembly template appends `.0` **to the resource version only**. The public tag, filenames and updater receipt use `v0.2.77`. The real v0.2.76 packaged-helper forward update and paired package receipt still require the native Windows candidate.
 
-NM-6-R2 must pass its own physical gate before NM-7 can be considered. Missing or ambiguous evidence is not a pass; NM-7 and release each require separate owner authorization.
+## Release risk and integration
+
+- **Linux input scope accepted.** Carry forward NM-5D 8/8 and CP-086 owner observations for Auto/On, controller handoffs, Legacy, grenade/Blacksight, and gameplay. CP-091 separately confirms repeated chapter actions and camera/ADS recovery. Do not turn a missing detailed Aim Assist/controller/launcher trace into a pass or a new failure. No Linux replay campaign is required from the recorded evidence.
+- **Private source `53efcee2af9e2ab134239325774eb172275d97aa`** descends directly from the published v0.2.76 tag and its release branch (`77321152650e4ee0d4f1a6cf354361377f75cb23`). `origin/main` is a different lineage. No merge or cherry-pick is needed. Only the accepted NM commits plus the release stamp, notes and removal of file-driven motion injection advance that base. The presenter delta supplies the pointer's actual blit geometry; the swapchain delta is opt-in logging, not a change to the v0.2.76 acquire/fence lifecycle. The graphics providers, their pinned dependencies, update code, content/overlay paths, and publication gate stay on the stable base. No multiplayer/split-screen, companion, TSR, renderer rewrite, memory or PlayGo experiments, or wheel-weapon code.
+- **Private package follows the supported production recipe, not the diagnostic kit.** New Linux package smoke and artifact identities are in the [RC verification record](../../verification/V0277_RELEASE_QUALIFICATION.md). No new Linux physical boot is claimed. Public defaults stay Legacy/Auto; F7/F8/F10 artifact requests and F9 FPS handler are unchanged by source inspection. Existing v0.2.76 graphics qualification remains historical, not a new renderer certification.
+- **Shortest release-critical gap:** [native Windows package, v0.2.76 packaged-helper forward update, and the 12-step Lenovo LOQ smoke](NM7_WINDOWS.md). This covers the unqualified platform and targets Auto/On, physical handoffs, Legacy and launcher/F1 persistence without replaying Linux. A paired receipt requires that exact Windows archive and the matching Linux SHA. No publication until those gates and separate owner authorization.

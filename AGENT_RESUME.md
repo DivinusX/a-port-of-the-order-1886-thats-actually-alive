@@ -1,4 +1,4 @@
-# AGENT_RESUME — Native PC mouse research (Issue #109, v0.2.76.0)
+# AGENT_RESUME — Native PC Mouse Input (Issue #109, v0.2.77 qualification)
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 
@@ -24,9 +24,11 @@ Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/
   NM-6-R1 `ca31bdfe7b` accepted 9/9 at CP-091. CP-090 is the immutable kit; CP-091 adds
   protected owner sessions with the telemetry limits in `OMP_RESUME.md` and the NM-6 matrix.
 - Owner rules: launch kits on desktop only with explicit current owner authorization; no
-  automated headless gameplay. Aim Assist Auto; public mouse default Legacy. CP-092
-  blocks NM-6-R2 before implementation: the missing proof is stock player equip
-  acknowledgement and lifetime/restriction invalidation. No NM-7 or publication.
+  automated headless gameplay. Aim Assist Auto; public mouse default Legacy. NM-6 closed;
+  NM-6-R2 deferred, unimplemented and not a blocker (CP-093); retain CP-092, no R2A.
+- v0.2.77 private build source `53efcee2af`, not this later documentation commit.
+  [NM-7 native Windows build and smoke](docs/research/native-mouse/NM7_WINDOWS.md) now authorized.
+  No public merge, push, tag, draft, release or PR. Use `OMP_RESUME.md` for evidence and status.
 
 ## State at CP-008 (2026-12-11)
 
