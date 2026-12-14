@@ -248,7 +248,8 @@ int main(void) {
     inject(path,"ry=255");
     data=read_pad();
     assert(last_claim_deflection==127 && !last_claim_pressed);
-    inject(path,"square");
+    /* Same-second Windows pad-file writes are distinguished by file size. */
+    inject(path,"square\n");
     data=read_pad();
     assert(last_claim_deflection==0 && last_claim_pressed);
     inject(path,"");
