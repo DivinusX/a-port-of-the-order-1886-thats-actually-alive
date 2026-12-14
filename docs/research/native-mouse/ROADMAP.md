@@ -181,6 +181,7 @@ CP-090 sealed the NM-6-R1 kit; CP-091 accepted it **9/9 owner PASS**. See the
 Native gameplay only: wheel down/next and up/previous through verified selectable
 weapon slots using stock actions and equip acknowledgement. Do not assume grenades
 belong to the cycle or change menus, Legacy, controls settings or keyboard/pad actions.
-Prove the retail inventory/transition boundary before implementation; then stop at a
-focused physical gate. NM-7 is NO-GO. Proposed `v0.2.77` requires separate release authorization.
+CP-092: stock direct slots traced, but the player equip acknowledgement and lifecycle
+boundary are unproven. Do not implement or build a wheel candidate until that is resolved.
+NM-7 is NO-GO. Proposed `v0.2.77` requires separate release authorization.
 

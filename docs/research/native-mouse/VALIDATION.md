@@ -440,4 +440,11 @@ No NM-7, Windows validation, or publication authorized.
 | Reproduced loss | No-game CP-086 packaged SDL frontend: first Right reaches the mirror; fresh clicks tagged 2 and 3 at the same arrow dropped in the window. Independent alternating edges work. Specific original owner click timing is unknowable from boot logs. `nm6/r1.HS9ZAM/repro.rL3k5y/frontend.log`. |
 | Focused correction | `ca31bdfe7b`: carry grouped fresh left presses to the original enabled chapter arrows only; neither selectors nor confirmation use them. Keep the neutral sample after chapter value acknowledgement and retain all generation, focus and held-input guards. |
 | Automated and package results | Menu/mirror/hook, SDL pointer/capture, pad, camera and Aim Assist plus 27 Python checks pass. Rebuilt Noble package portable smoke passes; frontend replay 10/10, including repeated both ways, bounds and no checkpoint accept. Python archive classification in the matrix. |
-| Physical gate (CP-091) | Owner **9/9 PASS**. `20261213T212206Z-saved`, exit 0; 10 Next/9 Previous, 18 grouped, no directional checkpoint pulses, two left boundary refusals and a separate intentional row accept. Camera: 502 normal/381 ADS applications. Launcher opened after diagnostic exit; no independent round-trip or Gamma confirmation. Aim Assist records Off only and none→Native once, not device handoffs or Auto/On. Exact tested candidate protected; see [matrix](NM6_QUALIFICATION.md). |
+| Physical gate (CP-091) | Owner **9/9 PASS**. `20261213T212206Z-saved`, exit 0; 10 Next/9 Previous, 18 grouped, only horizontal actions from arrows, two left boundary refusals and a separate on-row accept. Camera: 502 normal/381 ADS applications. Launcher opened after diagnostic exit; no independent round-trip or Gamma confirmation. Aim Assist records Off only and none→Native once, not device handoffs or Auto/On. Exact tested candidate protected; see [matrix](NM6_QUALIFICATION.md). |
+
+## NM-6-R2 pre-implementation audit (CP-092)
+
+Read-only checks matched retail slot order, API registrations and resolved action blocks
+in the accepted prepared image. Existing R1 checks apply to that candidate only. No
+weapon-wheel implementation or R2 regression runs. Player equip acknowledgement and
+protected-state/lifetime invalidation must be verified before implementation and calibration.

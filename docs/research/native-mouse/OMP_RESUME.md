@@ -1,4 +1,4 @@
-# OMP resume: native mouse — NM-6-R1 accepted; NM-6-R2 investigation
+# OMP resume: native mouse — NM-6-R1 accepted; NM-6-R2 blocked before implementation
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -16,10 +16,11 @@ look/ADS. The launcher opened after diagnostic exit; the launcher↔F1 round tri
 Gamma remain owner-reported passes. Aim Assist records only Off and one none→Native
 claim; this is not new proof of mixed-device, Auto or On behavior.
 
-NM-6-R2 is a scoped owner extension for Native-only wheel weapon cycling. Establish
-stock selection, validity and transition acknowledgement before touching input code.
-Stop without implementation if a safe stock path cannot be proven. No gameplay
-launches, Windows/NM-7, or publication; `v0.2.77` remains proposed only.
+NM-6-R2 audit ended at CP-092. The [retail inventory path](ARCHITECTURE.md#18-nm-6-r2-stock-weapon-selection-audit)
+has direct conventional selections, but no verified player equip settle/rejection
+and lifetime boundary for queued actions. No wheel code or R2 kit. Resume only with
+read-only stock diagnostics on a separately authorized desktop run. No headless
+gameplay, Windows/NM-7, or publication; `v0.2.77` remains proposed only.
 
 ## CP-090. NM-6-R1 repeated chapter correction and sealed kit
 

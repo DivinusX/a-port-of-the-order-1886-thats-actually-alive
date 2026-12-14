@@ -18,8 +18,9 @@ NM-6 CP-086 owner reported 17/18 PASS, launcher/F1 round trip NOT TESTED, and re
 chapter navigation failure (general menu navigation partial); protected in CP-087.
 NM-6-R1 `ca31bdfe7b` accepted 9/9 in CP-091; CP-090 retains the exact tested kit.
 See [the evidence matrix](docs/research/native-mouse/NM6_QUALIFICATION.md) for what
-the diagnostic and launcher records do and do not confirm. NM-6-R2 is a scoped
-investigation of Native wheel weapon cycling through verified retail mechanisms.
+the diagnostic and launcher records do and do not confirm. NM-6-R2 stopped at CP-092:
+stock direct selections are identified, but player equip acknowledgement and protected-state
+invalidation are unproven. No wheel code or R2 test kit.
 No gameplay launch without current owner authorization; no headless gameplay, NM-7 or release.
 
 NM-4 owner result: movement 8/8 PASS, ADS FAIL. NM-4.1 (`ee5404f`) extends the adapter at the

@@ -1,6 +1,6 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6-R1 accepted 9/9 (`ca31bdfe7b`, CP-091); NM-6-R2 wheel cycling investigation authorized.
+**Current private phase:** NM-6-R1 accepted 9/9 (`ca31bdfe7b`, CP-091); NM-6-R2 blocked at CP-092 pending proof of stock player equip acknowledgement and lifecycle.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.

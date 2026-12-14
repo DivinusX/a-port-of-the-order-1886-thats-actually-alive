@@ -1,6 +1,6 @@
 # NM-6 — consolidated Linux qualification (private, Issue #109)
 
-**CP-091: owner accepted NM-6-R1 9/9. NM-6-R2 weapon cycling is an explicit extension; NM-7 and publication remain NO-GO.** `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
+**CP-091: owner accepted NM-6-R1 9/9. CP-092: NM-6-R2 wheel cycling blocked before implementation; NM-7 and publication remain NO-GO.** `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
 
 ## Physical references and reuse
 
@@ -71,6 +71,15 @@ term updates were effectively Off. The only ownership change was none→Native. 
 upgrade the CP-086 owner reports of Auto, On, mixed devices, Legacy or stock preference
 transitions based on this trace. CP-087 and CP-090 remain unchanged; CP-091 links the
 immutable kit and new protected session archive.
+
+## NM-6-R2 entry gate (CP-092)
+
+Verified the stock slot enum, script registrations and separated action-intent, request
+and equipped-slot paths against the accepted R1 prepared executable/container. The audit
+did not establish an authoritative player equip acknowledgement or protected-state
+invalidation signal. No input implementation, wheel test passes, or R2 calibration kit.
+See the [architecture findings](ARCHITECTURE.md#18-nm-6-r2-stock-weapon-selection-audit)
+and `$E/nm6/R2-INVESTIGATION.md`.
 
 ## Packaging and automated qualification
 

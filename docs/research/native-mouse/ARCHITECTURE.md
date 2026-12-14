@@ -556,3 +556,26 @@ confirmation. No arbitrary key binding dialog was established in Controls. Photo
 Armory, save lists and shoulder/touchpad and other unverified widgets retain the original
 input methods. A further extension needs a scoped decision and authoritative stock actions.
 Unit/static verification does not constitute physical acceptance.
+
+## 18. NM-6-R2 stock weapon selection audit
+
+The existing controls select directly: D-pad Left selects `SmallArm` (sidearm), Right
+selects `LargeArm` (primary), and Down/Up address frag/smoke separately. No stock
+Next/Previous action was established. The retail slot table (`0x1743d00`, initialized
+at `0xc37ff5…0xc380d5`) orders SmallArm, LargeArm, Explosive, Explosive2, Explosive3,
+BFG, Melee, Gadget, Communicator, OffHand and None. This is storage order, not a
+list of selectable gameplay entries. No grenade or special-slot wheel behavior is verified.
+
+`r7inventory_updateselectintents` (`0x5a8bf0`) resolves stock input actions and publishes
+intent, not an equip acknowledgement. `HasWeaponInSlot` (`0xc38e70`) reads handle validity,
+not permission. `EquippedItemSlot` (`0xc38f80`) exposes `inventory+0xe48`; that field also
+changes for scripted/initial assignment or unequip and is not a settle notification.
+The request resolver (`0x5b1800`), switch-disable count (`inventory+0x378`), and authored
+Unequip/Settle/Break Out handlers offer observation points. They do not yet prove a
+player-scoped ready/rejected/settled predicate across protected states or checkpoint changes.
+
+A prospective wheel route belongs after F1 and original-menu routing, with a separate
+normalized fractional accumulator and queue bound to the route and player lifetime.
+Consume only through a verified stock player action, after confirming availability and
+readiness; no raw global pad injection, forced equip, or delay guessed from animation
+length. Until the player contract is verified, CP-092 is **NO-GO for implementation**.
