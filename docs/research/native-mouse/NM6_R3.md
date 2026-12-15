@@ -86,7 +86,7 @@ so activity flags alone may be insufficient), and whether the QTE camera admits 
 (if closed, the mouse currently does nothing during the QTE). Shared root with BUG-02 is established
 only at the "no intent upstream" level, **not** at the guest-consumer level.
 
-## BUG-03 — ADS lost after the scripted United India House focus
+## BUG-03 — Native mouse: non-combat focus/zoom camera (reclassified CP-109; was "ADS lost after the focus")
 
 Host path is mode-independent: RMB → `Ps4Mouse::input.Button` (`window.cpp:316-317`) → L2 bit and
 `l2=255` (`runtime_pad.c:342`). Mouse buttons are cleared on every capture change
@@ -112,7 +112,30 @@ closed (E-A7/E-A14: injected yaw settles back there), and Native mode keeps the 
 zoom view does not follow the mouse; Legacy and the stick can pan it. Confirmation needs the owner's view
 (weapon drawn or not) and Session C.
 
-## Correction options (evaluated, not implemented)
+**Reclassification (CP-109).** The owner saw a weapon in hand and a visible zoom on RMB, but the mouse could
+not move the view. Retail context: Chapter I "Ever Watchful" restricts combat; weapon inspection is scripted.
+The trace agrees: (0,1,0) at −0.20 without the aim bit is the player-controlled focus/zoom camera, the same
+profile as EXAMINE, whatever is in Galahad's hands. "Unarmed zoom" was an inaccurate label. The camera
+controller and both integrator calls run on every zoom frame, and E-A7 shows the original stick turning this
+camera through those calls. The adapter discards every such frame (`guest_accepts_look` needs weight 1;
+`guest_accepts_ads` admits 0x0c only at −0.80 and 0x2c only at −0.07; `transition_accepts` never proves an
+aim endpoint), and Native keeps the mouse out of the stick, so this legitimate camera has no input path.
+Firing, the aim bit and mission restrictions are out of scope. Session C2 checks the Legacy side.
+
+Guest-side distinctions measured so far (blend = state floats 0..2, parameter = `state+0xa0`, profile = `input+0x314 & ~3`):
+
+| Context | Blend | Parameter | Profile | Native today |
+|---|---|---|---|---|
+| Exploration look | (1,0,0) | −0.12…+0.475 | 0x0c, 0x1c in restricted scenes | admitted |
+| Focus/zoom (EXAMINE, non-combat zoom) | (0,1,0) | −0.20 | 0x0c / 0x1c | **discarded, no stick** |
+| Conventional ADS | (0,1,0) | −0.07 | 0x2c (+0x40/0x80 cover) | admitted |
+| Constrained aim | (0,1,0) | — | 0x1c with (−0.5,−0.4) at `state+0x94` | admitted |
+| Throw aim | (0,1,0) | −0.80 | 0x0c | admitted |
+| Blacksight | (0,1,0) | −1.70…−0.97 | 0x1c / 0x11c | mouse → stick hand-off |
+| Blends between them | partial | lerp | — | admitted only between proven endpoints |
+| Weapon inspection, Turning Point, cinematics | not measured | | | Session B/C |
+
+## Correction options (evaluated, not implemented; BUG-03 options to be added after Sessions B/C)
 
 **A. Native look intent at the stick-component boundary (recommended candidate).** One more verified
 call site in the existing camera install: the `call FUN_00adb7a0` at `0xae83ea` inside `FUN_00ae83c0`
