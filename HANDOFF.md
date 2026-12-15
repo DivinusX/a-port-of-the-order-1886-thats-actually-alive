@@ -2,6 +2,15 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-129–130): v0.2.77 STRICT NO-GO; look5 observed, sealed, at the implementation
+gate.** Session `20261215T065559Z-native-gdb-look5` (exit 0, MANIFEST `ad955e09`, read-only; kit
+`order1886-nm6r3-f-look5`, manifest `34be4a87`). Mouse-only: 0 gameplay-action edges in 32 s
+(sufficient coverage). Arrows move 27 actions in 3 mappers (gameplay 212-action mapper: 22 at −1 + ID
+0x50; camera mappers IDs 3/7 → FUN_00adb7a0 → controller). Gameplay-mapper consumer not identified. The
+CP-128 snapshot-signal idea is withdrawn (camera code reads the snapshot). Proposed: read-only look6,
+then a gameplay-map-only directional contribution. Findings `$E/nm6r3/look5/findings-look5.md`;
+checkpoints CP-129, CP-130.
+
 **NM-6-R3-E (CP-127–128): v0.2.77 STRICT NO-GO; look4 observed, sealed, at the implementation
 gate.** Owner-authorized session `20261215T064023Z-native-gdb-look4` (exit 0, MANIFEST `4621afff`,
 read-only). FUN_006a53f0 site A: 0/4,101 ones for mouse vs 354/470 for arrows; site B never called;

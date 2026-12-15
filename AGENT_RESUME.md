@@ -2,17 +2,17 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-at **CP-128, at the implementation authorization gate**. The owner-authorized read-only `look4`
-observation ran (session `20261215T064023Z-native-gdb-look4`, exit 0, sealed, MANIFEST `4621afff`).
-FUN_006a53f0 site A returned 1 on 0/4,101 mouse-class calls vs 354/470 arrow calls; site B never ran;
-the owner saw LOOK stay open with the mouse and complete during ~1.5 s of arrows. Correlation strong,
-causation NOT established: site A's 1-branch zeroed already-zero bytes (no-op), and the arrows also
-feed the action map (FUN_0090bc10 → action+0x64 at 0x90bd1f), which look4 cannot separate. A narrow
-snapshot signal is assessed as feasible and rotation-neutral but not yet justified. **Proposed next:
-read-only `look5`** (action-value edges at 0x90bd1f + site A + controller), awaiting owner decision.
-Audio anomaly in the gdb session (dialogue inaudible) recorded only; no log signature. Findings
-`$E/nm6r3/look4/findings-look4.md`. Do NOT add hooks, force completion, emulate sticks globally or
-touch sensitivity. The CP-126 revert (`10f6293`, code == CP-118 `2f92131b21`) stands.
+at **CP-130, at the implementation authorization gate**. Owner-authorized read-only `look5` ran
+(session `20261215T065559Z-native-gdb-look5`, exit 0, sealed, MANIFEST `ad955e09`; kit
+`~/Games/order1886-nm6r3-f-look5/`, manifest `34be4a87`). Mouse-only: 0 gameplay-action edges in 32 s
+(coverage ~12 samples/s per action). Each arrow press moves 27 actions in 3 mappers: gameplay mapper
+(212 actions; 22 at −1, ID 0x50 at +1) and two 8-action camera mappers (IDs 3/7; read by FUN_00adb7a0,
+the controller's look input). Gameplay-map consumers are NOT identified. **CP-128 correction:** camera
+code also reads the snapshot (0xae043d, 0xae0f3e), so the snapshot signal is not rotation-neutral and is
+withdrawn. Proposal: read-only `look6` (gameplay-mapper consumer watches), then a gameplay-map-only
+directional contribution for the identified consumer. No launches without new owner GO. Findings
+`$E/nm6r3/look5/findings-look5.md`. Do NOT add hooks, force completion, emulate sticks globally or touch
+sensitivity. The CP-126 revert (`10f6293`, code == CP-118 `2f92131b21`) stands.
 CP-118 acceptance stands **21/21 PASS** (session 20261215T045149Z-native sealed). The D experiment
 session 20261215T061303Z-native (12/17, sealed) refuted the activity-flag path; findings
 `$E/nm6r3/bug02/findings-r3e.md`. Kits: CP-118 `~/Games/order1886-nm6r3-c-owner-test/` (manifest

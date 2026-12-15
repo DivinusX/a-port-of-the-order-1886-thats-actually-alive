@@ -1,10 +1,10 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-128 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**. The BUG-02 experiment
-was **reverted** (`10f6293`; code identical to CP-118 `2f92131b21`). The read-only `look4`
-observation ran and is sealed: the snapshot look test correlates with LOOK completion, but its observed
-consumer is a no-op, so causation is not established. The next proposal is one more read-only
-observation (`look5`). See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122).
+**Status at CP-130 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
+is reverted (`10f6293`). Read-only observations look4 and look5 are sealed. Native mouse reaches neither the
+snapshot nor the gameplay action layer; arrow input moves 27 actions in 3 mappers. The camera-mapper
+consumer is identified, the gameplay-mapper consumer is not, and the snapshot signal is withdrawn (camera
+code reads it). See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122).
 v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
@@ -455,4 +455,23 @@ justified until the consumer is identified. **Proposal at the gate:** read-only 
 breakpoint at 0x90bd1f logging action-value edges by index, plus site A and the controller (3 of 4
 registers). Audio anomaly (dialogue inaudible under gdb): no audio errors in the boot log; recorded,
 not investigated.
+
+**look5 result (CP-129/130; session `20261215T065559Z-native-gdb-look5`, exit 0, sealed, MANIFEST
+`ad955e09`; findings `$E/nm6r3/look5/findings-look5.md`).** Sampler TDD: 21/21 fake-guest checks, 8/8
+mutants killed, old probes unaffected. Owner: native camera PASS, mouse-only LOOK FAIL, arrow LOOK PASS
+(first taps), EXAMINE PASS; post-LOOK sensitivity and audio not tested. **Mouse-only: 0 action edges in
+32 s** over 250 actions (~12 samples/s per action at duty 8; sufficient for continuous mouse look).
+**Every arrow press moves 27 actions in the same frame as the snapshot:** gameplay mapper `0x10021a9060`
+(212 actions; 22 to −1.0, ID 0x50 to +1.0 for Right) and camera mappers `0x10021cade8`/`0x10021cc108`
+(IDs 0–7; ID 3 −1, ID 7 +1). The camera mapper is read by `FUN_00adb7a0` (0xadbb3f; called from the
+controller), the controller's look-input source, so the snapshot is downstream of it. Gameplay-mapper
+consumers were **not observed**: its IDs are data-driven (no constant lookups), the two watches went to
+the camera mapper, and they covered the value field only (most static consumers test the pressed bit at
++0x60). **Correction to CP-128:** camera code reads the snapshot through `owner+0x958` (0xae043d angle
+computation, 0xae0f3e magnitude → camera-state branch), so a snapshot signal would alter camera behaviour;
+it is withdrawn. **Proposal at the gate:** read-only `look6`. It finds the gameplay mapper by inventory
+signature, with no arrow input so LOOK stays open, then watches its action-array field and the
+flags+value of IDs 0x50/0x6. After that, the narrowest gameplay-map-only directional contribution for the
+identified consumer: Native mode, mouse-motion frames only, no pad, camera-mapper, snapshot or sensitivity
+change.
 

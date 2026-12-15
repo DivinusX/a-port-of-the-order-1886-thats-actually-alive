@@ -89,6 +89,12 @@ completed during the arrows (owner). Causation is not established (the site-A co
 the action map at 0x90bd1f is not separated). Proposed read-only `look5`; at the implementation gate.
 Findings `$E/nm6r3/look4/findings-look4.md`. Resume at `$E/checkpoints/CP-128.md`.
 
+**CP-129/130 update: look5 observed.** Session `20261215T065559Z-native-gdb-look5` (sealed, MANIFEST
+`ad955e09`): mouse-only moves no gameplay action; arrows move 27 actions in 3 mappers. The
+camera-mapper consumer is FUN_00adb7a0, and the gameplay-mapper consumer is not identified. The CP-128
+snapshot signal is withdrawn because camera code reads the snapshot. Proposed read-only look6. Findings
+`$E/nm6r3/look5/findings-look5.md`. Resume at `$E/checkpoints/CP-130.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
