@@ -520,6 +520,7 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int blacksight = !allowed && guest_blacksight(state, input);
         const int focus = !allowed && !blacksight && guest_focus_zoom(state, input);
         if (blacksight) stats.blacksight_frames++;
+        if (focus) stats.focus_frames++;
         atomic_store_explicit(&stick_until_us, blacksight || focus ? now_us_camera() + 100000 : 0, memory_order_release);
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */

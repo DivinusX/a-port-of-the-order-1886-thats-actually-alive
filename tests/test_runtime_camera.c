@@ -538,10 +538,13 @@ static void test_blacksight(void) {
     };
     for (size_t j = 0; j < sizeof bs / sizeof *bs; ++j) {
         const uint64_t before = camera_stats().blacksight_frames;
+        const uint64_t before_focus = camera_stats().focus_frames;
         const float y = tframe(7, bs[j].look, bs[j].aim, bs[j].a0, bs[j].flags, 1, &p);
         CHECK(y == 0 && p == 0, "Blacksight case %zu applies nothing", j);
         CHECK(camera_mouse_to_stick() == bs[j].stick && camera_stats().blacksight_frames == before + (uint64_t)bs[j].blacksight,
               "Blacksight case %zu hand-off %d", j, bs[j].stick);
+        CHECK(camera_stats().focus_frames == before_focus + (uint64_t)(bs[j].stick && !bs[j].blacksight),
+              "Blacksight case %zu focus counter", j);
     }
     tframe(7, 0, 1, -1.70f, 0x1c, 1, &p);
     CHECK(camera_mouse_to_stick(), "hand-off while the ability holds");
@@ -587,6 +590,8 @@ static void test_focus_zoom_handoff(void) {
         camera_reset_for_tests();
         CHECK(tframe(7, 0, 1, FOCUS_A0, focus[j], 1, &p) == 0 && p == 0, "focus %#x applies nothing on either axis", focus[j]);
         CHECK(camera_mouse_to_stick(), "focus %#x hands the mouse to the stick", focus[j]);
+        CHECK(camera_stats().focus_frames == 1 && camera_stats().blacksight_frames == 0,
+              "focus %#x counted as focus, not Blacksight", focus[j]);
     }
     /* Unverified or different cameras: no hand-off. */
     static const struct { float look, aim, a0; uint32_t flags; } closed[] = {

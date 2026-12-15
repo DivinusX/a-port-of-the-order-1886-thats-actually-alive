@@ -120,6 +120,25 @@ no input. Which guest condition acknowledges the tutorial is **not identified**:
 stick activity flags (owner+0x948, profile bits 0/1, owner+0x90 0x400), the snapshot look tests, or a
 gameplay-map look action. Session A below distinguishes the first two from the third.
 
+**Session A3 (CP-111, `$E/nm6r3/session-A3-analysis.md`).** Passive look3 probe on the unchanged baseline
+(session `20261215T012457Z-native-gdb-look3`, MANIFEST `1ac36220`, read-only): read watches on the profile
+word `owner+0xc6c`, on `owner+0x90`, and on the IntuitionHorizontal blackboard value (link 0, watched
+`0x10021c83f0`). The owner reproduced the defect: about 10 s of native mouse left LOOK open; the arrow phase
+set stick flags 0x6 with `out=(±1.000,…)`, profile 0x1f and `owner+0x90` 0x400, and the next RMB entered
+EXAMINE, i.e. LOOK had completed. **No new guest reader** of the profile word, `owner+0x90` or
+IntuitionHorizontal appeared during completion: the readers are the same per-frame pollers as before (the
+camera code, `FUN_00ae8eb0`/`FUN_00ae83c0`, and the stick-active getter `0xaea2b0` =
+`(owner+0x90 >> 10) & 1`, vtable slot +0x290, about 3 calls per frame, seen from `FUN_006fb0e0`).
+IntuitionHorizontal was read once, at the level load (`0x9ea81b`).
+
+Conclusion: the LOOK acknowledgement is a **per-frame poller**, not a reader that starts reading when the
+stick moves. A passive watch cannot discriminate among pollers, so the consumer remains **not identified**.
+The activity-flag hook (option A) is sufficient only if that poller reads the stick-derived signals
+(`owner+0x948` bits, profile bits 0/1, `owner+0x90` 0x400, or the look-at release); it cannot help the
+snapshot look tests (`FUN_006a53f0`/`FUN_006ab0d0`, floats) or a gameplay-map action. BUG-02 stays
+unauthorized for implementation; settling it needs an intervention experiment (production hook judged in a
+physical gate) or a heavier dynamic campaign.
+
 ## BUG-01 — QTE look-to-reveal
 
 Native neutralization is unconditional outside Blacksight, so a QTE that reads any of the upstream
@@ -259,3 +278,21 @@ on the next RMB. No new reader of `owner+0x948`, `owner+0x964` or the request fl
 completion, so the consumer is among the per-frame look tests, readers of profile bits 0/1 or `owner+0x90`
 0x400, or a gameplay-map action: still to be distinguished. EXAMINE ran with the adapter closed (mouse
 cannot move the focus view).
+
+## NM-6-R3-B implementation status (CP-112)
+
+Branch `research/native-pc-mouse`, base `c55289b25f` (the amended plan):
+
+| Commit | Scope | Tests |
+|---|---|---|
+| `fa1eb42ce8` | BUG-03 `guest_focus_zoom` + hand-off through the existing `stick_until_us`, trace bit 7 | RED 7 failures (`$E/nm6r3/tdd/task1-red.log`) → GREEN (`task1-green.log`); 5 new mutants |
+| `2fb07c2ce6` | BUG-01 `camera_native_idle` (0.25 s), `camera_note_stick_owned`, `Ps4Mouse::Input::DiscardMotion` + `ps4gpu_mouse_discard_motion`, pad routing | RED (`task2-red.log`: undeclared symbols, `right_x==200` assertion, missing `DiscardMotion`) → GREEN full input suite (`task2-green-suite.log`, `input regressions: all native tests passed`); 4 more mutants (`task2-mutants.log`) |
+
+Mutation check: 39 mutants, all killed. Focused Python (launcher Controls, F1 persistence, in-game menu,
+menu settings, setting plumbing, worker, worker protocol): 72 tests, OK (`tdd/focused-launcher-f1-menu.log`);
+`mouse-settings-test` exit 0. No production change for BUG-02.
+
+Owner safeguard implemented as designed (CP-111): every Native stick sample notes ownership, the next yaw
+update takes with `allowed = 0`; each stick period starts from a cleared mouse sample (buttons kept). Aim
+Assist scope still reads `camera_mouse_to_stick()` only, and controller claims come from the physical pad
+before any merge, so the fallback is never controller evidence.

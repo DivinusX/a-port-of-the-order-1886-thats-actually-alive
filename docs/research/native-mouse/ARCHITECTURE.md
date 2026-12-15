@@ -582,3 +582,21 @@ length. Until the player contract is verified, CP-092 is **NO-GO for implementat
 
 CP-093: the owner deferred this feature. This section is a preserved research record, not
 an implementation task, pending qualification item, or authorization to begin R2A.
+
+## 19. NM-6-R3-B: mouse ownership outside the native camera's reach
+
+Evidence and decisions: [NM6_R3.md](NM6_R3.md). The direct native camera path is unchanged. The mouse reaches
+the virtual right stick in Native mode only where the adapter has no consumer for it:
+
+| Owner of the mouse sample | When | Source |
+|---|---|---|
+| Native adapter (integrator step) | a yaw update within the last 0.25 s and no hand-off | `camera_hook` |
+| Right stick, Blacksight | settled Blacksight camera, until 0.1 s after its last update | `guest_blacksight` (NM-5AB-R1) |
+| Right stick, focus/zoom | settled (0,1,0), parameter −0.20, profile 0x0c/0x1c, until 0.1 s after its last update | `guest_focus_zoom` |
+| Right stick, idle camera | no yaw update for more than 0.25 s (Prologue Turning Point, loading, title) | `camera_native_idle` |
+
+Mutual exclusion per sample: every stick sample in Native calls `camera_note_stick_owned()`, and the next yaw
+update takes the pending native motion with `allowed = 0`; each stick period begins with
+`ps4gpu_mouse_discard_motion()` (`Ps4Mouse::Input::DiscardMotion`: history and axes cleared, buttons kept).
+Aim Assist scope still follows `camera_mouse_to_stick()` only and controller claims come from the physical
+pad, so the fallback is never controller evidence. Trace flag bit 7 marks focus/zoom hand-off frames.
