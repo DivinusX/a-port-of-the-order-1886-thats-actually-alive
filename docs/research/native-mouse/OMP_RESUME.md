@@ -51,6 +51,18 @@ requires explicit current owner authorization.** Its checklist adds the required
 block and 2-second F9 spacing. Resume at NM6_R3.md §NM-6-R3-C and `$E/checkpoints/CP-117.md` /
 `CP-118.md`.
 
+**CP-120–122 update (NM-6-R3-D): the CP-118 acceptance passed 21/21** (session
+`20261215T045149Z-native`, MANIFEST verified, sealed read-only; telemetry cross-check at CP-120:
+real weapon ADS applied, zero genuine unowned zoom-family blend frames, 0.01 s release windows).
+The BUG-02 reversible look-activity experiment (CP-106 option A) is implemented (`ba05d2b15a` +
+R3DReview P0 fix `2aa7dc63fa`: POST-injection stub reloads volatile args; flags-only OR, floats
+untouched; 55/55 mutants, full suite exit 0, 72 Python OK). Sealed experimental kit
+`~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3`, ELF `82abd391`, receipt `870eb3ed`,
+source `2aa7dc63fa`): **SEALED, NOT LAUNCHED — physical launch requires explicit current owner
+authorization.** Checklist: §1 LOOK completion, §2 post-analog sensitivity probe (F9 brackets
+mandatory), §3 protections; rollback = CP-118 kit. Resume at NM6_R3.md §NM-6-R3-D and
+`$E/checkpoints/CP-122.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

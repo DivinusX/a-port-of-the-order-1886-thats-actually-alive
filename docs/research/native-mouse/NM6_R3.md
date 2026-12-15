@@ -1,11 +1,11 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-118 (2026-12-15): NM-6-R3-B owner acceptance completed** — BUG-01 and BUG-03 physically
-accepted 6/6; BUG-04 (focus/zoom blends unowned) root-caused, **corrected** (`fc4ff02359` + review
-fixes `2f92131b21`, 47/47 mutants killed, suites green; see
-[NM-6-R3-C](#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)) and **sealed as owner kit
-`~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618`, not launched)**. BUG-02 stays open and
-deferred. v0.2.77 remains NO-GO.
+**Status at CP-122 (2026-12-15): NM-6-R3-C acceptance completed — 21/21 PASS** (BUG-01, BUG-03,
+BUG-04 transitions physically accepted; telemetry cross-verified, CP-120). BUG-04 fix kit
+`order1886-nm6r3-b→c` accepted; **BUG-02 reversible look-activity experiment implemented**
+(`ba05d2b15a` + R3DReview P0 fix `2aa7dc63fa`; 55/55 mutants; suites green) and **sealed as
+experimental kit `~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3`, NOT launched)**.
+See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
@@ -373,4 +373,43 @@ bracketing. **Not launched: the owner acceptance gate is next.** The hold-phase 
 is unchanged by design; this build closes only the transition windows.
 
 Windows: no CI run, no package; the code is platform-neutral C/C++ with the existing portable tests.
+
+## NM-6-R3-D — BUG-02 look-activity experiment (CP-120–122)
+
+**CP-118 acceptance completed (owner, session `20261215T045149Z-native`, MANIFEST verified, sealed
+read-only): 21/21 PASS — BUG-01, BUG-03 and the BUG-04 transitions are physically accepted.**
+Telemetry cross-check (CP-120): real weapon ADS occurred and applied (3,197 settled frames at
+`0x2c`/−0.07 plus cover `0x6c`/−0.170, 2,053 applied, 804 admitted blend frames, release→applied
+0.01–0.04 s); 1,551 focus-blend hand-off frames (bit 2), post-episode dead windows 0.01 s ×8 (was
+~0.70 s); genuine unowned zoom-family blend frames: **0** (the 48 counted dropouts are 24 designed
+sub-floor first-estimate frames plus 24 Blacksight-entry frames, which are deliberately excluded).
+Blacksight/idle behavior unchanged. Owner-attested-only judgments and the absent pad record are
+recorded as such; the new "controller-like sensitivity after analog" report shows no host hand-off
+or drop signature in those windows — unsettled from this data, folded into the experiment checklist
+(§2, F9-bracketed). Sensitivity distinction preserved: the zoom hold remains the analog stick rate.
+
+**BUG-02 experiment (owner-authorized, reversible, CP-106 option A):** commit `ba05d2b15a` adds a
+third verified hook — the player controller's stick-component call (`0xae83ea -> FUN_00adb7a0`,
+window `0xae83e3+32` hashed, all re-verified against the prepared image before implementing).
+POST-injection stub form (the original recomputes `component+0xe8` = `owner+0x948` fresh; the hook
+runs after it, before the consumer at `0xae83f6`): ORs bit 0x2/0x4 per axis from the accepted native
+mouse's own shaped stick sample when its deflection exceeds the guest radial dead zone 0.15. Output
+floats are never written → the snapshot and integrator cannot double-rotate; inert in legacy,
+trace-only and after capture loss; level-semantics consumers only (`0xae8439` release, `0x400`,
+profile bits masked by `input_profile`). Rollback = launch the CP-118 kit.
+
+Independent review (R3DReview) confirmed the guest semantics (per-axis FLT_EPSILON after the radial
+gate; every path to the single `ret` recomputes flags, so bits cannot stick) but found one real
+blocker — the stub handed the hook the original's clobbered `rdi` — plus an unpinning test. Fixed
+RED-first in `2aa7dc63fa` (slot reload before the hook call; asm fake mirroring the clobbering
+contract + rax sentinel; new mutant `stick-rdi-not-reloaded`). Verification: runtime_camera all
+passed, 55/55 mutants killed, full input suite exit 0, 72 focused Python OK, mouse-settings exit 0,
+`camera_verify` OK against the real image (5 ranges, 3 sites).
+
+**Experimental kit `~/Games/order1886-nm6r3-d-owner-test/`** (manifest `1fa203b3…` 550/550, ELF
+`82abd391…`, receipt `870eb3ed…` from `2aa7dc63fa` clean Noble build, wrapper/GPU/FSR/launcher/
+worker byte-identical to the accepted CP-118 kit, untouched state): **sealed, NOT launched — the
+owner brief stops here.** `OWNER-TEST-CHECKLIST.md` `9e4e98cc…`: §1 LOOK mouse-only completion +
+no double rotation, §2 the post-analog sensitivity probe (mandatory F9 brackets), §3 full
+protections including Legacy inertness.
 

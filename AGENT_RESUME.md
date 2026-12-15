@@ -1,18 +1,18 @@
 # AGENT_RESUME — Native PC Mouse Input (Issue #109, NM-6-R3; v0.2.77 STRICT NO-GO)
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
-Current phase: [NM-6-R3-C](docs/research/native-mouse/NM6_R3.md#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)
-(CP-115–118). NM-6-R3-B owner acceptance ran 2026-12-15: BUG-01 and BUG-03 **physically accepted 6/6
-each**. BUG-04 (slow/stick-feel "ADS" + ~0.7 s release freeze) was root-caused (the context gives the
-focus/zoom camera; its entry/release blends had no mouse consumer; no weapon-ADS frame occurred in the
-session) and **corrected**: `fc4ff02359` blend hand-off + `2f92131b21` R3CReview fixes; 47/47 mutants
-killed; full input suite exit 0; 72 focused Python tests OK. Sealed kit
-`~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618`, ELF `9a88b098`, source `2f92131b21`):
-**launch requires explicit current owner authorization** — run its `OWNER-TEST-CHECKLIST.md` (includes
-the new required real weapon-ADS block §2 and corrected F9 brackets). BUG-02 stays unauthorized and
-deferred until BUG-04 physical acceptance. The zoom hold rate (~18°/s, stick) is unchanged by design;
-do not conflate it with the transition fix. Old v0.2.77 packages are historical references, not final
-candidates.
+Current phase: [NM-6-R3-D](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
+(CP-120–122). CP-118 acceptance: **21/21 PASS** — BUG-01/03/04 physically accepted, telemetry
+cross-verified (CP-120; session sealed read-only, MANIFEST OK). The BUG-02 reversible
+look-activity experiment (CP-106 option A) is implemented: `ba05d2b15a` third verified hook on the
+stick-component call (`0xae83ea -> FUN_00adb7a0`, POST-injection, flags-only OR, floats untouched),
+`2aa7dc63fa` R3DReview P0 fix (reload volatile args before the hook). 55/55 mutants, suite exit 0,
+72 Python OK. Experimental kit `~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3`, ELF
+`82abd391`, receipt `870eb3ed`, source `2aa7dc63fa` clean): **SEALED, NOT LAUNCHED — launching this
+candidate requires explicit current owner authorization; its checklist judges §1 LOOK completion,
+§2 the post-analog sensitivity probe (F9 brackets mandatory), §3 protections; rollback = the CP-118
+kit.** The zoom hold rate (~18°/s, stick) is unchanged by design; never conflate it with weapon ADS.
+Old v0.2.77 packages are historical references, not final candidates.
 
 - Branch `research/native-pc-mouse`, worktree `~/Projects/order1886-native-mouse`, based on
   `v0.2.76` = `7732115`. Never merge/push/tag/PR; never touch main, release, PKG-2, Renderer 2.0,

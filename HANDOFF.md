@@ -2,25 +2,29 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
-**NM-6-R3-C (CP-115–118): v0.2.77 STRICT NO-GO, sealed kit at the owner acceptance gate (NOT
-launched).** NM-6-R3-B owner acceptance ran 2026-12-15 (session `20261215T030759Z-native-prologue`,
-MANIFEST `eb8c168e`): BUG-01 and BUG-03 **physically accepted 6/6 each**. New defect **BUG-04**
-("conventional ADS" slow/stick-feel, ~0.7 s freeze after release) was root-caused from the sealed
-trace (`$E/nm6r3/bug04/findings.md`): the session never reached a weapon-ADS camera (zero aim-bit
-frames); every RMB episode settles on the focus/zoom family (−0.20, 0x0c/0x1c) whose settled phase is
-stick-owned by design (~18°/s vs native ~75–150°/s — kept, transition fix only), while its entry
-(~0.4–0.5 s) and release (~0.70 s, chain broken) blends had no mouse consumer. Weapon-ADS gates are
-byte-identical to CP-090. Implemented under owner GO: `fc4ff02359` blend hand-off (`focus_verified`
-0.1 s life + a0 bound, two-consecutive −0.21..−0.19 entry estimates, trace bit 2,
-`focus_blend_frames`), `2f92131b21` review fixes (R3CReview: no blockers; S1/S2/S3 fixed RED-first,
-N4/N5 documented, N6 tested). Verification: runtime_camera all passed, **47/47 mutants killed**,
-full input suite exit 0, 72 focused Python tests OK, mouse-settings exit 0. Kit
-`~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618…` 550/550, ELF `9a88b098…`, receipt
-`d958fc4b…`, source `2f92131b21` clean Noble build; wrapper/GPU/FSR/launcher/worker byte-identical
-to the accepted R3-B kit). Checklist requires F9-bracketed blocks and a **real weapon-ADS section**
-(none occurred in the last trace). BUG-02 stays open, unauthorized, deferred until BUG-04 physical
-acceptance. Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-C; plan:
-[NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). The CP-095/CP-104 packages
+**NM-6-R3-D (CP-120–122): v0.2.77 STRICT NO-GO, sealed EXPERIMENTAL kit at the launch gate (NOT
+launched — owner brief stop).** CP-118 acceptance completed **21/21 PASS**: BUG-01, BUG-03 and the
+BUG-04 focus/zoom transition corrections physically accepted; telemetry cross-verified and the
+session `20261215T045149Z-native` sealed read-only (CP-120): real weapon ADS occurred and applied
+(`0x2c`/−0.07 x3,030 + cover `0x6c`, 2,053 applied, release→applied 0.01–0.04 s), zero genuine
+unowned zoom-family blend frames (48 flagged = 24 designed sub-floor + 24 Blacksight-entry
+exclusions), Blacksight/idle unchanged; owner-only feel judgments and the missing pad record marked
+as such. The post-analog "controller-like sensitivity" report has no host routing signature —
+folded into the D-checklist §2 probe. BUG-02 experiment (CP-106 option A, reversible): `ba05d2b15a`
+third verified hook on the stick-component call (`0xae83ea -> FUN_00adb7a0`, window `0xae83e3+32`
+hashed; bytes/site/hash re-verified against the prepared image BEFORE implementing; production
+camera_verify PASS 5 ranges/3 sites); POST-injection (original recomputes component+0xe8 =
+owner+0x948 first), hook ORs bits 0x2/0x4 per axis from the accepted native mouse's shaped stick
+sample past the guest radial dead zone 0.15; output floats never written → structurally no double
+rotation; inert legacy/trace-only/capture-loss; rollback = CP-118 kit. R3DReview confirmed guest
+semantics/timing/gating and found one P0 blocker (hook received the original's clobbered rdi),
+fixed RED-first in `2aa7dc63fa` (slot reload; asm fake clobbering volatiles + rax sentinel; new
+mutant): 55/55 mutants killed, full input suite exit 0, 72 focused Python OK, mouse-settings exit 0.
+Kit `~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3…` 550/550, ELF `82abd391…`,
+receipt `870eb3ed…`, source `2aa7dc63fa` clean Noble build; wrapper/GPU/FSR/launcher/worker
+byte-identical to the accepted CP-118 kit; untouched state). CP-118 identities preserved: source
+`2f92131b21`, docs HEAD `4dac8ee38b`, manifest `ba30c618382c01aa`. Report:
+[NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-D. The CP-095/CP-104 packages
 are historical references only, not final candidates.
 
 NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
