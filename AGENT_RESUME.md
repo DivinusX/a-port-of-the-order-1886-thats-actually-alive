@@ -2,25 +2,24 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-analysis CLOSED at CP-124, **awaiting two owner decisions at the implementation gate**:
-(1) REVERT the experimental BUG-02 hook (`ba05d2b15a` + `2aa7dc63fa`; restores the exact
-CP-118-accepted code line — recommended; the hook executed correctly, delivered activity bits to all
-flag consumers, and LOOK STILL did not complete ⇒ the flag path is not the gate; findings
-`$E/nm6r3/bug02/findings-r3e.md`), and (2) optionally authorize ONE read-only gdb observation
-(FUN_0090bc10 axis-8/9 action evaluations + owner+0x964/0x968 snapshot floats during
-arrow-completed LOOK) to identify the true gate before ANY new code. Do NOT stack hooks, force
-completion, emulate sticks globally, or touch sensitivity.
-CP-118 acceptance stands **21/21 PASS** (session 20261215T045149Z-native sealed; real weapon ADS
-telemetry present; zero genuine unowned zoom-family blend frames; 0.01 s release windows). The D
-experiment session 20261215T061303Z-native (12/17, sealed): protections intact per owner, but
-ADS/Blacksight produced zero frames there (owner-reported only); pad-record absent (F9 again
-unpressed). Post-LOOK slow sensitivity explained: focus/zoom analog rate + an unfocused stretch;
-NOT device ownership (native speed unchanged after refocus).
-Kits: CP-118 `~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618`, accepted baseline,
-source `2f92131b21`) and CP-122 `~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3`,
-experimental, sealed; source `2aa7dc63fa`, ELF `82abd391`). HEAD fba30498ee + CP-124 docs; worktree
-clean; no live processes. The zoom hold rate (~18°/s, stick) is unchanged by design; never conflate
-it with weapon ADS. Old v0.2.77 packages are historical references, not final candidates.
+at **CP-126**: owner decisions from the CP-124 gate applied. (1) The BUG-02 look-activity hook is
+**reverted** (`10f6293`; src/tests/gpu byte-identical to CP-118 `2f92131b21`; suite exit 0, 47/47
+mutants, 72 Python OK). (2) A **read-only `look4` observation kit is sealed and NOT launched**:
+`~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, identity `a56fd517`, CP-118 binaries
+byte-identical; adds only the passive sampler probe, launcher probe option and
+`diagnose-native-gdb-look4`). It records the 0/1 result of the snapshot look test FUN_006a53f0
+(|owner+0x964/0x968| > 0.01) at its two call sites during mouse-only vs arrow-completed LOOK.
+**Launching it needs a separate explicit owner authorization**; then authenticate the session and
+answer the outcome rule in NM6_R3.md §NM-6-R3-D. Do NOT add hooks, force completion, emulate sticks
+globally or touch sensitivity.
+CP-118 acceptance stands **21/21 PASS** (session 20261215T045149Z-native sealed). The D experiment
+session 20261215T061303Z-native (12/17, sealed) refuted the activity-flag path; findings
+`$E/nm6r3/bug02/findings-r3e.md`. Kits: CP-118 `~/Games/order1886-nm6r3-c-owner-test/` (manifest
+`ba30c618`, accepted baseline) — untouched; D kit `~/Games/order1886-nm6r3-d-owner-test/`
+(`1fa203b3`, historical); E observe kit above. Sampler source + TDD: `$E/nm6r3/nm6r3_gdb.py`,
+`$E/nm6r3/look4/`. HEAD = docs commit after `10f6293`; worktree clean; no live processes. The zoom
+hold rate (~18°/s, stick) is unchanged by design; never conflate it with weapon ADS. Old v0.2.77
+packages are historical references, not final candidates.
 
 - Branch `research/native-pc-mouse`, worktree `~/Projects/order1886-native-mouse`, based on
   `v0.2.76` = `7732115`. Never merge/push/tag/PR; never touch main, release, PKG-2, Renderer 2.0,

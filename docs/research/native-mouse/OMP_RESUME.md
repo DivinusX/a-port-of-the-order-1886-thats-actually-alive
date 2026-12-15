@@ -76,6 +76,13 @@ stays open, authorize ONE read-only gdb observation of FUN_0090bc10 axis-8/9 act
 owner+0x964/0x968 snapshot floats during arrow-completed LOOK before ANY new code. No other live
 work. Resume at `$E/checkpoints/CP-124.md`.
 
+**CP-125/126 update: owner decisions applied.** The experiment is reverted (`10f6293`; code
+identical to CP-118 `2f92131b21`; suite exit 0, 47/47 mutants, 72 Python OK). The read-only
+observation is prepared as probe `look4` (snapshot look test FUN_006a53f0 result at both call sites;
+sampler source `$E/nm6r3/nm6r3_gdb.py`, TDD `$E/nm6r3/look4/`) in the sealed kit
+`~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, CP-118 binaries). **Not launched — a
+separate owner authorization is required.** Resume at `$E/checkpoints/CP-126.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

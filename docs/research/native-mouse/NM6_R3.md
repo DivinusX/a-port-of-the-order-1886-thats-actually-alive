@@ -1,11 +1,11 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-122 (2026-12-15): NM-6-R3-C acceptance completed — 21/21 PASS** (BUG-01, BUG-03,
-BUG-04 transitions physically accepted; telemetry cross-verified, CP-120). BUG-04 fix kit
-`order1886-nm6r3-b→c` accepted; **BUG-02 reversible look-activity experiment implemented**
-(`ba05d2b15a` + R3DReview P0 fix `2aa7dc63fa`; 55/55 mutants; suites green) and **sealed as
-experimental kit `~/Games/order1886-nm6r3-d-owner-test/` (manifest `1fa203b3`, NOT launched)**.
-See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO.
+**Status at CP-126 (2026-12-15):** CP-118 acceptance stands **21/21 PASS** (BUG-01, BUG-03 and the
+BUG-04 transitions physically accepted). The BUG-02 look-activity experiment ran, failed its objective
+with clean separation, and was **reverted** by owner decision (`10f6293`; code identical to CP-118
+`2f92131b21`). A read-only `look4` observation kit `~/Games/order1886-nm6r3-e-observe/` (manifest
+`2dbd1216`, CP-118 binaries) is sealed and **not launched**. See
+[NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
@@ -422,8 +422,21 @@ option A refuted for BUG-02; execution failure excluded). No duplicated rotation
 frames; owner agrees). The post-LOOK "slow sensitivity" = the focus/zoom hand-off analog rate by
 design plus a 227 s unfocused stretch (capture lost; native speed after refocus 0.0226 >= 0.0133
 pre) — **not a device-ownership transition**. ADS/Blacksight produced zero frames this session
-(owner-reported only); pad-record again absent (F9 unpressed). **Pending owner decision:**
-revert `ba05d2b15a`+`2aa7dc63fa` to restore the exact CP-118 code line (recommended), and, if
-BUG-02 stays open, one READ-ONLY gdb observation of `FUN_0090bc10` axis-8/9 action evaluations and
-snapshot floats owner+0x964/0x968 during arrow-completed LOOK before any further code.
+(owner-reported only); pad-record again absent (F9 unpressed).
+
+**Owner decisions at the CP-124 gate (CP-125/126).** (1) The experiment is **reverted** in
+`10f6293`; src/tests/gpu are byte-identical to the CP-118 line `2f92131b21`; full input suite exit 0,
+47/47 mutants (the CP-118 count), 72 focused Python tests OK. (2) One read-only observation is
+prepared. Static reading of the snapshot look test `FUN_006a53f0` refines its question: it returns 1
+iff |owner+0x964| or |owner+0x968| > 0.01 (constant `0x143b648` = 0.01), else via a second magnitude
+path; the native mouse never writes those floats by design. Callers: `FUN_006ab0d0` at `0x6ab33b`
+(on 1 it zeroes object+0x57c..0x587, an idle/elapsed reset) and `0x6ad1ef`. Probe `look4` (evidence
+sampler, TDD against real gdb with a fake inferior: 9/9 checks, 3/3 sampler mutants killed, old probes
+unaffected) logs that test's result at both call sites. Kit `~/Games/order1886-nm6r3-e-observe/`:
+CP-118 binaries byte-identical, only the sampler, the probe option and the `diagnose-native-gdb-look4`
+wrapper added; manifest `2dbd1216…` (551 entries), identity `a56fd517…`; checklist: one F9-bracketed
+block (mouse only 20 s → idle → arrows until LOOK completes → idle → one EXAMINE). **Launch requires
+a separate owner authorization.** Outcome rule: 1-results only during the arrows plus completion after
+a steady run at one site ⇒ the gate is snapshot stick magnitude (only the owner-excluded option D could
+feed it ⇒ accepted-limitation decision); otherwise a mapped gameplay action remains the candidate.
 

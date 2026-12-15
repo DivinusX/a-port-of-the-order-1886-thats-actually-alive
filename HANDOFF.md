@@ -2,6 +2,16 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-125–126): v0.2.77 STRICT NO-GO; read-only observation kit sealed, NOT launched.**
+Owner decisions at the CP-124 gate applied: the BUG-02 look-activity experiment is **reverted**
+(`10f6293`; src/tests/gpu byte-identical to CP-118 `2f92131b21`; suite exit 0, 47/47 mutants, 72
+Python OK), and one read-only observation is prepared: probe `look4` records the 0/1 result of the
+snapshot look test FUN_006a53f0 (|owner+0x964/0x968| > 0.01, which the native mouse never produces by
+design) at both call sites. Sampler TDD against real gdb + fake inferior (9/9, 3/3 mutants killed).
+Kit `~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, identity `a56fd517`, CP-118 binaries
+byte-identical, CP-118 kit untouched). **Launching needs a separate explicit owner authorization.**
+Checkpoints `$E/checkpoints/CP-125.md`, `CP-126.md`; report NM6_R3.md §NM-6-R3-D.
+
 **NM-6-R3-D (CP-120–124): v0.2.77 STRICT NO-GO; experiment analyzed and CLOSED at the gate.**
 R3-E result (CP-124, `$E/nm6r3/bug02/findings-r3e.md`): the look-activity hook **executed and
 delivered** (4,020 frames with profile bits during native application, neutral stick step, consumers
