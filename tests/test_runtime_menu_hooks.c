@@ -39,6 +39,8 @@ void ps4gpu_native_mouse_configure(double y, double p) { (void)y; (void)p; }
 void ps4gpu_native_mouse_set_observe(int on) { (void)on; }
 void ps4gpu_native_mouse_unavailable(const char *reason) { (void)reason; }
 float ps4gpu_native_mouse_ads_scale(void) { return 0.6f; }
+int ps4gpu_native_mouse_active(void) { return 0; }
+void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons) { axes[0] = axes[1] = 128; *buttons = 0; }
 int ps4gpu_native_mouse_take(int allowed, double now, float *yaw, float *pitch) {
     (void)allowed; (void)now; *yaw = 0; *pitch = 0; return 0;
 }

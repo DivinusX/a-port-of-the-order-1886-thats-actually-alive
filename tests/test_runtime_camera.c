@@ -999,6 +999,89 @@ static void test_orphans(void) {
     CHECK(x == 0 && bridge_pending == 0, "null state: discarded");
 }
 
+/* NM-6-R3-D BUG-02 experiment (CP-121): the reversible look-activity hook. After the original stick
+ * component (call at 0xae83ea -> FUN_00adb7a0) recomputed its activity flags, the adapter ORs bits
+ * 0x2/0x4 for the accepted native mouse's own shaped stick sample deflections (radial dead zone 0.15,
+ * matching the guest), never writes the component output floats, and stays inert in legacy mode. */
+static int bridge_native_active;
+static uint8_t bridge_sample[2] = {128, 128};
+int ps4gpu_native_mouse_active(void) { return bridge_native_active; }
+void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons) {
+    axes[0] = bridge_sample[0]; axes[1] = bridge_sample[1]; *buttons = 0;
+}
+static uint8_t scomp[0x200];
+static uint32_t sflags(void) { uint32_t f; memcpy(&f, scomp + 0xe8, 4); return f; }
+static void stick_call(uint32_t seed) {
+    memset(scomp, 0, sizeof scomp); memcpy(scomp + 0xe8, &seed, 4);
+    float x = 0; camera_hook((uintptr_t)scomp, 0, 0, &x, CAMERA_AXIS_STICK);
+}
+static void test_stick_activity_hook(void) {
+    camera_reset_for_tests();
+    bridge_native_active = 1;
+    bridge_sample[0] = 148; bridge_sample[1] = 128; /* +20/127 = 0.157 > 0.15 */
+    stick_call(0x21);
+    CHECK(sflags() == (0x21u | 2u), "x deflection ORs bit 2, guest bits kept (%#x)", sflags());
+    float fx = 0, fy = 0; memcpy(&fx, scomp + 0xf0, 4); memcpy(&fy, scomp + 0xf4, 4);
+    CHECK(fx == 0 && fy == 0, "output floats untouched");
+    bridge_sample[0] = 128; bridge_sample[1] = 108;
+    stick_call(0);
+    CHECK(sflags() == 4u, "y deflection ORs bit 4 (%#x)", sflags());
+    bridge_sample[0] = 108; bridge_sample[1] = 148;
+    stick_call(0);
+    CHECK(sflags() == 6u, "both axes OR 6 (%#x)", sflags());
+    bridge_sample[0] = 128; bridge_sample[1] = 128;
+    stick_call(5u);
+    CHECK(sflags() == 5u, "centered sample adds nothing (%#x)", sflags());
+    bridge_sample[0] = 147; bridge_sample[1] = 129; /* hypot(19,1)/127 = 0.1497 <= 0.15 */
+    stick_call(0);
+    CHECK(sflags() == 0u, "inside the radial dead zone adds nothing (%#x)", sflags());
+    bridge_sample[0] = 108; bridge_sample[1] = 128;
+    stick_call(0);
+    CHECK(sflags() == 2u, "left deflection ORs bit 2 (%#x)", sflags());
+    bridge_sample[0] = 148; bridge_sample[1] = 128;
+    bridge_native_active = 0;
+    stick_call(0);
+    CHECK(sflags() == 0u, "legacy/inactive adapter is inert");
+    bridge_native_active = 1;
+    float x = 0;
+    camera_hook(0, 0, 0, &x, CAMERA_AXIS_STICK); /* null component: no dereference */
+    CHECK(x == 0, "null component: nothing");
+}
+static unsigned stick_calls;
+__attribute__((sysv_abi)) void fake_stick_component(uint64_t comp) {
+    stick_calls++;
+    uint32_t zero = 0;
+    memcpy((void *)(uintptr_t)(comp + 0xe8), &zero, 4);                    /* recomputed fresh */
+    const float a = 1.5f, b = -2.5f;
+    memcpy((void *)(uintptr_t)(comp + 0xf0), &a, 4);
+    memcpy((void *)(uintptr_t)(comp + 0xf4), &b, 4);
+}
+void call_stub_component(void *stub, uint64_t comp);
+__asm__(".text\n.globl call_stub_component\ncall_stub_component:\n  xchg %rdi,%rsi\n  jmp *%rsi\n");
+static void test_stick_stub_order(void) {
+    unsigned char *page = exec_page();
+    CHECK(page, "mmap"); if (!page) return;
+    camera_reset_for_tests();
+    bridge_native_active = 1; bridge_sample[0] = 148; bridge_sample[1] = 128;
+    memset(scomp, 0, sizeof scomp);
+    const size_t n = camera_emit_stub(page, CAMERA_STUB_BYTES, CAMERA_AXIS_STICK, (uintptr_t)camera_hook, (uintptr_t)fake_stick_component);
+    CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "stick stub size %zu", n);
+    stick_calls = 0;
+    call_stub_component(page, (uintptr_t)scomp);
+    CHECK(stick_calls == 1, "the original component runs exactly once (%u)", stick_calls);
+    CHECK(sflags() == 2u, "the hook runs after the original: the bit survives its recompute (%#x)", sflags());
+    float a = 0, b = 0; memcpy(&a, scomp + 0xf0, 4); memcpy(&b, scomp + 0xf4, 4);
+    CHECK(a == 1.5f && b == -2.5f, "component outputs survive the stub");
+    exec_free(page, 1 << 16);
+}
+/* The production verified build carries the new hashed window and the stick site. */
+static void test_stick_build_table(void) {
+    CHECK(camera_builds[0].range_count == 5, "the caller window is hashed (%u ranges)", (unsigned)camera_builds[0].range_count);
+    CHECK(camera_builds[0].site_count == 3, "the verified build has the stick site (%u)", (unsigned)camera_builds[0].site_count);
+    CHECK(camera_builds[0].sites[2].site == 0xae83ea && camera_builds[0].sites[2].target == 0xadb7a0 &&
+          camera_builds[0].sites[2].axis == CAMERA_AXIS_STICK, "stick site at 0xae83ea -> 0xadb7a0");
+}
+
 static void set_mode(const char *v) {
 #ifdef _WIN32
     _putenv_s("ORDER1886_NATIVE_MOUSE", v ? v : "");
@@ -1115,6 +1198,9 @@ int main(void) {
     test_moving_weapon_entry();
     test_throw_aim();
     test_live_ads();
+    test_stick_activity_hook();
+    test_stick_stub_order();
+    test_stick_build_table();
     if (failures) { printf("runtime_camera: %d failure(s)\n", failures); return 1; }
     printf("runtime_camera: all checks passed\n");
     return 0;
