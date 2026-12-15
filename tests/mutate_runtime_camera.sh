@@ -40,6 +40,11 @@ declare -A MUTANTS=(
   [transition-late-aim-flag-breaks]='s/return (flags \& ~0xe0u) == 0x0cu \&\& !(flags \& 0x20u) ? 2 : 0;/return 0;/'
   [transition-late-flag-applies]='s/return (flags \& ~0xe0u) == 0x0cu \&\& !(flags \& 0x20u) ? 2 : 0;/return (flags \& ~0xe0u) == 0x0cu ? 1 : 0;/'
   [transition-cover-entry-lost]='s/if (flags \& 0xc0u) { transition.aim_verified = 1; return 1; }/if (0) {}/'
+  [focus-handoff-lost]='s/blacksight || focus ? now_us_camera()/blacksight ? now_us_camera()/'
+  [focus-band-widened]='s/a0 > -0.202f \&\& a0 < -0.198f/a0 > -0.25f \&\& a0 < -0.198f/'
+  [focus-weapon-flags]='s/(flags == 0x0cu || flags == 0x1cu) \&\& a0 > -0.202f/(flags == 0x0cu || flags == 0x1cu || flags == 0x2cu) \&\& a0 > -0.202f/'
+  [focus-partial-blend]='s/if (w\[0\] != 0.0f || w\[1\] != 1.0f || /if (/'
+  [focus-third-weight]='s/ || w\[2\] != 0.0f) return 0;/) return 0;/'
 )
 failed=0
 for name in "${!MUTANTS[@]}"; do

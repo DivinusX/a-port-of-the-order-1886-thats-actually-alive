@@ -370,8 +370,23 @@ static int guest_blacksight(uint64_t state, uint64_t input) {
     return (flags == 0x1cu || flags == 0x11cu) && a0 > -1.8f && a0 < -0.9f;
 }
 
-/* The hand-off lasts until the last Blacksight camera update plus 0.1 s, so it ends with the
- * ability even if camera updates stop. */
+/* NM-6-R3 BUG-03 (CP-109/CP-110): the player-controlled focus/zoom camera (Chapter I EXAMINE and the
+ * post-focus zoom; combat is not available there) settles at blend (0,1,0) with camera parameter -0.20 and
+ * profile 0x0c (0x1c on the restricted rooftop), without the aim bit. The guest turns it only through its
+ * own stick path (E-A7; Legacy owner session C2 7/7), so it is handed to the stick exactly like Blacksight.
+ * Only the measured profiles: the -0.20 zoom with the aim bit (0x2c, E-A16/19) and every blend stay closed. */
+static int guest_focus_zoom(uint64_t state, uint64_t input) {
+    if (!state || !input) return 0;
+    float w[3], a0;
+    memcpy(w, (const void *)(uintptr_t)state, sizeof w);
+    memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+    if (w[0] != 0.0f || w[1] != 1.0f || w[2] != 0.0f) return 0;
+    const uint32_t flags = input_profile(input);
+    return (flags == 0x0cu || flags == 0x1cu) && a0 > -0.202f && a0 < -0.198f;
+}
+
+/* The hand-off lasts until the last Blacksight or focus/zoom camera update plus 0.1 s, so it ends with
+ * the guest camera even if camera updates stop. */
 static int64_t now_us_camera(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -458,7 +473,8 @@ static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float ste
     /* NM-4.3: flags bits 16-31 carry the camera parameter state+0xa0 x10000 (signed; -700 =
      * weapon aim), so a physical session shows why an aim was or was not admitted. NM-4.4: bit 4
      * admitted blend frame, bit 5 entry frame awaiting its second estimate, bits 8-15 the entry
-     * estimate of the aim endpoint parameter x1000 (signed; -70 = weapon aim). */
+     * estimate of the aim endpoint parameter x1000 (signed; -70 = weapon aim). Bit 6: Blacksight hand-off,
+     * bit 7: focus/zoom hand-off (NM-6-R3). */
     if (state) {
         float a0;
         memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
@@ -484,14 +500,15 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int moving = blend == 1;
         const int allowed = look || ads || moving;
         const int blacksight = !allowed && guest_blacksight(state, input);
+        const int focus = !allowed && !blacksight && guest_focus_zoom(state, input);
         if (blacksight) stats.blacksight_frames++;
-        atomic_store_explicit(&stick_until_us, blacksight ? now_us_camera() + 100000 : 0, memory_order_release);
+        atomic_store_explicit(&stick_until_us, blacksight || focus ? now_us_camera() + 100000 : 0, memory_order_release);
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */
         const float ads_now = live_ads();
         const float scale = ads ? ads_now : moving ? w_look + w_aim * ads_now : 1.0f;
         uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 | (uint32_t)blacksight << 6 |
-                         (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
+                         (uint32_t)focus << 7 | (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
         /* Chain bookkeeping for the next yaw call of this controller. */
         if (state) memcpy(&transition.prev_look, (const void *)(uintptr_t)state, sizeof transition.prev_look);
         transition.ctl = ctl;

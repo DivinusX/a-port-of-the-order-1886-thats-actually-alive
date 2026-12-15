@@ -530,16 +530,17 @@ static void test_blacksight(void) {
     CHECK(camera_stats().transition_applied > 0, "transition frames counted");
     /* The ability itself: nothing applied, consumed once, mouse handed to the stick. */
     camera_reset_for_tests();
-    static const struct { float look, aim, a0; uint32_t flags; int stick; } bs[] = {
-        {0, 1, -1.70f, 0x1c, 1}, {0, 1, -1.17f, 0x11c, 1}, {0, 1, -0.97f, 0x1f, 1}, {0, 1, -1.17f, 0x11e, 1},
-        {0, 1, -0.2f, 0x1c, 0}, {0, 1, -0.85f, 0x1c, 0}, {0, 1, -1.85f, 0x1c, 0}, {0.01f, 0.99f, -1.70f, 0x1c, 0},
-        {0, 1, -1.70f, 0x2c, 0}, {0, 1, -1.70f, 0x3c, 0}, {0, 1, -1.70f, 0x9c, 0},
+    /* NM-6-R3 (CP-110): the settled focus/zoom camera (-0.20, 0x1c) is handed off too, but is not Blacksight. */
+    static const struct { float look, aim, a0; uint32_t flags; int stick, blacksight; } bs[] = {
+        {0, 1, -1.70f, 0x1c, 1, 1}, {0, 1, -1.17f, 0x11c, 1, 1}, {0, 1, -0.97f, 0x1f, 1, 1}, {0, 1, -1.17f, 0x11e, 1, 1},
+        {0, 1, -0.2f, 0x1c, 1, 0}, {0, 1, -0.85f, 0x1c, 0, 0}, {0, 1, -1.85f, 0x1c, 0, 0}, {0.01f, 0.99f, -1.70f, 0x1c, 0, 0},
+        {0, 1, -1.70f, 0x2c, 0, 0}, {0, 1, -1.70f, 0x3c, 0, 0}, {0, 1, -1.70f, 0x9c, 0, 0},
     };
     for (size_t j = 0; j < sizeof bs / sizeof *bs; ++j) {
         const uint64_t before = camera_stats().blacksight_frames;
         const float y = tframe(7, bs[j].look, bs[j].aim, bs[j].a0, bs[j].flags, 1, &p);
         CHECK(y == 0 && p == 0, "Blacksight case %zu applies nothing", j);
-        CHECK(camera_mouse_to_stick() == bs[j].stick && camera_stats().blacksight_frames == before + (uint64_t)bs[j].stick,
+        CHECK(camera_mouse_to_stick() == bs[j].stick && camera_stats().blacksight_frames == before + (uint64_t)bs[j].blacksight,
               "Blacksight case %zu hand-off %d", j, bs[j].stick);
     }
     tframe(7, 0, 1, -1.70f, 0x1c, 1, &p);
@@ -556,6 +557,91 @@ static void test_blacksight(void) {
 }
 
 static int close_to(float a, float b) { return a > b - 1e-6f && a < b + 1e-6f; }
+
+static void sleep_ms(int ms) {
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    nanosleep(&(struct timespec){ms / 1000, (long)(ms % 1000) * 1000000L}, NULL);
+#endif
+}
+
+/* NM-6-R3 BUG-03 (CP-109/CP-110): the player-controlled focus/zoom camera (EXAMINE and the post-focus
+ * zoom in Chapter I) settles at blend (0,1,0), camera parameter -0.20, profile 0x0c (0x1c on the restricted
+ * rooftop). The guest turns it only through its own stick path (E-A7; Legacy C2 7/7), so the adapter takes
+ * and discards native motion there and hands the mouse to the stick, as for Blacksight. Weapon-flag zoom
+ * (0x2c at -0.20) is unverified and stays closed; blends into and out of it are not handed off. */
+static const int focus_entry_lb[] = {196, 190, 184, 174, 162, 150, 138, 128, 118, 109, 100, 91, 81, 73, 63, 54, 45, 38,
+                                     32, 26, 19, 15, 11, 7, 4, 2, 1};      /* Session A 2719.86 s, look weight x200 */
+static const int focus_exit_lb[] = {1, 3, 6, 12, 20, 29, 38, 47, 56, 65, 74, 83, 92, 101, 110, 118, 127, 136, 145, 154,
+                                    163, 171, 178, 185, 192, 197, 199};    /* Session A 2721.71 s */
+#define FOCUS_A0 -0.2f
+#define FOCUS_LOOK_A0 0.0f /* Chapter I rooftop look parameter, Session A */
+static void test_focus_zoom_handoff(void) {
+    set_ads("0.5");
+    float p = 0;
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    /* The measured profiles: post-focus zoom 0x0c, EXAMINE 0x1c; stick-activity bits do not matter. */
+    static const uint32_t focus[] = {0x0c, 0x1c, 0x0f, 0x1f};
+    for (size_t j = 0; j < sizeof focus / sizeof *focus; ++j) {
+        camera_reset_for_tests();
+        CHECK(tframe(7, 0, 1, FOCUS_A0, focus[j], 1, &p) == 0 && p == 0, "focus %#x applies nothing on either axis", focus[j]);
+        CHECK(camera_mouse_to_stick(), "focus %#x hands the mouse to the stick", focus[j]);
+    }
+    /* Unverified or different cameras: no hand-off. */
+    static const struct { float look, aim, a0; uint32_t flags; } closed[] = {
+        {0, 1, -0.2f, 0x2c}, {0, 1, -0.2f, 0x8c}, {0, 1, -0.2f, 0x40c}, {0, 1, -0.2f, 0x3c}, {0, 1, -0.2f, 0x20c},
+        {0.01f, 0.99f, -0.198f, 0x0c}, {0, 1, -0.21f, 0x0c}, {0, 1, -0.19f, 0x0c}, {0, 1, -0.2f, 0x10c | 0x10},
+    };
+    for (size_t j = 0; j < sizeof closed / sizeof *closed; ++j) {
+        camera_reset_for_tests();
+        CHECK(tframe(7, closed[j].look, closed[j].aim, closed[j].a0, closed[j].flags, 1, &p) == 0, "closed case %zu applies nothing", j);
+        CHECK(!camera_mouse_to_stick(), "closed case %zu keeps the mouse off the stick", j);
+    }
+    camera_reset_for_tests();
+    tb[0] = 0; tb[1] = 1; tb[2] = 0.01f; tb[0xa0 / 4] = FOCUS_A0; tin[0x314 / 4] = 0x0c; /* only the third weight differs */
+    float x = 0; bridge_pending = 1;
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &x, CAMERA_AXIS_YAW);
+    CHECK(x == 0 && !camera_mouse_to_stick(), "third blend weight: no hand-off");
+    tb[2] = 0;
+    /* Admitted cameras are unchanged and never hand off. */
+    camera_reset_for_tests();
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f && p == 0.002f && !camera_mouse_to_stick(), "weapon ADS unchanged");
+    CHECK(tframe(7, 0, 1, -0.80f, 0x0c, 1, &p) == 0.005f && !camera_mouse_to_stick(), "throw aim unchanged");
+    tb[0x94 / 4] = -0.5f; tb[0x98 / 4] = -0.4f;
+    CHECK(tframe(7, 0, 1, -0.47f, 0x1c, 1, &p) == 0.005f && !camera_mouse_to_stick(), "constrained aim unchanged");
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    /* Entry from look (Session A curve): the blend applies nothing and hands nothing off; it settles in focus. */
+    camera_reset_for_tests();
+    CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f, "rooftop look applies 1x");
+    int leaked = 0;
+    for (size_t k = 0; k < sizeof focus_entry_lb / sizeof *focus_entry_lb; ++k) {
+        const float w0 = focus_entry_lb[k] / 200.0f;
+        leaked += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0 || camera_mouse_to_stick();
+    }
+    CHECK(leaked == 0, "focus entry blend: nothing applied or handed off (%d)", leaked);
+    CHECK(tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p) == 0 && camera_mouse_to_stick(), "settled focus hands off");
+    /* Exit (Session A curve): the first non-focus update ends the hand-off at once; the blend applies nothing. */
+    leaked = 0;
+    for (size_t k = 0; k < sizeof focus_exit_lb / sizeof *focus_exit_lb; ++k) {
+        const float w0 = focus_exit_lb[k] / 200.0f;
+        leaked += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0 || camera_mouse_to_stick();
+    }
+    CHECK(leaked == 0, "focus exit blend: nothing applied, hand-off ended (%d)", leaked);
+    CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f && p == 0.004f && !camera_mouse_to_stick(),
+          "settled look after the focus applies 1x on both axes");
+    /* Directly from focus to look and to weapon ADS: no overlap, ADS scale restored. */
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f && !camera_mouse_to_stick(), "focus -> look: no double input");
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f && p == 0.002f && !camera_mouse_to_stick(), "focus -> weapon ADS at ADS scale");
+    /* Expiry when camera updates stop (cinematic cut, load): 0.1 s after the last focus update. */
+    tframe(7, 0, 1, FOCUS_A0, 0x1c, 1, &p);
+    sleep_ms(50);
+    CHECK(camera_mouse_to_stick(), "hand-off still held 50 ms after the last focus update");
+    sleep_ms(80);
+    CHECK(!camera_mouse_to_stick(), "hand-off expires 0.1 s after the last focus update");
+}
 
 static void test_moving_weapon_entry(void) {
     set_ads("0.5");
@@ -844,6 +930,7 @@ int main(void) {
     test_orphans();
     test_transitions();
     test_blacksight();
+    test_focus_zoom_handoff();
     test_moving_weapon_entry();
     test_throw_aim();
     test_live_ads();
