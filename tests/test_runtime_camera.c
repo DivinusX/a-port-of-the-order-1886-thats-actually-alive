@@ -643,6 +643,58 @@ static void test_focus_zoom_handoff(void) {
     CHECK(!camera_mouse_to_stick(), "hand-off expires 0.1 s after the last focus update");
 }
 
+/* NM-6-R3 BUG-01 (CP-110/CP-111): the Turning Point runs with the hooked camera idle (owner Sessions B1/B2),
+ * so the pad feeds the stick while no yaw update came for more than 0.25 s. Any yaw update (admitted, gated,
+ * focus, or without camera state) proves the native consumer is alive; pitch calls alone do not. */
+static void test_native_idle(void) {
+    set_ads("0.5");
+    float p = 0;
+    camera_reset_for_tests();
+    CHECK(camera_native_idle(), "idle before the first camera update (loading, title)");
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    CHECK(!camera_native_idle(), "admitted look: native camera alive");
+    tframe(7, 0, 1, -0.2f, 0x2c, 1, &p);
+    CHECK(!camera_native_idle(), "gated update: native camera alive");
+    tframe(7, 0, 1, -0.2f, 0x0c, 1, &p);
+    CHECK(!camera_native_idle(), "focus/zoom update: native camera alive");
+    float x = 0;
+    camera_hook(7, 0, 0, &x, CAMERA_AXIS_YAW);
+    CHECK(!camera_native_idle(), "yaw update without camera state: native camera alive");
+    for (int i = 0; i < 3; ++i) { /* 10 fps */
+        sleep_ms(100);
+        CHECK(!camera_native_idle(), "100 ms between updates (10 fps, frame %d): not idle", i);
+        tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    }
+    sleep_ms(260);
+    CHECK(camera_native_idle(), "idle after a 260 ms stall without camera updates");
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &x, CAMERA_AXIS_PITCH);
+    CHECK(camera_native_idle(), "a pitch call alone does not end idle");
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    CHECK(!camera_native_idle(), "the next yaw update ends idle");
+}
+
+/* CP-111 mutual exclusion: motion that arrived while the stick owned the mouse is never also applied by the
+ * adapter. The pad notes stick ownership; the next yaw update takes once with allowed = 0 and clears the note. */
+static void test_stick_ownership(void) {
+    set_ads("0.5");
+    float p = 0;
+    camera_reset_for_tests();
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f, "baseline look applies 1x");
+    camera_note_stick_owned();
+    const int takes = bridge_takes;
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0 && p == 0 && bridge_takes == takes + 1 && !bridge_last_allowed,
+          "the update after stick ownership consumes the motion once and applies nothing");
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f && p == 0.004f, "the following update applies 1x");
+    camera_note_stick_owned();
+    float y = 0;
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &y, CAMERA_AXIS_PITCH);
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0, "only a yaw update clears the note");
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f, "weapon ADS applies afterwards");
+    camera_note_stick_owned();
+    camera_reset_for_tests();
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f, "reset clears the note");
+}
+
 static void test_moving_weapon_entry(void) {
     set_ads("0.5");
     /* R3 fast replay at 253.154 s: a0 is not a lerp from the preceding look's +0.3993.
@@ -931,6 +983,8 @@ int main(void) {
     test_transitions();
     test_blacksight();
     test_focus_zoom_handoff();
+    test_native_idle();
+    test_stick_ownership();
     test_moving_weapon_entry();
     test_throw_aim();
     test_live_ads();

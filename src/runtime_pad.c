@@ -280,6 +280,8 @@ static void key_axis(uint8_t *axis, bool negative, bool positive) {
  * are merged (sample() adds scripted pad input and reports it once per sample). */
 static int claim_deflection, claim_pressed;
 static int deflection(uint8_t v) { return abs((int)v-128); }
+/* NM-6-R3 (CP-111): in native mode, the previous sample gave the mouse to the stick (guarded by lock). */
+static int stick_period;
 static void sample_host(PadData *d) {
     claim_deflection=0; claim_pressed=0;
     memset(d,0,sizeof(*d));
@@ -327,16 +329,27 @@ static void sample_host(PadData *d) {
     key_axis(&d->left_y,k[SDL_SCANCODE_W],k[SDL_SCANCODE_S]);
     key_axis(&d->right_x,k[SDL_SCANCODE_LEFT],k[SDL_SCANCODE_RIGHT]);
     key_axis(&d->right_y,k[SDL_SCANCODE_UP],k[SDL_SCANCODE_DOWN]);
+    /* Native mouse camera (NM-4): the motion turns the camera directly, so it must not also
+     * drive the stick. Buttons and the physical right stick keep their mapping. The mouse drives the stick
+     * as in Legacy only where the native adapter is not its consumer (camera_mouse_to_stick and
+     * camera_native_idle are never set without the adapter):
+     *  - NM-5AB-R1 Blacksight and NM-6-R3 focus/zoom cameras, which the guest turns only from the stick;
+     *  - NM-6-R3 BUG-01: no camera update for 0.25 s, e.g. the Prologue Turning Point, which is steered by the
+     *    right stick while the gameplay camera is idle (owner Sessions B1/B2; Legacy 5/5 in C1).
+     * CP-111 mutual exclusion: each stick-ownership period starts from a cleared mouse sample (no replay of
+     * motion the adapter may have applied), and every stick sample tells the adapter to drop the pending
+     * native motion at its next update (no motion applied by both paths). */
+    const int native=ps4gpu_native_mouse_active();
+    const int stick=!native || camera_mouse_to_stick() || camera_native_idle();
+    if (native && stick && !stick_period) ps4gpu_mouse_discard_motion();
+    if (native) stick_period=stick;
     uint8_t mouse_axes[2]={128,128};
     uint32_t mouse_buttons=0;
     ps4gpu_mouse_sample(mouse_axes,&mouse_buttons);
-    /* Native mouse camera (NM-4): the motion turns the camera directly, so it must not also
-     * drive the stick. Buttons and the physical right stick keep their mapping. NM-5AB-R1: except
-     * while the guest holds its Blacksight aim camera, which turns only from the stick: there the
-     * mouse drives it as in legacy mode (camera_mouse_to_stick, never set without the adapter). */
-    if (!ps4gpu_native_mouse_active() || camera_mouse_to_stick()) {
+    if (stick) {
         if (abs((int)mouse_axes[0]-128)>abs((int)d->right_x-128)) d->right_x=mouse_axes[0];
         if (abs((int)mouse_axes[1]-128)>abs((int)d->right_y-128)) d->right_y=mouse_axes[1];
+        if (native) camera_note_stick_owned();
     }
     if (mouse_buttons & 1) { d->buttons|=BTN_R2; d->r2=255; }
     if (mouse_buttons & 2) { d->buttons|=BTN_L2; d->l2=255; }

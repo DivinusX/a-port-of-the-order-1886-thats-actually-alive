@@ -13,6 +13,11 @@ static int native_mouse; /* NM-4: the verified camera adapter owns mouse motion 
 int ps4gpu_native_mouse_active(void) { return native_mouse; }
 static int blacksight; /* NM-5AB-R1: guest in its Blacksight aim camera */
 int camera_mouse_to_stick(void) { return blacksight; }
+/* NM-6-R3: the native camera has had no consumer for 0.25 s; the pad's ownership notes and discards. */
+static int native_idle, stick_notes, discard_calls;
+int camera_native_idle(void) { return native_idle; }
+void camera_note_stick_owned(void) { stick_notes++; }
+void ps4gpu_mouse_discard_motion(void) { discard_calls++; }
 /* NM-5AB-R4A: the controller evidence each sample reports to the Aim Assist owner. */
 static int claim_calls, last_claim_deflection, last_claim_pressed;
 void aim_assist_note_controller(double now,int amount,int pressed) {
@@ -211,6 +216,45 @@ int main(void) {
     data=read_pad();
     assert(data.right_x==200 && data.l2==255 && data.r2==255);
     blacksight=0;
+    data=read_pad();
+    assert(data.right_x==128);
+    /* NM-6-R3 BUG-01: while the native camera has no consumer the mouse feeds the stick as in Legacy.
+     * Every stick sample under Native notes stick ownership (the adapter then discards that motion);
+     * each stick-ownership period starts from a cleared sample (one discard per period). */
+    stick_notes=0; discard_calls=0;
+    data=read_pad();
+    assert(data.right_x==128 && stick_notes==0 && discard_calls==0);
+    native_idle=1;
+    data=read_pad();
+    assert(data.right_x==200 && data.l2==255 && data.r2==255 && stick_notes==1 && discard_calls==1);
+    assert(last_claim_deflection==0 && !last_claim_pressed); /* never controller evidence */
+    data=read_pad();
+    assert(data.right_x==200 && stick_notes==2 && discard_calls==1);
+    native_idle=0;
+    data=read_pad();
+    assert(data.right_x==128 && stick_notes==2 && discard_calls==1);
+    native_idle=1;
+    data=read_pad();
+    assert(data.right_x==200 && stick_notes==3 && discard_calls==2);
+    blacksight=1; /* Blacksight within the same period: still one period */
+    data=read_pad();
+    assert(data.right_x==200 && stick_notes==4 && discard_calls==2);
+    blacksight=0;
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,-32768));
+    pump();
+    data=read_pad();
+    assert(data.right_x==0 && last_claim_deflection==128); /* the physical stick deflects more and claims */
+    assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,0));
+    pump();
+    capture=1; /* F1 holds the pad neutral: no stick, no ownership note */
+    data=read_pad();
+    assert(data.right_x==128 && stick_notes==5);
+    capture=0;
+    native_mouse=0; /* Legacy: the mouse is always on the stick, never noted or discarded */
+    data=read_pad();
+    assert(data.right_x==200 && stick_notes==5 && discard_calls==2);
+    native_mouse=1;
+    native_idle=0;
     data=read_pad();
     assert(data.right_x==128);
     assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,-32768));

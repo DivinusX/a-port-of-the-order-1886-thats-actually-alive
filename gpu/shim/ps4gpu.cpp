@@ -385,6 +385,9 @@ extern "C" void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t* buttons) {
     axes[1] = sample.y;
     *buttons = sample.buttons;
 }
+extern "C" void ps4gpu_mouse_discard_motion(void) {
+    Ps4Mouse::input.DiscardMotion();
+}
 extern "C" void ps4gpu_native_mouse_set_adapter(int live) {
     // NM-5A: installed once at startup; whether it turns the camera follows the session's mouse
     // mode, which F1 switches live (Ps4NativeMouse::ApplyMode).

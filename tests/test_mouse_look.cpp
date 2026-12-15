@@ -141,6 +141,24 @@ int main() {
         tuned.Update(0.05, 100, false);
         assert(tuned.Sample().x == 128 && tuned.Sample().y == 128);
     }
+    // NM-6-R3 (CP-111): the stick fallback starts each ownership period from a cleared sample, so motion
+    // the native adapter may already have applied is not replayed through the stick. Buttons stay held.
+    {
+        Ps4Mouse::Input held;
+        held.SetTuning(neutral);
+        held.Capture(true, 0);
+        held.Button(2, true);
+        held.Motion(200, 0);
+        held.Update(0.004, 100, false);
+        assert(held.Sample().x > 128 && (held.Sample().buttons & 2));
+        held.DiscardMotion();
+        assert(held.Sample().x == 128 && held.Sample().y == 128 && (held.Sample().buttons & 2));
+        held.Update(0.008, 100, false); // no new motion: the discarded history does not come back
+        assert(held.Sample().x == 128 && held.Sample().y == 128);
+        held.Motion(0, 200);
+        held.Update(0.012, 100, false);
+        assert(held.Sample().x == 128 && held.Sample().y > 128 && (held.Sample().buttons & 2));
+    }
     std::puts("PASS: mouse motion, focus reset, inversion, buttons, poll-rate independence, "
               "tuning, dead zone, curve, diagonals and latency");
 }

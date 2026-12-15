@@ -189,6 +189,14 @@ CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *st
 static CameraStats stats;
 /* NM-5AB-R1: until when (CLOCK_MONOTONIC us) the mouse drives the stick (see guest_blacksight). */
 static _Atomic int64_t stick_until_us;
+/* NM-6-R3 BUG-01 (CP-110/CP-111): when the last yaw update was (CLOCK_MONOTONIC us), and whether the pad
+ * fed the mouse to the stick since the last yaw update (that motion must not also be applied natively). */
+static _Atomic int64_t last_update_us;
+static atomic_int stick_owned_note;
+/* No yaw update for this long: the native adapter has no consumer (loading, title, scripted sequences such as
+ * the Prologue Turning Point, Sessions B1/B2). Same bound as Ps4NativeMouse::kMaxGapSeconds, after which
+ * pending native motion is stale anyway. */
+enum { CAMERA_IDLE_US = 250000 };
 /* Measurement mode (developer only): ORDER1886_NATIVE_MOUSE=trace installs the same verified
  * stubs but never takes mouse motion (the legacy stick path stays in charge), so legacy and native
  * runs can be compared on the guest's own camera state. ORDER1886_NATIVE_MOUSE_TRACE=<file> writes
@@ -279,6 +287,8 @@ void camera_reset_for_tests(void) {
     memset(&stats, 0, sizeof stats);
     pending_ctl = 0; pending_valid = 0; pending_pitch = 0;
     atomic_store(&stick_until_us, 0);
+    atomic_store(&last_update_us, 0);
+    atomic_store(&stick_owned_note, 0);
     memset(&transition, 0, sizeof transition);
     ads_sensitivity = read_ads_sensitivity();
 }
@@ -395,6 +405,12 @@ static int64_t now_us_camera(void) {
 int camera_mouse_to_stick(void) {
     return atomic_load_explicit(&stick_until_us, memory_order_acquire) > now_us_camera();
 }
+int camera_native_idle(void) {
+    return now_us_camera() - atomic_load_explicit(&last_update_us, memory_order_acquire) > CAMERA_IDLE_US;
+}
+void camera_note_stick_owned(void) {
+    atomic_store_explicit(&stick_owned_note, 1, memory_order_release);
+}
 
 /* NM-4.4: decide a blend frame (see Transition). Returns 1 to admit it with *w_look and *w_aim the
  * blend weights; 2 for an entry frame still waiting for usable endpoint evidence (chain kept,
@@ -492,6 +508,8 @@ static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float ste
 __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis) {
     if (axis == CAMERA_AXIS_YAW) {
         stats.yaw_calls++;
+        atomic_store_explicit(&last_update_us, now_us_camera(), memory_order_release);
+        const int stick_owned = atomic_exchange_explicit(&stick_owned_note, 0, memory_order_acq_rel);
         float yaw = 0, pitch = 0, w_look = 1, w_aim = 0;
         int estimate_q = 0;
         const int look = guest_accepts_look(state);
@@ -529,11 +547,12 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
-         * pitch left over from an update whose pitch call never came is dropped, not replayed. */
+         * pitch left over from an update whose pitch call never came is dropped, not replayed. Motion that
+         * arrived while the stick owned the mouse is taken and dropped (CP-111 mutual exclusion). */
         if (pending_valid) stats.pitch_orphans++;
         pending_valid = 0;
         const double now = now_seconds();
-        const int got = ps4gpu_native_mouse_take(allowed, now, &yaw, &pitch);
+        const int got = ps4gpu_native_mouse_take(allowed && !stick_owned, now, &yaw, &pitch);
         if (got) {
             yaw *= scale;
             pitch *= scale;

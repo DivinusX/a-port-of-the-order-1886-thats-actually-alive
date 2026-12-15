@@ -43,6 +43,8 @@ int ps4gpu_hold_native_frame_rate(int on);
 int ps4gpu_overlay_captures_input(void);
 /* Snapshot of window-thread mouse-to-stick input; no SDL calls on the guest thread. */
 void ps4gpu_mouse_sample(uint8_t axes[2], uint32_t *buttons);
+/* NM-6-R3: drop the mouse-to-stick motion history (buttons and capture stay); see Ps4Mouse::Input::DiscardMotion. */
+void ps4gpu_mouse_discard_motion(void);
 /* Native mouse camera (Issue #109, NM-4, experimental): the runtime calls set_adapter(1) once its
  * guest camera adapter is installed on a verified executable. Only then does mouse motion stop
  * feeding the virtual right stick (active() returns 1 while the mouse is also captured). take()

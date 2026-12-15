@@ -45,6 +45,10 @@ declare -A MUTANTS=(
   [focus-weapon-flags]='s/(flags == 0x0cu || flags == 0x1cu) \&\& a0 > -0.202f/(flags == 0x0cu || flags == 0x1cu || flags == 0x2cu) \&\& a0 > -0.202f/'
   [focus-partial-blend]='s/if (w\[0\] != 0.0f || w\[1\] != 1.0f || /if (/'
   [focus-third-weight]='s/ || w\[2\] != 0.0f) return 0;/) return 0;/'
+  [idle-never]='s/> CAMERA_IDLE_US;/> CAMERA_IDLE_US \&\& 0;/'
+  [idle-pitch-counts]='s/^        atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);$/        (void)0;/;s/^        stats.pitch_calls++;$/        stats.pitch_calls++; atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);/'
+  [stick-ownership-ignored]='s/ps4gpu_native_mouse_take(allowed \&\& !stick_owned, /ps4gpu_native_mouse_take(allowed, /'
+  [stick-ownership-sticky]='s/atomic_exchange_explicit(\&stick_owned_note, 0, memory_order_acq_rel)/atomic_load_explicit(\&stick_owned_note, memory_order_acquire)/'
 )
 failed=0
 for name in "${!MUTANTS[@]}"; do

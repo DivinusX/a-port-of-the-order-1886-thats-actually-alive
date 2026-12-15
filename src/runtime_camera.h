@@ -74,4 +74,11 @@ void camera_reset_for_tests(void);
  * input path there. Always 0 when the adapter is not installed. */
 int camera_mouse_to_stick(void);
 
+/* NM-6-R3 (CP-110/CP-111): 1 while no yaw camera update came for more than 0.25 s (or none yet): the native
+ * adapter has no consumer (the Prologue Turning Point runs this way), so the pad feeds the mouse to the stick.
+ * camera_note_stick_owned(): the pad gave the mouse to the stick; the next yaw update takes the pending native
+ * motion once and drops it, so no motion is applied by both paths. */
+int camera_native_idle(void);
+void camera_note_stick_owned(void);
+
 #endif

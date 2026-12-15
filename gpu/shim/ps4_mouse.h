@@ -129,6 +129,15 @@ public:
         if (down) sample.buttons |= mask;
         else sample.buttons &= ~mask;
     }
+    /// NM-6-R3 (CP-111): forget accumulated and averaged motion, keep capture and buttons. The runtime calls
+    /// it when the right stick takes the mouse over from the native camera, so motion the camera may already
+    /// have applied is not replayed through the stick.
+    void DiscardMotion() {
+        std::scoped_lock lock{mutex};
+        dx = dy = 0;
+        history.clear();
+        sample.x = sample.y = 128;
+    }
     void Update(double now, int sensitivity, bool invert_y) {
         std::scoped_lock lock{mutex};
         ReloadTuning(now);
