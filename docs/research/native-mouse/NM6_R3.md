@@ -1,5 +1,10 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
+**Status at CP-116 (2026-12-15): NM-6-R3-B owner acceptance completed** — BUG-01 and BUG-03 physically
+accepted 6/6; new defect **BUG-04 root-caused** (focus/zoom camera blends have no mouse consumer; see
+[NM-6-R3-C](#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)); a minimal correction is
+proposed and **awaits owner authorization**. BUG-02 stays open and deferred. v0.2.77 remains NO-GO.
+
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
 [OMP_RESUME.md](OMP_RESUME.md)). No production code has changed. Guest addresses are CUSA00785 01.02
@@ -309,5 +314,45 @@ runtime ELF `1b6e2e9cc8f1ebfaf1d292d48d947198ce7e2dc7cedeb96b1e50c43552bbc10a`, 
 (tool-generated; source `187718f74c`, `source_dirty: false`, Ubuntu clang 18.1.3, LTO on, PGO off), wrapper
 `7d368b75930fa8b1241c87dc5631da01704380f7aeb00a9b807f4d9fa4d857c2` unchanged, FSR providers unchanged.
 Clean-checkout Noble build, not the worktree tree. `OWNER-TEST-CHECKLIST.md` covers BUG-01, BUG-03 (with the
-known-open BUG-02 line) and the protection set. **Not launched: the owner acceptance gate is next.**
+known-open BUG-02 line) and the protection set.
+
+## NM-6-R3-C — owner acceptance outcome and BUG-04 (CP-115/116)
+
+The kit was launched by the owner 2026-12-15 03:08 UTC; session
+`$E/nm6r3/sessions/20261215T030759Z-native-prologue` (exit 0, 1362.4 s, MANIFEST `eb8c168e`, read-only;
+analysis `$E/nm6r3/acceptance-1-analysis.md`). Owner results: **BUG-01 6/6 PASS, BUG-03 6/6 PASS**
+(both physically accepted), BUG-02 unchanged (arrows still required; the controlled activity-flag
+experiment stays deferred), and a **new defect BUG-04**: "conventional ADS" significantly slower with a
+stick-emulation feel, plus a brief camera freeze after releasing RMB. v0.2.77 remains STRICT NO-GO.
+
+BUG-04 diagnosis (trace-only; full evidence `$E/nm6r3/bug04/findings.md`, scripts `trace_analyze.py`,
+`trace2.py`–`trace4.py`, hashes `checkpoint-hashes-cp115-116.txt`):
+
+- **No weapon-ADS frame exists in the whole session**: zero aim-bit (0x20) frames; all nine RMB episodes
+  settle at blend (0,1,0), parameter −0.20, profile 0x0c/0x1c — the focus/zoom camera family. Checklist
+  §3.2 was exercised in Prologue/Chapter-I contexts where the game does not produce the weapon ADS
+  camera (−0.07/0x2c).
+- The slow hold is the **intended** BUG-03 stick hand-off: 1,452 focus frames at guest stick rate
+  ≈18°/s (mean |step_in| 0.0053 rad) versus native look ≈75°/s (saved ADS multiplier 2 ⇒ ≈150°/s);
+  profile bits 0/1 during them prove the mouse drove the stick.
+- Root cause of the regression feel — **the camera family's blends have no mouse consumer**: the entry
+  blend waits in the weapon/throw estimator (490 entry-wait frames, ~0.4–0.5 s, motion taken and
+  dropped), and after the last focus frame the hand-off expires (+100 ms) while the return blend runs
+  unadmitted — `transition.chain` was already broken by the un-owned focus frames — giving a measured
+  **~0.70 s mouse-dead window on every release** (9/9 episodes; one 2.44 s).
+- The conventional weapon-ADS path itself is **not** a regression: `guest_accepts_ads`, the scale
+  selection and `transition_accepts` are byte-identical to CP-090 `ca31bdfe7b`, and the accepted-era
+  trace `measure/nm44fix60-20261212T150922Z` shows settled ADS 72/72 applied, blend frames 193/194,
+  no release gaps — that behavior is unchanged in this build.
+
+**Proposed minimal correction (pending owner authorization — not implemented):** extend the
+focus/zoom hand-off across its own blends: a `focus_verified` flag (mirroring `aim_verified`) set on a
+settled focus frame keeps refreshing `stick_until_us` while the same controller shows a partial blend
+with `(flags & ~0xe3u) == 0x0cu`, and the entry estimator's −0.20 band admits the press-side blend the
+same way the throw band does; new trace bit for focus-blend; CP-111 mutual exclusion unchanged; no
+gate or scale changes. Required RED tests and protections are listed in `findings.md`; any fix ships
+only behind a new sealed owner kit (and its checklist must re-bracket F9 so §1 keeps pad-record
+evidence).
+
 Windows: no CI run, no package; the code is platform-neutral C/C++ with the existing portable tests.
+

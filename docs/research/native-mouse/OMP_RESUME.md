@@ -34,6 +34,16 @@ and run the physical checklist in NM6_R3.md. No push, merge, tag, PR or publicat
 separate authorization. The CP-095/CP-104 packages and CP-090 kit stay protected references.
 Ponytail is not installed as a skill on this host; its minimal-change rules come from the owner brief.
 
+**CP-115/116 update (2026-12-15): the acceptance gate was run.** Session
+`20261215T030759Z-native-prologue` (MANIFEST `eb8c168e`, read-only): BUG-01 and BUG-03 accepted 6/6.
+New BUG-04 root-caused from the sealed trace — the focus/zoom camera's entry (~0.4–0.5 s estimator
+wait) and release (~0.70 s unowned after the chain breaks) blends have no mouse consumer; the settled
+stick hand-off rate (~18°/s) is the "slow, stick-like" feel, and no weapon-ADS frame (aim bit 0x20)
+occurs anywhere in that context. The conventional weapon-ADS gates are byte-identical to CP-090. A
+minimal correction (blend coverage via `focus_verified`, refresh `stick_until_us`; no gate changes) is
+**proposed and held at the implementation authorization gate**. Do not implement or launch without
+owner authorization. Resume at NM6_R3.md §NM-6-R3-C and `$E/nm6r3/bug04/findings.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

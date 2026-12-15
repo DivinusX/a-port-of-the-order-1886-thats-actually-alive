@@ -1,6 +1,12 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6-R3-B (CP-105–113), v0.2.77 **STRICT NO-GO**: diagnostics complete (A, B1, B2, C1, C2, A3); BUG-01/BUG-03 implemented and independently reviewed (`fa1eb42ce8`, `2fb07c2ce6`, `187718f74c`), owner acceptance kit sealed and not launched; BUG-02 consumer still open. Details: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) and the [NM-6-R3-B plan](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
+**Current private phase:** NM-6-R3-C (CP-115–116), v0.2.77 **STRICT NO-GO**: NM-6-R3-B owner acceptance
+completed — BUG-01 and BUG-03 physically accepted 6/6 each (session `20261215T030759Z-native-prologue`,
+MANIFEST `eb8c168e`); new defect **BUG-04 root-caused** (focus/zoom camera entry/release blends have no
+mouse consumer; conventional weapon-ADS path unchanged vs CP-090); proposed minimal correction and RED
+tests await owner authorization, **not implemented**; BUG-02 consumer still open and deferred. Details:
+[NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-C, `$E/nm6r3/bug04/findings.md`, and the
+[NM-6-R3-B plan](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.

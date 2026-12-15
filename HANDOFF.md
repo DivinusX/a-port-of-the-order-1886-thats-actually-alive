@@ -2,14 +2,19 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
-**NM-6-R3-B (CP-105–113): v0.2.77 STRICT NO-GO, at the owner acceptance gate.** Diagnostics complete
-(Sessions A, B1, B2, C1, C2, A3, all sealed). BUG-01 (Prologue Turning Point) and BUG-03 (focus/zoom
-camera) are implemented as narrow stick hand-offs with per-sample mutual exclusion: `fa1eb42ce8`,
-`2fb07c2ce6`, review follow-up `187718f74c`; full input suite passes (40 mutants killed) and 72 focused
-Python tests pass. Independent review found no blockers. BUG-02 (Chapter I LOOK tutorial) stays open and
-unauthorized: A3 shows a per-frame poller, so the consumer is still unidentified. Acceptance kit
-`~/Games/order1886-nm6r3-b-owner-test/` (manifest `b6c7b9eb`, ELF `1b6e2e9c`, GPU `10cfb2a4`, clean Noble
-build of `187718f74c`) is sealed and **not launched**. Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md);
+**NM-6-R3-C (CP-115–116): v0.2.77 STRICT NO-GO, BUG-04 correction awaiting owner authorization.**
+NM-6-R3-B owner acceptance ran 2026-12-15 (session `20261215T030759Z-native-prologue`, MANIFEST
+`eb8c168e`): BUG-01 (Prologue Turning Point) and BUG-03 (focus/zoom camera) **physically accepted
+6/6 each**. New defect **BUG-04** was reported and is now **root-caused** from the sealed trace: in
+the tested contexts RMB never reaches the weapon ADS camera (zero aim-bit frames); it lands on the
+focus/zoom camera whose settled phase is stick-hand-off by design (~18°/s vs native ~75–150°/s) and
+whose entry (~0.4–0.5 s estimator wait) and release (~0.70 s, unowned after the chain breaks) blends
+have no mouse consumer. The conventional weapon-ADS path is byte-identical to CP-090 and unchanged.
+Proposed minimal fix + RED tests: [NM6_R3.md §NM-6-R3-C](docs/research/native-mouse/NM6_R3.md) and
+`$E/nm6r3/bug04/findings.md`; **not implemented** — implementation authorization gate held. BUG-02
+(Chapter I LOOK tutorial) stays open, unauthorized and deferred; A3 shows a per-frame poller, so the
+consumer is still unidentified. Code on branch: `fa1eb42ce8`, `2fb07c2ce6`, `187718f74c` (input suite
+40 mutants killed, 72 focused Python tests OK). Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md);
 plan: [NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). The CP-095/CP-104 packages
 are historical references only, not final candidates.
 

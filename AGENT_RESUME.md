@@ -1,10 +1,14 @@
 # AGENT_RESUME — Native PC Mouse Input (Issue #109, NM-6-R3; v0.2.77 STRICT NO-GO)
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
-Current phase: [NM-6-R3-B](docs/research/native-mouse/NM6_R3.md) (CP-105–113). Diagnostics complete; BUG-01
-and BUG-03 implemented (`fa1eb42ce8`, `2fb07c2ce6`, `187718f74c`) and independently reviewed with no
-blockers; owner acceptance kit `~/Games/order1886-nm6r3-b-owner-test/` (manifest `b6c7b9eb`) sealed and not
-launched. BUG-02 consumer still unidentified and unauthorized. Old v0.2.77 packages are historical
+Current phase: [NM-6-R3-C](docs/research/native-mouse/NM6_R3.md#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)
+(CP-115–116). NM-6-R3-B owner acceptance ran 2026-12-15 (session `20261215T030759Z-native-prologue`):
+BUG-01 and BUG-03 **physically accepted 6/6 each**; code `fa1eb42ce8`, `2fb07c2ce6`, `187718f74c`. New
+defect BUG-04 (ADS slow/stick-feel, ~0.7 s release freeze) is **root-caused** — the focus/zoom camera's
+entry/release blends have no mouse consumer; the weapon-ADS path is unchanged vs CP-090. A minimal
+correction is **proposed, awaiting owner authorization; do not implement without it**
+(`$E/nm6r3/bug04/findings.md`). BUG-02 consumer still unidentified and unauthorized; its experiment is
+deferred until BUG-04 is fixed and accepted. Old v0.2.77 packages are historical
 references, not final candidates.
 
 - Branch `research/native-pc-mouse`, worktree `~/Projects/order1886-native-mouse`, based on
