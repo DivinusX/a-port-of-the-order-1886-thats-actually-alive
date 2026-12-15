@@ -2,6 +2,13 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-134): v0.2.77 STRICT NO-GO; LOOK gate identified; at the implementation gate.** look7
+session `20261215T073140Z-native-gdb-look7` (exit 0, MANIFEST `2cbbaf5f`, read-only). The gate is input
+condition FUN_00b11950 (caller 0xb119e8): hold main-gameplay-map action **0xd2** (signed X) past ±0.4 for
+≈ 0.5 s. The native mouse never moves it. The FUN_007225d0 node (key 0xd, blackboard key
+0x94ab2a21fae34e45) is unresolved, so it is not the gate. Proposed: a Native-only mouse-direction value on
+0xd2 only. Findings `$E/nm6r3/look7/findings-look7.md`; checkpoint CP-134.
+
 **NM-6-R3-E (CP-133): v0.2.77 STRICT NO-GO; look7 kit sealed, STOPPED at the launch gate.** Read-only
 look7 has breakpoints at 0xa13fde (action resolved by the direction accessor; caller [rbp+8]) and 0x722601
 (script node key, blackboard key, result). Sampler TDD 17/17, 9/9 mutants, verified against sealed look6.

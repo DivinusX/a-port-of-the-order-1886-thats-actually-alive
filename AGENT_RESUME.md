@@ -2,12 +2,13 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-at **CP-133, STOPPED at the look7 launch gate** (owner GO covered build/verify/kit only). The read-only
-look7 kit `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e`, identity `e9465094`, CP-118 binaries and
-saves) is sealed and NOT launched. It sets breakpoints at 0xa13fde (action resolved by the direction
-accessor, with the caller from [rbp+8]) and 0x722601 (script node, name key, blackboard key, result).
-Sampler TDD `$E/nm6r3/look7/`: 17/17, 9/9 mutants; verified against look6 (`verify-vs-look6.txt`).
-**Launch needs explicit owner authorization.**
+at **CP-134, at the implementation authorization gate**. The owner-authorized read-only look7 ran
+(session `20261215T073140Z-native-gdb-look7`, exit 0, sealed, MANIFEST `2cbbaf5f`). **LOOK gate
+identified:** input condition FUN_00b11950 (caller 0xb119e8, type "hold direction ≥ def+0x3c s",
+aggregator 0xb12460) on main-gameplay-map action **0xd2** (signed X). Left drove it to −1 at 28085.205, and the
+poller stopped ≈ 0.5 s later, when the owner saw LOOK complete. The FUN_007225d0 node (key 0xd, blackboard key
+0x94ab2a21fae34e45) never resolves its key, so it is not the gate. Proposal: a Native-only, mouse-motion-gated
+value sign(dx)×1.0 on action 0xd2 only. Findings `$E/nm6r3/look7/findings-look7.md`. No code without owner GO.
 Earlier (CP-132): the owner-authorized read-only `look6` ran
 (session `20261215T071500Z-native-gdb-look6`, exit 0, sealed, MANIFEST `a6142682`). Gameplay-map consumers
 are name-keyed script pollers; reader stacks are in `$E/nm6r3/look6/findings-look6.md`. The direction

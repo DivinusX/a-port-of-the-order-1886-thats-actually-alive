@@ -1,9 +1,8 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-133 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
-is reverted (`10f6293`). Read-only look4/look5/look6 are sealed. One direction poller (accessor 0xa13eb0,
-script node FUN_007225d0) stops exactly at LOOK completion. The read-only **look7 kit**, which names the
-polled action, is **sealed and NOT launched**; its launch awaits owner authorization. See
+**Status at CP-134 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
+is reverted (`10f6293`). Read-only look4–look7 are sealed. **LOOK gate identified:** input condition
+FUN_00b11950 "hold direction" on main-gameplay-map action 0xd2, which the native mouse never moves. See
 [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
@@ -525,4 +524,23 @@ Launch requires explicit owner authorization. (Launched at CP-132; result below.
   every look6 call reached the ID search, and the expected load is ≤ ~2,600 stops/s.
 - **Kit:** `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e…`, CP-118 binaries and saves); held
   Right/Left alternately until LOOK completes. Launch requires explicit owner authorization.
+
+**look7 result (CP-134; session `20261215T073140Z-native-gdb-look7`, exit 0, sealed, MANIFEST `2cbbaf5f`;
+findings `$E/nm6r3/look7/findings-look7.md`).** The owner saw LOOK complete during the first Left hold.
+- **The gate:** caller 0xb119e8 in **FUN_00b11950** polls actions **0xd2** and **0xd3**. Both are in the main
+  gameplay map; in look5, 0xd2 was one of the 22 signed horizontal actions.
+- **The moment of completion:** 0xd2's direction became −1 at the Left press (28085.205). The 0xd2/0xd3
+  poller stopped ≈ 0.5 s later, and calls/s fell from 1,320 to 1,080. That is look6's 13.6 → 12.5 drop.
+- **Mechanism (static):** an entry of type A accumulates time while the action's direction is non-zero
+  (|value| ≥ 0.4, either sign) and resets to zero on any frame at 0. It is satisfied once the held time
+  reaches def+0x3c (≈ 0.5 s, inferred from rates). The aggregator at 0xb12460 combines the entries' sticky
+  flags, and def+0x14 bit 0x20 marks completion.
+- **Correction to look6:** the FUN_007225d0 node (0x10022b43a0, key 0xd, blackboard key
+  0x94ab2a21fae34e45) never resolves its key and always returns 0, so it is not the gate. Its look6
+  attribution came from the first-hit stack.
+- **Other actions:** 0x9f is the L2/RMB action; 0xd4 belongs to the next prompt.
+- **Open:** how 0xd2 and 0xd3 are grouped into conditions, and 0xd2's readers beyond the direction accessor.
+- **Proposal:** in Native mode only, while the mouse moves horizontally, set action 0xd2 to sign(dx)×1.0
+  with a ≈ 0.1 s hold. No pad, camera-mapper, snapshot or sensitivity change. Check 0xd2's readers first or
+  inside the experiment kit.
 

@@ -108,6 +108,11 @@ FUN_007225d0 → blackboard boolean) loses one poller at LOOK completion. Propos
 `a5ee8b4e`); sampler TDD `$E/nm6r3/look7/` (17/17, 9/9 mutants), verified against look6. Stop at the launch
 gate. Resume at `$E/checkpoints/CP-133.md`.
 
+**CP-134 update: LOOK gate identified.** look7 session `20261215T073140Z-native-gdb-look7` (sealed, MANIFEST
+`2cbbaf5f`): input condition FUN_00b11950 (caller 0xb119e8) holds main-gameplay-map action 0xd2 past 0.4 for
+≈ 0.5 s. The FUN_007225d0 node (key 0xd) is not the gate. Proposal at the gate: a Native-only mouse
+direction on 0xd2. Findings `$E/nm6r3/look7/findings-look7.md`. Resume at `$E/checkpoints/CP-134.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
