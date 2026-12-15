@@ -929,7 +929,7 @@ static void test_install(void) {
     CameraRange ranges[2] = {{0x1000, 0x3000, "c26d44ff71d7b38ea8cedacc94ec5d81d1836eb6af2731c36f34b92e82e69104"},
                              {0x8000, 0x100, "abb86b688476d3442c6ec433411148e599dcd34e121af72173a9e550901ccf00"}};
     CameraCallSite sites[2] = {{YAW_SITE, YAW_TGT, CAMERA_AXIS_YAW}, {PITCH_SITE, PITCH_TGT, CAMERA_AXIS_PITCH}};
-    CameraBuild b = {"synthetic", ranges, 2, sites, 2};
+    CameraBuild b = {"synthetic", ranges, 2, sites, 2, 0};
     CHECK(camera_verify(&b, img, IMG, NULL) == CAMERA_OK, "synthetic verifies");
 
     /* mutation: one flipped byte inside a hashed range */
@@ -940,10 +940,206 @@ static void test_install(void) {
     /* mutation: call site retargeted (outside hashed ranges: the call check alone must catch it) */
     CameraCallSite moved[2] = {{0x9000, YAW_TGT, CAMERA_AXIS_YAW}, sites[1]};
     put_call(img, 0x9000, YAW_TGT + 16);
-    CameraBuild bm = {"moved", ranges, 2, moved, 2};
+    CameraBuild bm = {"moved", ranges, 2, moved, 2, 0};
     CHECK(camera_verify(&bm, img, IMG, NULL) == CAMERA_CALL_MISMATCH, "retargeted call rejected");
     img[0x9000] = 0x90;
     CHECK(camera_verify(&bm, img, IMG, NULL) == CAMERA_CALL_MISMATCH, "non-call opcode rejected");
+    exec_free(img, IMG + CAMERA_STUB_AREA);
+    free(copy);
+}
+
+/* ---- NM-6-R3 BUG-02 (CP-134): native horizontal look on gameplay action 0xd2 ----
+ * The LOOK gate (FUN_00b11950, look7) holds the direction of main-gameplay-map action 0xd2 for ~0.5 s and
+ * resets on any zero frame. The look stub replaces the evaluator's 5-byte store `vmovss %xmm0,0x64(%rdi)`
+ * (FUN_0090bc10, 0x90bd1f): rdi = action (+0 ID, +0x64 value), r13 = mapper (+0x78 action count); the
+ * evaluator's own press logic after the store reads the same xmm0, so the stub must leave it there. */
+typedef struct { uint64_t id; unsigned char pad[0x5c]; float value; unsigned char tail[0x1c]; } LookAction;
+typedef struct { unsigned char head[0x78]; uint64_t count; } LookMapper;
+void *look_stub_ptr;
+uint64_t look_skew, look_rsp_before, look_rsp_after, look_regs[16];
+float look_xmm[4];
+/* rdi = action, rsi = mapper, xmm0 = value (SysV). Calls *look_stub_ptr with rsp 16-aligned minus look_skew
+ * (0: the stub itself, entered like from the guest site; 8: a patched site, whose own call then enters the
+ * stub with the guest's alignment). Every other GPR and xmm1/7/15 carry sentinels; all are recorded. */
+__asm__(
+    ".text\n.globl look_through_asm\nlook_through_asm:\n"
+    "  push %rbx; push %rbp; push %r12; push %r13; push %r14; push %r15\n"
+    "  sub $8, %rsp\n"                           /* entry 8 mod 16 + 6 pushes + 8 -> 0 mod 16 */
+    "  sub look_skew(%rip), %rsp\n"
+    "  mov %rsi, %r13\n"
+    "  movss %xmm0, %xmm1; movss %xmm0, %xmm7; movss %xmm0, %xmm15\n"
+    "  movabs $0x7171717171717171, %rax\n  movabs $0x1111111111111111, %rbx\n  movabs $0x2222222222222222, %rbp\n"
+    "  movabs $0x3333333333333333, %r12\n  movabs $0x5555555555555555, %r14\n  movabs $0x6666666666666666, %r15\n"
+    "  movabs $0xA3A3A3A3A3A3A3A3, %rcx\n  movabs $0xA2A2A2A2A2A2A2A2, %rdx\n  movabs $0xA1A1A1A1A1A1A1A1, %rsi\n"
+    "  movabs $0xA4A4A4A4A4A4A4A4, %r8\n  movabs $0xA5A5A5A5A5A5A5A5, %r9\n  movabs $0xA6A6A6A6A6A6A6A6, %r10\n"
+    "  movabs $0xA7A7A7A7A7A7A7A7, %r11\n"
+    "  mov %rsp, look_rsp_before(%rip)\n"
+    "  call *look_stub_ptr(%rip)\n"
+    "  mov %rsp, look_rsp_after(%rip)\n"
+    "  mov %rax, look_regs+0(%rip); mov %rbx, look_regs+8(%rip); mov %rcx, look_regs+16(%rip); mov %rdx, look_regs+24(%rip)\n"
+    "  mov %rsi, look_regs+32(%rip); mov %rdi, look_regs+40(%rip); mov %rbp, look_regs+48(%rip); mov %r8, look_regs+56(%rip)\n"
+    "  mov %r9, look_regs+64(%rip); mov %r10, look_regs+72(%rip); mov %r11, look_regs+80(%rip); mov %r12, look_regs+88(%rip)\n"
+    "  mov %r13, look_regs+96(%rip); mov %r14, look_regs+104(%rip); mov %r15, look_regs+112(%rip)\n"
+    "  movss %xmm0, look_xmm+0(%rip); movss %xmm1, look_xmm+4(%rip); movss %xmm7, look_xmm+8(%rip); movss %xmm15, look_xmm+12(%rip)\n"
+    "  add look_skew(%rip), %rsp\n"
+    "  add $8, %rsp\n"
+    "  pop %r15; pop %r14; pop %r13; pop %r12; pop %rbp; pop %rbx\n"
+    "  ret\n");
+__attribute__((sysv_abi)) void look_through_asm_c(LookAction *a, LookMapper *m, float v) __asm__("look_through_asm");
+
+/* One evaluator store of `v` on action `a` of mapper `m` through *look_stub_ptr: returns the stored value and
+ * checks the guest contract (stored value == xmm0 afterwards, every other register and xmm1/7/15 intact). */
+static float look_store(LookAction *a, LookMapper *m, float v, const char *what) {
+    a->value = -99.0f;
+    look_through_asm_c(a, m, v);
+    CHECK(a->value != -99.0f, "%s: the original store happened", what);
+    CHECK(look_xmm[0] == a->value, "%s: xmm0 after the stub is the stored value (%f vs %f)", what, look_xmm[0], a->value);
+    CHECK(look_xmm[1] == v && look_xmm[2] == v && look_xmm[3] == v, "%s: xmm1/7/15 preserved", what);
+    static const uint64_t want[16] = {0x7171717171717171ull, 0x1111111111111111ull, 0xA3A3A3A3A3A3A3A3ull, 0xA2A2A2A2A2A2A2A2ull,
+                                      0xA1A1A1A1A1A1A1A1ull, 0, 0x2222222222222222ull, 0xA4A4A4A4A4A4A4A4ull,
+                                      0xA5A5A5A5A5A5A5A5ull, 0xA6A6A6A6A6A6A6A6ull, 0xA7A7A7A7A7A7A7A7ull, 0x3333333333333333ull,
+                                      0, 0x5555555555555555ull, 0x6666666666666666ull, 0};
+    int regs_ok = look_regs[5] == (uintptr_t)a && look_regs[12] == (uintptr_t)m;
+    for (int i = 0; i < 15; i++) if (i != 5 && i != 12 && look_regs[i] != want[i]) regs_ok = 0;
+    CHECK(regs_ok, "%s: every GPR preserved (rdi = action, r13 = mapper)", what);
+    CHECK(look_rsp_before == look_rsp_after, "%s: stack balanced", what);
+    return a->value;
+}
+
+/* A settled-look camera update (yaw then pitch call) with native motion (core signs: +yaw = mouse right). */
+static void look_update(int motion, float yaw, float pitch) {
+    tb[0] = 1; tb[1] = 0; tb[2] = 0; tb[0xa0 / 4] = LOOK_A0; tin[0x314 / 4] = 0x0c;
+    bridge_pending = motion; bridge_yaw = yaw; bridge_pitch = pitch;
+    float x = 0, p = 0;
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &x, CAMERA_AXIS_YAW);
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &p, CAMERA_AXIS_PITCH);
+}
+
+static void test_look_action(void) {
+    unsigned char *page = exec_page();
+    CHECK(page, "mmap");
+    if (!page) return;
+    const size_t n = camera_emit_look_stub(page, CAMERA_STUB_BYTES, (uintptr_t)camera_look_action_hook);
+    CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "look stub size %zu", n);
+    CHECK(n == 0 || camera_emit_look_stub(page, n - 1, (uintptr_t)camera_look_action_hook) == 0, "capacity overflow must refuse");
+    if (!n) { exec_free(page, 1 << 16); return; }
+    look_stub_ptr = page; look_skew = 0;
+    static LookAction d2, d3;
+    static LookMapper gameplay, camera_map;
+    d2.id = CAMERA_LOOK_ACTION_ID; d3.id = 0xd3;
+    gameplay.count = 211; camera_map.count = 8;
+    set_ads("0.5");
+
+    CHECK(look_store(&d2, &gameplay, 0.0f, "unarmed") == 0.0f, "no native look yet: 0xd2 keeps its own value");
+    look_update(1, 0.01f, 0.0f); /* mouse right */
+    CHECK(look_store(&d2, &gameplay, 0.0f, "right") == 1.0f, "mouse right drives 0xd2 to +1.0 (Right arrow sign)");
+    CHECK(camera_stats().look_action_frames == 1, "one injected evaluation counted");
+    look_update(1, -0.01f, 0.0f); /* mouse left */
+    CHECK(look_store(&d2, &gameplay, 0.0f, "left") == -1.0f, "mouse left drives 0xd2 to -1.0");
+    CHECK(look_store(&d3, &gameplay, 0.25f, "other id") == 0.25f, "any other action (0xd3) is stored untouched");
+    CHECK(look_store(&d2, &camera_map, 0.0f, "camera map") == 0.0f, "an 8-action camera map is never touched");
+    CHECK(look_store(&d2, &gameplay, 0.7f, "real stick") == 0.7f && look_store(&d2, &gameplay, -0.5f, "real stick left") == -0.5f,
+          "a real stick or arrow value past the 0.4 press threshold wins");
+    CHECK(look_store(&d2, &gameplay, 0.2f, "sub-threshold") == -1.0f, "a sub-threshold stick value does not mask the mouse direction");
+
+    /* No double rotation: injection is not motion. The arming update applied exactly the native look step;
+     * stores take nothing, hand nothing to the stick and leave idle detection alone. */
+    camera_reset_for_tests();
+    float p = 0;
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f && p == 0.004f, "the arming update applies the 1x native step only");
+    const int takes = bridge_takes;
+    for (int i = 0; i < 5; i++) look_store(&d2, &gameplay, 0.0f, "repeat");
+    CHECK(bridge_takes == takes && !camera_mouse_to_stick() && !camera_native_idle(), "stores take no motion and never feed the stick");
+    CHECK(look_store(&d2, &gameplay, 0.0f, "armed by tframe") == 1.0f, "tframe's core +0.01 (mouse right) armed +1.0");
+
+    /* Hold across inter-frame gaps, then a clean decay. */
+    camera_reset_for_tests();
+    look_update(1, 0.01f, 0.0f);
+    for (int i = 0; i < 3; i++) {
+        sleep_ms(20);
+        look_update(0, 0, 0); /* camera update without motion */
+        CHECK(look_store(&d2, &gameplay, 0.0f, "gap") == 1.0f, "held across a zero-motion update %d (%d ms)", i, 20 * (i + 1));
+    }
+    sleep_ms(60);
+    CHECK(look_store(&d2, &gameplay, 0.0f, "expired") == 0.0f, "decays to the game's own value after the 0.1 s hold");
+    look_update(1, -0.01f, 0.0f);
+    sleep_ms(60);
+    look_update(1, -0.01f, 0.0f);
+    sleep_ms(60);
+    CHECK(look_store(&d2, &gameplay, 0.0f, "rearmed") == -1.0f, "every applied motion re-arms the hold (continuous look)");
+
+    /* Isolation: nothing arms the hold without applied horizontal native motion. */
+    static const struct { const char *what; float look, aim, a0; uint32_t flags; } closed[] = {
+        {"gate closed (aim, unset parameter)", 0, 1, 0.0f, 0x2c},
+        {"focus/zoom hand-off", 0, 1, -0.2f, 0x0c},
+        {"Blacksight hand-off", 0, 1, -1.3f, 0x1c},
+    };
+    for (size_t i = 0; i < sizeof closed / sizeof *closed; i++) {
+        camera_reset_for_tests();
+        tframe(7, closed[i].look, closed[i].aim, closed[i].a0, closed[i].flags, 1, &p);
+        CHECK(look_store(&d2, &gameplay, 0.0f, closed[i].what) == 0.0f, "%s: not armed", closed[i].what);
+    }
+    camera_reset_for_tests();
+    camera_note_stick_owned();
+    look_update(1, 0.01f, 0.0f);
+    CHECK(look_store(&d2, &gameplay, 0.0f, "stick owned") == 0.0f, "stick-owned motion is discarded and arms nothing");
+    look_update(1, 0.0f, 0.01f);
+    CHECK(look_store(&d2, &gameplay, 0.0f, "vertical") == 0.0f, "vertical-only motion arms nothing");
+    look_update(1, 0.01f, 0.0f);
+    camera_reset_for_tests();
+    CHECK(look_store(&d2, &gameplay, 0.0f, "reset") == 0.0f, "reset clears the hold");
+    exec_free(page, 1 << 16);
+}
+
+/* The real install path on a synthetic build with the look site: both call sites and the look store are
+ * patched to stubs in one pass, the patched site runs end to end, and any refusal writes nothing. */
+static void test_install_look_site(void) {
+    enum { LOOK_SITE = 0x5000 };
+    unsigned char *img = exec_alloc(IMG + CAMERA_STUB_AREA);
+    CHECK(img != NULL, "alloc");
+    if (!img) return;
+    for (size_t i = 0; i < IMG; i++) img[i] = (unsigned char)(i * 131 + 7);
+    put_call(img, YAW_SITE, YAW_TGT);
+    put_call(img, PITCH_SITE, PITCH_TGT);
+    static const unsigned char store[6] = {0xc5, 0xfa, 0x11, 0x47, 0x64, 0xc3}; /* vmovss %xmm0,0x64(%rdi); ret */
+    memcpy(img + LOOK_SITE, store, sizeof store);
+    CameraRange ranges[2] = {{0x1000, 0x3000, "c26d44ff71d7b38ea8cedacc94ec5d81d1836eb6af2731c36f34b92e82e69104"},
+                             {0x8000, 0x100, "abb86b688476d3442c6ec433411148e599dcd34e121af72173a9e550901ccf00"}};
+    CameraCallSite sites[2] = {{YAW_SITE, YAW_TGT, CAMERA_AXIS_YAW}, {PITCH_SITE, PITCH_TGT, CAMERA_AXIS_PITCH}};
+    CameraBuild b = {"look", ranges, 2, sites, 2, LOOK_SITE};
+    CHECK(camera_verify(&b, img, IMG, NULL) == CAMERA_OK, "synthetic look build verifies");
+    unsigned char *copy = malloc(IMG);
+    memcpy(copy, img, IMG);
+
+    img[LOOK_SITE + 4] = 0x65; /* vmovss %xmm0,0x65(%rdi): not the verified store */
+    CHECK(camera_verify(&b, img, IMG, NULL) == CAMERA_CALL_MISMATCH, "a different instruction at the look site is refused");
+    memcpy(copy, img, IMG);
+    CHECK(camera_install_build(&b, img, IMG, img + IMG, CAMERA_STUB_AREA) == CAMERA_CALL_MISMATCH && !memcmp(copy, img, IMG),
+          "refused look site: nothing written");
+    img[LOOK_SITE + 4] = 0x64;
+    memcpy(copy, img, IMG);
+    CHECK(camera_install_build(&b, img, IMG, img + IMG, 3 * CAMERA_STUB_BYTES - 1) == CAMERA_STUB_AREA_SMALL && !memcmp(copy, img, IMG),
+          "a stub area without room for the third stub is refused before any write");
+
+    CHECK(camera_install_build(&b, img, IMG, img + IMG, CAMERA_STUB_AREA) == CAMERA_OK, "synthetic look build installs");
+    int32_t rel;
+    memcpy(&rel, img + LOOK_SITE + 1, 4);
+    CHECK(img[LOOK_SITE] == 0xe8 && img + LOOK_SITE + 5 + rel == img + IMG + 2 * CAMERA_STUB_BYTES,
+          "the look store becomes a call to the third stub");
+    CHECK(img[LOOK_SITE + 5] == 0xc3, "the bytes after the 5-byte store are untouched");
+    memcpy(&rel, img + YAW_SITE + 1, 4);
+    CHECK(img + YAW_SITE + 5 + rel == img + IMG, "yaw call site still patched to the first stub");
+
+    /* Run the patched site like the guest: the site's own call enters the stub with the guest's alignment. */
+    static LookAction d2;
+    static LookMapper gameplay;
+    d2.id = CAMERA_LOOK_ACTION_ID; gameplay.count = 211;
+    set_ads("0.5");
+    look_update(1, -0.01f, 0.0f);
+    look_stub_ptr = img + LOOK_SITE; look_skew = 8;
+    CHECK(look_store(&d2, &gameplay, 0.0f, "patched site") == -1.0f, "the patched evaluator store injects the native direction");
+    look_skew = 0;
+    camera_reset_for_tests();
     exec_free(img, IMG + CAMERA_STUB_AREA);
     free(copy);
 }
@@ -952,7 +1148,7 @@ static void test_install(void) {
 static void test_known_answers(void) {
     static const unsigned char abc[3] = {'a', 'b', 'c'};
     CameraRange r = {0, 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
-    CameraBuild b = {"kat", &r, 1, NULL, 0};
+    CameraBuild b = {"kat", &r, 1, NULL, 0, 0};
     CHECK(camera_verify(&b, abc, 3, NULL) == CAMERA_OK, "SHA-256(abc)");
     static const struct { size_t n; const char *hex; } kat[] = {
         {0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
@@ -971,7 +1167,7 @@ static void test_known_answers(void) {
     memset(big, 'a', sizeof big);
     for (size_t i = 0; i < sizeof kat / sizeof *kat; i++) {
         CameraRange rr = {0, kat[i].n, kat[i].hex};
-        CameraBuild bb = {"len", &rr, 1, NULL, 0};
+        CameraBuild bb = {"len", &rr, 1, NULL, 0, 0};
         CHECK(camera_verify(&bb, big, sizeof big, NULL) == CAMERA_OK, "SHA-256 of %zu x 'a'", kat[i].n);
     }
 }
@@ -1104,6 +1300,8 @@ int main(void) {
     test_saved_mode();
     test_known_answers();
     test_install();
+    test_install_look_site();
+    test_look_action();
     test_stub_abi();
     test_orphans();
     test_transitions();

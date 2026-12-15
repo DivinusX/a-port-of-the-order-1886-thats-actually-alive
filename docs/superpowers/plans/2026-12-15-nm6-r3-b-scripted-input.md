@@ -94,9 +94,77 @@ threshold crossing and at the next camera update, so it cannot oscillate at any 
 - [ ] **Step 6: Run** the input regression script (camera, mutants, Aim Assist, pad, mouse-look). Expected: PASS; keep the raw GREEN log.
 - [ ] **Step 7: Commit** `fix(native mouse): feed the stick when the native camera has no consumer`.
 
-### Task 3 (gated): LOOK look-intent (BUG-02)
+### Task 3: LOOK look-intent on gameplay action 0xd2 (BUG-02) — authorized at CP-134
 
-Not authorized by this plan. The consumer that completes LOOK is unidentified (Session A: no direct reader of `owner+0x948`, `owner+0x964` or the request flags at completion; profile bits, `owner+0x90` 0x400 and the gameplay-map action were not watched). The stick-activity-flag hook (option A: post-call hook at `0xae83ea`, OR bits 0x2/0x4 into `owner+0x948` from the shaped mouse sample, floats untouched) is sufficient only if the consumer reads the flags or what `FUN_00ae83c0` derives from them. Decide after the identification step in NM6_R3.md (Session A3) or an owner decision to ship A as an experiment with physical acceptance.
+**Evidence (read-only, sealed):** look4–look7 (`$E/nm6r3/look{4..7}/findings-*.md`). The LOOK gate is
+input condition `FUN_00b11950` (caller `0xb119e8`; aggregator `0xb12460`). It accumulates time while the
+direction of main-gameplay-map action `0xd2` is non-zero (|value| ≥ 0.4, either sign), resets on any zero
+frame, and completes at def+0x3c (≈ 0.5 s). The native mouse never moves any gameplay-map action; arrows do.
+
+**Pre-implementation reader check (CP-135):**
+- No code reads `0xd2` by a constant ID (`$E/nm6r3/look5/id-lookup-scan.txt`); every consumer resolves a
+  data name key through accessors `0xa13eb0`–`0xa147xx`.
+- During the LOOK scene the only direction reader of `0xd2` is `FUN_00b11950` (look7). The other accessor
+  families poll other actions at flat rates (look6).
+- The evaluator code after the store (`0x90bd24`–`0x90be9f`) makes no calls. It only updates the action's own
+  fields (+0x40/+0x48/+0x50/+0x60) and the mapper's timing floats from the same `xmm0`, exactly as it does
+  for a stick push on `0xd2`.
+- Camera rotation reads the 8-action camera maps through `FUN_00adb7a0` (look5), never the gameplay map.
+- Residual risk: readers of `0xd2` via the flag/value accessors in other scenes are not enumerated. Any such
+  reader sees exactly what a controller user looking horizontally produces.
+
+**Files:**
+- Modify: `src/runtime_camera.h`:
+  - `CameraBuild.look_site`, the RVA of the 5-byte `vmovss %xmm0,0x64(%rdi)` (0 = none).
+  - `CAMERA_LOOK_ACTION_ID` = 0xd2 and `CAMERA_LOOK_ACTION_MIN_ACTIONS` = 200.
+  - `camera_emit_look_stub`, `camera_look_action_hook` and `CameraStats.look_action_frames`.
+- Modify: `src/runtime_camera.c`:
+  - The verified build gains range `{0x90bc10, 656, c398c10d…}` (`FUN_0090bc10`) and `look_site` = `0x90bd1f`.
+  - `camera_verify` checks the site bytes `c5 fa 11 47 64`; a mismatch yields `CAMERA_CALL_MISMATCH`.
+  - `camera_install` emits the third stub and patches `e8 rel32` (all stubs first, then all sites; no partial install).
+  - `camera_hook` arms the hold only when native yaw was applied. `camera_look_action_hook` injects.
+- Modify: `tests/test_runtime_camera.c` (`test_look_action`, the install cases) and `tests/mutate_runtime_camera.sh`.
+
+**Interfaces:**
+- **Stub:** `cmpq $0xd2,(%rdi)`; a mismatch goes straight to the original store and `ret`, so flags and
+  registers are untouched. Otherwise the stub saves state like the camera stub and calls
+  `camera_look_action_hook(rdi = action, rsi = r13 = mapper, rdx = &saved xmm0)`. It then restores xmm0 as the
+  hook left it, performs the original store and returns to `0x90bd24`, so the evaluator's own press logic sees
+  the injected value.
+- **Hook:** acts only when the mapper holds ≥ 200 actions (count at mapper+0x78; camera maps 8, pre-load map
+  130), now < `look_until_us`, and |xmm0| < 0.4, so real stick or arrow input wins. It then sets xmm0 to
+  `look_sign` (±1.0) and counts `look_action_frames`.
+- **Arming:** only in `camera_hook`'s applied branch (`got`, native mode, not trace). It sets `look_sign` (+1
+  for mouse right, i.e. a negative guest yaw step) and `look_until_us = now + 100 000 µs` when the applied
+  yaw ≠ 0. Updates without motion leave the hold alone. Reset clears it.
+- **Isolation by construction:**
+  - Legacy: no install, no patch.
+  - Trace: never armed.
+  - Gate closed, Examine, Blacksight/focus hand-off, stick-owned frames, pause menu, F1, capture loss: no
+    applied motion, so the hold is never armed and decays.
+- **Untouched:** the pad stick, camera maps, `FUN_00adb7a0`, the snapshot, sensitivity and every existing gate.
+
+- [x] **Step 1 (RED):** `test_look_action`, through the real emitted stub on machine code (registers, xmm0
+  propagation, stored value) and the real `camera_hook`. Cases: mouse right → +1.0, left → −1.0; held across
+  zero-motion updates < 0.1 s; decays to 0 after the hold; another ID (0xd3) and an 8-action mapper untouched;
+  real |v| ≥ 0.4 wins; nothing armed when the gate is closed, under stick ownership, on vertical-only motion,
+  or after reset; the yaw step, `camera_mouse_to_stick()`, `camera_native_idle()` and the bridge take count are
+  unchanged by injection. Install cases: site bytes checked; refusal writes nothing; e8 rel32 patched to the
+  third stub; the stub area must hold 3 stubs.
+- [x] **Step 2:** Run the camera test. Expected: compile or assertion FAIL. Keep the raw RED log.
+  (`$E/nm6r3/bug02-impl/red-1-compile.log`: 9 compile errors; `red-2-assert.log`: 15 assertion failures.)
+- [x] **Step 3 (GREEN):** implement the interfaces above; comments cite look4–look7 and CP-134.
+  (`green.log`; the Aim Assist coexistence test also checks the look site.)
+- [x] **Step 4:** Mutants: `look-id-unchecked`, `look-any-mapper`, `look-sign-flipped`, `look-no-hold`,
+  `look-hold-unbounded`, `look-overrides-stick`, `look-armed-when-discarded`, `look-cleared-by-idle-update`,
+  `look-site-unchecked`, `look-xmm0-not-propagated`. Each must be killed. (57/57 killed, `mutants.log`.)
+- [x] **Step 5:** Full `tests/run_input_regressions.sh`, the Python suites and mouse-settings. Expected: all pass.
+  (input regressions exit 0; Python 72 OK; mouse-settings pass.)
+- [x] **Step 6:** Commit `fix(native mouse): give gameplay action 0xd2 the native look direction`.
+- [ ] **Gate:** an isolated owner kit from the clean checkout; STOP before launch. Physical checklist: LOOK
+  completes with the mouse after ≈ 0.5 s of steady horizontal look; rotation feel unchanged; EXAMINE, focus
+  hand-off, ADS, Blacksight, Aim Assist, menus, F1, Alt-Tab, controller and Legacy unchanged (CP-118 21-item
+  list).
 
 ### Task 4: Qualification evidence and documentation
 

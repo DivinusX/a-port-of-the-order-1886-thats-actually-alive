@@ -832,7 +832,7 @@ int main(int argc, char **argv) {
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
     if (order_profile) {
         /* Aim Assist first: it hashes the camera controller, which the camera adapter then patches
-         * at its two call sites; its own reader lies outside every camera range. */
+         * at its two call sites and the LOOK action store; its own reader lies outside every camera range. */
         const int aim = gpu_enabled && runtime_aim_assist_setup(image, size, aim_stubs, aim_area);
         const int camera = camera_area && gpu_enabled && runtime_camera_setup(image, size, camera_stubs, camera_area);
         /* NM-5C: only with the native adapter (the pointer acts in native mode only). */

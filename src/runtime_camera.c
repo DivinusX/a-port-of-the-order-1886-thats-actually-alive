@@ -53,19 +53,23 @@ static void sha256_hex(const unsigned char *data, uint64_t size, char out[65]) {
 
 /* ---- Verified builds ---- */
 /* CUSA00785 APP_VER 01.02 (the executable the timing recipes and E-D1..E-D21 were measured on).
- * Ranges: the camera controller FUN_00adfc70 whole, both integrators, and the per-frame caller. */
+ * Ranges: the camera controller FUN_00adfc70 whole, both integrators, the per-frame caller, and the input
+ * action evaluator FUN_0090bc10 whose value store becomes the look site (NM-6-R3 BUG-02, CP-134). */
 static const CameraRange cusa00785_0102_ranges[] = {
     {0xadfc70, 11920, "e6046880b2e0952782713433a585d5bd815b2b1cfab72c77cfc33c4424580111"},
     {0xadcb60, 1751, "a53f4da435bfe9e5a8eea111f154846669aece8d237097941aaeb5efe690c496"},
     {0xadd560, 459, "ec9e8ede4a2e28dde11b0353b3bbc04a4bc061f205d4dbf64fa02b4285b98b44"},
     {0xae8eb0, 251, "6f60a3a592012099cb592155a6bb7ab29bfa1fc033bea8caa52e7127feb8e367"},
+    {0x90bc10, 656, "c398c10df3a8836d6dae9e216350ab126dc9e584c1630dc74cdbdcfbcd35bd75"},
 };
 static const CameraCallSite cusa00785_0102_sites[] = {
     {0xae11e7, 0xadcb60, CAMERA_AXIS_YAW},   /* call yaw integrator:   xmm0 = yaw step   */
     {0xae1c83, 0xadd560, CAMERA_AXIS_PITCH}, /* call pitch integrator: xmm0 = pitch step */
 };
 const CameraBuild camera_builds[] = {
-    {"CUSA00785 01.02", cusa00785_0102_ranges, 4, cusa00785_0102_sites, 2},
+    /* look site 0x90bd1f: the evaluator's per-action value store; flags are dead there and the press logic
+     * from 0x90bd24 re-reads xmm0 (no calls up to 0x90be9f). */
+    {"CUSA00785 01.02", cusa00785_0102_ranges, 5, cusa00785_0102_sites, 2, 0x90bd1f},
 };
 const size_t camera_build_count = sizeof camera_builds / sizeof *camera_builds;
 
@@ -82,6 +86,9 @@ const char *camera_status_name(CameraStatus s) {
     }
     return "?";
 }
+
+/* vmovss %xmm0,0x64(%rdi): the action evaluator's value store (FUN_0090bc10 at the look site). */
+static const unsigned char look_store_insn[5] = {0xc5, 0xfa, 0x11, 0x47, 0x64};
 
 CameraStatus camera_verify(const CameraBuild *build, const unsigned char *image, size_t size, size_t *failed_range) {
     for (size_t i = 0; i < build->range_count; i++) {
@@ -100,6 +107,10 @@ CameraStatus camera_verify(const CameraBuild *build, const unsigned char *image,
         int32_t rel;
         memcpy(&rel, image + s->site + 1, 4);
         if (image[s->site] != 0xe8 || (int64_t)s->site + 5 + rel != (int64_t)s->target) return CAMERA_CALL_MISMATCH;
+    }
+    if (build->look_site) {
+        if (build->look_site > size || size - build->look_site < sizeof look_store_insn) return CAMERA_IMAGE_TOO_SMALL;
+        if (memcmp(image + build->look_site, look_store_insn, sizeof look_store_insn) != 0) return CAMERA_CALL_MISMATCH;
     }
     return CAMERA_OK;
 }
@@ -132,22 +143,37 @@ static void xmm_rsp(unsigned char **p, int store, int reg, uint32_t disp) {
 enum { GPR_SAVE = 0x00, XMM_SAVE = 0x50, FRAME = 0x150 };
 static const int saved_gprs[] = {0 /*rax*/, 1 /*rcx*/, 2 /*rdx*/, 6 /*rsi*/, 7 /*rdi*/, 8, 9, 10, 11};
 
-size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target) {
-    unsigned char buf[1024];
-    unsigned char *p = buf;
+/* Frame and save of every caller-saved GPR and xmm0-15; emit_leave restores them and pops the frame. */
+static void emit_enter(unsigned char **pp) {
+    unsigned char *p = *pp;
     put8(&p, 0x55);                                         /* push rbp */
     put8(&p, 0x48); put8(&p, 0x89); put8(&p, 0xe5);         /* mov rbp, rsp */
     put8(&p, 0x48); put8(&p, 0x81); put8(&p, 0xec); put32(&p, FRAME); /* sub rsp, FRAME */
     for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 1, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
     for (int x = 0; x < 16; x++) xmm_rsp(&p, 1, x, XMM_SAVE + 16 * (uint32_t)x);
-    /* Keep the guest's first three SysV arguments: controller, settings and input snapshot. */
-    put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);         /* mov r8d, axis */
-    put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
-    put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)hook); /* mov rax, hook */
-    put8(&p, 0xff); put8(&p, 0xd0);                         /* call rax */
+    *pp = p;
+}
+static void emit_leave(unsigned char **pp) {
+    unsigned char *p = *pp;
     for (int x = 0; x < 16; x++) xmm_rsp(&p, 0, x, XMM_SAVE + 16 * (uint32_t)x);
     for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 0, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
     put8(&p, 0xc9);                                         /* leave */
+    *pp = p;
+}
+static void emit_call_hook(unsigned char **p, uintptr_t hook) {
+    put8(p, 0x48); put8(p, 0xb8); put64(p, (uint64_t)hook); /* mov rax, hook */
+    put8(p, 0xff); put8(p, 0xd0);                           /* call rax */
+}
+
+size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target) {
+    unsigned char buf[1024];
+    unsigned char *p = buf;
+    emit_enter(&p);
+    /* Keep the guest's first three SysV arguments: controller, settings and input snapshot. */
+    put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);         /* mov r8d, axis */
+    put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
+    emit_call_hook(&p, hook);
+    emit_leave(&p);
     put8(&p, 0xff); put8(&p, 0x25); put32(&p, 0);           /* jmp [rip+0] */
     put64(&p, (uint64_t)target);
     const size_t size = (size_t)(p - buf);
@@ -156,31 +182,71 @@ size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uin
     return size;
 }
 
+/* Entered by `call` from the look site (rsp = 8 mod 16, like the call-site stub). Only action 0xd2 reaches
+ * the hook; every other action takes the original store at once (flags are dead at the site). */
+size_t camera_emit_look_stub(unsigned char *code, size_t capacity, uintptr_t hook) {
+    unsigned char buf[1024];
+    unsigned char *p = buf;
+    put8(&p, 0x48); put8(&p, 0x81); put8(&p, 0x3f); put32(&p, CAMERA_LOOK_ACTION_ID); /* cmp qword [rdi], id */
+    put8(&p, 0x0f); put8(&p, 0x85);                         /* jne store (rel32 below) */
+    unsigned char *const jne_rel = p;
+    put32(&p, 0);
+    emit_enter(&p);
+    put8(&p, 0x4c); put8(&p, 0x89); put8(&p, 0xee);         /* mov rsi, r13 (mapper); rdi = action */
+    put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x94); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rdx, [rsp+XMM_SAVE] */
+    emit_call_hook(&p, hook);
+    emit_leave(&p);                                          /* xmm0 = the value the hook left */
+    const uint32_t skip = (uint32_t)(p - (jne_rel + 4));
+    for (int i = 0; i < 4; i++) jne_rel[i] = (unsigned char)(skip >> 8 * i);
+    for (size_t i = 0; i < sizeof look_store_insn; i++) put8(&p, look_store_insn[i]); /* the original store */
+    put8(&p, 0xc3);                                         /* ret (to the instruction after the site) */
+    const size_t size = (size_t)(p - buf);
+    if (size > capacity) return 0;
+    memcpy(code, buf, size);
+    return size;
+}
+
+CameraStatus camera_install_build(const CameraBuild *build, unsigned char *image, size_t size, unsigned char *stubs,
+                                  size_t stub_size) {
+    const CameraStatus st = camera_verify(build, image, size, NULL);
+    if (st != CAMERA_OK) return st;
+    if (stub_size < (build->site_count + (build->look_site != 0)) * CAMERA_STUB_BYTES) return CAMERA_STUB_AREA_SMALL;
+    int32_t rel[CAMERA_SITE_COUNT], look_rel = 0;
+    if (build->site_count > CAMERA_SITE_COUNT) return CAMERA_STUB_AREA_SMALL;
+    /* 1. every stub and every rel32 first: a failure here has written nothing to the image. */
+    for (size_t i = 0; i < build->site_count; i++) {
+        const CameraCallSite *s = &build->sites[i];
+        unsigned char *stub = stubs + i * CAMERA_STUB_BYTES;
+        const int64_t delta = (int64_t)((intptr_t)stub - (intptr_t)(image + s->site + 5));
+        if (delta < INT32_MIN || delta > INT32_MAX) return CAMERA_STUB_RANGE;
+        rel[i] = (int32_t)delta;
+        if (!camera_emit_stub(stub, CAMERA_STUB_BYTES, s->axis, (uintptr_t)camera_hook, (uintptr_t)(image + s->target)))
+            return CAMERA_STUB_TOO_LARGE;
+    }
+    if (build->look_site) {
+        unsigned char *stub = stubs + build->site_count * CAMERA_STUB_BYTES;
+        const int64_t delta = (int64_t)((intptr_t)stub - (intptr_t)(image + build->look_site + 5));
+        if (delta < INT32_MIN || delta > INT32_MAX) return CAMERA_STUB_RANGE;
+        look_rel = (int32_t)delta;
+        if (!camera_emit_look_stub(stub, CAMERA_STUB_BYTES, (uintptr_t)camera_look_action_hook)) return CAMERA_STUB_TOO_LARGE;
+    }
+    /* 2. only now the call sites (the image is still writable, guest code not yet running). */
+    for (size_t i = 0; i < build->site_count; i++) memcpy(image + build->sites[i].site + 1, &rel[i], 4);
+    if (build->look_site) {
+        image[build->look_site] = 0xe8; /* call look stub (replaces the 5-byte store) */
+        memcpy(image + build->look_site + 1, &look_rel, 4);
+    }
+    return CAMERA_OK;
+}
+
 CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size,
                             const CameraBuild **chosen) {
     CameraStatus last = CAMERA_HASH_MISMATCH;
     for (size_t b = 0; b < camera_build_count; b++) {
-        const CameraBuild *build = &camera_builds[b];
-        size_t failed = 0;
-        last = camera_verify(build, image, size, &failed);
-        if (last != CAMERA_OK) continue;
-        if (stub_size < build->site_count * CAMERA_STUB_BYTES) return CAMERA_STUB_AREA_SMALL;
-        int32_t rel[CAMERA_SITE_COUNT];
-        if (build->site_count > CAMERA_SITE_COUNT) return CAMERA_STUB_AREA_SMALL;
-        /* 1. every stub and every rel32 first: a failure here has written nothing to the image. */
-        for (size_t i = 0; i < build->site_count; i++) {
-            const CameraCallSite *s = &build->sites[i];
-            unsigned char *stub = stubs + i * CAMERA_STUB_BYTES;
-            const int64_t delta = (int64_t)((intptr_t)stub - (intptr_t)(image + s->site + 5));
-            if (delta < INT32_MIN || delta > INT32_MAX) return CAMERA_STUB_RANGE;
-            rel[i] = (int32_t)delta;
-            if (!camera_emit_stub(stub, CAMERA_STUB_BYTES, s->axis, (uintptr_t)camera_hook, (uintptr_t)(image + s->target)))
-                return CAMERA_STUB_TOO_LARGE;
-        }
-        /* 2. only now the call sites (the image is still writable, guest code not yet running). */
-        for (size_t i = 0; i < build->site_count; i++) memcpy(image + build->sites[i].site + 1, &rel[i], 4);
-        if (chosen) *chosen = build;
-        return CAMERA_OK;
+        last = camera_install_build(&camera_builds[b], image, size, stubs, stub_size);
+        if (last == CAMERA_HASH_MISMATCH || last == CAMERA_IMAGE_TOO_SMALL || last == CAMERA_CALL_MISMATCH) continue;
+        if (last == CAMERA_OK && chosen) *chosen = &camera_builds[b];
+        return last;
     }
     return last;
 }
@@ -193,6 +259,14 @@ static _Atomic int64_t stick_until_us;
  * fed the mouse to the stick since the last yaw update (that motion must not also be applied natively). */
 static _Atomic int64_t last_update_us;
 static atomic_int stick_owned_note;
+/* NM-6-R3 BUG-02 (look4-look7, CP-134): the direction (+1 mouse right, -1 left) and the end (CLOCK_MONOTONIC
+ * us) of the native look hold that gameplay action 0xd2 reports. Armed by applied native yaw on the camera
+ * thread, read by the action evaluator on its own thread. */
+static _Atomic int64_t look_until_us;
+static atomic_int look_sign;
+/* Bridges the gaps between mouse reports and camera updates, so the LOOK condition's held time
+ * (FUN_00b11950, reset by any zero frame) keeps accumulating while the mouse keeps turning. */
+enum { CAMERA_LOOK_HOLD_US = 100000 };
 /* No yaw update for this long: the native adapter has no consumer (loading, title, scripted sequences such as
  * the Prologue Turning Point, Sessions B1/B2). Same bound as Ps4NativeMouse::kMaxGapSeconds, after which
  * pending native motion is stale anyway. */
@@ -300,6 +374,8 @@ void camera_reset_for_tests(void) {
     atomic_store(&stick_until_us, 0);
     atomic_store(&last_update_us, 0);
     atomic_store(&stick_owned_note, 0);
+    atomic_store(&look_until_us, 0);
+    atomic_store(&look_sign, 0);
     memset(&transition, 0, sizeof transition);
     ads_sensitivity = read_ads_sensitivity();
 }
@@ -617,6 +693,10 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
             stats.applied++;
             if (moving) stats.transition_applied++;
             aim_assist_note_native(now, yaw, pitch); /* NM-5AB-R4A: native motion reached the camera */
+            if (yaw != 0.0f) { /* guest yaw step < 0 is mouse right */
+                atomic_store_explicit(&look_sign, yaw < 0.0f ? 1 : -1, memory_order_relaxed);
+                atomic_store_explicit(&look_until_us, now_us_camera() + CAMERA_LOOK_HOLD_US, memory_order_release);
+            }
         } else if (!allowed) {
             stats.discarded_gate++;
         }
@@ -626,6 +706,18 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
         pending_valid = 0;
     }
+}
+
+/* Action 0xd2 of the main gameplay map is what the LOOK tutorial condition holds (look7); the mouse never
+ * reached it, the arrows/stick do (look5). Real input past the evaluator's 0.4 press threshold wins. */
+__attribute__((sysv_abi)) void camera_look_action_hook(uint64_t action, uint64_t mapper, float *xmm0) {
+    (void)action; /* the stub already matched its ID */
+    uint64_t count;
+    memcpy(&count, (const void *)(uintptr_t)(mapper + 0x78), sizeof count);
+    if (count < CAMERA_LOOK_ACTION_MIN_ACTIONS || absf(*xmm0) >= 0.4f) return;
+    if (now_us_camera() >= atomic_load_explicit(&look_until_us, memory_order_acquire)) return;
+    *xmm0 = (float)atomic_load_explicit(&look_sign, memory_order_relaxed);
+    stats.look_action_frames++;
 }
 
 /* ---- Runtime entry ---- */
@@ -686,7 +778,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     }
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);
-    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
+    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites + LOOK action 0xd2; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
            build->name, live_ads());
     fflush(stdout);
     return 1;

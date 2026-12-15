@@ -57,6 +57,16 @@ declare -A MUTANTS=(
   [idle-pitch-counts]='s/^        atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);$/        (void)0;/;s/^        stats.pitch_calls++;$/        stats.pitch_calls++; atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);/'
   [stick-ownership-ignored]='s/ps4gpu_native_mouse_take(allowed \&\& !stick_owned, /ps4gpu_native_mouse_take(allowed, /'
   [stick-ownership-sticky]='s/atomic_exchange_explicit(\&stick_owned_note, 0, memory_order_acq_rel)/atomic_load_explicit(\&stick_owned_note, memory_order_acquire)/'
+  [look-id-unchecked]='s/put8(\&p, 0x0f); put8(\&p, 0x85);/put8(\&p, 0x0f); put8(\&p, 0x80);/'
+  [look-any-mapper]='s/if (count < CAMERA_LOOK_ACTION_MIN_ACTIONS || /if (/'
+  [look-sign-flipped]='s/yaw < 0.0f ? 1 : -1/yaw < 0.0f ? -1 : 1/'
+  [look-no-hold]='s/now_us_camera() + CAMERA_LOOK_HOLD_US/now_us_camera()/'
+  [look-hold-unbounded]='s/if (now_us_camera() >= atomic_load_explicit(\&look_until_us, memory_order_acquire)) return;/(void)0;/'
+  [look-overrides-stick]='s/ || absf(\*xmm0) >= 0.4f) return;/) return;/'
+  [look-armed-when-discarded]='s/^            stats.discarded_gate++;$/            stats.discarded_gate++; atomic_store(\&look_sign, 1); atomic_store(\&look_until_us, now_us_camera() + CAMERA_LOOK_HOLD_US);/'
+  [look-cleared-by-idle-update]='s/^        stats.yaw_calls++;$/        stats.yaw_calls++; atomic_store(\&look_until_us, 0);/'
+  [look-site-unchecked]='s/if (memcmp(image + build->look_site, look_store_insn, sizeof look_store_insn) != 0) return CAMERA_CALL_MISMATCH;/(void)0;/'
+  [look-xmm0-not-propagated]='s/put8(\&p, 0x94); put8(\&p, 0x24); put32(\&p, XMM_SAVE);/put8(\&p, 0x94); put8(\&p, 0x24); put32(\&p, XMM_SAVE + 0x10 * 15);/'
 )
 failed=0
 for name in "${!MUTANTS[@]}"; do

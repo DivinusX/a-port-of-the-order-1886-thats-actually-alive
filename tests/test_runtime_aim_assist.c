@@ -181,7 +181,7 @@ static void test_install_and_live_decision(unsigned char *img) {
     memset(img, 0xcc, 2 * IMG);
     memcpy(img + AT, reader, sizeof reader);
     const CameraRange full = {AT, sizeof reader, reader_sha};
-    const AimAssistBuild build = {{"synthetic", &full, 1, NULL, 0}, {AT, {0xf6, 0x81, 0xfc, 0x00, 0x00, 0x00, 0x04, 0x74, 0x0d}, 1}};
+    const AimAssistBuild build = {{"synthetic", &full, 1, NULL, 0, 0}, {AT, {0xf6, 0x81, 0xfc, 0x00, 0x00, 0x00, 0x04, 0x74, 0x0d}, 1}};
     unsigned char before[2 * IMG];
 
     /* Unpatched: the game's own bit decides. */
@@ -195,7 +195,7 @@ static void test_install_and_live_decision(unsigned char *img) {
     img[AT + 20] ^= 1;
     CHECK(!memcmp(before, img, sizeof before), "hash refusal wrote nothing");
     const CameraRange tail = {AT + 9, sizeof reader - 9, reader_tail_sha};
-    const AimAssistBuild moved = {{"moved", &tail, 1, NULL, 0}, {AT, {0xf6, 0x81, 0xfc, 0x00, 0x00, 0x00, 0x04, 0x75, 0x0d}, 1}};
+    const AimAssistBuild moved = {{"moved", &tail, 1, NULL, 0, 0}, {AT, {0xf6, 0x81, 0xfc, 0x00, 0x00, 0x00, 0x04, 0x75, 0x0d}, 1}};
     CHECK(aim_assist_install_build(&moved, img, IMG, img + IMG, AIM_ASSIST_STUB_AREA) == CAMERA_CALL_MISMATCH, "other reader bytes refused");
     CHECK(aim_assist_install_build(&build, img, IMG, img + IMG, 16) == CAMERA_STUB_AREA_SMALL, "small stub area refused");
     CHECK(aim_assist_install_build(&build, img, AT + 8, img + IMG, AIM_ASSIST_STUB_AREA) == CAMERA_IMAGE_TOO_SMALL, "short image refused");
@@ -352,6 +352,7 @@ static void test_coexists_with_camera_adapter(void) {
                       "reader 0x%llx inside camera range 0x%llx", (unsigned long long)s->site, (unsigned long long)b->ranges[i].offset);
             for (size_t i = 0; i < b->site_count; i++)
                 CHECK(s->site + 7 <= b->sites[i].site || s->site >= b->sites[i].site + 5, "reader overlaps a camera call site");
+            CHECK(!b->look_site || s->site + 7 <= b->look_site || s->site >= b->look_site + 5, "reader overlaps the camera look site");
         }
     }
 }

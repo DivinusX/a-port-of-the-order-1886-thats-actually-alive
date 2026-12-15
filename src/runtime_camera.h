@@ -18,6 +18,9 @@
 
 enum { CAMERA_SITE_COUNT = 2, CAMERA_STUB_BYTES = 1024, CAMERA_STUB_AREA = 4096 };
 enum { CAMERA_AXIS_YAW = 0, CAMERA_AXIS_PITCH = 1 };
+/* NM-6-R3 BUG-02 (CP-134): the main gameplay map's look action the LOOK tutorial holds (FUN_00b11950), and
+ * the smallest action count that marks that map (camera maps hold 8 actions, the pre-load map 130). */
+enum { CAMERA_LOOK_ACTION_ID = 0xd2, CAMERA_LOOK_ACTION_MIN_ACTIONS = 200 };
 
 typedef struct { uint64_t offset, length; const char *sha256_hex; } CameraRange;
 typedef struct { uint64_t site, target; uint32_t axis; } CameraCallSite;
@@ -25,6 +28,9 @@ typedef struct {
     const char *name;
     const CameraRange *ranges; size_t range_count;
     const CameraCallSite *sites; size_t site_count;
+    /* RVA of the action evaluator's 5-byte store `vmovss %xmm0,0x64(%rdi)` (c5 fa 11 47 64) that becomes a call
+     * to the look stub; 0 = none. */
+    uint64_t look_site;
 } CameraBuild;
 
 typedef enum {
@@ -46,11 +52,20 @@ CameraStatus camera_verify(const CameraBuild *build, const unsigned char *image,
  * guest's return address untouched. Returns the size, 0 when it would exceed `capacity`. */
 size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uintptr_t hook, uintptr_t target);
 
+/* The look stub for CameraBuild.look_site, entered by `call` from the patched store (rdi = action, r13 =
+ * mapper, xmm0 = value): when the action's ID is CAMERA_LOOK_ACTION_ID it saves state like the call-site
+ * stub and calls hook(action, mapper, &saved_xmm0); it then restores everything (xmm0 as the hook left it),
+ * performs the original store and returns behind it. Returns the size, 0 when it exceeds `capacity`. */
+size_t camera_emit_look_stub(unsigned char *code, size_t capacity, uintptr_t hook);
+
 /* Verifies, emits all stubs, then patches all call sites (never a partial install). `stubs` is a
  * writable area of `stub_size` bytes within rel32 reach of the image. Returns CAMERA_OK and sets
  * *chosen when installed; any other status means nothing was patched. */
 CameraStatus camera_install(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size,
                             const CameraBuild **chosen);
+/* The same for one build: stub i of the call sites at stubs + i * CAMERA_STUB_BYTES, the look stub after them. */
+CameraStatus camera_install_build(const CameraBuild *build, unsigned char *image, size_t size, unsigned char *stubs,
+                                  size_t stub_size);
 
 /* Runtime entry: reads ORDER1886_NATIVE_MOUSE; installs; tells the GPU library and prints one line. */
 int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs, size_t stub_size);
@@ -64,8 +79,16 @@ __attribute__((sysv_abi))
 #endif
 void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis);
 
+/* The look stub hook (SysV). While native horizontal look was applied less than 0.1 s ago, gives
+ * CAMERA_LOOK_ACTION_ID of the gameplay map (>= CAMERA_LOOK_ACTION_MIN_ACTIONS actions) the look direction
+ * (+1 right, -1 left) unless the game's own value already passes the 0.4 press threshold. */
+#if defined(__x86_64__) || defined(_M_X64)
+__attribute__((sysv_abi))
+#endif
+void camera_look_action_hook(uint64_t action, uint64_t mapper, float *xmm0);
+
 /* Counters for diagnostics and tests. */
-typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames; } CameraStats;
+typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames, look_action_frames; } CameraStats;
 CameraStats camera_stats(void);
 void camera_reset_for_tests(void);
 

@@ -18,7 +18,7 @@ static const CameraRange cusa00785_0102_aim_ranges[] = {
     {0xadfc70, 11920, "e6046880b2e0952782713433a585d5bd815b2b1cfab72c77cfc33c4424580111"},
 };
 const AimAssistBuild aim_assist_builds[] = {
-    {{"CUSA00785 01.02", cusa00785_0102_aim_ranges, 2, NULL, 0},
+    {{"CUSA00785 01.02", cusa00785_0102_aim_ranges, 2, NULL, 0, 0},
      /* testb $0x4,0xfc(%rcx); je 0xae8729 */
      {0xae8713, {0xf6, 0x81, 0xfc, 0x00, 0x00, 0x00, 0x04, 0x74, 0x0d}, 1 /* rcx */}},
 };

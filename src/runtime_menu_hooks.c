@@ -24,7 +24,7 @@ static const MenuWrapper cusa00785_0102_wrappers[] = {
     {0x771e40, MENU_HOOK_UNSIGNED_VALUE}, {0x7738b0, MENU_HOOK_CHAPTER_NAME},
 };
 const MenuHookBuild menu_hook_builds[] = {
-    {{"CUSA00785 01.02", cusa00785_0102_menu_ranges, 2, NULL, 0},
+    {{"CUSA00785 01.02", cusa00785_0102_menu_ranges, 2, NULL, 0, 0},
      cusa00785_0102_wrappers, sizeof cusa00785_0102_wrappers / sizeof *cusa00785_0102_wrappers},
 };
 const size_t menu_hook_build_count = sizeof menu_hook_builds / sizeof *menu_hook_builds;

@@ -85,7 +85,7 @@ int main(void) {
         {AT + 5 * SPAN, MENU_HOOK_CHAPTER_NAME}, {AT + 6 * SPAN, MENU_HOOK_UNSIGNED_VALUE}
     };
     const MenuWrapper add_wrapper[1] = {{AT, MENU_HOOK_ADD}};
-    MenuHookBuild build = {{"synthetic", &range, 1, NULL, 0}, wrappers, WRAPPERS};
+    MenuHookBuild build = {{"synthetic", &range, 1, NULL, 0, 0}, wrappers, WRAPPERS};
     unsigned char before[2 * IMG];
 
     /* Refusals write nothing. */
@@ -120,7 +120,7 @@ int main(void) {
     /* A row needs its text (spacing from the 6th argument) and AddMenuOption. */
     MenuRect r;
     CHECK(!menu_row_rect(MENU_SETTINGS, 2, &r), "text only: no row yet");
-    MenuHookBuild add = {{"synthetic", &range, 1, NULL, 0}, add_wrapper, 1};
+    MenuHookBuild add = {{"synthetic", &range, 1, NULL, 0, 0}, add_wrapper, 1};
     unsigned char *img2 = img + 0x8000;
     memset(img2, 0xcc, 2 * IMG);
     memcpy(img2 + AT, wrapper, sizeof wrapper);
