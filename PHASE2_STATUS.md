@@ -1,13 +1,15 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6-R3-D (CP-120–122), v0.2.77 **STRICT NO-GO**: CP-118 owner acceptance
-completed **21/21 PASS** (BUG-01/03/04 physically accepted; session `20261215T045149Z-native`
-authenticated + sealed read-only at CP-120: real weapon ADS telemetry present and applied, zero
-genuine unowned zoom-family blend frames, 0.01 s release windows). The BUG-02 reversible
-look-activity experiment is implemented (`ba05d2b15a` + R3DReview P0 fix `2aa7dc63fa`; 55/55 mutants,
-full suite exit 0, 72 Python OK) and **sealed as experimental kit `~/Games/order1886-nm6r3-d-owner-test/`
-(manifest `1fa203b3`, ELF `82abd391`, source `2aa7dc63fa`) — NOT launched; the owner brief stops at
-this gate.** Details: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-D. Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
+**Current private phase:** NM-6-R3-E (CP-123–124), v0.2.77 **STRICT NO-GO**: CP-118 acceptance
+**21/21 PASS** remains the accepted baseline (kit `ba30c618`, source `2f92131b21`). The BUG-02
+look-activity experiment ran and **failed its objective with clean separation**: the hook executed
+and delivered activity bits to every flag consumer (4,020 signature frames), yet LOOK still did not
+complete ⇒ the flag/0x400/release path is not the gate; no duplicated rotation; post-LOOK
+slow-feel = focus/zoom analog rate + an unfocused stretch, not device ownership. Findings
+`$E/nm6r3/bug02/findings-r3e.md`; session `20261215T061303Z-native` sealed. **At the implementation
+authorization gate:** recommended revert of `ba05d2b15a`+`2aa7dc63fa` (restores the CP-118 code
+line), plus, if BUG-02 remains open, ONE read-only gdb action-evaluator observation before any new
+code. Details: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-D. Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.

@@ -413,3 +413,17 @@ owner brief stops here.** `OWNER-TEST-CHECKLIST.md` `9e4e98cc…`: §1 LOOK mous
 no double rotation, §2 the post-analog sensitivity probe (mandatory F9 brackets), §3 full
 protections including Legacy inertness.
 
+**R3-E result (session `20261215T061303Z-native`, 12/17, sealed; findings
+`$E/nm6r3/bug02/findings-r3e.md`):** the experiment **failed its objective but fully executed**:
+4,020 frames show the hook ORing profile bits 0/1 during native application with a neutral stick
+step, and the profile/0x400/release consumers read those bits (they run after the stub) — LOOK
+still never completed ⇒ **the activity-flag path is NOT the tutorial's advance gate** (CP-106
+option A refuted for BUG-02; execution failure excluded). No duplicated rotation (0 anomaly
+frames; owner agrees). The post-LOOK "slow sensitivity" = the focus/zoom hand-off analog rate by
+design plus a 227 s unfocused stretch (capture lost; native speed after refocus 0.0226 >= 0.0133
+pre) — **not a device-ownership transition**. ADS/Blacksight produced zero frames this session
+(owner-reported only); pad-record again absent (F9 unpressed). **Pending owner decision:**
+revert `ba05d2b15a`+`2aa7dc63fa` to restore the exact CP-118 code line (recommended), and, if
+BUG-02 stays open, one READ-ONLY gdb observation of `FUN_0090bc10` axis-8/9 action evaluations and
+snapshot floats owner+0x964/0x968 during arrow-completed LOOK before any further code.
+

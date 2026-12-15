@@ -2,6 +2,17 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-D (CP-120–124): v0.2.77 STRICT NO-GO; experiment analyzed and CLOSED at the gate.**
+R3-E result (CP-124, `$E/nm6r3/bug02/findings-r3e.md`): the look-activity hook **executed and
+delivered** (4,020 frames with profile bits during native application, neutral stick step, consumers
+downstream of the stub) but **LOOK still never completed** → the activity-flag path is not the
+tutorial gate; option A refuted; no duplicated rotation; post-LOOK slow = focus/zoom analog rate +
+227 s unfocused stretch (not device ownership; speed identical after refocus). Pending owner
+decisions: revert `ba05d2b15a`+`2aa7dc63fa` (recommended, restores CP-118 code line) and optionally
+authorize one READ-ONLY gdb action-evaluator observation (FUN_0090bc10 axis-8/9 + snapshot floats)
+before any further BUG-02 code. CP-118 acceptance 21/21 PASS remains the baseline; both kits sealed;
+sessions authenticated and read-only; no live processes. Full prior record follows.
+
 **NM-6-R3-D (CP-120–122): v0.2.77 STRICT NO-GO, sealed EXPERIMENTAL kit at the launch gate (NOT
 launched — owner brief stop).** CP-118 acceptance completed **21/21 PASS**: BUG-01, BUG-03 and the
 BUG-04 focus/zoom transition corrections physically accepted; telemetry cross-verified and the

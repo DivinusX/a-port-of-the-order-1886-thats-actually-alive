@@ -63,6 +63,19 @@ authorization.** Checklist: §1 LOOK completion, §2 post-analog sensitivity pro
 mandatory), §3 protections; rollback = CP-118 kit. Resume at NM6_R3.md §NM-6-R3-D and
 `$E/checkpoints/CP-122.md`.
 
+**CP-123/124 update (R3-E): the experiment ran and failed its objective with clean separation.**
+Session `20261215T061303Z-native` authenticated, sealed read-only (owner 12/17). The hook executed
+and delivered activity bits during 4,020 native-application frames with a neutral stick step; LOOK
+still never completed ⇒ the flag/0x400/release path is NOT the advance gate (option A refuted for
+BUG-02). No duplicated rotation. Post-LOOK slow-feel = focus/zoom analog rate by design + a 227 s
+unfocused stretch (native speed unchanged after refocus: 0.0226 vs 0.0133) — not device ownership.
+ADS/Blacksight produced zero frames in this session (owner-reported only); pad-record absent.
+Findings: `$E/nm6r3/bug02/findings-r3e.md`. **Gate for the owner:** approve revert of
+`ba05d2b15a`+`2aa7dc63fa` (recommended; restores the CP-118-accepted code line) and, if BUG-02
+stays open, authorize ONE read-only gdb observation of FUN_0090bc10 axis-8/9 action evaluations and
+owner+0x964/0x968 snapshot floats during arrow-completed LOOK before ANY new code. No other live
+work. Resume at `$E/checkpoints/CP-124.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes
