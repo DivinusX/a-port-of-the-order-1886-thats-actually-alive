@@ -102,6 +102,16 @@ Hypotheses, most to least supported. None is confirmed.
 | H3c | Original tutorial gating: L2 raises the reticle only after one R2 shot (E-A9) | Seen in another chapter's tutorial | Step 8; same in Legacy (Session C) |
 | H3d | Host routing: a queued RMB-up dropped at a route change (`window.cpp:290`) while `Capture()` returned early (`ps4_mouse.h:113`) | Code path exists; no evidence it occurs here | pad-record L2 bit stays set after release |
 
+**Session A update (CP-108, `$E/nm6r3/session-A-analysis.md`).** H3a is rejected for this scene: the
+rooftop request was 0x05 (no release-on-stick bit), released by script before the ADS attempts, and the
+profile was 0x0c. H3d is rejected: every RMB hold reached the guest pad as L2. H3b does not apply: no
+weapon-aim profile occurred. H3c is not supported: an R2 shot came first. **Leading hypothesis H3e:** every
+post-focus RMB hold blended to (0,1,0) with camera parameter −0.20 and profile 0x0c, which is the unarmed
+zoom / Examine camera, not weapon ADS (−0.07, aim bit 0x20). The adapter deliberately leaves that camera
+closed (E-A7/E-A14: injected yaw settles back there), and Native mode keeps the mouse out of the stick, so the
+zoom view does not follow the mouse; Legacy and the stick can pan it. Confirmation needs the owner's view
+(weapon drawn or not) and Session C.
+
 ## Correction options (evaluated, not implemented)
 
 **A. Native look intent at the stick-component boundary (recommended candidate).** One more verified
@@ -177,3 +187,10 @@ Sessions (full steps in `OWNER-DIAGNOSTIC-CHECKLIST.md`): **A** `./diagnose-nati
 mouse, then 2 s Right Arrow; EXAMINE with RMB; post-focus ADS ×3; one arrow tap, ADS ×3; LMB then
 ADS ×3. **B** `./diagnose-native` — the look-to-reveal QTE with mouse, then arrows. **C**
 `./diagnose-legacy` — LOOK, EXAMINE, ADS after focus and the QTE with the mouse only.
+
+**Session A results.** `20261215T002806Z-native-gdb`: mouse-only LOOK (1,600+ applied native samples) left
+the stick flags at 0 and L2 ignored; 2 s of arrows set flags 0x6 / profile 0x1f, and EXAMINE was available
+on the next RMB. No new reader of `owner+0x948`, `owner+0x964` or the request flags appeared at LOOK
+completion, so the consumer is among the per-frame look tests, readers of profile bits 0/1 or `owner+0x90`
+0x400, or a gameplay-map action: still to be distinguished. EXAMINE ran with the adapter closed (mouse
+cannot move the focus view).
