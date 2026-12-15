@@ -2,13 +2,16 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
-**NM-6-R3 (CP-105–110): v0.2.77 STRICT NO-GO, at the NM-6-R3-B implementation gate.** Diagnostics
-complete (Sessions A, B1, B2, C1, C2, all sealed). BUG-01 Turning Point and BUG-03 focus/zoom root causes
-confirmed: the mouse has no route to the right-stick-driven QTE or to the −0.20 focus/zoom camera in
-Native; Legacy passes both (5/5, 7/7). BUG-02 LOOK consumer still unidentified. Report:
-[NM6_R3.md](docs/research/native-mouse/NM6_R3.md); plan:
-[NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). No production code changed.
-The CP-095/CP-104 packages are historical references only, not final candidates.
+**NM-6-R3-B (CP-105–113): v0.2.77 STRICT NO-GO, at the owner acceptance gate.** Diagnostics complete
+(Sessions A, B1, B2, C1, C2, A3, all sealed). BUG-01 (Prologue Turning Point) and BUG-03 (focus/zoom
+camera) are implemented as narrow stick hand-offs with per-sample mutual exclusion: `fa1eb42ce8`,
+`2fb07c2ce6`, review follow-up `187718f74c`; full input suite passes (40 mutants killed) and 72 focused
+Python tests pass. Independent review found no blockers. BUG-02 (Chapter I LOOK tutorial) stays open and
+unauthorized: A3 shows a per-frame poller, so the consumer is still unidentified. Acceptance kit
+`~/Games/order1886-nm6r3-b-owner-test/` (manifest `b6c7b9eb`, ELF `1b6e2e9c`, GPU `10cfb2a4`, clean Noble
+build of `187718f74c`) is sealed and **not launched**. Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md);
+plan: [NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). The CP-095/CP-104 packages
+are historical references only, not final candidates.
 
 NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
 CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner

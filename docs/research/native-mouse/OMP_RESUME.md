@@ -7,20 +7,31 @@ Never delete evidence or run dirs: make a new uniquely named dir per run (owner 
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
 
-## 000000. NM-6-R3 scripted gameplay input compatibility (CP-105–110)
+## 000000. NM-6-R3 scripted gameplay input compatibility (CP-105–112)
 
-Owner-confirmed BUG-01 (QTE look-to-reveal), BUG-02 (Chapter I LOOK tutorial) and BUG-03 (ADS lost
-after the United India House focus) make v0.2.77 a strict NO-GO. Authorized: evidence, static
-investigation, design, test planning. **No production code change and no agent gameplay launch.**
-Full report, options A–D, regression plan: [NM6_R3.md](NM6_R3.md). Checkpoints `$E/checkpoints/CP-105..107.md`;
-decompiles and sampler source in `$E/nm6r3/`.
+Owner-confirmed BUG-01 (Turning Point look-to-reveal), BUG-02 (Chapter I LOOK tutorial) and BUG-03
+(focus/zoom camera) make v0.2.77 a strict NO-GO. Full report, options, A3 findings and implementation
+status: [NM6_R3.md](NM6_R3.md). Plan: `docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md`
+(amended with the CP-111 safeguards). Checkpoints `$E/checkpoints/CP-105..112.md`; decompiles, sampler
+source, session analyses and TDD logs in `$E/nm6r3/`.
 
-Diagnostics complete (CP-110): sessions A, B1, B2, C1, C2 sealed under `$E/nm6r3/sessions/`, analyses in
-`$E/nm6r3/session-*-analysis.md`, kit `~/Games/order1886-nm6r3-diagnostic/` (manifest `80efa3b7`;
-`state-prologue/` is the Prologue copy, `state/` keeps the Session A save). Resume at the implementation
-gate: plan `docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md` Tasks 1–2 only after owner
-authorization; BUG-02 (Task 3) waits for the A3 identification session or an owner decision. The
-CP-095/CP-104 packages and CP-090 kit stay protected references.
+Diagnostics complete: sessions A, B1, B2, C1, C2, A3 sealed (MANIFESTs `f1f494f7`, `8b853333`, `b351c0c6`,
+`67b9e370`, `c00e5daf`, `1ac36220`), analyses `$E/nm6r3/session-*-analysis.md`. Diagnostic kit
+`~/Games/order1886-nm6r3-diagnostic/` (manifest `4d5854af`; `state-prologue/` is the Prologue copy,
+`state/` keeps the Session A save).
+
+Implemented on `research/native-pc-mouse` (base `c55289b25f`): `fa1eb42ce8` focus/zoom stick hand-off
+(BUG-03), `2fb07c2ce6` native-camera-idle stick fallback with per-sample mutual exclusion (BUG-01),
+`187718f74c` review follow-up (`CameraStats.focus_frames`, comment). RED/GREEN and mutation logs under
+`$E/nm6r3/tdd/`; full input suite exit 0 (40 mutants killed); 72 focused Python tests OK. Independent
+review (agent `R3BReview3`): no blockers; its should-fix and stale comment are applied in `187718f74c`.
+BUG-02 stays **unauthorized**: A3 shows a per-frame poller, so a passive watch cannot identify the
+consumer; the activity-flag hook is not proven sufficient.
+
+Resume at the owner acceptance gate: build the kit from the clean Noble checkout
+(`$E/nm6r3/build/checkout` at `187718f74c`, log `$E/nm6r3/build/noble-clean-build.log`), seal identities,
+and run the physical checklist in NM6_R3.md. No push, merge, tag, PR or publication; Windows CI needs
+separate authorization. The CP-095/CP-104 packages and CP-090 kit stay protected references.
 Ponytail is not installed as a skill on this host; its minimal-change rules come from the owner brief.
 
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)

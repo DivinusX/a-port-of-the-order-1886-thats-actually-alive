@@ -296,3 +296,18 @@ Owner safeguard implemented as designed (CP-111): every Native stick sample note
 update takes with `allowed = 0`; each stick period starts from a cleared mouse sample (buttons kept). Aim
 Assist scope still reads `camera_mouse_to_stick()` only, and controller claims come from the physical pad
 before any merge, so the fallback is never controller evidence.
+
+### Artifacts and owner gate (CP-113)
+
+Independent review (`R3BReview3`) found no blockers; its should-fix (`CameraStats.focus_frames`) and stale
+comment are applied in `187718f74c`, and the suite was re-run after that fix (all native tests passed, 40
+mutants killed, 72 focused Python tests OK).
+
+Owner acceptance kit `~/Games/order1886-nm6r3-b-owner-test/` (KIT-MANIFEST `b6c7b9eb`, 550/550 verified):
+runtime ELF `1b6e2e9cc8f1ebfaf1d292d48d947198ce7e2dc7cedeb96b1e50c43552bbc10a`, packaged GPU
+`10cfb2a4b6988154d2190be0a20dc982542cad2bf9304a329671e4a466b06780`, receipt `eda6cfd38a0a6c16b0b1d726ff9b2a70b60f1ef7d1b02957ce7680ad804e799c`
+(tool-generated; source `187718f74c`, `source_dirty: false`, Ubuntu clang 18.1.3, LTO on, PGO off), wrapper
+`7d368b75930fa8b1241c87dc5631da01704380f7aeb00a9b807f4d9fa4d857c2` unchanged, FSR providers unchanged.
+Clean-checkout Noble build, not the worktree tree. `OWNER-TEST-CHECKLIST.md` covers BUG-01, BUG-03 (with the
+known-open BUG-02 line) and the protection set. **Not launched: the owner acceptance gate is next.**
+Windows: no CI run, no package; the code is platform-neutral C/C++ with the existing portable tests.
