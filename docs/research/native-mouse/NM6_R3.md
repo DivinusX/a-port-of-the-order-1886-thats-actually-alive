@@ -1,25 +1,67 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. This phase is authorized for
-evidence, static investigation, design and test planning only: no production code change, no
-gameplay launch by the agent. Checkpoints CP-105 to CP-107 in `$E/checkpoints/` (`$E` as in
-[OMP_RESUME.md](OMP_RESUME.md)). Guest addresses are CUSA00785 01.02 image RVAs. Decompiles of this
-phase: `$E/nm6r3/ghidra/`. Wheel weapon cycling stays deferred (CP-092).
+**v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
+(Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
+[OMP_RESUME.md](OMP_RESUME.md)). No production code has changed. Guest addresses are CUSA00785 01.02
+image RVAs. Decompiles of this phase: `$E/nm6r3/ghidra/`. Wheel weapon cycling stays deferred (CP-092).
+Implementation plan: [NM-6-R3-B](../../superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md).
 
 The old Linux and Windows v0.2.77 packages (CP-095, CP-104, run `49210859542`) are invalid as final
 release candidates and stay protected as historical references. Their qualification does not carry
 over to modified source.
 
-## Summary
+## Consolidated results (CP-110)
+
+| Check | Native | Legacy mouse | Arrow keys (right stick) |
+|---|---|---|---|
+| LOOK completes | FAIL (A, nm41safety) | PASS (C2) | PASS (A, nm41examine) |
+| EXAMINE view moves | FAIL (A: adapter closed) | PASS H/V (C2) | — |
+| Post-focus zoom moves | FAIL (A: −0.20 discarded) | PASS H/V, recovery PASS (C2) | — |
+| Turning Point indicator, glyph, completion | FAIL (owner; B2 Intuition 0.0 while mouse-only) | PASS 5/5 (C1) | PASS (B1, B2) |
+
+Sessions (all MANIFEST-verified, read-only): A `20261215T002806Z-native-gdb` (f1f494f7), B1
+`20261215T004913Z-native-prologue` (8b853333), B2 `20261215T005336Z-native-prologue-gdb-qte` (b351c0c6),
+C1 `20261215T005722Z-legacy-prologue` (67b9e370), C2 `20261215T010102Z-legacy` (c00e5daf; one 3.9 s RMB hold
+with full-range mouse stick). Analyses `$E/nm6r3/session-*-analysis.md`.
+
+**BUG-01 Turning Point.** Owner: Native mouse does not move the indicator; arrows and Legacy mouse do.
+Telemetry: in the Prologue the player controller ran 7 times in total and the hooked camera never ran (B2,
+B1); the Intuition component's gameplay-map right-stick values followed the arrows exactly (V = +1.0 while
+Up was held) and stayed 0.0 in the mouse-only phase. Confirmed root cause: the QTE is steered by the
+right-stick pad input (direction and magnitude); Native keeps the mouse out of `right_x/right_y`
+(`runtime_pad.c:337`) and the native camera path is idle there, so the mouse has no route. Exact consumer:
+**not identified** — no read of the local IntuitionHorizontal entry during the QTE, so Intuition is a
+verified carrier of the stick value, not proven to be the QTE's reader. Activity flags cannot help: the
+stick component does not run there. Correction: feed the shaped mouse to the stick while the native
+camera has no consumer (plan Task 2).
+
+**BUG-03 focus/zoom.** Owner: weapon in hand, RMB zooms, the mouse cannot move the view; Legacy moves it.
+Telemetry: (0,1,0), parameter −0.20, profile 0x0c (0x1c in EXAMINE), adapter allowed=0 every frame; the
+camera controller and integrators run. Confirmed root cause: the adapter has no gate for this
+player-controlled camera and Native withholds the mouse from the stick. Exact consumer: the guest camera
+controller's stick path (E-A7, C2). Admitting −0.20 in the direct adapter is **not** proven safe
+(E-A7's yaw field write settled back; sensitivity, clamps and blends unmeasured); the Blacksight stick
+hand-off is proven by C2. Correction: plan Task 1.
+
+**BUG-02 LOOK.** Owner and telemetry as above; completion coincided with stick flags 0x6, profile 0x1f,
+`owner+0x90` 0x400 and nonzero snapshot floats. Confirmed root cause at the input boundary. Exact
+consumer: **not identified**; no direct reader of the watched fields appeared. The activity-flag hook is
+sufficient only if the consumer reads the flags or what `FUN_00ae83c0` derives from them (profile bits
+0/1, 0x400, look-at release); it is insufficient for the snapshot look tests or a gameplay-map action, and
+feeding the stick there would rotate the camera twice. One passive rooftop session (A3: watch reads of
+`owner+0xc6c`, `owner+0x90` and the link-followed IntuitionHorizontal entry while LOOK completes with
+arrows) decides it. Static leads: `FUN_00d0fe20` and `FUN_002f77d0` read 0x400.
+
+**Recommendation:** GO for NM-6-R3-B Tasks 1–2 (BUG-03, BUG-01). NO-GO for BUG-02 implementation until A3
+identifies the consumer or the owner accepts option A as an experiment with physical acceptance.
+
+## Summary (CP-105, superseded by the consolidated results above)
 
 | Defect | Status | First divergence |
 |---|---|---|
 | BUG-02 LOOK tutorial | **Mechanism confirmed**, consumer not yet identified | `src/runtime_pad.c:337`: Native mode keeps mouse motion out of `right_x/right_y`; every original look-intent consumer sits upstream of the native camera injection |
 | BUG-01 QTE look-to-reveal | Same host mechanism by source; QTE consumer and gate state **unconfirmed** | Same; whether the QTE camera admits native motion is unknown |
 | BUG-03 ADS after scripted focus | **Root cause unconfirmed**; four ranked hypotheses with discriminating evidence | Unknown until the diagnostic session |
-
-No physical telemetry of any of the three defects exists: the two 2026-12-14 sessions in `$E` are 23 s
-and 5 s boots. Owner reports are the ground truth for the symptoms.
 
 ## Input path (verified in source and in earlier dynamic runs)
 
@@ -135,7 +177,7 @@ Guest-side distinctions measured so far (blend = state floats 0..2, parameter = 
 | Blends between them | partial | lerp | — | admitted only between proven endpoints |
 | Weapon inspection, Turning Point, cinematics | not measured | | | Session B/C |
 
-## Correction options (evaluated, not implemented; BUG-03 options to be added after Sessions B/C)
+## Correction options (CP-106 evaluation; for BUG-01/03 superseded by the consolidated results and plan)
 
 **A. Native look intent at the stick-component boundary (recommended candidate).** One more verified
 call site in the existing camera install: the `call FUN_00adb7a0` at `0xae83ea` inside `FUN_00ae83c0`
