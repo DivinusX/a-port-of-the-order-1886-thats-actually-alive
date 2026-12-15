@@ -2,6 +2,12 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-133): v0.2.77 STRICT NO-GO; look7 kit sealed, STOPPED at the launch gate.** Read-only
+look7 has breakpoints at 0xa13fde (action resolved by the direction accessor; caller [rbp+8]) and 0x722601
+(script node key, blackboard key, result). Sampler TDD 17/17, 9/9 mutants, verified against sealed look6.
+Kit `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e`, CP-118 binaries and saves); production code
+untouched. Launch needs owner authorization. Checkpoint CP-133.
+
 **NM-6-R3-E (CP-132): v0.2.77 STRICT NO-GO; look6 observed, sealed, at the implementation gate.**
 Session `20261215T071500Z-native-gdb-look6` (exit 0, MANIFEST `a6142682`, read-only). The gameplay map is
 consumed by name-keyed script pollers (reader stacks in `$E/nm6r3/look6/findings-look6.md`). The

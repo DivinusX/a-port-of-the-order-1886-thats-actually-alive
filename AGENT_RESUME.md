@@ -2,7 +2,13 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-at **CP-132, at the implementation authorization gate**. The owner-authorized read-only `look6` ran
+at **CP-133, STOPPED at the look7 launch gate** (owner GO covered build/verify/kit only). The read-only
+look7 kit `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e`, identity `e9465094`, CP-118 binaries and
+saves) is sealed and NOT launched. It sets breakpoints at 0xa13fde (action resolved by the direction
+accessor, with the caller from [rbp+8]) and 0x722601 (script node, name key, blackboard key, result).
+Sampler TDD `$E/nm6r3/look7/`: 17/17, 9/9 mutants; verified against look6 (`verify-vs-look6.txt`).
+**Launch needs explicit owner authorization.**
+Earlier (CP-132): the owner-authorized read-only `look6` ran
 (session `20261215T071500Z-native-gdb-look6`, exit 0, sealed, MANIFEST `a6142682`). Gameplay-map consumers
 are name-keyed script pollers; reader stacks are in `$E/nm6r3/look6/findings-look6.md`. The direction
 accessor 0xa13eb0 (±0.4 → −1/0/+1), used by script node FUN_007225d0 to write blackboard booleans, loses

@@ -1,10 +1,9 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-132 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
-is reverted (`10f6293`). Read-only look4/look5/look6 are sealed. The native mouse reaches neither the
-snapshot nor the gameplay action layer. Gameplay-map consumers are name-keyed script pollers, and one
-direction poller (accessor 0xa13eb0, script node FUN_007225d0) stops exactly at LOOK completion. Next
-proposal: read-only look7 to name the polled action. See
+**Status at CP-133 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
+is reverted (`10f6293`). Read-only look4/look5/look6 are sealed. One direction poller (accessor 0xa13eb0,
+script node FUN_007225d0) stops exactly at LOOK completion. The read-only **look7 kit**, which names the
+polled action, is **sealed and NOT launched**; its launch awaits owner authorization. See
 [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
@@ -511,4 +510,19 @@ Launch requires explicit owner authorization. (Launched at CP-132; result below.
 - **Proposal:** read-only look7 with breakpoints at 0xa13fde (action ID) and 0x722601 (node, key, result).
   Then the minimal change: a Native-only, mouse-direction value of at least 0.4 on exactly those
   gameplay-map action(s). No pad, camera-mapper, snapshot or sensitivity change.
+
+**look7 prepared (CP-133; not launched).** Owner GO for build/verify/kit only.
+- **Probe `look7`:** AccessorBP at 0xa13fde records the action the direction accessor resolved by name,
+  with the caller from [rbp+8]. It logs each new poller with its stack, direction edges (±0.4), and the
+  pollers that stop in each 1 s window. NodeResultBP at 0x722601 records each FUN_007225d0 node with its
+  name key (+0x1a0), blackboard key (+0x228), its own resolved action, and changes of its result.
+- **Why every call is attributed:** 0xa13eb0 has 34 static call sites, and look6 kept only the first
+  stack per PC.
+- **Fake-guest TDD (`$E/nm6r3/look7/`):** RED → GREEN 17/17; 9/9 mutants killed and verified as applied.
+  Two survivors on the way (caller-blind and stale node/action pairing) were closed by adding those
+  orderings to the fake, not by weakening checks.
+- **Verified against sealed look6 (`verify-vs-look6.txt`):** 0xa13fde lies only on the exact-match exit,
+  every look6 call reached the ID search, and the expected load is ≤ ~2,600 stops/s.
+- **Kit:** `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e…`, CP-118 binaries and saves); held
+  Right/Left alternately until LOOK completes. Launch requires explicit owner authorization.
 

@@ -104,6 +104,10 @@ snapshot signal is withdrawn because camera code reads the snapshot. Proposed re
 FUN_007225d0 → blackboard boolean) loses one poller at LOOK completion. Proposed read-only look7. Findings
 `$E/nm6r3/look6/findings-look6.md`. Resume at `$E/checkpoints/CP-132.md`.
 
+**CP-133 update: look7 prepared, not launched.** Read-only kit `~/Games/order1886-nm6r3-h-look7/` (manifest
+`a5ee8b4e`); sampler TDD `$E/nm6r3/look7/` (17/17, 9/9 mutants), verified against look6. Stop at the launch
+gate. Resume at `$E/checkpoints/CP-133.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

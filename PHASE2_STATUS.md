@@ -1,10 +1,9 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6-R3-E (CP-132), v0.2.77 **STRICT NO-GO**, at the implementation
-authorization gate. look6 (session `20261215T071500Z-native-gdb-look6`, sealed) found that
-gameplay-map consumers are name-keyed script pollers. A direction poller (accessor 0xa13eb0, node
-FUN_007225d0 → blackboard boolean) stops exactly at LOOK completion. Proposed next: read-only look7 to
-name the polled action. Previous (CP-129–130), at the implementation
+**Current private phase:** NM-6-R3-E (CP-133), v0.2.77 **STRICT NO-GO**, **stopped at the look7 launch
+gate**. The read-only kit `~/Games/order1886-nm6r3-h-look7/` (manifest `a5ee8b4e`) is sealed and not
+launched; it names the action read by the LOOK direction poller (0xa13eb0 / FUN_007225d0). look6 (CP-132)
+showed that poller stops exactly at LOOK completion. Previous (CP-129–130), at the implementation
 authorization gate. CP-118 acceptance **21/21 PASS** remains the baseline (kit `ba30c618`, source
 `2f92131b21`); the BUG-02 experiment is reverted (`10f6293`). Read-only look5 (session
 `20261215T065559Z-native-gdb-look5`, sealed): mouse-only moves no gameplay action (0 edges, 32 s); arrows
