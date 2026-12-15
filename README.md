@@ -5,42 +5,36 @@
 
 ## Development Roadmap
 
-The long-term plan for Actually Alive, in order. Full technical objectives are in
-[ROADMAP.md](ROADMAP.md).
+The long-term plan for Actually Alive. Targets are provisional; full objectives and validation
+requirements are in [ROADMAP.md](ROADMAP.md).
 
 | Phase | Milestone | Target | Status |
 | --- | --- | --- | --- |
-| **I** | Performance & Stability Update | v0.2.72 | Released |
-| **II** | Facial Rendering & Visual Stability | v0.2.73 | Next priority |
-| **III** | Expanded GPU Compatibility (NVIDIA Pascal, Intel Arc & integrated) | — | Planned |
-| **IV** | **Next-Generation Rendering Architecture — Renderer 2.0** | v0.3.0 | Planned · flagship |
-| **V** | Local Co-op — Split-Screen Multiplayer | — | Final milestone · experimental |
+| I | Performance, Runtime Stability & Vulkan Synchronization | v0.2.72–v0.2.76 | Released |
+| II | Native PC Mouse Experience | v0.2.77 | Linux qualified · Windows pending |
+| III | PlayGo & Game Progression | v0.2.78 | Planned |
+| IV | Adaptive Memory Management | v0.2.79 | Research |
+| V | Performance & Frame Pacing | v0.2.80+ | Planned |
+| VI | **Next-Generation Rendering Architecture — Renderer 2.0** | v0.3.0 | Flagship goal |
+| VII | Local Co-op — Split-Screen Multiplayer | — | Long-term · experimental |
 
-**Phase I — Performance & Stability (v0.2.72, released).** Improved multithreaded rendering
-efficiency and reduced CPU-side overhead: a dedicated recorder thread, more efficient copy-batch
-flushing, small guest copies kept on copy threads, a deferred blit, improved frame pacing, a
-pipeline-cache blob index and stronger cache persistence on shutdown. Shared cross-platform
-rendering improvements; original graphical fidelity preserved. *[Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.72).*
-(These are measured on specific hardware; we do not promise universal gains or guaranteed 60 FPS.)
+**Near-term priorities:** finish native mouse release verification, investigate chapter-loading
+and progression issues, reduce avoidable memory pressure, and prioritize consistent frametimes
+and stuttering investigation.
 
-**Phase II — Facial Rendering & Visual Stability (v0.2.73, next).** Correcting intermittent
-flickering black spots on the main character's face ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)),
-investigating depth/shader precision, improving correctness across NVIDIA and AMD while preventing
-regressions on carpets, windows and shadows. Not yet resolved.
+**Parallel research:** temporal upscaling and image quality (DLSS/FSR super resolution), and
+cinematic control and quality-of-life improvements. No release version is committed for these tracks.
 
-**Phase III — Expanded GPU Compatibility (planned).** A dedicated milestone for NVIDIA Pascal
-(GTX 10 series), Intel Arc and Intel integrated graphics — a distinct hardware-validation effort
-from the modern AMD/NVIDIA path, not a single shared fix.
+**Ongoing compatibility and visual correctness:** facial rendering artifacts ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)),
+NVIDIA Pascal, Intel Arc and integrated graphics remain distinct validation targets. The hardware
+warning above remains in effect.
 
-**Phase IV — Next-Generation Rendering Architecture: Renderer 2.0 (v0.3.0, flagship).** The most
-ambitious initiative: modernizing CPU-side command processing and dependency-aware parallel
-preparation to overcome the serial submission bottleneck and improve multicore scalability —
-an architectural evolution, not more incremental tweaks. Research-driven; no fixed date or
-guaranteed gains.
+**Renderer 2.0:** architectural research into dependency-aware parallel command preparation,
+reduced serial CPU-side submission bottlenecks and better rendering scalability. Stable native
+60 FPS on suitable hardware is a goal, not a guarantee.
 
-**Phase V — Local Co-op: Split-Screen Multiplayer (final milestone, experimental).** An early
-prototype already renders independent camera perspectives in the same world; the long-term goal is
-a fully playable two-player local co-op campaign. Development resumes after Phase IV.
+**Local co-op:** the existing experimental split-screen prototype is not available in public
+releases. Full two-player campaign compatibility remains a long-term research goal.
 
 ### Experimental Development Screenshots
 

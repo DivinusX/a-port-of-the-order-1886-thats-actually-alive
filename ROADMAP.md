@@ -1,10 +1,10 @@
 # Development Roadmap — The Order: 1886: Actually Alive
 
-The long-term engineering plan. The README carries the summary; this document holds the detailed
+Updated December 15, 2026. The long-term engineering plan. The README carries the summary; this document holds the detailed
 objectives. Priorities, version targets and features may evolve with feasibility, performance,
 stability and testing. No fixed release dates are announced.
 
-## Phase I — Performance & Stability Update (v0.2.72) — Released
+## Phase I — Performance & Stability (v0.2.72–v0.2.76) — Released
 
 Shipped, evidence-based improvements (see the
 [v0.2.72 release](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.72)
@@ -22,7 +22,66 @@ Measured on specific Windows hardware (a demanding scene 29→49 FPS; a controll
 universal guarantees; heavy gameplay can remain CPU-thread-bound and cold shader compilation can
 still stutter. No promise of sustained 60 FPS.
 
-## Phase II — Facial Rendering & Visual Stability (target v0.2.73) — Next priority
+Subsequent releases through v0.2.76 continued runtime stability and Vulkan synchronization work.
+See the [published release history](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases) for shipped changes.
+
+## Phase II — Native PC Mouse Experience (v0.2.77) — Final qualification
+
+Native mouse input is the focus of the next release. Linux functional qualification is complete;
+Windows release verification is pending. This milestone is not yet a published release.
+
+- Native mouse camera input rather than controller-stick emulation in Native mode.
+- Independent look and ADS sensitivity, configurable aim assist and Legacy mode compatibility.
+- Mouse capture recovery, menu interaction and switching between controller and keyboard/mouse.
+- Preserve gameplay progression, QTEs, cinematics, saved settings and the original launcher.
+- Complete cross-platform release verification before publication.
+
+Related community requests: [#34](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/34)
+and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/109).
+
+## Phase III — PlayGo & Game Progression (proposed v0.2.78) — Planned
+
+- Investigate chapter-loading and progression failures across supported game editions.
+- Validate PlayGo metadata handling and fully installed local game layouts.
+- Preserve legitimate chunk validation, saves, checkpoints and existing compatibility.
+- Reproduce reported failures and validate targeted fixes before release.
+- Related report: [#40](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/40).
+
+## Phase IV — Adaptive Memory Management (proposed v0.2.79) — Research
+
+- Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
+- Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
+- Reduce avoidable memory pressure without sacrificing fidelity or introducing GPU hazards.
+- Benchmark sustained gameplay and memory-constrained configurations on both platforms.
+- Publish measured results only after comparable validation.
+
+## Phase V — Performance & Frame Pacing (proposed v0.2.80+) — Planned
+
+Stuttering investigation is an early engineering priority and may proceed alongside memory research;
+the version targets describe proposed release sequencing, not a fixed investigation order.
+
+- Identify CPU/GPU stalls, shader and pipeline compilation delays, synchronization and streaming costs.
+- Measure frametime distributions, P99, 1% lows and cold versus warm cache behavior.
+- Prioritize consistent frame delivery over isolated peak FPS.
+- Validate improvements across representative hardware and demanding scenes without reducing fidelity.
+- Preserve stability and avoid unverified performance promises.
+
+## Parallel research — no committed release version
+
+### Temporal Upscaling & Image Quality
+
+Investigate genuine temporal super resolution, internal render scaling and quality modes for
+DLSS and FSR where technically feasible. Validate motion vectors, depth, jitter, exposure,
+temporal history and image quality before claiming support. Existing antialiasing or provider
+integration does not by itself establish true low-resolution temporal upscaling.
+
+### Cinematic Control & Quality of Life
+
+Investigate safe cinematic skipping, fast-forward and checkpoint navigation. Preserve story events,
+scripted transitions, interactive sequences, QTEs, streaming, audio and save integrity.
+These are research objectives, not features promised for an upcoming release.
+
+## Cross-cutting — Facial Rendering & Visual Stability — Open
 
 Resolve intermittent flickering black spots on the main playable character's face
 ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)).
@@ -38,7 +97,7 @@ Objectives:
 Not resolved yet; the artifact is not claimed to affect only the main character on every
 configuration.
 
-## Phase III — Expanded GPU Compatibility — Planned (major compatibility initiative)
+## Cross-cutting — Expanded GPU Compatibility — Planned
 
 A dedicated milestone for hardware beyond the modern AMD/NVIDIA path. Distinct validation targets,
 not assumed to share one root cause:
@@ -65,7 +124,7 @@ Do not assume missing capabilities can always be emulated efficiently; do not pr
 every Intel GPU or every GTX 10 configuration. The existing hardware compatibility warning stays
 until actual testing justifies updating it.
 
-## Phase IV — Next-Generation Rendering Architecture: Renderer 2.0 (proposed v0.3.0) — Flagship
+## Phase VI — Next-Generation Rendering Architecture: Renderer 2.0 (proposed v0.3.0) — Flagship
 
 The most ambitious initiative: an architectural evolution to overcome the serial CPU-side
 submission bottleneck and improve scalability, not another set of incremental tweaks.
@@ -86,7 +145,7 @@ isolated experimental prototype → concurrency & memory correctness validation 
 scalability benchmarking → cross-platform gameplay validation → production integration only if
 justified by evidence. Research-driven; no guaranteed gains or dates.
 
-## Phase V — Local Co-op: Split-Screen Multiplayer — Final milestone (experimental)
+## Phase VII — Local Co-op: Split-Screen Multiplayer — Long-term (experimental)
 
 An early experimental split-screen implementation already exists (independent camera perspectives
 in the same world). Long-term goal: a fully playable two-player local co-op campaign.
@@ -105,7 +164,7 @@ Future objectives:
 - Optimized split-screen rendering; stable gameplay across campaign chapters.
 
 The experimental companion-control implementation is not yet two fully independent gameplay actors.
-Development resumes after Phase IV. The experimental multiplayer implementation is not publicly
+Production integration remains a long-term objective, after the foundational rendering work and subject to feasibility. The experimental multiplayer implementation is not publicly
 available and is not in current releases.
 
 ### Experimental development screenshots
