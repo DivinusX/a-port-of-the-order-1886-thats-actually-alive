@@ -156,6 +156,12 @@ size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uin
         put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)target); /* mov rax, target */
         put8(&p, 0xff); put8(&p, 0xd0);                     /* call rax */
         gpr_rsp(&p, 1, 0, GPR_SAVE);                        /* mov [rsp+GPR_SAVE], rax */
+        /* R3DReview P0: the original clobbers volatile registers (its deflection path runs
+         * through import thunks and ends with xor edi,edi) — reload the guest arguments from
+         * the slots so the hook receives the component pointer the caller passed. */
+        gpr_rsp(&p, 0, 7, GPR_SAVE + 8 * 4); /* reload-2 rdi */
+        gpr_rsp(&p, 0, 6, GPR_SAVE + 8 * 3); /* reload-2 rsi */
+        gpr_rsp(&p, 0, 2, GPR_SAVE + 8 * 2); /* reload-2 rdx */
         put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);    /* mov r8d, axis */
         put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
         put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)hook); /* mov rax, hook */

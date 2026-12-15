@@ -61,6 +61,7 @@ declare -A MUTANTS=(
   [stick-overwrites-flags]='s/const uint32_t out = flags | /const uint32_t out = 0 | /'
   [stick-writes-floats]='s/stats.stick_or_frames++;/{ float z = 0.5f; memcpy((void *)(uintptr_t)(ctl + 0xf0), \&z, 4); } stats.stick_or_frames++;/'
   [stick-original-skipped]='s/put64(\&p, (uint64_t)target); \/\* mov rax, target \*\//put64(\&p, (uint64_t)hook); \/* mov rax, target *\//'
+  [stick-rdi-not-reloaded]='s|gpr_rsp(\&p, 0, 7, GPR_SAVE + 8 \* 4); /\* reload-2 rdi \*/|gpr_rsp(\&p, 0, 7, GPR_SAVE + 8 * 5); /* reload-2 rdi */|'
   [idle-pitch-counts]='s/^        atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);$/        (void)0;/;s/^        stats.pitch_calls++;$/        stats.pitch_calls++; atomic_store_explicit(\&last_update_us, now_us_camera(), memory_order_release);/'
   [stick-ownership-ignored]='s/ps4gpu_native_mouse_take(allowed \&\& !stick_owned, /ps4gpu_native_mouse_take(allowed, /'
   [stick-ownership-sticky]='s/atomic_exchange_explicit(\&stick_owned_note, 0, memory_order_acq_rel)/atomic_load_explicit(\&stick_owned_note, memory_order_acquire)/'

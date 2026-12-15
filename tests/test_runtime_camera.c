@@ -1047,16 +1047,26 @@ static void test_stick_activity_hook(void) {
     camera_hook(0, 0, 0, &x, CAMERA_AXIS_STICK); /* null component: no dereference */
     CHECK(x == 0, "null component: nothing");
 }
-static unsigned stick_calls;
-__attribute__((sysv_abi)) void fake_stick_component(uint64_t comp) {
-    stick_calls++;
-    uint32_t zero = 0;
-    memcpy((void *)(uintptr_t)(comp + 0xe8), &zero, 4);                    /* recomputed fresh */
-    const float a = 1.5f, b = -2.5f;
-    memcpy((void *)(uintptr_t)(comp + 0xf0), &a, 4);
-    memcpy((void *)(uintptr_t)(comp + 0xf4), &b, 4);
-}
-void call_stub_component(void *stub, uint64_t comp);
+unsigned stick_calls;
+uint64_t stick_last_comp;
+/* Mirrors the REAL FUN_00adb7a0 contract proved by R3DReview: a single ret, writes
+ * component+0xe8/0xf0/0xf4, and leaves rdi/rsi/rdx/rax/rcx/r8-r11 clobbered (its deflection path
+ * calls import thunks and ends with xor edi,edi). The rax sentinel checks the caller-visible return. */
+void fake_stick_component(uint64_t comp);
+__asm__(
+    ".text\n.globl fake_stick_component\nfake_stick_component:\n"
+    "  push %rbx\n"
+    "  mov %rdi, %rbx\n"
+    "  mov %rbx, stick_last_comp(%rip)\n"
+    "  incl stick_calls(%rip)\n"
+    "  movq $0, 0xe8(%rbx)\n"
+    "  movl $0x3fc00000, 0xf0(%rbx)\n"   /* 1.5f */
+    "  movl $0xc0200000, 0xf4(%rbx)\n"   /* -2.5f */
+    "  xor %rdi, %rdi\n  xor %rsi, %rsi\n  xor %rdx, %rdx\n  xor %rcx, %rcx\n"
+    "  mov $0x5a5a, %rax\n"
+    "  pop %rbx\n"
+    "  ret\n");
+uint64_t call_stub_component(void *stub, uint64_t comp);
 __asm__(".text\n.globl call_stub_component\ncall_stub_component:\n  xchg %rdi,%rsi\n  jmp *%rsi\n");
 static void test_stick_stub_order(void) {
     unsigned char *page = exec_page();
@@ -1066,10 +1076,13 @@ static void test_stick_stub_order(void) {
     memset(scomp, 0, sizeof scomp);
     const size_t n = camera_emit_stub(page, CAMERA_STUB_BYTES, CAMERA_AXIS_STICK, (uintptr_t)camera_hook, (uintptr_t)fake_stick_component);
     CHECK(n > 0 && n <= CAMERA_STUB_BYTES, "stick stub size %zu", n);
-    stick_calls = 0;
-    call_stub_component(page, (uintptr_t)scomp);
+    stick_calls = 0; stick_last_comp = 0;
+    const uint64_t ra = call_stub_component(page, (uintptr_t)scomp);
     CHECK(stick_calls == 1, "the original component runs exactly once (%u)", stick_calls);
-    CHECK(sflags() == 2u, "the hook runs after the original: the bit survives its recompute (%#x)", sflags());
+    CHECK(stick_last_comp == (uint64_t)(uintptr_t)scomp, "the original sees the guest component argument");
+    CHECK(sflags() == 2u, "the hook runs after the original AND gets the component despite its "
+                          "volatile-register clobbering (%#x)", sflags());
+    CHECK(ra == 0x5a5aull, "the original's rax reaches the caller (%#llx)", (unsigned long long)ra);
     float a = 0, b = 0; memcpy(&a, scomp + 0xf0, 4); memcpy(&b, scomp + 0xf4, 4);
     CHECK(a == 1.5f && b == -2.5f, "component outputs survive the stub");
     exec_free(page, 1 << 16);
