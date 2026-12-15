@@ -1,6 +1,6 @@
 # NM-6 — consolidated Linux qualification (private, Issue #109)
 
-**NM-6 reopened as NM-6-R3 (CP-105): three owner-confirmed scripted-input defects block v0.2.77; see [NM6_R3.md](NM6_R3.md).** NM-6-R1 owner 9/9 (CP-091) stands for its tested scope. NM-6-R2 deferred, not implemented, and not a release blocker (CP-093). `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
+**NM-6 reopened as NM-6-R3 (CP-105); NM-6-R3-B implemented and awaiting physical acceptance (CP-113): BUG-01 and BUG-03 fixes are committed and reviewed, BUG-02 remains open; v0.2.77 still blocks. See [NM6_R3.md](NM6_R3.md).** NM-6-R1 owner 9/9 (CP-091) stands for its tested scope. NM-6-R2 deferred, not implemented, and not a release blocker (CP-093). `PASS` applies only to the cited revision and scope. `$E` is the private evidence root in [OMP_RESUME.md](OMP_RESUME.md); no game data or raw traces are tracked.
 
 ## Physical references and reuse
 
