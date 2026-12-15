@@ -65,13 +65,14 @@ __attribute__((sysv_abi))
 void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis);
 
 /* Counters for diagnostics and tests. */
-typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames; } CameraStats;
+typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames; } CameraStats;
 CameraStats camera_stats(void);
 void camera_reset_for_tests(void);
 
 /* NM-5AB-R1: 1 while the guest holds its Blacksight aim camera, or (NM-6-R3) its settled focus/zoom camera
- * (the last such camera update less than 0.1 s ago). The pad then lets the mouse drive the right stick even
- * in native mode, the game's own input path there. Always 0 when the adapter is not installed. */
+ * and (NM-6-R3-C, CP-116) that camera's entry and release blends (the last such camera update less than
+ * 0.1 s ago). The pad then lets the mouse drive the right stick even in native mode, the game's own input
+ * path there. Always 0 when the adapter is not installed. */
 int camera_mouse_to_stick(void);
 
 /* NM-6-R3 (CP-110/CP-111): 1 while no yaw camera update came for more than 0.25 s (or none yet): the native

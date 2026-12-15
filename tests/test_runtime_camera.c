@@ -616,26 +616,35 @@ static void test_focus_zoom_handoff(void) {
     tb[0x94 / 4] = -0.5f; tb[0x98 / 4] = -0.4f;
     CHECK(tframe(7, 0, 1, -0.47f, 0x1c, 1, &p) == 0.005f && !camera_mouse_to_stick(), "constrained aim unchanged");
     tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
-    /* Entry from look (Session A curve): the blend applies nothing and hands nothing off; it settles in focus. */
+    /* Entry from look (Session A curve). NM-6-R3-C (CP-116) BUG-04: the blend joins the hand-off after
+     * two usable -0.20 endpoint estimates (frame 0 sits below the 0.02 usable floor of the measured
+     * curve, frame 1 is the first usable estimate, so frame 2 owns); it is never applied natively. */
     camera_reset_for_tests();
     CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f, "rooftop look applies 1x");
-    int leaked = 0;
+    int applied = 0, ungarded = 0;
     for (size_t k = 0; k < sizeof focus_entry_lb / sizeof *focus_entry_lb; ++k) {
         const float w0 = focus_entry_lb[k] / 200.0f;
-        leaked += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0 || camera_mouse_to_stick();
+        applied += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0;
+        if (k >= 2) ungarded += !camera_mouse_to_stick();
     }
-    CHECK(leaked == 0, "focus entry blend: nothing applied or handed off (%d)", leaked);
+    CHECK(applied == 0, "focus entry blend: never applied natively (%d)", applied);
+    CHECK(ungarded == 0, "focus entry blend: stick-owned from the second usable estimate (%d)", ungarded);
     CHECK(tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p) == 0 && camera_mouse_to_stick(), "settled focus hands off");
-    /* Exit (Session A curve): the first non-focus update ends the hand-off at once; the blend applies nothing. */
-    leaked = 0;
+    /* Exit (Session A curve): every return-blend frame stays stick-owned (the settled focus is the
+     * proven endpoint), closing the measured ~0.7 s dead window; nothing applies natively. */
+    applied = ungarded = 0;
     for (size_t k = 0; k < sizeof focus_exit_lb / sizeof *focus_exit_lb; ++k) {
         const float w0 = focus_exit_lb[k] / 200.0f;
-        leaked += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0 || camera_mouse_to_stick();
+        applied += tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p) != 0 || p != 0;
+        ungarded += !camera_mouse_to_stick();
     }
-    CHECK(leaked == 0, "focus exit blend: nothing applied, hand-off ended (%d)", leaked);
+    CHECK(applied == 0, "focus exit blend: never applied natively (%d)", applied);
+    CHECK(ungarded == 0, "focus exit blend: stick-owned on every frame (%d)", ungarded);
+    CHECK(camera_stats().focus_blend_frames > 0, "blend hand-off frames counted");
     CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f && p == 0.004f && !camera_mouse_to_stick(),
           "settled look after the focus applies 1x on both axes");
-    /* Directly from focus to look and to weapon ADS: no overlap, ADS scale restored. */
+    /* Directly from focus to look and to weapon ADS: the settled update ends the hand-off at once,
+     * no double input, ADS scale restored. */
     tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
     CHECK(tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p) == 0.01f && !camera_mouse_to_stick(), "focus -> look: no double input");
     tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
@@ -646,6 +655,83 @@ static void test_focus_zoom_handoff(void) {
     CHECK(camera_mouse_to_stick(), "hand-off still held 50 ms after the last focus update");
     sleep_ms(80);
     CHECK(!camera_mouse_to_stick(), "hand-off expires 0.1 s after the last focus update");
+}
+
+/* NM-6-R3-C (CP-116) BUG-04 protections: blends whose endpoint is a proven weapon, throw or
+ * Blacksight camera are owned by the existing gates, never by the zoom hand-off; a single band
+ * crossing is not two consecutive estimates; the restricted rooftop profile joins like 0x0c; and
+ * the verified release is per controller, cleared by the settled look. */
+static void test_focus_blend_protections(void) {
+    set_ads("0.5");
+    float p = 0;
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    static const float ends[] = {AIM_A0, -0.80f, -0.47f, -1.70f, 0.30f};
+    for (size_t e = 0; e < sizeof ends / sizeof *ends; ++e) {
+        camera_reset_for_tests();
+        tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+        int handed = 0;
+        for (size_t k = 0; k < sizeof focus_entry_lb / sizeof *focus_entry_lb; ++k) {
+            const float w0 = focus_entry_lb[k] / 200.0f;
+            tframe(7, w0, 1 - w0, blend_a0(w0, LOOK_A0, ends[e]), 0x0c, 1, &p);
+            handed += camera_mouse_to_stick();
+        }
+        CHECK(handed == 0, "endpoint %.2f: zoom hand-off never joins (%d)", ends[e], handed);
+    }
+    /* One frame crossing the band (a drifting look endpoint) is not two consecutive estimates. The
+     * fake endpoint -0.55 sits in no estimator band, so the blend stays a wait candidate throughout. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, 0.2f, 0x0c, 1, &p);
+    int handed = 0;
+    for (size_t k = 0; k < sizeof focus_entry_lb / sizeof *focus_entry_lb; ++k) {
+        const float w0 = focus_entry_lb[k] / 200.0f, w1 = 1 - w0;
+        const float a0 = w0 * (k == 6 ? 0.2f + 0.35f * w1 / w0 : 0.2f) + w1 * -0.55f; /* frame 6 estimates -0.20 */
+        tframe(7, w0, w1, a0, 0x0c, 1, &p);
+        handed += camera_mouse_to_stick();
+    }
+    CHECK(handed == 0, "a single band estimate does not join the hand-off (%d)", handed);
+    /* The restricted rooftop zoom (0x1c, stick bits in 0x1f) joins the hand-off exactly like 0x0c. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, FOCUS_LOOK_A0, 0x1c, 1, &p);
+    int unowned = 0;
+    for (size_t k = 0; k < sizeof focus_entry_lb / sizeof *focus_entry_lb; ++k) {
+        const float w0 = focus_entry_lb[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x1f, 1, &p);
+        if (k >= 2) unowned += !camera_mouse_to_stick();
+    }
+    CHECK(unowned == 0, "restricted zoom entry 0x1f joins the hand-off too (%d)", unowned);
+    /* A different controller does not inherit the verified zoom release. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    handed = 0;
+    for (size_t k = 0; k < 10; ++k) {
+        const float w0 = focus_exit_lb[k] / 200.0f;
+        tframe(9, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p);
+        handed += camera_mouse_to_stick();
+    }
+    CHECK(handed == 0, "the hand-off does not follow another controller (%d)", handed);
+    /* After the settled look clears the release evidence, a re-entry must re-prove the endpoint with
+     * two usable estimates (measured first blend frame sits below the 0.02 usable floor). */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    tframe(7, 1, 0, FOCUS_LOOK_A0, 0x0c, 1, &p);
+    int early_owned = 0, late_unowned = 0;
+    for (size_t k = 0; k < 4; ++k) {
+        const float w0 = focus_entry_lb[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, FOCUS_LOOK_A0, FOCUS_A0), 0x0c, 1, &p);
+        if (k < 2) early_owned += camera_mouse_to_stick(); else late_unowned += !camera_mouse_to_stick();
+    }
+    CHECK(!early_owned && !late_unowned, "re-entry re-proves the endpoint (owned after two usable estimates)");
+    /* The Blacksight exit (0x0c at -0.97) stays out of the hand-off, as measured (owner session). */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, 0.0f, 0x0c, 1, &p);
+    tframe(7, 0, 1, -0.97f, 0x0c, 1, &p);
+    handed = 0;
+    for (size_t k = 0; k < sizeof release_lb / sizeof *release_lb; ++k) {
+        const float w0 = release_lb[k] / 200.0f;
+        tframe(7, w0, 1 - w0, blend_a0(w0, 0.0f, -0.97f), 0x0c, 1, &p);
+        handed += camera_mouse_to_stick();
+    }
+    CHECK(handed == 0, "Blacksight exit (-0.97) stays out of the hand-off (%d)", handed);
 }
 
 /* NM-6-R3 BUG-01 (CP-110/CP-111): the Turning Point runs with the hooked camera idle (owner Sessions B1/B2),
@@ -988,6 +1074,7 @@ int main(void) {
     test_transitions();
     test_blacksight();
     test_focus_zoom_handoff();
+    test_focus_blend_protections();
     test_native_idle();
     test_stick_ownership();
     test_moving_weapon_entry();

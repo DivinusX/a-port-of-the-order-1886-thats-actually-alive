@@ -234,11 +234,19 @@ typedef struct {
     int aim_verified;   /* aim endpoint of the current blend proven to be weapon aim */
     int look_a0_valid, estimate_valid;
     float prev_look, look_a0, estimate;
+    /* NM-6-R3-C (CP-116) BUG-04: focus/zoom blend ownership. focus_verified: the focus/zoom camera
+     * settled on this controller (release-side endpoint proof, cleared by any settled look, weapon
+     * aim or Blacksight update); focus_band_prev: the previous eligible blend frame estimated the
+     * -0.20 endpoint (entry side needs two consecutive estimates, like the throw band). */
+    int focus_verified, focus_band_prev;
 } Transition;
 static Transition transition;
 
 static float absf(float v) { return v < 0 ? -v : v; }
 static int weapon_aim_parameter(float a0) { return a0 > -0.072f && a0 < -0.068f; }
+/* NM-6-R3 (CP-109): the settled focus/zoom camera's parameter; NM-6-R3-C (CP-116): the same band
+ * proves the zoom endpoint of an entry blend from state+0xa0 (the throw-band discipline). */
+static int focus_endpoint(float e) { return e > -0.202f && e < -0.198f; }
 /* NM-5AB-R2: throw aim outside cover (grenade equipped, L2) settles at input 0x0c (no aim bit
  * 0x20, restricted bit 0x10 clear), blend (0,1,0) and camera parameter exactly -0.80 (owner session
  * 20261213T024358Z: 3 throws, 233 frames; r2g_amb/r2g_own). No other camera measured uses -0.80:
@@ -392,7 +400,7 @@ static int guest_focus_zoom(uint64_t state, uint64_t input) {
     memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
     if (w[0] != 0.0f || w[1] != 1.0f || w[2] != 0.0f) return 0;
     const uint32_t flags = input_profile(input);
-    return (flags == 0x0cu || flags == 0x1cu) && a0 > -0.202f && a0 < -0.198f;
+    return (flags == 0x0cu || flags == 0x1cu) && focus_endpoint(a0);
 }
 
 /* The hand-off lasts until the last Blacksight or focus/zoom camera update plus 0.1 s, so it ends with
@@ -490,7 +498,8 @@ static void trace_update(uint64_t ctl, uint64_t state, uint64_t input, float ste
      * weapon aim), so a physical session shows why an aim was or was not admitted. NM-4.4: bit 4
      * admitted blend frame, bit 5 entry frame awaiting its second estimate, bits 8-15 the entry
      * estimate of the aim endpoint parameter x1000 (signed; -70 = weapon aim). Bit 6: Blacksight hand-off,
-     * bit 7: focus/zoom hand-off (NM-6-R3). */
+     * bit 7: focus/zoom hand-off (NM-6-R3), bit 2: focus/zoom blend hand-off (NM-6-R3-C; in trace-only
+     * runs bit 2 keeps its NM-4 meaning "motion would have been taken"). */
     if (state) {
         float a0;
         memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
@@ -519,14 +528,47 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int allowed = look || ads || moving;
         const int blacksight = !allowed && guest_blacksight(state, input);
         const int focus = !allowed && !blacksight && guest_focus_zoom(state, input);
+        /* NM-6-R3-C (CP-116) BUG-04: the guest also turns the focus/zoom camera from its stick during the
+         * camera's entry and release blends (Legacy C2 recovery; acceptance session 20261215T030759Z:
+         * ~0.4-0.5 s estimator wait on press, ~0.7 s unowned after the settled hand-off expires). A partial
+         * blend joins the hand-off while family evidence holds: measured zoom profiles (0x0c/0x1c after
+         * input_profile, so aim, cover and unknown bits never match), weights b0+b1=1 with b2=0, this
+         * controller, and either the settled focus of this chain (release side) or two consecutive -0.20
+         * endpoint estimates against the settled look (entry side, the throw-band discipline). Weapon,
+         * throw, constrained and Blacksight endpoints cannot produce either proof; nothing is applied
+         * natively on these frames - the stick owns the mouse (CP-111 mutual exclusion unchanged). */
+        if (ctl != transition.ctl) { transition.focus_verified = 0; transition.focus_band_prev = 0; }
+        int focus_blend = 0;
+        if (!allowed && !blacksight && !focus && state && input) {
+            float b[3], a0;
+            memcpy(b, (const void *)(uintptr_t)state, sizeof b);
+            memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+            const uint32_t flags = input_profile(input);
+            const int partial = b[2] == 0.0f && b[0] > 0.0f && b[0] < 1.0f && b[1] > 0.0f && b[1] < 1.0f &&
+                                absf(b[0] + b[1] - 1.0f) <= 1e-3f;
+            if (!partial || (flags != 0x0cu && flags != 0x1cu)) transition.focus_band_prev = 0;
+            else if (transition.focus_verified) focus_blend = a0 >= -0.202f; /* release side: the settled
+                * zoom is the proof; deeper parameters (throw -0.80, Blacksight -1.70..-0.97) are other
+                * families and never join. */
+            else if (transition.look_a0_valid && b[1] >= 0.02f) {
+                const int band = focus_endpoint((a0 - b[0] * transition.look_a0) / b[1]);
+                focus_blend = band && transition.focus_band_prev;
+                transition.focus_band_prev = band;
+            } else transition.focus_band_prev = 0;
+        }
+        if (look || ads || blacksight) transition.focus_verified = 0;
+        if (look || ads || blacksight || focus) transition.focus_band_prev = 0; /* a settled update restarts the entry estimator */
+        if (focus) transition.focus_verified = 1;
         if (blacksight) stats.blacksight_frames++;
         if (focus) stats.focus_frames++;
-        atomic_store_explicit(&stick_until_us, blacksight || focus ? now_us_camera() + 100000 : 0, memory_order_release);
+        if (focus_blend) stats.focus_blend_frames++;
+        atomic_store_explicit(&stick_until_us, blacksight || focus || focus_blend ? now_us_camera() + 100000 : 0, memory_order_release);
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */
         const float ads_now = live_ads();
         const float scale = ads ? ads_now : moving ? w_look + w_aim * ads_now : 1.0f;
-        uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)ads << 3 | (uint32_t)moving << 4 | (uint32_t)(blend == 2) << 5 | (uint32_t)blacksight << 6 |
+        uint32_t flags = (uint32_t)allowed << 1 | (uint32_t)focus_blend << 2 | (uint32_t)ads << 3 | (uint32_t)moving << 4 |
+                         (uint32_t)(blend == 2) << 5 | (uint32_t)blacksight << 6 |
                          (uint32_t)focus << 7 | (uint32_t)(uint8_t)(int8_t)estimate_q << 8;
         /* Chain bookkeeping for the next yaw call of this controller. */
         if (state) memcpy(&transition.prev_look, (const void *)(uintptr_t)state, sizeof transition.prev_look);
