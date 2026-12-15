@@ -52,28 +52,47 @@
 - [ ] **Step 2: Run** `bash tests/run_input_regressions.sh` (or the `runtime-camera-test` line). Expected: FAIL on "focus hand-off" checks (hand-off 0 today).
 - [ ] **Step 3: Implement** `guest_focus_zoom` beside `guest_blacksight`; in `camera_hook` compute `const int focus = !allowed && !blacksight && guest_focus_zoom(state, input);`, store `stick_until_us` when `blacksight || focus`, count `stats.focus_frames`, set trace flag bit 7 (`(uint32_t)focus << 7`); comment cites CP-109/CP-110, Sessions A/B1/C2 and E-A7.
 - [ ] **Step 4: Add mutants** `focus-band-widened` (`-0.202f` → `-0.25f`), `focus-weapon-flags` (accept 0x2c), `focus-partial-blend` (drop the exact blend check); each must make `runtime-camera-test` fail.
+- [ ] **Step 4b (CP-111 safeguards):** additional assertions in `test_focus_zoom_handoff`: both axes take nothing (yaw and pitch 0) on focus frames; entry and exit blends between look and focus (measured Session A curves, a0 lerped to −0.20, flags 0x0c) apply nothing and hand nothing off; after RMB release the first settled look applies 1x and ends the hand-off; weapon ADS (0x2c, −0.07) applies the ADS scale on the update after a focus frame; the existing Blacksight cases keep their expectations.
 - [ ] **Step 5: Run** `bash tests/run_input_regressions.sh`. Expected: all PASS, every mutant killed.
 - [ ] **Step 6: Commit** `fix(native mouse): hand the focus/zoom camera to the stick`.
 
 ### Task 2: Native-camera-idle stick fallback (BUG-01)
 
 **Files:**
-- Modify: `src/runtime_camera.c` (`last_update_us` atomic set on every yaw call; `camera_native_idle`)
-- Modify: `src/runtime_camera.h` (declare `int camera_native_idle(void);`)
-- Modify: `src/runtime_pad.c:337` (merge condition)
-- Modify: `tests/test_runtime_camera.c`, `tests/test_pad.c`, and the stubs in `tests/test_guest_abi.c`, `tests/test_pad_map.c` (and any other harness that stubs `camera_mouse_to_stick`)
+- Modify: `src/runtime_camera.c` (`last_update_us`, `camera_native_idle`, ownership flag and take discard)
+- Modify: `src/runtime_camera.h` (declare `camera_native_idle`, `camera_note_stick_owned`)
+- Modify: `src/runtime_pad.c:330-343` (merge condition, ownership edge)
+- Modify: `gpu/shim/ps4_mouse.h` (`Input::DiscardMotion`), `gpu/shim/ps4gpu.cpp` and `gpu/ps4gpu.h` (`ps4gpu_mouse_discard_motion`)
+- Modify: `tests/test_runtime_camera.c`, `tests/test_pad.c`, `tests/test_mouse_look.cpp`, and the `camera_mouse_to_stick` stubs (`tests/test_guest_abi.c`, `tests/test_pad_map.c`, any other)
+
+**Ownership rule (CP-111 safeguard, mutual exclusion per mouse sample).** At every guest pad sample in
+Native mode the right stick owns the mouse iff `camera_mouse_to_stick() || camera_native_idle()`; otherwise
+the native adapter owns it. (1) Stick → native: whenever a pad sample merges the mouse under Native, the pad
+calls `camera_note_stick_owned()`; the next `CAMERA_AXIS_YAW` update atomically clears that note and takes
+with `allowed = 0`, so counts that arrived while the stick owned the mouse are discarded, never applied
+natively (independent of the 0.25 s staleness rule). (2) Native → stick: on the first sample of a stick
+ownership period the pad calls `ps4gpu_mouse_discard_motion()`, which clears the shaped sample's history
+and axes (not the buttons) under the input mutex, so motion the adapter may already have applied is not
+replayed through the stick. Buttons, capture, F1 (neutral pad before any merge), menus (sample forced
+neutral by `ps4gpu_mouse_sample`) and focus loss (capture clears the sample and disarms the accumulator)
+stay as today. Aim Assist keeps `camera_mouse_to_stick()` for its scope and controller claims are computed
+from the physical gamepad before the merge, so the fallback is never classified as controller input.
+No existing guest signal narrows "idle" to the Turning Point without a new hook; in non-interactive idle
+contexts (loading, non-interactive cinematics, checkpoint transitions) the fallback gives exactly the
+original stick semantics a controller or Legacy mouse already gives. Switching happens only at the idle
+threshold crossing and at the next camera update, so it cannot oscillate at any frame rate above 4 fps.
 
 **Interfaces:**
 - Consumes: `camera_mouse_to_stick()` (Task 1).
-- Produces: `int camera_native_idle(void)` — 1 when no `CAMERA_AXIS_YAW` call of `camera_hook` happened within the last 250 000 µs (`CAMERA_IDLE_US`, equal to `Ps4NativeMouse::kMaxGapSeconds`), including before the first call; reset by `camera_reset_for_tests`. Pad rule: `if (!ps4gpu_native_mouse_active() || camera_mouse_to_stick() || camera_native_idle())`.
-- Aim Assist keeps calling `camera_mouse_to_stick()` only; its scope does not change.
+- Produces: `int camera_native_idle(void)` (1 when no yaw update within `CAMERA_IDLE_US` = 250 000 µs, including before the first; reset by `camera_reset_for_tests`); `void camera_note_stick_owned(void)`; `void ps4gpu_mouse_discard_motion(void)`; `void Ps4Mouse::Input::DiscardMotion()`. Pad rule: `const int stick = !native || camera_mouse_to_stick() || camera_native_idle();`.
 
-- [ ] **Step 1: Write the failing camera test** `test_native_idle`: after reset `camera_native_idle() == 1`; after any `tframe` (admitted look, closed gate, focus) `== 0`; after sleeping 260 ms `== 1`; after the next `tframe` `== 0`; a yaw call with `state == 0` also counts as an update.
-- [ ] **Step 2: Write the failing pad test** in `tests/test_pad.c` after the Blacksight block: stub `static int native_idle; int camera_native_idle(void) { return native_idle; }`; with `native_mouse=1, mouse_axes[0]=200`: `native_idle=1` → `right_x==200`, buttons L2/R2 unchanged; `native_idle=0` → `right_x==128`; physical stick −32768 with `native_idle=1` → `right_x==0` (larger deflection wins); overlay capturing input with `native_idle=1` → neutral pad.
-- [ ] **Step 3: Run** the input regression script. Expected: FAIL (`camera_native_idle` undefined / merge absent).
-- [ ] **Step 4: Implement** `static _Atomic int64_t last_update_us;` stored with `now_us_camera()` at the top of the yaw branch of `camera_hook`; `camera_native_idle` compares with `now_us_camera()`; extend the pad condition and its comment (Turning Point: player controller and hooked camera idle, Session B2; Legacy stick path verified 5/5, Session C1).
-- [ ] **Step 5: Run** the input regression script, the Aim Assist test and `runtime-camera` mutants. Expected: PASS; Aim Assist expectations unchanged.
-- [ ] **Step 6: Commit** `fix(native mouse): feed the stick when the native camera has no consumer`.
+- [ ] **Step 1: Failing camera tests** `test_native_idle`: idle before the first update; not idle after admitted, gated, focus or `state == 0` yaw updates; updates every 100 ms (10 fps) stay non-idle; idle after a 260 ms stall; the next update ends idle. `test_stick_ownership`: after `camera_note_stick_owned()` the next update applies 0 on both axes and takes once; the following update applies 1x; the note is cleared only by a yaw update.
+- [ ] **Step 2: Failing pad tests** (`native_idle` stub, `discard_calls` counter stub): native and not idle → `right_x==128`, no note, no discard; native and idle → `right_x==200`, note set, one discard on the first sample only, none on the next idle sample, a new discard after ownership returns to native and back; F1 capture with idle → neutral, no note; physical stick −32768 with idle → `right_x==0`; L2/R2 unchanged; `last_claim_deflection == 0` with mouse-only fallback; Legacy (`native_mouse=0`) never notes or discards.
+- [ ] **Step 3: Failing core test** in `tests/test_mouse_look.cpp`: captured input with motion and RMB held → `DiscardMotion()` → sample axes (128,128), RMB still set, next motion produces a new deflection.
+- [ ] **Step 4: Run** the input regression script. Expected: compile/link or assertion FAIL for the missing symbols and behavior; keep the raw RED log.
+- [ ] **Step 5: Implement** the interfaces above; pad comment cites Sessions B1/B2/C1 and CP-111.
+- [ ] **Step 6: Run** the input regression script (camera, mutants, Aim Assist, pad, mouse-look). Expected: PASS; keep the raw GREEN log.
+- [ ] **Step 7: Commit** `fix(native mouse): feed the stick when the native camera has no consumer`.
 
 ### Task 3 (gated): LOOK look-intent (BUG-02)
 
