@@ -104,6 +104,9 @@ How these were taken, with hashes and logs: [preview 9 release verification](doc
 
 ## What's new
 
+**v0.2.77 — Native PC Mouse Input Update.** Mouse movement drives the gameplay camera directly in the new opt-in Native mode (Legacy stays the default): covered and uncovered aiming with the F1 ADS multiplier, continuous focus/Examine transitions, tutorial LOOK/Examine prompts completable with the mouse alone, and a cursor in the supported original menus (hover, click, scroll, right-click; chapter arrows unchanged). Infinite Throwables keeps the last grenade. Live F1 sensitivity/ADS/invert/Aim Assist with shared launcher settings. Linux-validated on RX 9070 XT; Windows build and on-machine qualification for this source are pending, none claimed.
+[Release notes](docs/releases/v0.2.77.md)
+
 **v0.2.76 — Vulkan Stability Update.** Fixes device loss at internal render widths above about 3100 (GAP-17: GDS operations limited to the 64 KiB GDS). Adds the PKG-2A Vulkan synchronization corrections and a hardened swapchain acquire lifecycle. Release builds now verify link-time optimization. Launcher, F1, controls and saves are unchanged.
 [Release notes](docs/releases/v0.2.76.md)
 

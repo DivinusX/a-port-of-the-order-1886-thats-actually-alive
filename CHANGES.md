@@ -2,6 +2,17 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.77 — Native PC Mouse Input Update
+
+- **Native Mouse Input (research/native-pc-mouse, Issue #109):** mouse movement drives the gameplay camera directly instead of emulating the right stick, gated on the game's own camera-ownership states. Covered and uncovered weapon aiming, ADS entry/release blends, grenade aiming and Blacksight keep their documented behaviors; the F1 ADS multiplier applies to the native contribution on the conventional aim route only. Off by default; selected in the launcher Controls page or F1 → Controls (restart applies the mode).
+- **Tutorial prompts in Native mode:** the Chapter I LOOK/Examine prompts complete with a steady mouse turn (the game's directional action 0xd2 is fed only by mouse motion, and real stick/arrow values always win); arrows, stick and touchpad paths are unchanged.
+- **Focus/Examine transitions:** entry follows the view within ~1 frame and release hands back without the previous ~0.5 s entry wait / ~0.7 s post-release freeze; the held zoom intentionally keeps the game's analog stick rate (distinct from weapon ADS).
+- **Original menus (Native mode):** cursor support with hover/click/scroll/right-click across main, pause, settings and chapter-select widgets; improved capture restore after menus; Wayland fractional-scaling pointer alignment fixed.
+- **Infinite Throwables:** keeps the last grenade available after throwing.
+- **Unchanged:** public input default (Legacy), launcher UI, updater (`order1886-update-2`), shader cache v18, graphics providers, saves, F1 for non-mouse settings.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): clean-source build, full automated suite (native tests + mutants + Python), owner physical qualification sessions with sealed camera/pad telemetry, portable package smoke on the relocated tarball. Windows: native build and on-machine qualification are pending for this source; none are claimed here.
+- **Release notes:** [v0.2.77](docs/releases/v0.2.77.md)
+
 ## v0.2.76 — Vulkan Stability Update
 
 - **High render widths (GAP-17):** fixes device loss (exit 23) at internal render widths above about 3100 (3200, 3840). An unbounded per-frame GDS clear overran the emulated 64 KiB GDS. Command-processor GDS fills, copies and reads are now limited to the GDS; the GDS stays 64 KiB.
