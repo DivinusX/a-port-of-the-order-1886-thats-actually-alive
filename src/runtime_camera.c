@@ -59,18 +59,13 @@ static const CameraRange cusa00785_0102_ranges[] = {
     {0xadcb60, 1751, "a53f4da435bfe9e5a8eea111f154846669aece8d237097941aaeb5efe690c496"},
     {0xadd560, 459, "ec9e8ede4a2e28dde11b0353b3bbc04a4bc061f205d4dbf64fa02b4285b98b44"},
     {0xae8eb0, 251, "6f60a3a592012099cb592155a6bb7ab29bfa1fc033bea8caa52e7127feb8e367"},
-    /* NM-6-R3-D BUG-02 experiment: the stick-component call window in FUN_00ae83c0 (verified
-     * 2026-12-15 against the prepared-image dump: lea 0x860(%rbx),%rdi; call 0xadb7a0; the two
-     * consumers that read owner+0x80 and the fresh owner+0x948 flags follow immediately). */
-    {0xae83e3, 32, "726ce38b0ff84c968a6de6de6dc785040c8c2accb39465976633447fb614b784"},
 };
 static const CameraCallSite cusa00785_0102_sites[] = {
     {0xae11e7, 0xadcb60, CAMERA_AXIS_YAW},   /* call yaw integrator:   xmm0 = yaw step   */
     {0xae1c83, 0xadd560, CAMERA_AXIS_PITCH}, /* call pitch integrator: xmm0 = pitch step */
-    {0xae83ea, 0xadb7a0, CAMERA_AXIS_STICK}, /* call stick component: rdi = owner+0x860  */
 };
 const CameraBuild camera_builds[] = {
-    {"CUSA00785 01.02", cusa00785_0102_ranges, 5, cusa00785_0102_sites, 3},
+    {"CUSA00785 01.02", cusa00785_0102_ranges, 4, cusa00785_0102_sites, 2},
 };
 const size_t camera_build_count = sizeof camera_builds / sizeof *camera_builds;
 
@@ -145,36 +140,6 @@ size_t camera_emit_stub(unsigned char *code, size_t capacity, uint32_t axis, uin
     put8(&p, 0x48); put8(&p, 0x81); put8(&p, 0xec); put32(&p, FRAME); /* sub rsp, FRAME */
     for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 1, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
     for (int x = 0; x < 16; x++) xmm_rsp(&p, 1, x, XMM_SAVE + 16 * (uint32_t)x);
-    if (axis == CAMERA_AXIS_STICK) {
-        /* NM-6-R3-D BUG-02 experiment, post-injection: the original component recomputes its flags,
-         * so the hook must run AFTER it. Reload the guest call arguments from the slots, call the
-         * original, store its rax as the value the caller sees, then call the hook with the same
-         * registers (component = first argument). Returns with `ret` to the call site's +5. */
-        gpr_rsp(&p, 0, 7, GPR_SAVE + 8 * 4);                /* mov rdi, [rsp+GPR_SAVE+32] */
-        gpr_rsp(&p, 0, 6, GPR_SAVE + 8 * 3);                /* mov rsi, [rsp+GPR_SAVE+24] */
-        gpr_rsp(&p, 0, 2, GPR_SAVE + 8 * 2);                /* mov rdx, [rsp+GPR_SAVE+16] */
-        put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)target); /* mov rax, target */
-        put8(&p, 0xff); put8(&p, 0xd0);                     /* call rax */
-        gpr_rsp(&p, 1, 0, GPR_SAVE);                        /* mov [rsp+GPR_SAVE], rax */
-        /* R3DReview P0: the original clobbers volatile registers (its deflection path runs
-         * through import thunks and ends with xor edi,edi) — reload the guest arguments from
-         * the slots so the hook receives the component pointer the caller passed. */
-        gpr_rsp(&p, 0, 7, GPR_SAVE + 8 * 4); /* reload-2 rdi */
-        gpr_rsp(&p, 0, 6, GPR_SAVE + 8 * 3); /* reload-2 rsi */
-        gpr_rsp(&p, 0, 2, GPR_SAVE + 8 * 2); /* reload-2 rdx */
-        put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);    /* mov r8d, axis */
-        put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
-        put8(&p, 0x48); put8(&p, 0xb8); put64(&p, (uint64_t)hook); /* mov rax, hook */
-        put8(&p, 0xff); put8(&p, 0xd0);                     /* call rax */
-        for (int x = 0; x < 16; x++) xmm_rsp(&p, 0, x, XMM_SAVE + 16 * (uint32_t)x);
-        for (size_t i = 0; i < sizeof saved_gprs / sizeof *saved_gprs; i++) gpr_rsp(&p, 0, saved_gprs[i], GPR_SAVE + 8 * (uint32_t)i);
-        put8(&p, 0xc9);                                     /* leave */
-        put8(&p, 0xc3);                                     /* ret to site+5 */
-        const size_t sn = (size_t)(p - buf);
-        if (sn > capacity) return 0;
-        memcpy(code, buf, sn);
-        return sn;
-    }
     /* Keep the guest's first three SysV arguments: controller, settings and input snapshot. */
     put8(&p, 0x41); put8(&p, 0xb8); put32(&p, axis);         /* mov r8d, axis */
     put8(&p, 0x48); put8(&p, 0x8d); put8(&p, 0x8c); put8(&p, 0x24); put32(&p, XMM_SAVE); /* lea rcx, [rsp+XMM_SAVE] */
@@ -660,32 +625,6 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         stats.pitch_calls++;
         if (pending_valid && pending_ctl == ctl) *xmm0 += pending_pitch;
         pending_valid = 0;
-    } else if (axis == CAMERA_AXIS_STICK) {
-        /* NM-6-R3-D BUG-02 experiment (CP-121): look activity from the accepted native mouse alone.
-         * The original component has just recomputed its activity flags (component+0xe8 = owner+0x948,
-         * bits 0x2/0x4 per axis after the radial 0.15 dead zone, E-D11b); OR the mouse's own shaped
-         * stick-sample deflections in, exactly the bits the same motion produces in Legacy mode. The
-         * output floats (+0xf0/+0xf4) are NEVER written, so the input snapshot and the integrator
-         * step stay untouched: the camera can only be turned once, by the native path. Inert unless
-         * the native adapter owns the camera (Legacy keeps the mouse in the stick already, and the
-         * pad clears the sample with capture, so no stale intent can be added). */
-        stats.stick_calls++;
-        if (ctl && ps4gpu_native_mouse_active()) {
-            uint8_t ax[2];
-            uint32_t buttons;
-            ps4gpu_mouse_sample(ax, &buttons);
-            const int dx = (int)ax[0] - 128, dy = (int)ax[1] - 128;
-            const float nx = (float)dx / 127.0f, ny = (float)dy / 127.0f;
-            if (nx * nx + ny * ny > 0.15f * 0.15f) {
-                uint32_t flags;
-                memcpy(&flags, (const void *)(uintptr_t)(ctl + 0xe8), sizeof flags);
-                const uint32_t out = flags | (uint32_t)(dx ? 2 : 0) | (uint32_t)(dy ? 4 : 0);
-                if (out != flags) {
-                    memcpy((void *)(uintptr_t)(ctl + 0xe8), &out, sizeof out);
-                    stats.stick_or_frames++;
-                }
-            }
-        }
     }
 }
 
@@ -747,7 +686,7 @@ int runtime_camera_setup(unsigned char *image, size_t size, unsigned char *stubs
     }
     ps4gpu_native_mouse_configure(ys ? strtod(ys, NULL) : 1.0, ps ? strtod(ps, NULL) : 1.0);
     ps4gpu_native_mouse_set_adapter(1);
-    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (3 call sites; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
+    printf("Native mouse: EXPERIMENTAL camera adapter installed for %s (2 call sites; ADS sensitivity %.4g; unverified: other aim profiles, QTEs, in-game cinematics)\n",
            build->name, live_ads());
     fflush(stdout);
     return 1;

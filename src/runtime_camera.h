@@ -16,11 +16,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { CAMERA_SITE_COUNT = 3, CAMERA_STUB_BYTES = 1024, CAMERA_STUB_AREA = 4096 };
-/* YAW/PITCH: called before the integrator, may add to xmm0 (pre-injection). STICK (NM-6-R3-D):
- * the player controller's stick-component call; the stub runs the ORIGINAL first (it recomputes
- * its activity flags fresh) and then the hook, which may OR flags bits only. */
-enum { CAMERA_AXIS_YAW = 0, CAMERA_AXIS_PITCH = 1, CAMERA_AXIS_STICK = 2 };
+enum { CAMERA_SITE_COUNT = 2, CAMERA_STUB_BYTES = 1024, CAMERA_STUB_AREA = 4096 };
+enum { CAMERA_AXIS_YAW = 0, CAMERA_AXIS_PITCH = 1 };
 
 typedef struct { uint64_t offset, length; const char *sha256_hex; } CameraRange;
 typedef struct { uint64_t site, target; uint32_t axis; } CameraCallSite;
@@ -68,7 +65,7 @@ __attribute__((sysv_abi))
 void camera_hook(uint64_t ctl, uint64_t state, uint64_t input, float *xmm0, uint32_t axis);
 
 /* Counters for diagnostics and tests. */
-typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames, stick_calls, stick_or_frames; } CameraStats;
+typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames; } CameraStats;
 CameraStats camera_stats(void);
 void camera_reset_for_tests(void);
 
