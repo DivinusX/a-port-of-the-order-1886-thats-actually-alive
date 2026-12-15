@@ -1,9 +1,11 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-116 (2026-12-15): NM-6-R3-B owner acceptance completed** — BUG-01 and BUG-03 physically
-accepted 6/6; new defect **BUG-04 root-caused** (focus/zoom camera blends have no mouse consumer; see
-[NM-6-R3-C](#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)); a minimal correction is
-proposed and **awaits owner authorization**. BUG-02 stays open and deferred. v0.2.77 remains NO-GO.
+**Status at CP-118 (2026-12-15): NM-6-R3-B owner acceptance completed** — BUG-01 and BUG-03 physically
+accepted 6/6; BUG-04 (focus/zoom blends unowned) root-caused, **corrected** (`fc4ff02359` + review
+fixes `2f92131b21`, 47/47 mutants killed, suites green; see
+[NM-6-R3-C](#nm-6-r3-c--owner-acceptance-outcome-and-bug-04-cp-115116)) and **sealed as owner kit
+`~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618`, not launched)**. BUG-02 stays open and
+deferred. v0.2.77 remains NO-GO.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
@@ -345,14 +347,30 @@ BUG-04 diagnosis (trace-only; full evidence `$E/nm6r3/bug04/findings.md`, script
   trace `measure/nm44fix60-20261212T150922Z` shows settled ADS 72/72 applied, blend frames 193/194,
   no release gaps — that behavior is unchanged in this build.
 
-**Proposed minimal correction (pending owner authorization — not implemented):** extend the
-focus/zoom hand-off across its own blends: a `focus_verified` flag (mirroring `aim_verified`) set on a
-settled focus frame keeps refreshing `stick_until_us` while the same controller shows a partial blend
-with `(flags & ~0xe3u) == 0x0cu`, and the entry estimator's −0.20 band admits the press-side blend the
-same way the throw band does; new trace bit for focus-blend; CP-111 mutual exclusion unchanged; no
-gate or scale changes. Required RED tests and protections are listed in `findings.md`; any fix ships
-only behind a new sealed owner kit (and its checklist must re-bracket F9 so §1 keeps pad-record
-evidence).
+**Correction implemented under the CP-116 authorization (`fc4ff02359`, review fixes `2f92131b21`):**
+the focus/zoom hand-off now covers the camera's own blends. `guest_focus_zoom` keeps the settled
+gate; a partial blend additionally joins the hand-off when it shows the zoom profile (0x0c/0x1c
+after `input_profile`), weights summing to one with `b2=0`, on this controller, and either
+(i) release side: a focus frame settled within the hand-off's own 0.1 s life and `a0 >= -0.202`
+(throw/Blacksight parameters never match), or (ii) entry side: two consecutive endpoint estimates
+in (-0.21, -0.19) against the settled look (wider than the settled band because the estimate
+scatters, the `throw_aim_estimate` precedent; first frame of the measured curve sits below the 0.02
+usable floor). Trace bit 2 marks focus-blend frames in production runs (trace-only keeps bit 2 =
+"would have been taken"); `CameraStats.focus_blend_frames` counts them. Weapon ADS gates, all
+scaling, `transition_accepts`, the idle fallback and CP-111 mutual exclusion are unchanged; blends
+carrying aim/cover/mark bits are deliberately not handed off (conservative, pre-patch behavior).
+Independent review R3CReview: no blockers; S1/S2/S3 fixed with RED tests, N4/N5 documented, N6
+covered. Verification: runtime_camera all passed, 47/47 mutants killed, full input suite exit 0,
+72 focused Python tests OK, mouse-settings exit 0.
+
+Owner acceptance kit `~/Games/order1886-nm6r3-c-owner-test/` (KIT-MANIFEST
+`ba30c618382c01aa9ad790dac55b77bb8f1fe507f6c40e66b55c4784db304c58`, 550/550 verified): runtime ELF
+`9a88b0984f0708cbdf1a972606c11eeb210237a52fd6743a0095d6e55da1788f`, receipt `d958fc4b…`
+(source `2f92131b21`, `source_dirty: false`, clean Noble checkout build), wrapper/GPU/FSR/launcher/
+worker byte-identical to the accepted R3-B kit; `OWNER-TEST-CHECKLIST.md` adds a required real
+weapon-ADS block (§2) — the acceptance session never reached a weapon-ADS camera — plus corrected F9
+bracketing. **Not launched: the owner acceptance gate is next.** The hold-phase stick rate (~18°/s)
+is unchanged by design; this build closes only the transition windows.
 
 Windows: no CI run, no package; the code is platform-neutral C/C++ with the existing portable tests.
 

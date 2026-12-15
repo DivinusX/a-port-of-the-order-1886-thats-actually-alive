@@ -2,20 +2,25 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
-**NM-6-R3-C (CP-115–116): v0.2.77 STRICT NO-GO, BUG-04 correction awaiting owner authorization.**
-NM-6-R3-B owner acceptance ran 2026-12-15 (session `20261215T030759Z-native-prologue`, MANIFEST
-`eb8c168e`): BUG-01 (Prologue Turning Point) and BUG-03 (focus/zoom camera) **physically accepted
-6/6 each**. New defect **BUG-04** was reported and is now **root-caused** from the sealed trace: in
-the tested contexts RMB never reaches the weapon ADS camera (zero aim-bit frames); it lands on the
-focus/zoom camera whose settled phase is stick-hand-off by design (~18°/s vs native ~75–150°/s) and
-whose entry (~0.4–0.5 s estimator wait) and release (~0.70 s, unowned after the chain breaks) blends
-have no mouse consumer. The conventional weapon-ADS path is byte-identical to CP-090 and unchanged.
-Proposed minimal fix + RED tests: [NM6_R3.md §NM-6-R3-C](docs/research/native-mouse/NM6_R3.md) and
-`$E/nm6r3/bug04/findings.md`; **not implemented** — implementation authorization gate held. BUG-02
-(Chapter I LOOK tutorial) stays open, unauthorized and deferred; A3 shows a per-frame poller, so the
-consumer is still unidentified. Code on branch: `fa1eb42ce8`, `2fb07c2ce6`, `187718f74c` (input suite
-40 mutants killed, 72 focused Python tests OK). Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md);
-plan: [NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). The CP-095/CP-104 packages
+**NM-6-R3-C (CP-115–118): v0.2.77 STRICT NO-GO, sealed kit at the owner acceptance gate (NOT
+launched).** NM-6-R3-B owner acceptance ran 2026-12-15 (session `20261215T030759Z-native-prologue`,
+MANIFEST `eb8c168e`): BUG-01 and BUG-03 **physically accepted 6/6 each**. New defect **BUG-04**
+("conventional ADS" slow/stick-feel, ~0.7 s freeze after release) was root-caused from the sealed
+trace (`$E/nm6r3/bug04/findings.md`): the session never reached a weapon-ADS camera (zero aim-bit
+frames); every RMB episode settles on the focus/zoom family (−0.20, 0x0c/0x1c) whose settled phase is
+stick-owned by design (~18°/s vs native ~75–150°/s — kept, transition fix only), while its entry
+(~0.4–0.5 s) and release (~0.70 s, chain broken) blends had no mouse consumer. Weapon-ADS gates are
+byte-identical to CP-090. Implemented under owner GO: `fc4ff02359` blend hand-off (`focus_verified`
+0.1 s life + a0 bound, two-consecutive −0.21..−0.19 entry estimates, trace bit 2,
+`focus_blend_frames`), `2f92131b21` review fixes (R3CReview: no blockers; S1/S2/S3 fixed RED-first,
+N4/N5 documented, N6 tested). Verification: runtime_camera all passed, **47/47 mutants killed**,
+full input suite exit 0, 72 focused Python tests OK, mouse-settings exit 0. Kit
+`~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618…` 550/550, ELF `9a88b098…`, receipt
+`d958fc4b…`, source `2f92131b21` clean Noble build; wrapper/GPU/FSR/launcher/worker byte-identical
+to the accepted R3-B kit). Checklist requires F9-bracketed blocks and a **real weapon-ADS section**
+(none occurred in the last trace). BUG-02 stays open, unauthorized, deferred until BUG-04 physical
+acceptance. Report: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-C; plan:
+[NM-6-R3-B](docs/superpowers/plans/2026-12-15-nm6-r3-b-scripted-input.md). The CP-095/CP-104 packages
 are historical references only, not final candidates.
 
 NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.

@@ -39,10 +39,17 @@ Ponytail is not installed as a skill on this host; its minimal-change rules come
 New BUG-04 root-caused from the sealed trace — the focus/zoom camera's entry (~0.4–0.5 s estimator
 wait) and release (~0.70 s unowned after the chain breaks) blends have no mouse consumer; the settled
 stick hand-off rate (~18°/s) is the "slow, stick-like" feel, and no weapon-ADS frame (aim bit 0x20)
-occurs anywhere in that context. The conventional weapon-ADS gates are byte-identical to CP-090. A
-minimal correction (blend coverage via `focus_verified`, refresh `stick_until_us`; no gate changes) is
-**proposed and held at the implementation authorization gate**. Do not implement or launch without
-owner authorization. Resume at NM6_R3.md §NM-6-R3-C and `$E/nm6r3/bug04/findings.md`.
+occurs anywhere in that context. The conventional weapon-ADS gates are byte-identical to CP-090.
+
+**CP-117/118 update: the owner authorized implementation.** Corrected in `fc4ff02359` (+ review fixes
+`2f92131b21`): blend ownership via `focus_verified` (0.1 s life, `a0 >= -0.202` bound) and two
+consecutive entry estimates in (-0.21, -0.19); trace bit 2; `focus_blend_frames`. R3CReview: no
+blockers; S1/S2/S3 fixed RED-first. 47/47 mutants killed, full suite exit 0, 72 Python tests OK.
+Sealed kit `~/Games/order1886-nm6r3-c-owner-test/` (manifest `ba30c618`, ELF `9a88b098`, receipt
+`d958fc4b`, source `2f92131b21`, `source_dirty: false`): **NOT launched — physical acceptance
+requires explicit current owner authorization.** Its checklist adds the required real weapon-ADS
+block and 2-second F9 spacing. Resume at NM6_R3.md §NM-6-R3-C and `$E/checkpoints/CP-117.md` /
+`CP-118.md`.
 
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
