@@ -1,11 +1,11 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-130 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
-is reverted (`10f6293`). Read-only observations look4 and look5 are sealed. Native mouse reaches neither the
-snapshot nor the gameplay action layer; arrow input moves 27 actions in 3 mappers. The camera-mapper
-consumer is identified, the gameplay-mapper consumer is not, and the snapshot signal is withdrawn (camera
-code reads it). See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122).
-v0.2.77 remains NO-GO; BUG-02 open.
+**Status at CP-131 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
+is reverted (`10f6293`). Read-only observations look4 and look5 are sealed: the native mouse reaches
+neither the snapshot nor the gameplay action layer, and arrow input moves 27 actions in 3 mappers. The
+gameplay-mapper consumer is not yet identified. The read-only **look6 kit is sealed, NOT launched**, and
+its launch awaits owner authorization. See
+[NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
@@ -474,4 +474,20 @@ signature, with no arrow input so LOOK stays open, then watches its action-array
 flags+value of IDs 0x50/0x6. After that, the narrowest gameplay-map-only directional contribution for the
 identified consumer: Native mode, mouse-motion frames only, no pad, camera-mapper, snapshot or sensitivity
 change.
+
+**look6 prepared (CP-131; not launched).** Owner GO for build/verify/kit only. Probe `look6` in the
+evidence sampler:
+- **Discovery:** a breakpoint at `0x90bd24` builds per-mapper ID inventories and selects the mapper with
+  ≥200 actions containing 0x6, 0x50 and 0xd2, so no arrow input is needed. Against the sealed look5
+  inventory, exactly one of 10 mappers matches (`0x10021a9060`), and every watch address is 8-aligned.
+- **Watches:** the next controller call disables discovery and arms three read watches. `map6` watches
+  mapper+0x50, the action array every ID lookup reads; it is duty-cycled to 1 frame in 8, because the
+  evaluator reads it once per action. `a50` and `a6` watch action+0x60..0x67 (pressed-bit flags and
+  value) and stay on.
+- **Verification:** fake-guest TDD (`$E/nm6r3/look6/`): RED → GREEN 18/18; 7/7 mutants killed and
+  verified as applied; look5, look4 and the old probes still pass.
+- **Kit:** `~/Games/order1886-nm6r3-g-look6/` (CP-118 binaries and saves; manifest `c8958c2f…`, 551
+  entries; identity `1b77bdf3…`); checklist: no arrows before step 3.
+
+Launch requires explicit owner authorization.
 

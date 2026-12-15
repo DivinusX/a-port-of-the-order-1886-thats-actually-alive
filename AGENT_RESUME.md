@@ -2,7 +2,12 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-at **CP-130, at the implementation authorization gate**. Owner-authorized read-only `look5` ran
+at **CP-131, STOPPED at the look6 launch gate** (owner GO covered build/verify/kit only). The read-only
+`look6` kit `~/Games/order1886-nm6r3-g-look6/` (manifest `c8958c2f`, identity `1b77bdf3`, CP-118 binaries
+and saves) is sealed and NOT launched. It finds the gameplay mapper by ID signature (≥200 actions with
+0x6/0x50/0xd2), then read-watches mapper+0x50 and the flags+value of actions 0x50 and 0x6. Sampler TDD
+`$E/nm6r3/look6/` (18/18, 7/7 mutants). **Launch needs explicit owner authorization.**
+Background (CP-130): owner-authorized read-only `look5` ran
 (session `20261215T065559Z-native-gdb-look5`, exit 0, sealed, MANIFEST `ad955e09`; kit
 `~/Games/order1886-nm6r3-f-look5/`, manifest `34be4a87`). Mouse-only: 0 gameplay-action edges in 32 s
 (coverage ~12 samples/s per action). Each arrow press moves 27 actions in 3 mappers: gameplay mapper

@@ -95,6 +95,10 @@ camera-mapper consumer is FUN_00adb7a0, and the gameplay-mapper consumer is not 
 snapshot signal is withdrawn because camera code reads the snapshot. Proposed read-only look6. Findings
 `$E/nm6r3/look5/findings-look5.md`. Resume at `$E/checkpoints/CP-130.md`.
 
+**CP-131 update: look6 prepared, not launched.** Read-only kit `~/Games/order1886-nm6r3-g-look6/`
+(manifest `c8958c2f`); sampler TDD `$E/nm6r3/look6/` (18/18, 7/7 mutants); the signature matches only
+`0x10021a9060` in the look5 data. Stop at the launch gate. Resume at `$E/checkpoints/CP-131.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

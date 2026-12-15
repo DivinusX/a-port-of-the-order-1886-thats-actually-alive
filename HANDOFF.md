@@ -2,6 +2,12 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-131): v0.2.77 STRICT NO-GO; look6 kit sealed, STOPPED at the launch gate.** Read-only
+`look6` (gameplay mapper found by ID signature without arrow input; read watches on mapper+0x50 and on
+the flags+value of actions 0x50 and 0x6). Sampler TDD 18/18, 7/7 mutants. Kit
+`~/Games/order1886-nm6r3-g-look6/` (manifest `c8958c2f`, CP-118 binaries and saves); production code
+untouched. Launch needs owner authorization. Checkpoint CP-131.
+
 **NM-6-R3-E (CP-129–130): v0.2.77 STRICT NO-GO; look5 observed, sealed, at the implementation
 gate.** Session `20261215T065559Z-native-gdb-look5` (exit 0, MANIFEST `ad955e09`, read-only; kit
 `order1886-nm6r3-f-look5`, manifest `34be4a87`). Mouse-only: 0 gameplay-action edges in 32 s
