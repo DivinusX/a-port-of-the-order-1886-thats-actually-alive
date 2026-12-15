@@ -1,6 +1,9 @@
-# AGENT_RESUME — Native PC Mouse Input (Issue #109, v0.2.77 qualification)
+# AGENT_RESUME — Native PC Mouse Input (Issue #109, NM-6-R3; v0.2.77 STRICT NO-GO)
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
+Current phase: [NM-6-R3](docs/research/native-mouse/NM6_R3.md) (CP-105–107). Three owner-confirmed
+scripted-input defects; investigation and sealed diagnostic kit, no production change, no launch
+without owner authorization. Old v0.2.77 packages are historical references, not final candidates.
 
 - Branch `research/native-pc-mouse`, worktree `~/Projects/order1886-native-mouse`, based on
   `v0.2.76` = `7732115`. Never merge/push/tag/PR; never touch main, release, PKG-2, Renderer 2.0,

@@ -1,6 +1,6 @@
 # v0.2.77 — private release qualification
 
-**Linux qualified; Windows qualification partial under Wine. NO-GO for publication.** Candidate source `53efcee2af9e2ab134239325774eb172275d97aa`, tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`. Base is the exact public v0.2.76 Vulkan Stability tag and release branch `77321152650e4ee0d4f1a6cf354361377f75cb23`. Use the candidate SHA for both packages; later evidence-only commits do not change the build source.
+**STRICT NO-GO (NM-6-R3, CP-105).** Three owner-confirmed defects (QTE look-to-reveal, Chapter I LOOK tutorial, ADS after the scripted United India House focus) block release; see [NM6_R3.md](../research/native-mouse/NM6_R3.md). The Linux archive below and the CP-104/Windows artifacts are invalid as final release candidates and stay protected as historical references; their qualification does not carry over to modified source. Historical candidate source `53efcee2af9e2ab134239325774eb172275d97aa`, tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`. Base is the exact public v0.2.76 Vulkan Stability tag and release branch `77321152650e4ee0d4f1a6cf354361377f75cb23`.
 
 ## Linux
 

@@ -2,6 +2,15 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3 (CP-105–107): v0.2.77 STRICT NO-GO.** Owner-confirmed BUG-01 (QTE look-to-reveal),
+BUG-02 (Chapter I LOOK tutorial) and BUG-03 (ADS lost after the United India House focus) block
+release. Native mode keeps mouse motion out of the guest right stick, so every original look-intent
+consumer upstream of the integrator injection sees nothing; BUG-02 reproduces in historical native
+runs. Guest consumers and BUG-03 are unconfirmed. Report, options and test plan:
+[NM6_R3.md](docs/research/native-mouse/NM6_R3.md). Sealed owner diagnostic kit
+`~/Games/order1886-nm6r3-diagnostic/` awaits launch authorization. No production code changed.
+The CP-095/CP-104 packages are historical references only, not final candidates.
+
 NM-5AB-R4 accepted 10/10, source `9a8075be56`, ELF `44b4853d`, GPU `1e51fd44`.
 CP-050 protects the exact runtime, wrapper, manifests and authenticated session. Owner
 accepted rifle ADS during rotation with no enemies and near enemies in both retail modes,

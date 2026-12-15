@@ -1,5 +1,7 @@
 # NM-7-WINE — v0.2.77 Windows package qualification from CachyOS
 
+**Paused by NM-6-R3 (CP-105).** Owner-confirmed scripted-input defects make v0.2.77 a strict NO-GO ([NM6_R3.md](NM6_R3.md)). The packages below are protected historical references, not final candidates: a corrected source needs a new frozen commit, both platform builds, aligned submodules, real hashes and tool-generated receipts. Windows CI needs separate authorization. CI, Wine and native Windows results stay separate.
+
 **NO-GO for publication.** The owner stopped the local Windows MSVC installation after exit 1602 and moved qualification to Wine (CP-097). CP-095/096 and prior Linux acceptance are unchanged. No feature work, weapon cycling, gameplay automation, or changes to the candidate. Build and validate both archives from `53efcee2af9e2ab134239325774eb172275d97aa` (tree `813be7dbbcc21f943f9fd4ec6dbf2da07a59eddf`). Windows independently verified the 32 CP-096 transfer files, Git objects, exact tree, six gitlinks, clean source and v0.2.76 ancestry. The **complete** Git bundle is `ac8676ea02ab02621c5cb9f5aa86d058f5de9e47e95274b34f79472620fefb63`, not the historical thin bundle.
 
 ## NM-7-CI (CP-100/101)

@@ -1,4 +1,4 @@
-# OMP resume: v0.2.77 qualification — Linux accepted, Windows Wine checks partial
+# OMP resume: NM-6-R3 — v0.2.77 STRICT NO-GO, scripted-input defects under investigation
 
 Standalone hand-off for a different coding agent. Issue #109, branch `research/native-pc-mouse`,
 worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git in
@@ -6,6 +6,21 @@ worktree `~/Projects/order1886-native-mouse` (Linux). Evidence lives OUTSIDE git
 Never delete evidence or run dirs: make a new uniquely named dir per run (owner rule). The owner
 tests physically on the desktop and asks the agent to launch kits there; do not run headless
 gameplay campaigns (unit tests, builds and static checks remain fine).
+
+## 000000. NM-6-R3 scripted gameplay input compatibility (CP-105–107)
+
+Owner-confirmed BUG-01 (QTE look-to-reveal), BUG-02 (Chapter I LOOK tutorial) and BUG-03 (ADS lost
+after the United India House focus) make v0.2.77 a strict NO-GO. Authorized: evidence, static
+investigation, design, test planning. **No production code change and no agent gameplay launch.**
+Full report, options A–D, regression plan: [NM6_R3.md](NM6_R3.md). Checkpoints `$E/checkpoints/CP-105..107.md`;
+decompiles and sampler source in `$E/nm6r3/`.
+
+Resume at the owner gate: kit `~/Games/order1886-nm6r3-diagnostic/` (`sha256sum -c --quiet
+KIT-MANIFEST.sha256`, digest `7d53fd8e`), sessions A/B/C in its `OWNER-DIAGNOSTIC-CHECKLIST.md`, only
+after explicit owner authorization. Evidence lands in `$E/nm6r3/sessions/`. Read `gdb/state.log`,
+`gdb/readers.log`, `camera-trace.bin`, `pad-record.txt` together; apply the decision rule in NM6_R3.md
+before writing any RED test. The CP-095/CP-104 packages and CP-090 kit stay protected references.
+Ponytail is not installed as a skill on this host; its minimal-change rules come from the owner brief.
 
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
