@@ -732,6 +732,41 @@ static void test_focus_blend_protections(void) {
         handed += camera_mouse_to_stick();
     }
     CHECK(handed == 0, "Blacksight exit (-0.97) stays out of the hand-off (%d)", handed);
+    /* R3CReview S1: entry estimates scatter (the throw band is 5x wider for the same reason).
+     * Estimates wobbling between -0.1955 and -0.2035 are one camera and must stay owned. */
+    camera_reset_for_tests();
+    tframe(7, 1, 0, 0.0f, 0x0c, 1, &p);
+    static const float wob_b1[] = {0.05f, 0.08f, 0.11f, 0.14f, 0.18f, 0.22f, 0.27f, 0.33f};
+    static const float wob_e[] = {-0.2035f, -0.1955f, -0.2030f, -0.1960f, -0.2035f, -0.1950f, -0.2025f, -0.1965f};
+    int drop = 0;
+    for (size_t k = 0; k < sizeof wob_b1 / sizeof *wob_b1; ++k) {
+        const float b1 = wob_b1[k], b0 = 1 - b1; /* look_a0 = 0, so a0 = e * b1 */
+        tframe(7, b0, b1, wob_e[k] * b1, 0x0c, 1, &p);
+        if (k >= 1) drop += !camera_mouse_to_stick(); /* frame 0 is the first usable estimate */
+    }
+    CHECK(drop == 0, "wobbling entry estimates keep the hand-off (%d dropouts)", drop);
+    /* R3CReview S3: the release-side proof expires with the hand-off. A settled focus older than
+     * 0.1 s must not shortcut a later blend into ownership. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    sleep_ms(130);
+    int revived = 0;
+    for (size_t k = 0; k < 3; ++k) { /* one frame below the usable floor, one single-band estimate */
+        const float b1 = k == 0 ? 0.01f : 0.05f;
+        tframe(7, 1 - b1, b1, -0.2f * b1, 0x0c, 1, &p);
+        revived += camera_mouse_to_stick();
+    }
+    CHECK(revived == 0, "stale focus_verified does not revive the hand-off (%d)", revived);
+    /* R3CReview N6: a blend heading to a deeper parameter leaves the family on the a0 bound. */
+    camera_reset_for_tests();
+    tframe(7, 0, 1, FOCUS_A0, 0x0c, 1, &p);
+    const uint64_t fb0 = camera_stats().focus_blend_frames;
+    for (size_t k = 1; k <= 6; ++k) {
+        const float b1 = k / 8.0f; /* a0 lerps -0.20 -> -0.60, below -0.202 from the first frame */
+        tframe(7, 1 - b1, b1, -0.2f - 0.4f * b1, 0x0c, 1, &p);
+    }
+    CHECK(camera_stats().focus_blend_frames == fb0, "blend drifting past -0.202 never joins (%llu new)",
+          (unsigned long long)(camera_stats().focus_blend_frames - fb0));
 }
 
 /* NM-6-R3 BUG-01 (CP-110/CP-111): the Turning Point runs with the hooked camera idle (owner Sessions B1/B2),

@@ -245,8 +245,11 @@ static Transition transition;
 static float absf(float v) { return v < 0 ? -v : v; }
 static int weapon_aim_parameter(float a0) { return a0 > -0.072f && a0 < -0.068f; }
 /* NM-6-R3 (CP-109): the settled focus/zoom camera's parameter; NM-6-R3-C (CP-116): the same band
- * proves the zoom endpoint of an entry blend from state+0xa0 (the throw-band discipline). */
+ * gates the settled camera. R3CReview S1: like the throw entry (see throw_aim_estimate), the
+ * endpoint estimate of an entry blend scatters, so its proof uses a wider band; a0 itself (the
+ * release-side bound) is read directly and stays at the narrow edge. */
 static int focus_endpoint(float e) { return e > -0.202f && e < -0.198f; }
+static int focus_entry_estimate(float e) { return e > -0.21f && e < -0.19f; }
 /* NM-5AB-R2: throw aim outside cover (grenade equipped, L2) settles at input 0x0c (no aim bit
  * 0x20, restricted bit 0x10 clear), blend (0,1,0) and camera parameter exactly -0.80 (owner session
  * 20261213T024358Z: 3 throws, 233 frames; r2g_amb/r2g_own). No other camera measured uses -0.80:
@@ -538,6 +541,14 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
          * throw, constrained and Blacksight endpoints cannot produce either proof; nothing is applied
          * natively on these frames - the stick owns the mouse (CP-111 mutual exclusion unchanged). */
         if (ctl != transition.ctl) { transition.focus_verified = 0; transition.focus_band_prev = 0; }
+        /* R3CReview S3: the release-side proof lives exactly as long as the hand-off it proved
+         * (0.1 s): an interrupted focus episode cannot shortcut a much later blend into ownership.
+         * Evaluated before this frame consults focus_verified. */
+        const int handoff_live = atomic_load_explicit(&stick_until_us, memory_order_acquire) > now_us_camera();
+        if ((look || ads || blacksight || (!focus && !handoff_live)) && transition.focus_verified) {
+            transition.focus_verified = 0;
+            transition.focus_band_prev = 0;
+        }
         int focus_blend = 0;
         if (!allowed && !blacksight && !focus && state && input) {
             float b[3], a0;
@@ -551,12 +562,11 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
                 * zoom is the proof; deeper parameters (throw -0.80, Blacksight -1.70..-0.97) are other
                 * families and never join. */
             else if (transition.look_a0_valid && b[1] >= 0.02f) {
-                const int band = focus_endpoint((a0 - b[0] * transition.look_a0) / b[1]);
+                const int band = focus_entry_estimate((a0 - b[0] * transition.look_a0) / b[1]);
                 focus_blend = band && transition.focus_band_prev;
                 transition.focus_band_prev = band;
             } else transition.focus_band_prev = 0;
         }
-        if (look || ads || blacksight) transition.focus_verified = 0;
         if (look || ads || blacksight || focus) transition.focus_band_prev = 0; /* a settled update restarts the entry estimator */
         if (focus) transition.focus_verified = 1;
         if (blacksight) stats.blacksight_frames++;
@@ -583,10 +593,12 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         if (!transition.chain) transition.aim_verified = 0;
         if (!blend) transition.estimate_valid = 0;
         const float step_in = *xmm0;
-        if (trace_only) { /* record what native would add (flag 4), apply nothing */
+        if (trace_only) { /* record what native would add (bit 2), apply nothing; the focus-blend
+                           * bit 2 is a production flag and is replaced here, keeping the NM-4 meaning */
             const int seen = ps4gpu_native_mouse_take(1, now_seconds(), &yaw, &pitch);
             yaw *= scale;
-            trace_update(ctl, state, input, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0, flags | (uint32_t)seen << 2);
+            trace_update(ctl, state, input, step_in, seen ? yaw * CAMERA_GUEST_YAW_SIGN : 0,
+                         (flags & ~4u) | (uint32_t)seen << 2);
             return;
         }
         /* One take per controller update: the pitch half waits for this update's pitch call. A
