@@ -1,13 +1,11 @@
 # Native PC mouse research status (Issue #109)
 
-**Current private phase:** NM-6-R3-E (CP-125–126), v0.2.77 **STRICT NO-GO**: CP-118 acceptance
-**21/21 PASS** remains the accepted baseline (kit `ba30c618`, source `2f92131b21`). The BUG-02
-look-activity experiment failed its objective with clean separation (hook executed, flags delivered,
-LOOK still incomplete) and was **reverted** by owner decision in `10f6293` (code identical to CP-118;
-suite exit 0, 47/47 mutants, 72 Python OK). A **read-only `look4` observation kit**
-`~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, CP-118 binaries) is sealed and **awaits a
-separate launch authorization**; it records the snapshot look test FUN_006a53f0's result at both call
-sites during mouse-only vs arrow-completed LOOK. Details: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-D. Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
+**Current private phase:** NM-6-R3-E (CP-127–128), v0.2.77 **STRICT NO-GO**, at the implementation
+authorization gate. CP-118 acceptance **21/21 PASS** remains the baseline (kit `ba30c618`, source
+`2f92131b21`); the BUG-02 experiment is reverted (`10f6293`). The read-only `look4` observation
+(session `20261215T064023Z-native-gdb-look4`, sealed) shows the snapshot look test FUN_006a53f0 returns
+1 only for arrow input (354/470 vs 0/4,101 for mouse), matching LOOK completion. Its observed consumer
+is a no-op, so causation is open; proposed next: read-only `look5` on the action map (0x90bd1f). Details: [NM6_R3.md](docs/research/native-mouse/NM6_R3.md) §NM-6-R3-D. Earlier: CP-095 Linux accepted; NM-7-CI artifact runs `49208945089`/`49210859542`; those packages are historical references, not final candidates. NM-6-R2 deferred, no R2A.
 NM-5D accepted 8/8 (`1bf761a61b`, protected `nm5d/protected-nm5d-1bf761a/`). NM-5C-S-R1 accepted 12/12 (CP-081).
 R1 `1031653746` and its session are protected at `nm5c/protected-r1-1031653746/`.
 Historical baselines CP-075/079 remain protected; NM-5C is closed.

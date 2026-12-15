@@ -1,11 +1,11 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-126 (2026-12-15):** CP-118 acceptance stands **21/21 PASS** (BUG-01, BUG-03 and the
-BUG-04 transitions physically accepted). The BUG-02 look-activity experiment ran, failed its objective
-with clean separation, and was **reverted** by owner decision (`10f6293`; code identical to CP-118
-`2f92131b21`). A read-only `look4` observation kit `~/Games/order1886-nm6r3-e-observe/` (manifest
-`2dbd1216`, CP-118 binaries) is sealed and **not launched**. See
-[NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO.
+**Status at CP-128 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**. The BUG-02 experiment
+was **reverted** (`10f6293`; code identical to CP-118 `2f92131b21`). The read-only `look4`
+observation ran and is sealed: the snapshot look test correlates with LOOK completion, but its observed
+consumer is a no-op, so causation is not established. The next proposal is one more read-only
+observation (`look5`). See [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122).
+v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
 (Sessions A, B1, B2, C1, C2; CP-105 to CP-110 in `$E/checkpoints/`, `$E` as in
@@ -439,4 +439,20 @@ block (mouse only 20 s → idle → arrows until LOOK completes → idle → one
 a separate owner authorization.** Outcome rule: 1-results only during the arrows plus completion after
 a steady run at one site ⇒ the gate is snapshot stick magnitude (only the owner-excluded option D could
 feed it ⇒ accepted-limitation decision); otherwise a mapped gameplay action remains the candidate.
+
+**look4 result (CP-127/128; session `20261215T064023Z-native-gdb-look4`, exit 0, sealed, MANIFEST
+`4621afff`; findings `$E/nm6r3/look4/findings-look4.md`).** Owner: LOOK stayed open mouse-only and
+completed during ~1.5 s of arrows (F9 used: one bracket). Site A returned 1 on 0/4,101 mouse-class
+calls and 354/470 stick-class calls; site B (0x6ad1f4) was never called. **Correlation strong;
+causation not established:** site A's 1-branch zeroes object+0x57c..0x587, which were already zero at
+all 27 edges (a no-op here), and the snapshot's three float readers are |x| > 0.01 tests that write no
+tutorial state. The arrows also drive the gameplay action map (FUN_0090bc10 stores each action's
+max-|binding| value at action+0x64, 0x90bd1f), which this run cannot separate from the snapshot.
+**Narrow compatibility signal** (native mode, mouse-motion frames only: sign·0.02 into
+owner+0x964/0x968 after the controller's copy; rotation, integrator and sensitivity untouched):
+feasible and rotation-neutral on static evidence, distinct from global stick emulation, but not
+justified until the consumer is identified. **Proposal at the gate:** read-only `look5`, a hardware
+breakpoint at 0x90bd1f logging action-value edges by index, plus site A and the controller (3 of 4
+registers). Audio anomaly (dialogue inaudible under gdb): no audio errors in the boot log; recorded,
+not investigated.
 

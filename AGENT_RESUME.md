@@ -2,16 +2,17 @@
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
 Current phase: [NM-6-R3-E](docs/research/native-mouse/NM6_R3.md#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122)
-at **CP-126**: owner decisions from the CP-124 gate applied. (1) The BUG-02 look-activity hook is
-**reverted** (`10f6293`; src/tests/gpu byte-identical to CP-118 `2f92131b21`; suite exit 0, 47/47
-mutants, 72 Python OK). (2) A **read-only `look4` observation kit is sealed and NOT launched**:
-`~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, identity `a56fd517`, CP-118 binaries
-byte-identical; adds only the passive sampler probe, launcher probe option and
-`diagnose-native-gdb-look4`). It records the 0/1 result of the snapshot look test FUN_006a53f0
-(|owner+0x964/0x968| > 0.01) at its two call sites during mouse-only vs arrow-completed LOOK.
-**Launching it needs a separate explicit owner authorization**; then authenticate the session and
-answer the outcome rule in NM6_R3.md §NM-6-R3-D. Do NOT add hooks, force completion, emulate sticks
-globally or touch sensitivity.
+at **CP-128, at the implementation authorization gate**. The owner-authorized read-only `look4`
+observation ran (session `20261215T064023Z-native-gdb-look4`, exit 0, sealed, MANIFEST `4621afff`).
+FUN_006a53f0 site A returned 1 on 0/4,101 mouse-class calls vs 354/470 arrow calls; site B never ran;
+the owner saw LOOK stay open with the mouse and complete during ~1.5 s of arrows. Correlation strong,
+causation NOT established: site A's 1-branch zeroed already-zero bytes (no-op), and the arrows also
+feed the action map (FUN_0090bc10 → action+0x64 at 0x90bd1f), which look4 cannot separate. A narrow
+snapshot signal is assessed as feasible and rotation-neutral but not yet justified. **Proposed next:
+read-only `look5`** (action-value edges at 0x90bd1f + site A + controller), awaiting owner decision.
+Audio anomaly in the gdb session (dialogue inaudible) recorded only; no log signature. Findings
+`$E/nm6r3/look4/findings-look4.md`. Do NOT add hooks, force completion, emulate sticks globally or
+touch sensitivity. The CP-126 revert (`10f6293`, code == CP-118 `2f92131b21`) stands.
 CP-118 acceptance stands **21/21 PASS** (session 20261215T045149Z-native sealed). The D experiment
 session 20261215T061303Z-native (12/17, sealed) refuted the activity-flag path; findings
 `$E/nm6r3/bug02/findings-r3e.md`. Kits: CP-118 `~/Games/order1886-nm6r3-c-owner-test/` (manifest

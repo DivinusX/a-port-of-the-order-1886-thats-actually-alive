@@ -83,6 +83,12 @@ sampler source `$E/nm6r3/nm6r3_gdb.py`, TDD `$E/nm6r3/look4/`) in the sealed kit
 `~/Games/order1886-nm6r3-e-observe/` (manifest `2dbd1216`, CP-118 binaries). **Not launched — a
 separate owner authorization is required.** Resume at `$E/checkpoints/CP-126.md`.
 
+**CP-127/128 update: look4 observed.** Session `20261215T064023Z-native-gdb-look4` (sealed,
+MANIFEST `4621afff`): the look test returns 1 only for arrows (354/470 vs 0/4,101 mouse); LOOK
+completed during the arrows (owner). Causation is not established (the site-A consumer was a no-op;
+the action map at 0x90bd1f is not separated). Proposed read-only `look5`; at the implementation gate.
+Findings `$E/nm6r3/look4/findings-look4.md`. Resume at `$E/checkpoints/CP-128.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

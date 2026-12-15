@@ -2,6 +2,15 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-127–128): v0.2.77 STRICT NO-GO; look4 observed, sealed, at the implementation
+gate.** Owner-authorized session `20261215T064023Z-native-gdb-look4` (exit 0, MANIFEST `4621afff`,
+read-only). FUN_006a53f0 site A: 0/4,101 ones for mouse vs 354/470 for arrows; site B never called;
+the owner saw LOOK complete only during the arrows. Correlation strong, causation not established: the
+observed consumer zeroes already-zero fields, and the arrows also feed the action map (0x90bd1f),
+which look4 cannot separate. A narrow snapshot signal is feasible and rotation-neutral but premature.
+Proposed: read-only `look5`. Audio anomaly under gdb is recorded only. Findings
+`$E/nm6r3/look4/findings-look4.md`; checkpoints CP-127, CP-128.
+
 **NM-6-R3-E (CP-125–126): v0.2.77 STRICT NO-GO; read-only observation kit sealed, NOT launched.**
 Owner decisions at the CP-124 gate applied: the BUG-02 look-activity experiment is **reverted**
 (`10f6293`; src/tests/gpu byte-identical to CP-118 `2f92131b21`; suite exit 0, 47/47 mutants, 72
