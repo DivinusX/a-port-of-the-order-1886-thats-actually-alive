@@ -9,7 +9,7 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 - **Focus/Examine transitions:** entry follows the view within ~1 frame and release hands back without the previous ~0.5 s entry wait / ~0.7 s post-release freeze; the held zoom intentionally keeps the game's analog stick rate (distinct from weapon ADS).
 - **Original menus (Native mode):** cursor support with hover/click/scroll/right-click across main, pause, settings and chapter-select widgets; improved capture restore after menus; Wayland fractional-scaling pointer alignment fixed.
 - **Infinite Throwables:** keeps the last grenade available after throwing.
-- **Unchanged:** public input default (Legacy), launcher UI, updater (`order1886-update-2`), shader cache v18, graphics providers, saves, F1 for non-mouse settings.
+- **Unchanged:** public input default (Legacy), updater (`order1886-update-2`), shader cache v18, graphics providers, saves, and the original launcher interface. The launcher Controls page **gained** the Mouse Input selector (Native/Legacy), a live Mouse status block (effective ADS sensitivity, next-launch request, last game startup) and a Restore Control Defaults action as part of this update.
 - **Validated:** Linux (CachyOS, RX 9070 XT/RADV): clean-source build, full automated suite (native tests + mutants + Python), owner physical qualification sessions with sealed camera/pad telemetry, portable package smoke on the relocated tarball. Windows: native build and on-machine qualification are pending for this source; none are claimed here.
 - **Release notes:** [v0.2.77](docs/releases/v0.2.77.md)
 
