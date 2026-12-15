@@ -1,10 +1,10 @@
 # NM-6-R3 — Scripted gameplay input compatibility (private, Issue #109)
 
-**Status at CP-131 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
-is reverted (`10f6293`). Read-only observations look4 and look5 are sealed: the native mouse reaches
-neither the snapshot nor the gameplay action layer, and arrow input moves 27 actions in 3 mappers. The
-gameplay-mapper consumer is not yet identified. The read-only **look6 kit is sealed, NOT launched**, and
-its launch awaits owner authorization. See
+**Status at CP-132 (2026-12-15):** CP-118 acceptance stands **21/21 PASS**; the BUG-02 experiment
+is reverted (`10f6293`). Read-only look4/look5/look6 are sealed. The native mouse reaches neither the
+snapshot nor the gameplay action layer. Gameplay-map consumers are name-keyed script pollers, and one
+direction poller (accessor 0xa13eb0, script node FUN_007225d0) stops exactly at LOOK completion. Next
+proposal: read-only look7 to name the polled action. See
 [NM-6-R3-D](#nm-6-r3-d--bug-02-look-activity-experiment-cp-120122). v0.2.77 remains NO-GO; BUG-02 open.
 
 **v0.2.77 STRICT NO-GO.** Three owner-confirmed defects block release. Diagnostics are complete
@@ -489,5 +489,26 @@ evidence sampler:
 - **Kit:** `~/Games/order1886-nm6r3-g-look6/` (CP-118 binaries and saves; manifest `c8958c2f…`, 551
   entries; identity `1b77bdf3…`); checklist: no arrows before step 3.
 
-Launch requires explicit owner authorization.
+Launch requires explicit owner authorization. (Launched at CP-132; result below.)
+
+**look6 result (CP-132; session `20261215T071500Z-native-gdb-look6`, exit 0, sealed, MANIFEST
+`a6142682`; findings `$E/nm6r3/look6/findings-look6.md`).**
+- **Run:** discovery found the gameplay mapper with no input (`0x10021a8fe0`, 211 actions; 0 late
+  discovery stops). The owner saw LOOK stay open with the mouse and complete only after moving right
+  **and** left.
+- **Action semantics:** action 0x50 is non-directional (+1 for both directions). Action 0x6 is signed X.
+  Correction: the look5 burst with 22 actions at −1 was a **Left** press.
+- **Readers:** every gameplay-map consumer queries a named action (128-bit key) through accessors
+  0xa13eb0–0xa147xx. Callers (reader stacks): FUN_007225d0 (← 0x722047 ← 0x6a1e1e), 0x7221e3
+  (← 0x722053 ← 0x6a1e1e), 0x2df6dd, 0x4eb2b7, Intuition 0x5a413e, and 0x6b6020 once near exit. None
+  reads actions 0x50/0x6.
+- **What stopped at completion:** the direction accessor 0xa13eb0 returns +1/−1 when the action value is
+  beyond ±0.4. FUN_007225d0 uses it to write `dir > 0` into the script blackboard (FUN_00a194e0, key
+  node+0x228). This accessor fell from a steady 13.6 to 12.5 calls per sampled frame between 27108.9 and
+  27109.9 s, right after the right/left sequence, while every other reader stayed flat. One such node
+  ended when LOOK completed.
+- **Still unknown:** which named action (or left/right pair) it polls.
+- **Proposal:** read-only look7 with breakpoints at 0xa13fde (action ID) and 0x722601 (node, key, result).
+  Then the minimal change: a Native-only, mouse-direction value of at least 0.4 on exactly those
+  gameplay-map action(s). No pad, camera-mapper, snapshot or sensitivity change.
 

@@ -99,6 +99,11 @@ snapshot signal is withdrawn because camera code reads the snapshot. Proposed re
 (manifest `c8958c2f`); sampler TDD `$E/nm6r3/look6/` (18/18, 7/7 mutants); the signature matches only
 `0x10021a9060` in the look5 data. Stop at the launch gate. Resume at `$E/checkpoints/CP-131.md`.
 
+**CP-132 update: look6 observed.** Session `20261215T071500Z-native-gdb-look6` (sealed, MANIFEST
+`a6142682`): gameplay-map consumers are name-keyed script pollers. Direction accessor 0xa13eb0 (node
+FUN_007225d0 → blackboard boolean) loses one poller at LOOK completion. Proposed read-only look7. Findings
+`$E/nm6r3/look6/findings-look6.md`. Resume at `$E/checkpoints/CP-132.md`.
+
 ## 00000. Release qualification and NM-7-WINE (CP-093–099)
 
 CP-091 authenticates the diagnostic boot `20261213T212206Z-saved` and freezes

@@ -2,6 +2,13 @@
 
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
+**NM-6-R3-E (CP-132): v0.2.77 STRICT NO-GO; look6 observed, sealed, at the implementation gate.**
+Session `20261215T071500Z-native-gdb-look6` (exit 0, MANIFEST `a6142682`, read-only). The gameplay map is
+consumed by name-keyed script pollers (reader stacks in `$E/nm6r3/look6/findings-look6.md`). The
+direction accessor 0xa13eb0 / script node FUN_007225d0 (value beyond ±0.4 → blackboard boolean) loses one
+poller exactly when LOOK completes; the owner needed right and left. Proposed: read-only look7 to name the
+action, then a Native-only mouse-direction value on exactly that gameplay-map action. Checkpoint CP-132.
+
 **NM-6-R3-E (CP-131): v0.2.77 STRICT NO-GO; look6 kit sealed, STOPPED at the launch gate.** Read-only
 `look6` (gameplay mapper found by ID signature without arrow input; read watches on mapper+0x50 and on
 the flags+value of actions 0x50 and 0x6). Sampler TDD 18/18, 7/7 mutants. Kit
