@@ -10,6 +10,8 @@ pgo/
 !launcher/order1886/app-icon.png
 # Project-made button prompt artwork (no game pixels): docs/order1886-button-prompts.md
 !scripts/button_prompts/**/*.png
+# F1 framing previews (WP-02C), embedded into libps4gpu: docs/verification/V0278_WP02C_FRAMING_PREVIEW.md
+!gpu/shim/assets/framing-*.png
 last_run.log
 dist/
 packaging/runtime-paths.nix

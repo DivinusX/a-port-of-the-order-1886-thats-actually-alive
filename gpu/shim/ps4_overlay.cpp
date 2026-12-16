@@ -21,6 +21,7 @@
 #include "ps4_cheats.h"
 #include "ps4_mouse_settings.h"
 #include "ps4_native_mouse.h"
+#include "ps4_framing_preview.h"
 #include "../ps4gpu.h"
 
 extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends this process
@@ -96,6 +97,11 @@ std::atomic<int> choice_result{-1}; // -1 open, -2 cancelled, else the chosen in
 std::vector<Ps4Png::Image> choice_pictures;
 std::vector<ImTextureData*> choice_textures, choice_retired;
 std::atomic<bool> choice_retiring{false};
+// WP-02C: the two "Cinematic framing" preview pictures (0 Original, 1 Vert+), embedded in this
+// library, decoded and uploaded once the first time the row's information panel shows them, then
+// kept for the session like the font atlas (no per-frame decoding or uploads).
+ImTextureData* framing_textures[2] = {};
+bool framing_wanted = false, framing_failed = false, framing_compare = false;
 float base_scale = 1.0f;
 
 std::mutex presentation_mutex;
@@ -827,6 +833,7 @@ struct Row {
     int cheat = -1;            // Mods rows: index into Ps4Cheats::Table(), apply stays null
     const char* badge = nullptr;  // short chip after the label ("Active", "Restart", ...)
     int badge_tone = 0;           // 0 gold, 1 green, 2 amber, 3 red
+    int preview = -1;             // WP-02C: framing preview picture to show (0 Original, 1 Vert+)
 };
 
 int focused = 0;
@@ -1687,6 +1694,7 @@ std::vector<Row> BuildRows(int tab) {
                         requested >= 0 ? note
                                        : std::string("Not available: the launcher's settings file was not found. Set it in the launcher."),
                         ApplyFraming});
+        rows.back().preview = requested >= 0 ? requested : (effective >= 0 ? effective : 0);
         if (pending) {
             rows.back().badge = "Restart";
         }
@@ -1943,6 +1951,11 @@ void Draw() {
         }
         if (confirm) {
             Change(rows, focused, rows[focused].kind == Kind::Toggle ? 0 : 1);
+        }
+        // WP-02C: Tab or Triangle (Y) on the framing row shows both previews side by side.
+        if (rows[focused].preview >= 0 &&
+            (ImGui::IsKeyPressed(ImGuiKey_Tab, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))) {
+            framing_compare = !framing_compare;
         }
         close = back;
     }
@@ -2334,6 +2347,42 @@ void Draw() {
         Text(dl, 22.0f * s, ImVec2(na.x + 24.0f * s, na.y + 15.0f * s), Ink, r.note.c_str(), nw);
         dy = nb.y;
     }
+    if (r.preview >= 0) {
+        // WP-02C: the REQUESTED framing as real gameplay (Original: its 2.40:1 band inside the
+        // bars; Vert+: the full 16:9 frame). The note above already says which framing runs now
+        // and whether a restart is needed. Pictures are uploaded once (UpdateFramingTextures).
+        framing_wanted = true;
+        dy += 22.0f * s;
+        const char* toggle = framing_compare ? "Single view (Tab or Triangle/Y)" : "View comparison (Tab or Triangle/Y)";
+        const ImVec2 ca(da.x + pad, dy);
+        const float cw = Chip(dl, s, ca, toggle, 0);
+        const ImVec2 cb(ca.x + cw, ca.y + TextSize(17.0f * s, toggle).y + 8.0f * s);
+        if (!dialog && inside(ca, cb) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            framing_compare = !framing_compare;
+        }
+        dy = cb.y + 16.0f * s;
+        static const char* const captions[2] = {"Original cinematic aspect - 2.40:1", "Full-screen 16:9 - Vert+"};
+        const int first = framing_compare ? 0 : r.preview, count = framing_compare ? 2 : 1;
+        const float gap = 16.0f * s;
+        const float w = framing_compare ? (wrap - gap) * 0.5f : std::min(wrap, 640.0f * s);
+        const float h = w * 9.0f / 16.0f;
+        for (int k = 0; k < count; ++k) {
+            const int which = first + k;
+            const ImVec2 a(da.x + pad + float(k) * (w + gap), dy), b(a.x + w, a.y + h);
+            if (ImTextureData* tex = framing_textures[which]) {
+                dl->AddImage(tex->GetTexRef(), a, b);
+            } else {
+                dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, 255));
+            }
+            dl->AddRect(a, b, which == r.preview ? AccentLine : LineStrong, 0.0f, 0, 1.0f);
+            Text(dl, 19.0f * s, ImVec2(a.x, b.y + 8.0f * s), which == r.preview ? Ink : Muted, captions[which], w);
+        }
+        dy += h + 40.0f * s;
+        const char* credit = framing_failed ? "Preview pictures are unavailable in this build."
+                                            : "Real gameplay captures of one scene. Vert+ field of view: PR #78 by Oreo81.";
+        Text(dl, 18.0f * s, ImVec2(da.x + pad, dy), Dim, credit, wrap);
+        dy += ImGui::GetFont()->CalcTextSizeA(18.0f * s, FLT_MAX, wrap, credit).y + 10.0f * s;
+    }
     dl->PopClipRect();
     desc_height = dy + desc_scroll + pad - da.y;
     if (desc_max > 0.0f) {
@@ -2524,7 +2573,8 @@ void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) 
     info.Device = instance.GetDevice();
     info.QueueFamily = instance.GetGraphicsQueueFamilyIndex();
     info.Queue = instance.GetGraphicsQueue();
-    // Font atlas plus the save list pictures (up to 33, and a closed list's until freed).
+    // Font atlas, the save list pictures (up to 33, and a closed list's until freed) and the two
+    // framing previews (WP-02C).
     info.DescriptorPoolSize = 128;
     info.MinImageCount = std::max(image_count, 2u);
     info.ImageCount = std::max(image_count, 2u);
@@ -2600,6 +2650,31 @@ void UpdateChoiceTextures() {
         return true;
     });
     choice_retiring = !choice_retired.empty();
+}
+
+// imgui_mutex held, before NewFrame: the framing previews become textures once, the first time
+// the row's panel asks for them; they stay for the session (two 384x216 RGBA pictures).
+void UpdateFramingTextures() {
+    if (!framing_wanted || framing_failed || framing_textures[0]) {
+        return;
+    }
+    const unsigned char* const data[2] = {Ps4FramingPreview::kOriginal, Ps4FramingPreview::kVertPlus};
+    const size_t sizes[2] = {Ps4FramingPreview::kOriginalSize, Ps4FramingPreview::kVertPlusSize};
+    Ps4Png::Image pictures[2];
+    for (int i = 0; i < 2; ++i) {
+        if (!Ps4Png::DecodeRgba(data[i], sizes[i], pictures[i])) {
+            framing_failed = true;
+            std::printf("Overlay: framing preview %d could not be decoded\n", i);
+            return;
+        }
+    }
+    for (int i = 0; i < 2; ++i) {
+        ImTextureData* tex = IM_NEW(ImTextureData)();
+        tex->Create(ImTextureFormat_RGBA32, pictures[i].width, pictures[i].height);
+        std::memcpy(tex->GetPixels(), pictures[i].rgba.data(), pictures[i].rgba.size());
+        ImGui::RegisterUserTexture(tex);
+        framing_textures[i] = tex;
+    }
 }
 
 // The save list takes the keys and buttons that move and confirm; the rest stays with the game
@@ -2903,6 +2978,7 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
 
     UpdateChoiceTextures();
+    UpdateFramingTextures();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     if (loading) {

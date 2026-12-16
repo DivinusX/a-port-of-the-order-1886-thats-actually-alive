@@ -65,7 +65,7 @@ MINGW*|MSYS*)
                perf-overlay cheats order-shader-math order-spirv spirv-stage-builtins vk-subgroup-size shader-cache-version addr64-readconst pipeline-binary-cache
                pipeline-binary-initialization amd-paths mouse-look mp3 videodec
                trophy-history audio-downmix cpu-check isa-emulate isa-stub tsc-clock
-               png-decode aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
+               png-decode framing-preview aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
                wave-stats pass-census frame-capture async-pipeline-cache
                async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range)
         ninja -C out/gpu "${tests[@]/%/-test}"
@@ -164,7 +164,7 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
     out/gpu/spirv-stage-builtins-test
@@ -179,6 +179,7 @@ if [[ ${1:-} == --test ]]; then
     out/gpu/vk-device-loss-test
     out/gpu/vk-acquire-lifecycle-test
     out/gpu/vk-gds-range-test
+    out/gpu/framing-preview-test
     out/gpu/texture-cache-budget-test
     out/gpu/blob-index-test
     out/gpu/artifact-capture-test
