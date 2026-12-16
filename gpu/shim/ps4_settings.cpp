@@ -435,6 +435,18 @@ int AspectValueAt(const std::string& text, size_t at) {
     if (value == "16:9") return 1;
     return -1;
 }
+
+// Next occurrence of `quoted` in KEY position: the previous non-whitespace character must be
+// '{' or ','. A JSON string value equal to the key text ("game_dir": "aspect_ratio") must not
+// shadow the real key, whose value would then be parsed or written by mistake.
+size_t FindKeyAt(const std::string& text, const std::string& quoted, size_t from) {
+    for (size_t at = text.find(quoted, from); at != std::string::npos; at = text.find(quoted, at + 1)) {
+        if (at == 0) continue;
+        const size_t prev = text.find_last_not_of(" \t\r\n", at - 1);
+        if (prev != std::string::npos && (text[prev] == '{' || text[prev] == ',')) return at;
+    }
+    return std::string::npos;
+}
 } // namespace
 
 bool PresetRecipe(int preset, QualityRecipe& out) {
@@ -613,8 +625,9 @@ int ParseEffectiveAspect(const std::string& prepared_json) {
     // prepared.json records the framing in both inputs and display_profile; either 16:9
     // occurrence means the image is Vert+-prepared. Unknown values are not receipts.
     int found = -1;
-    for (size_t at = prepared_json.find("\"aspect_ratio\""); at != std::string::npos;
-         at = prepared_json.find("\"aspect_ratio\"", at + 1)) {
+    const std::string key = "\"aspect_ratio\"";
+    for (size_t at = FindKeyAt(prepared_json, key, 0); at != std::string::npos;
+         at = FindKeyAt(prepared_json, key, at + 1)) {
         const int value = AspectValueAt(prepared_json, at);
         if (value == 1) return 1;
         if (value == 0) found = 0;
@@ -623,7 +636,7 @@ int ParseEffectiveAspect(const std::string& prepared_json) {
 }
 
 int ParseRequestedAspect(const std::string& settings_json) {
-    const size_t at = settings_json.find("\"aspect_ratio\"");
+    const size_t at = FindKeyAt(settings_json, "\"aspect_ratio\"", 0);
     return at == std::string::npos ? -1 : AspectValueAt(settings_json, at);
 }
 
@@ -641,7 +654,7 @@ bool StoreLauncherString(const char* key, const char* value) {
         return false;
     }
     const std::string quoted = std::string("\"") + key + "\"";
-    size_t at = text.find(quoted);
+    size_t at = FindKeyAt(text, quoted, 0);
     if (at == std::string::npos) return false;
     at = text.find(':', at + quoted.size());
     if (at == std::string::npos) return false;

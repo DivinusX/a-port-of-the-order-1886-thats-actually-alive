@@ -45,6 +45,12 @@ int main() {
     assert(Ps4Settings::ParseEffectiveAspect("{\"aspect_ratio\":\"16:9\"}") == 1);
     // An unrelated "aspect_ratio" mention with an unknown value is not a receipt.
     assert(Ps4Settings::ParseEffectiveAspect("{\"aspect_ratio\": \"21:9\"}") == -1);
+    // Key position required: a string VALUE equal to "aspect_ratio" must not shadow the key.
+    assert(Ps4Settings::ParseRequestedAspect(
+               "{\"game_dir\": \"aspect_ratio\", \"runtime\": \"x\", \"aspect_ratio\": \"16:9\"}") == 1);
+    assert(Ps4Settings::ParseEffectiveAspect(
+               "{\"inputs\": {\"note\": \"aspect_ratio\"}, \"display_profile\": "
+               "{\"aspect_ratio\": \"16:9\"}}") == 1);
 
     // --- ParseRequestedAspect: the framing the launcher will prepare next.
     assert(Ps4Settings::ParseRequestedAspect("{}") == -1);
@@ -74,6 +80,13 @@ int main() {
 
     // Missing file or missing key: refuse, never corrupt, never create.
     assert(!Ps4Settings::StoreLauncherString("volume", "0.5"));
+    // A value literally equal to the key text must not be written into.
+    WriteFile("settings.json", "{\"game_dir\": \"aspect_ratio\", \"runtime\": \"\", \"aspect_ratio\": \"original\"}");
+    assert(Ps4Settings::StoreLauncherString("aspect_ratio", "16:9"));
+    text = ReadFile("settings.json");
+    assert(text.find("\"game_dir\": \"aspect_ratio\"") != std::string::npos);  // value untouched
+    assert(text.find("\"runtime\": \"\"") != std::string::npos);               // neighbour untouched
+    assert(text.find("\"aspect_ratio\": \"16:9\"") != std::string::npos);      // real key updated
     fs::remove("settings.json");
     assert(!Ps4Settings::StoreLauncherString("aspect_ratio", "16:9"));
     assert(!fs::exists("settings.json"));

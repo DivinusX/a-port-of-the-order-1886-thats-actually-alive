@@ -982,6 +982,20 @@ void ApplyRenderWidth(int index) {
                6000);
 }
 
+void ApplyFraming(int index) {
+    // WP-02B: the framing choice is a launcher-settings request only; the prepared image bakes
+    // it, so the notice states the restart, exactly like ApplyRenderWidth does for the width.
+    if (index != 0 && index != 1) return;
+    if (!Ps4Settings::StoreLauncherString("aspect_ratio", index == 1 ? "16:9" : "original")) {
+        ShowNotice("Could not save the framing: set it in the launcher.", 6000);
+        return;
+    }
+    Ps4Settings::Get().launcher_aspect = index;
+    ShowNotice(std::string(index == 1 ? "16:9 Vert+ framing saved." : "Original cinematic framing saved.") +
+                   " Restart the game to prepare the new framing.",
+               6000);
+}
+
 struct UpscalingChoice {
     const char* label;
     int upscaler; ///< Ps4Settings::Upscaler; UpscalerOff for Linear and FSR 1
@@ -1672,11 +1686,7 @@ std::vector<Row> BuildRows(int tab) {
                         "setting and the home page shows which framing runs.",
                         requested >= 0 ? note
                                        : std::string("Not available: the launcher's settings file was not found. Set it in the launcher."),
-                        [](int index) {
-                            if (Ps4Settings::StoreLauncherString("aspect_ratio", index == 1 ? "16:9" : "original")) {
-                                Ps4Settings::Get().launcher_aspect = index;
-                            }
-                        }});
+                        ApplyFraming});
         if (pending) {
             rows.back().badge = "Restart";
         }
