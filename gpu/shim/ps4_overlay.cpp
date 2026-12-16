@@ -1699,23 +1699,28 @@ std::vector<Row> BuildRows(int tab) {
             rows.back().badge = "Restart";
         }
     }
-    const bool ultrawide_ok = s.ultrawide_available.load();
-    rows.push_back({nullptr, "Cinematic picture fills the window", Kind::Toggle, {"Off", "Fill screen"},
-                    s.ultrawide && ultrawide_ok ? 1 : 0, ultrawide_ok, "Cinematic picture fills the window",
-                    "The game's picture is 2.4:1: normally it sits inside a 16:9 frame with black bars "
-                    "above and below. Fill screen shows only the picture, scaled to fit any window "
-                    "shape: nothing left over at 21:9 or 2.4:1, thin bars at 20:9, side bars only at "
-                    "32:9 - the right setting for Sunshine and Moonlight stream resolutions that match "
-                    "no monitor. Menus, subtitles and prompts stay inside the picture. Changes right "
-                    "away.",
-                    ultrawide_ok ? std::string()
-                                 : std::string("Not available: choose Original framing (this menu's "
-                                               "Cinematic framing row, or the launcher). "
-                                               "With 16:9 framing there are no bars to remove."),
-                    [](int index) {
-                        Ps4Settings::Get().ultrawide = index == 1;
-                        Ps4Settings::SaveQuality();
-                    }});
+    // V278-CP-008: shown only while the RUNNING framing is Original (or unknown); a running 16:9
+    // Vert+ image has no bars to fill, so the row is hidden. A pending framing change does not
+    // move it until the restart. The saved preference (ultrawide) is left untouched.
+    if (Ps4Settings::CinematicFillVisible()) {
+        const bool ultrawide_ok = s.ultrawide_available.load();
+        rows.push_back({nullptr, "Cinematic picture fills the window", Kind::Toggle, {"Off", "Fill screen"},
+                        s.ultrawide && ultrawide_ok ? 1 : 0, ultrawide_ok, "Cinematic picture fills the window",
+                        "The game's picture is 2.4:1: normally it sits inside a 16:9 frame with black bars "
+                        "above and below. Fill screen shows only the picture, scaled to fit any window "
+                        "shape: nothing left over at 21:9 or 2.4:1, thin bars at 20:9, side bars only at "
+                        "32:9 - the right setting for Sunshine and Moonlight stream resolutions that match "
+                        "no monitor. Menus, subtitles and prompts stay inside the picture. Changes right "
+                        "away.",
+                        ultrawide_ok ? std::string()
+                                     : std::string("Not available: choose Original framing (this menu's "
+                                                   "Cinematic framing row, or the launcher). "
+                                                   "With 16:9 framing there are no bars to remove."),
+                        [](int index) {
+                            Ps4Settings::Get().ultrawide = index == 1;
+                            Ps4Settings::SaveQuality();
+                        }});
+    }
     AddHdrRows(rows);
     rows.push_back({"Overlay", "FPS counter", Kind::Toggle, {"Off", "On"}, s.show_fps ? 1 : 0, true,
                     "FPS counter", "The performance card in a corner of the screen: frame rate, frame "

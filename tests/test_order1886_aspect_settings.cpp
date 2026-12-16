@@ -92,6 +92,32 @@ int main() {
     assert(!fs::exists("settings.json"));
     fs::remove_all(dir);
 
+    // --- V278-CP-008: "Cinematic picture fills the window" follows the EFFECTIVE framing only
+    // (prepared/prepared.json), never the requested one (settings.json); hiding it keeps the
+    // player's saved fill preference (graphics.ini ultrawide=1).
+    fs::path vis = fs::temp_directory_path() / "order1886-cinematic-fill-visibility";
+    fs::remove_all(vis);
+    fs::create_directories(vis / "prepared");
+    fs::current_path(vis);
+    struct Case { const char* effective; const char* requested; bool visible; };
+    const Case cases[] = {{"original", "original", true}, {"original", "16:9", true},
+                          {"16:9", "16:9", false}, {"16:9", "original", false}};
+    for (const Case& c : cases) {
+        WriteFile("prepared/prepared.json", std::string("{\"inputs\": {\"aspect_ratio\": \"") + c.effective +
+                                                "\"}, \"display_profile\": {\"aspect_ratio\": \"" + c.effective + "\"}}");
+        WriteFile("settings.json", std::string("{\"aspect_ratio\": \"") + c.requested + "\", \"render_width\": 1920}");
+        WriteFile("graphics.ini", "ultrawide=1\n");
+        Ps4Settings::LoadQuality();
+        assert(Ps4Settings::CinematicFillVisible() == c.visible);
+        assert(Ps4Settings::Get().launcher_aspect.load() == (std::string(c.requested) == "16:9" ? 1 : 0));
+        // Hidden or shown, the saved preference survives a save.
+        assert(Ps4Settings::Get().ultrawide.load());
+        Ps4Settings::SaveQuality();
+        assert(ReadFile("graphics.ini").find("ultrawide=1") != std::string::npos);
+    }
+    fs::current_path(fs::temp_directory_path());
+    fs::remove_all(vis);
+
     std::printf("aspect-settings test: ok\n");
     return 0;
 }

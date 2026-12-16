@@ -244,6 +244,10 @@ int ParseRequestedAspect(const std::string& settings_json);
 /// One string launcher setting (settings.json key) for the next launch; false when the file or
 /// the key is missing. Atomic tmp+rename write like StoreLauncherNumber; never creates the file.
 bool StoreLauncherString(const char* key, const char* value);
+/// V278-CP-008: F1 shows "Cinematic picture fills the window" only while the EFFECTIVE (running)
+/// framing is not 16:9 Vert+ (effective_aspect from prepared.json). The requested framing never
+/// decides it; hiding leaves the saved ultrawide preference untouched.
+bool CinematicFillVisible();
 
 /// Render resolution divisor of a preset (1.0 native, 1.5 quality, ...).
 float PresetScale(int preset);

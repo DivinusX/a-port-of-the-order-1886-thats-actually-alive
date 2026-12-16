@@ -640,6 +640,12 @@ int ParseRequestedAspect(const std::string& settings_json) {
     return at == std::string::npos ? -1 : AspectValueAt(settings_json, at);
 }
 
+bool CinematicFillVisible() {
+    // Only a running 16:9 Vert+ image hides the row (no bars to fill); Original and an unknown
+    // receipt keep it, the latter shown unavailable as before.
+    return Get().effective_aspect.load() != 1;
+}
+
 bool StoreLauncherString(const char* key, const char* value) {
     // Replace the quoted value in place; the launcher owns the rest of the file. Missing file
     // or missing key: refuse (never create, never corrupt), like EditLauncherNumbers.
