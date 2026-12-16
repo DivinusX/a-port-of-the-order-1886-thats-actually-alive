@@ -1643,6 +1643,44 @@ std::vector<Row> BuildRows(int tab) {
                         s.rcas && !s.rcas_applied.load() ? "Not running now: choose FSR 1, or an output that matches the render size." : "",
                         ApplySharpening});
     }
+    // WP-02B: cinematic framing (aspect ratio) - the launcher's selector mirrored here. The
+    // Vert+ FOV/aspect patch (PR #78, Oreo81) is baked into the prepared image, so a change is
+    // restart-required: this row records the request in the launcher's settings.json and the
+    // next Play re-prepares the game once. Never applied live, never simulated.
+    {
+        const int requested = s.launcher_aspect.load();
+        const int effective = s.effective_aspect.load();
+        std::string note;
+        if (effective >= 0) {
+            note = "The game runs " + std::string(effective ? "16:9 Vert+" : "Original") + " framing now.";
+        }
+        const bool pending = requested >= 0 && effective >= 0 && requested != effective;
+        if (pending) {
+            note += " Restart the game to switch to " + std::string(requested ? "16:9 Vert+" : "Original")
+                  + " framing (the launcher prepares the game again once).";
+        }
+        rows.push_back({nullptr, "Cinematic framing", Kind::Choice,
+                        {"Original cinematic aspect", "16:9 Vert+ (experimental)"},
+                        requested >= 0 ? requested : (effective >= 0 ? effective : 0), requested >= 0,
+                        "Cinematic framing",
+                        "Original keeps the game's 2.4:1 cinematic picture with bars inside the "
+                        "16:9 frame. 16:9 Vert+ restores the true vertical field of view at full "
+                        "screen (the patch from PR #78 by Oreo81, ported from saxons-kicks; "
+                        "restored in v0.2.78); it is experimental. Framing is baked into the "
+                        "prepared game image: it applies at the next launch, when the launcher "
+                        "prepares the game again. The launcher's Graphics page carries the same "
+                        "setting and the home page shows which framing runs.",
+                        requested >= 0 ? note
+                                       : std::string("Not available: the launcher's settings file was not found. Set it in the launcher."),
+                        [](int index) {
+                            if (Ps4Settings::StoreLauncherString("aspect_ratio", index == 1 ? "16:9" : "original")) {
+                                Ps4Settings::Get().launcher_aspect = index;
+                            }
+                        }});
+        if (pending) {
+            rows.back().badge = "Restart";
+        }
+    }
     const bool ultrawide_ok = s.ultrawide_available.load();
     rows.push_back({nullptr, "Cinematic picture fills the window", Kind::Toggle, {"Off", "Fill screen"},
                     s.ultrawide && ultrawide_ok ? 1 : 0, ultrawide_ok, "Cinematic picture fills the window",
@@ -1653,7 +1691,8 @@ std::vector<Row> BuildRows(int tab) {
                     "no monitor. Menus, subtitles and prompts stay inside the picture. Changes right "
                     "away.",
                     ultrawide_ok ? std::string()
-                                 : std::string("Not available: choose Original framing in the launcher. "
+                                 : std::string("Not available: choose Original framing (this menu's "
+                                               "Cinematic framing row, or the launcher). "
                                                "With 16:9 framing there are no bars to remove."),
                     [](int index) {
                         Ps4Settings::Get().ultrawide = index == 1;
