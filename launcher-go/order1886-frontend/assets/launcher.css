@@ -35,3 +35,16 @@
 .advanced[open]>summary>span:first-child:before{content:"▾ "}
 .advanced>.rows{margin:0 14px 14px;background:var(--bg)}
 .advanced>.utility-section{margin:0 14px 14px}
+/* WP-02C framing preview (Graphics > Framing) and its comparison dialog. */
+.framing-preview{margin:10px 0 0;display:flex;gap:12px;align-items:flex-start;max-width:62ch}
+.framing-preview img{width:160px;height:90px;object-fit:cover;border:1px solid var(--line-strong);border-radius:4px;background:#000;flex:none}
+.framing-preview figcaption{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.framing-preview figcaption strong{color:var(--ink);font-weight:600}
+.framing-preview .framing-status.pending{color:var(--accent)}
+.framing-preview button{align-self:flex-start;padding:4px 10px;font-size:12px}
+#framing-compare{width:min(1040px,94vw);max-width:94vw}
+#framing-compare .framing-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+#framing-compare figure{margin:0}
+#framing-compare img{width:100%;height:auto;aspect-ratio:16/9;display:block;background:#000;border:1px solid var(--line-strong);border-radius:4px}
+#framing-compare figcaption{margin-top:6px;font-size:12px;color:var(--muted)}
+#framing-compare p{font-size:12px;color:var(--muted);max-width:none}
