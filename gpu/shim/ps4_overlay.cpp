@@ -2366,6 +2366,7 @@ void Draw() {
         const float gap = 16.0f * s;
         const float w = framing_compare ? (wrap - gap) * 0.5f : std::min(wrap, 640.0f * s);
         const float h = w * 9.0f / 16.0f;
+        float cap_h = 0.0f; // captions wrap in narrow (16:10, Steam Deck, 5:4) compare slots
         for (int k = 0; k < count; ++k) {
             const int which = first + k;
             const ImVec2 a(da.x + pad + float(k) * (w + gap), dy), b(a.x + w, a.y + h);
@@ -2376,8 +2377,9 @@ void Draw() {
             }
             dl->AddRect(a, b, which == r.preview ? AccentLine : LineStrong, 0.0f, 0, 1.0f);
             Text(dl, 19.0f * s, ImVec2(a.x, b.y + 8.0f * s), which == r.preview ? Ink : Muted, captions[which], w);
+            cap_h = std::max(cap_h, ImGui::GetFont()->CalcTextSizeA(19.0f * s, FLT_MAX, w, captions[which]).y);
         }
-        dy += h + 40.0f * s;
+        dy += h + 8.0f * s + cap_h + 16.0f * s;
         const char* credit = framing_failed ? "Preview pictures are unavailable in this build."
                                             : "Real gameplay captures of one scene. Vert+ field of view: PR #78 by Oreo81.";
         Text(dl, 18.0f * s, ImVec2(da.x + pad, dy), Dim, credit, wrap);
