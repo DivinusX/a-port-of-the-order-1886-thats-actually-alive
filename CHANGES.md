@@ -1,4 +1,35 @@
-# Changes Made - November 18, 2026
+# Changelog
+
+Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
+
+## v0.2.77 — Native PC Mouse Input Update — December 15, 2026 (Windows and Linux)
+
+- **Native Mouse Input (research/native-pc-mouse, Issues #34 and #109):** mouse movement drives the gameplay camera directly instead of emulating the right stick, gated on the game's own camera-ownership states. Covered and uncovered weapon aiming, ADS entry/release blends, grenade aiming and Blacksight keep their documented behaviors; the F1 ADS multiplier applies to the native contribution on the conventional aim route only. Off by default; selected in the launcher Controls page or F1 → Controls (restart applies the mode).
+- **Tutorial prompts in Native mode:** the Chapter I LOOK/Examine prompts complete with a steady mouse turn (the game's directional action 0xd2 is fed only by mouse motion, and real stick/arrow values always win); arrows, stick and touchpad paths are unchanged.
+- **Focus/Examine transitions:** entry follows the view within ~1 frame and release hands back without the ~0.5 s entry wait and ~0.7 s post-release freeze that earlier Native development builds showed; the held zoom intentionally keeps the game's analog stick rate (distinct from weapon ADS).
+- **Original menus (Native mode):** cursor support with hover/click/scroll/right-click across main, pause, settings and chapter-select widgets; improved capture restore after menus; Wayland fractional-scaling pointer alignment fixed.
+- **Infinite Throwables:** keeps the last grenade available after throwing.
+- **Unchanged:** public input default (Legacy), updater (`order1886-update-2`), shader cache v18, graphics providers, saves, and the original launcher interface. The launcher Controls page **gained** the Mouse Input selector (Native/Legacy), a live Mouse status block (effective ADS sensitivity, next-launch request, last game startup) and a Restore Control Defaults action as part of this update.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): clean-source build, full automated suite (native tests + mutants + Python), owner physical qualification sessions with sealed camera/pad telemetry, portable package smoke on the relocated tarball. Windows (native x86-64): CI build and packaging verification (68 native checks, effective LTO, full package-manifest digests, DLSS/FSR provider contracts) and owner-verified manual functional qualification 8/8 PASS on the packaged build — launcher startup and game boot, title/chapter/pause menu mouse navigation, F1 overlay mouse interaction, Native mouse camera movement, ADS and sensitivity, controller ↔ keyboard/mouse switching, Alt-Tab recovery and normal shutdown. Wine-based runtime startup was also confirmed; the launcher GUI's WebView2 dependency is not supported under Wine and is not a Windows defect.
+- **Release notes:** [v0.2.77](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.77)
+
+## v0.2.76 — December 11, 2026 (Windows and Linux) — Vulkan Stability Update
+
+- **High render widths (GAP-17):** fixes device loss (exit 23) at internal render widths above about 3100 (3200, 3840). An unbounded per-frame GDS clear overran the emulated 64 KiB GDS. Command-processor GDS fills, copies and reads are now limited to the GDS; the GDS stays 64 KiB.
+- **Vulkan synchronization (PKG-2A):**
+  - unified depth transitions with matching read-only layouts (SV-01);
+  - per-pass attachment write barriers and pass-split re-transitions (SV-02);
+  - loading-frame read access (SV-03);
+  - per-image swapchain acquire fences (SV-04);
+  - a hardened acquire lifecycle with a deterministic test (FU-01);
+  - bounded recreation-cause diagnostics (FU-03).
+- **Builds:** Windows and Linux release builds fail when requested LTO does not take effect. PGO stays off.
+- **Unchanged:** launcher, F1, controls, mods, saves, updater (`order1886-update-2`) and shader cache v18.
+- **Validated:**
+  - Linux, RX 9070 XT: 24 automated sessions; owner 14/14 in a 32-minute 3840×1600 session.
+  - Windows, RTX 5050 Laptop: W1–W8; package and forward update; owner 10/10 at width 3840.
+  - Uncapped frame rate 2.0–2.6 % below v0.2.75 on Windows (RTX 5050 Laptop) and within 0.75 % on Linux (RX 9070 XT), from the added barriers; unchanged with VSync at 60. No performance improvement claimed.
+- **Known limitations:** see [v0.2.76 release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.76). They include Issue #27, controller selection with virtual controllers, FU-04/FU-05 and inherited validation messages.
 
 ## v0.2.75 — December 9, 2026 (Windows and Linux)
 
