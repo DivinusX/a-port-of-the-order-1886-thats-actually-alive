@@ -252,14 +252,22 @@ class Worker:
         else:
             trophy_catalog_error = "Select a valid game folder to show installed achievement artwork."
         controls = mouse_controls.launch_view(values, os.environ)
+        # WP-02B: framing (aspect ratio) requested vs effective. The prepared image bakes the
+        # Vert+ patch, so a mismatch is restart-required, shown honestly, never simulated.
+        framing = {"requested": values.get("aspect_ratio", "original"), "effective": None,
+                   "restart_required": False}
         try:
             last_run = json.loads((self.state / "logs/last-run.json").read_text(encoding="utf-8"))
             if last_run.get("mode") == "boot":
                 controls["last_startup"] = last_run.get("mouse_startup")
+            effective = (last_run.get("display_profile") or {}).get("aspect_ratio")
+            if effective in ("original", "16:9"):
+                framing["effective"] = effective
+                framing["restart_required"] = effective != framing["requested"]
         except (OSError, ValueError, AttributeError):
             pass
         return {"version": 1, "settings": values, "fields": fields, "pages": PAGES,
-                "controls": controls,
+                "controls": controls, "framing": framing,
                 "trophies": trophies, "trophy_error": trophy_error,
                 "trophy_catalog": trophy_catalog, "trophy_catalog_error": trophy_catalog_error,
                 "languages": LANGUAGES, "translations": table(values.get("ui_language", "en")),
