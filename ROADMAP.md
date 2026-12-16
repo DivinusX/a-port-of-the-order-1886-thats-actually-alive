@@ -47,6 +47,38 @@ and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-a
 - Reproduce reported failures and validate targeted fixes before release.
 - Related report: [#40](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/40).
 
+## Cross-cutting — Community Contribution Integrity (proposed v0.2.78) — In progress
+
+Git ancestry does not prove a merged contribution still exists in production: PR #78 (Oreo81,
+true Vert+ FOV for 16:9) was an ancestor of the current baseline yet its bytes were dropped at a
+lineage-join merge. Audit effective content, not history, and restore or close each item with
+contributor credit.
+
+- **PR #78 — Vert+ FOV (Oreo81):** restored on `research/v0278-vertplus` as the v0.2.78 candidate
+  (byte-checked signatures for CUSA00785 01.02, all-or-nothing application, recipe-versioned cache
+  invalidation; DivinusX unit tests recovered from `test/pr78-vert-fov`). Dependencies: none.
+  Remaining risk: owner same-scene FOV measurement (horizontal coverage unchanged, vertical
+  expanded) and HUD/ADS/cinematic checks at 21:9 and 32:9 before qualification.
+- **Issue #40 PlayGo fix (kevnician):** superseded by the hardened WP-01 implementation on
+  `research/v0278-playgo` (metadata precedence, malformed-vs-missing fail-closed, `archivemap.bin`
+  PFS fallback, lifecycle and locking); reporter-specific CUSA00076 qualification stays separate
+  from local CUSA00785 results. Credit: kevnician.
+- **PR #59 Xbox button prompts (`877a68c`):** assets and tests present at the baseline; behavioral
+  verification outstanding in the contribution audit.
+- **PR #60 hide Linux updater (`2624b60`, `ff30ca9`):** `launcher-go/update.go` gates the updater
+  to Windows, but the prebuilt `launcher-frontend` bundle shows no matching flag — determine
+  whether the Go launcher rebuild superseded or silently dropped it before v0.2.78 ships.
+- **Inherited `crazyquark` PRs #138/#140/#141/#143/#149/#151 (JulioCacko era):** ancestors of the
+  baseline; effective-content inspection outstanding (`vk_rasterizer.cpp`, `buffer_cache.cpp`,
+  launcher styles, `order1886_options.py`).
+- **GoW3-era community PRs (FelipePrado0, 1M7md-CS, brunoweierich-ctrl, vitorinoluca, mv-estrela,
+  hmathsan, weversonl, biologyscience):** classify individually as applicable or out-of-scope for
+  this title.
+- **Gate:** a deterministic pre-release contribution-integrity check
+  (`tests/test_contribution_integrity.py`) wired into CI so approved features (PlayGo metadata and
+  fallback, Vert+ FOV, UI band/glyph fixes, F1 menu, Xbox prompts) fail loudly if a future merge
+  drops them, plus a persistent `docs/verification/COMMUNITY_CONTRIBUTIONS.md` ledger.
+
 ## Phase IV — Adaptive Memory Management (proposed v0.2.79) — Research
 
 - Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
