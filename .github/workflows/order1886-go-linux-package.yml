@@ -166,7 +166,8 @@ jobs:
             test_order1886_packaging_coverage.py test_order1886_precompile.py \
             test_order1886_worker.py test_order1886_worker_protocol.py \
             test_issue92_content_validation.py test_savedata_restore.py \
-            test_order1886_release_receipt.py test_order1886_recomplauncher.py; do
+            test_order1886_release_receipt.py test_order1886_recomplauncher.py \
+            test_order1886_display.py test_order1886_prepatched_source.py; do
             python -m unittest discover -s tests -p "$pattern"
           done
       - name: Verify runtime build receipt
