@@ -7,6 +7,7 @@ import {createSettingsSaver} from './settings-save';
 import {parseUpdate, updateHeadline, updateSection, type UpdateStatus} from './updates';
 import {timingPanel, type Timing} from './timing-panel';
 import {patchCatalogue, type CatalogueRow} from './patch-catalogue';
+import {framingChip} from './framing';
 import wails from '../../wails.json';
 
 type Choice = {value:string|number; label:string; available:boolean; reason:string};
@@ -186,7 +187,7 @@ function home() {
  <div><dt>${escape(t('Display'))}</dt><dd>${escape(values.display_mode)}</dd></div>
  <div><dt>${escape(t('Upscaling'))}</dt><dd>${escape(values.presentation_filter==='fsr1'?'FSR 1':values.presentation_filter)}</dd></div>
  <div><dt>${escape(t('Game frame rate'))}</dt><dd>${escape(values.frame_rate)} FPS</dd></div>
- <div><dt>${escape(t('Framing'))}</dt><dd>${escape(values.aspect_ratio)}</dd></div></dl>
+ <div><dt>${escape(t('Framing'))}</dt><dd>${escape(framingChip(snapshot.framing, values.aspect_ratio, t))}</dd></div></dl>
  <p class="quiet-copy">${escape(t('GPU readback policy'))}: ${escape(values.readbacks||'relaxed')}</p>
  <p class="quiet-copy">${escape(t('Configured values; measured performance is recorded separately.'))}</p></div>
  <div class="installation"><h2>${escape(t('Game installation'))}</h2>
