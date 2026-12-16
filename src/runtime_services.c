@@ -2,7 +2,8 @@
  *   - one local user (id 1) who is logged in but not signed in to PSN;
  *   - network cable unplugged: NetCtl disconnected, sockets unavailable;
  *   - common dialogs complete immediately (no UI is drawn yet);
- *   - the whole package is installed (PlayGo reports every chunk local).
+ *   - PlayGo chunk bounds come from PKG metadata (or PFS archivemap.bin when absent),
+ *     tracked separately from local core-content readiness.
  * Every entry here is an explicit contract; unknown functions still stop. */
 #define _GNU_SOURCE
 #include "runtime.h"
@@ -35,10 +36,17 @@
 #define NET_EINVAL ((int32_t)0x80410116)
 #define HTTP_NETWORK ((int32_t)0x80431063)
 #define DIALOG_NOT_INITIALIZED ((int32_t)0x80B80003)
+#define PLAYGO_NOT_INITIALIZED ((int32_t)0x80B20005)
+#define PLAYGO_ALREADY_INITIALIZED ((int32_t)0x80B20006)
+#define PLAYGO_ALREADY_STARTED ((int32_t)0x80B20007)
 #define PLAYGO_BAD_HANDLE ((int32_t)0x80B20009)
 #define PLAYGO_BAD_POINTER ((int32_t)0x80B2000A)
 #define PLAYGO_BAD_SIZE ((int32_t)0x80B2000B)
 #define PLAYGO_BAD_CHUNK ((int32_t)0x80B2000C)
+#define PLAYGO_CHUNK_ID_INVALID ((uint16_t)0xFFFFu)
+#define PLAYGO_MAX_CHUNKS 1000
+#define PLAYGO_ARCHIVEMAP_MAX_ENTRIES 65536u
+#define PLAYGO_O_DIRECTORY 0x20000
 #define AUDIO_IN_NOT_OPENED ((int32_t)0x80260109)
 #define TROPHY_INVALID ((int32_t)0x80551604)
 
@@ -532,83 +540,322 @@ static ABI int32_t trophy_abort_handle(int32_t id) { return runtime_trophy_abort
 static ABI int32_t trophy_destroy_handle(int32_t id) { return runtime_trophy_destroy_handle(id); }
 static ABI int32_t trophy_destroy_context(int32_t id) { return runtime_trophy_destroy_context(id); }
 
-/* ---- PlayGo: fully installed package ---- */
-static int playgo_handle, playgo_chunks=-1;
+/* ---- PlayGo: metadata-driven chunk bounds and installation-completeness tracking ----
+ * Chunk-ID bounds are resolved strictly in precedence order:
+ *   1. /app0/sce_sys/playgo-chunk.dat       (PKG entry 0x1001)
+ *   2. /app0/sce_sys/app/playgo-chunk.dat   (alternate Sc0/app PKG layout)
+ *   3. /app0/sce_sys/playgo-manifest.xml    (PKG entry 0x1002)
+ *   4. /app0/archivemap.bin                 (PFS uroot archive->chunk table; max_chunk_id + 1)
+ * A present-but-malformed metadata file fails closed (0 valid chunks) without falling through.
+ * Valid chunk-ID bounds are tracked separately from installed-content status (playgo_content_ready),
+ * which requires structurally valid archivemap.bin plus core extracted game files. */
+static pthread_mutex_t playgo_lock=PTHREAD_MUTEX_INITIALIZER;
+static int playgo_initialized, playgo_handle, playgo_chunks, playgo_content_ready;
+
+/* Returns 0 on EOF/complete (*out_got set), -1 on negative I/O error. */
+static int playgo_read_exact(int fd,unsigned char *buf,size_t len,size_t *out_got) {
+    size_t got=0;
+    while (got<len) {
+        int64_t r=runtime_file_read(fd,buf+got,len-got);
+        if (r<0) { *out_got=got; return -1; }
+        if (r==0) break;
+        got+=(size_t)r;
+    }
+    *out_got=got;
+    return 0;
+}
+static int playgo_dir_exists(const char *path) {
+    int fd=(int)runtime_file_open(path,PLAYGO_O_DIRECTORY,0);
+    if (fd<0) return 0;
+    runtime_file_close(fd);
+    return 1;
+}
+static int playgo_file_nonempty(const char *path) {
+    int fd=(int)runtime_file_open(path,0,0);
+    if (fd<0) return 0;
+    unsigned char b;
+    int ok=(runtime_file_read(fd,&b,1)==1);
+    runtime_file_close(fd);
+    return ok;
+}
+static int playgo_xml_space(unsigned char c) {
+    return c==' ' || c=='\t' || c=='\r' || c=='\n';
+}
+/* Returns: 1 valid (*out_chunks set), 0 absent, -1 present and malformed. */
+static int playgo_load_chunk_dat(const char *path,int *out_chunks) {
+    int fd=(int)runtime_file_open(path,0,0);
+    if (fd<0) return 0;
+    unsigned char hdr[20];
+    size_t n=0;
+    int io_err=playgo_read_exact(fd,hdr,sizeof(hdr),&n);
+    runtime_file_close(fd);
+    if (io_err<0 || n<12 || memcmp(hdr,"plgo",4)!=0) return -1;
+    int chunks=(int)(hdr[10]|((unsigned)hdr[11]<<8));
+    if (chunks<1 || chunks>PLAYGO_MAX_CHUNKS) return -1;
+    if (n>=20) {
+        uint32_t fsize=(uint32_t)hdr[16]|((uint32_t)hdr[17]<<8)|((uint32_t)hdr[18]<<16)|((uint32_t)hdr[19]<<24);
+        if (fsize!=0 && fsize<(uint32_t)n) return -1;
+    }
+    *out_chunks=chunks;
+    return 1;
+}
+/* Returns: 1 valid (*out_chunks set), 0 absent, -1 present and malformed. */
+static int playgo_load_manifest_xml(const char *path,int *out_chunks) {
+    int fd=(int)runtime_file_open(path,0,0);
+    if (fd<0) return 0;
+    unsigned char buf[4096];
+    size_t n=0;
+    int io_err=playgo_read_exact(fd,buf,sizeof(buf)-1,&n);
+    runtime_file_close(fd);
+    if (io_err<0 || n==0 || memchr(buf,'\0',n)!=NULL) return -1;
+    buf[n]='\0';
+    /* Locate <chunk_info followed by XML whitespace, bounded by its closing '>'. */
+    const char *cursor=(const char *)buf;
+    const char *tag=NULL;
+    while ((cursor=strstr(cursor,"<chunk_info"))!=NULL) {
+        if (playgo_xml_space((unsigned char)cursor[11])) { tag=cursor+11; break; }
+        cursor+=11;
+    }
+    if (!tag) return -1;
+    const char *tag_end=strchr(tag,'>');
+    if (!tag_end) return -1;
+    const char *attr=NULL;
+    for (const char *scan=tag; scan<tag_end; ++scan) {
+        if (playgo_xml_space((unsigned char)*scan)
+            && (size_t)(tag_end-(scan+1))>=13u
+            && memcmp(scan+1,"chunk_count=\"",13)==0) {
+            attr=scan+14;
+            break;
+        }
+    }
+    if (!attr) return -1;
+    unsigned val=0;
+    int digits=0;
+    const char *p=attr;
+    while (p<tag_end && *p>='0' && *p<='9') {
+        val=val*10u+(unsigned)(*p-'0');
+        if (val>(unsigned)PLAYGO_MAX_CHUNKS) return -1;
+        ++digits; ++p;
+    }
+    if (!digits || p>=tag_end || *p!='"' || val<1u) return -1;
+    *out_chunks=(int)val;
+    return 1;
+}
+/* Parses PFS /app0/archivemap.bin: u32 count + count * {u64 hash, u32 chunk_id}, exact EOF.
+ * Returns: 1 valid (*out_chunks = max_chunk_id + 1), 0 absent, -1 present and malformed. */
+static int playgo_load_archivemap(const char *path,int *out_chunks) {
+    int fd=(int)runtime_file_open(path,0,0);
+    if (fd<0) return 0;
+    unsigned char hdr[4];
+    size_t got=0;
+    if (playgo_read_exact(fd,hdr,sizeof(hdr),&got)<0 || got!=sizeof(hdr)) { runtime_file_close(fd); return -1; }
+    uint32_t count=(uint32_t)hdr[0]|((uint32_t)hdr[1]<<8)|((uint32_t)hdr[2]<<16)|((uint32_t)hdr[3]<<24);
+    if (count==0 || count>PLAYGO_ARCHIVEMAP_MAX_ENTRIES) { runtime_file_close(fd); return -1; }
+    unsigned char batch[64*12];
+    uint32_t max_cid=0, remaining=count;
+    while (remaining>0) {
+        uint32_t take=remaining<64u ? remaining : 64u;
+        size_t need=(size_t)take*12u;
+        if (playgo_read_exact(fd,batch,need,&got)<0 || got!=need) { runtime_file_close(fd); return -1; }
+        for (uint32_t i=0;i<take;++i) {
+            const unsigned char *e=batch+(size_t)i*12u;
+            uint32_t cid=(uint32_t)e[8]|((uint32_t)e[9]<<8)|((uint32_t)e[10]<<16)|((uint32_t)e[11]<<24);
+            if (cid>=(uint32_t)PLAYGO_MAX_CHUNKS) { runtime_file_close(fd); return -1; }
+            if (cid>max_cid) max_cid=cid;
+        }
+        remaining-=take;
+    }
+    unsigned char extra;
+    int trailing=(runtime_file_read(fd,&extra,1)!=0);
+    runtime_file_close(fd);
+    if (trailing) return -1;
+    *out_chunks=(int)max_cid+1;
+    return 1;
+}
+static int32_t playgo_check_handle_locked(int32_t handle) {
+    if (!playgo_initialized) return PLAYGO_NOT_INITIALIZED;
+    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
+    return 0;
+}
+static int32_t playgo_validate_chunks_locked(const uint16_t *ids,uint32_t count) {
+    if (!count) return PLAYGO_BAD_SIZE;
+    for (uint32_t i=0;i<count;++i) {
+        if (ids[i]==PLAYGO_CHUNK_ID_INVALID || (int)ids[i]>=playgo_chunks) return PLAYGO_BAD_CHUNK;
+    }
+    return 0;
+}
 static ABI int32_t playgo_init(const void *params) {
     (void)params;
-    int fd=(int)runtime_file_open("/app0/sce_sys/playgo-chunk.dat",0,0);
-    unsigned char header[12];
-    playgo_chunks=1;
-    if (fd>=0) {
-        if (runtime_file_read(fd,header,sizeof(header))==sizeof(header)) playgo_chunks=header[10]|header[11]<<8;
-        runtime_file_close(fd);
+    pthread_mutex_lock(&playgo_lock);
+    if (playgo_initialized) {
+        pthread_mutex_unlock(&playgo_lock);
+        return PLAYGO_ALREADY_INITIALIZED;
     }
-    printf("Runtime: PlayGo initialized; %d chunks, all installed locally\n",playgo_chunks);
+
+    int chunks=0, amap_chunks=0, amap_st=0;
+    const char *source=NULL;
+    int st=playgo_load_chunk_dat("/app0/sce_sys/playgo-chunk.dat",&chunks);
+    if (st==1) source="sce_sys/playgo-chunk.dat";
+    else if (st<0) source="malformed sce_sys/playgo-chunk.dat";
+    if (st==0) {
+        st=playgo_load_chunk_dat("/app0/sce_sys/app/playgo-chunk.dat",&chunks);
+        if (st==1) source="sce_sys/app/playgo-chunk.dat";
+        else if (st<0) source="malformed sce_sys/app/playgo-chunk.dat";
+    }
+    if (st==0) {
+        st=playgo_load_manifest_xml("/app0/sce_sys/playgo-manifest.xml",&chunks);
+        if (st==1) source="sce_sys/playgo-manifest.xml";
+        else if (st<0) source="malformed sce_sys/playgo-manifest.xml";
+    }
+
+    if (st>=0) {
+        amap_st=playgo_load_archivemap("/app0/archivemap.bin",&amap_chunks);
+        if (st==0) {
+            if (amap_st==1) {
+                chunks=amap_chunks;
+                st=1;
+                source="archivemap.bin (PKG playgo-chunk.dat absent)";
+            } else if (amap_st<0) {
+                st=-1;
+                source="malformed archivemap.bin";
+            } else {
+                source="missing PlayGo metadata and archivemap.bin";
+            }
+        }
+    }
+
+    playgo_initialized=1;
+    playgo_handle=0;
+    playgo_chunks=0;
+    playgo_content_ready=0;
+
+    if (st==1) {
+        playgo_chunks=chunks;
+        playgo_content_ready=(amap_st==1
+            && playgo_dir_exists("/app0/_data")
+            && playgo_file_nonempty("/app0/eboot.bin")
+            && playgo_file_nonempty("/app0/sce_sys/param.sfo")
+            && playgo_file_nonempty("/app0/sce_module/libc.prx")
+            && playgo_file_nonempty("/app0/sce_module/libSceFios2.prx"));
+        if (playgo_content_ready) {
+            printf("Runtime: PlayGo initialized; %d chunks (%s), core content present locally\n",playgo_chunks,source);
+        } else {
+            printf("Runtime: PlayGo initialized; %d chunks (%s), core content incomplete (reporting not installed)\n",playgo_chunks,source);
+        }
+    } else {
+        printf("Runtime: PlayGo initialized; 0 chunks (%s); failing closed\n",source ? source : "unavailable");
+    }
+    pthread_mutex_unlock(&playgo_lock);
     return 0;
 }
 static ABI int32_t playgo_open(int32_t *handle,const void *param) {
     (void)param;
-    if (!handle) return PLAYGO_BAD_POINTER;
-    playgo_handle=1; *handle=1; return 0;
-}
-static ABI int32_t playgo_chunk_ids(int32_t handle,uint16_t *ids,uint32_t count,uint32_t *out) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!out) return PLAYGO_BAD_POINTER;
-    if (ids && !count) return PLAYGO_BAD_SIZE;
-    if (!ids) { *out=(uint32_t)playgo_chunks; return 0; }
-    uint32_t n=count<(uint32_t)playgo_chunks ? count : (uint32_t)playgo_chunks;
-    for (uint32_t i=0;i<n;++i) ids[i]=(uint16_t)i;
-    *out=n; return 0;
-}
-static ABI int32_t playgo_locus(int32_t handle,const uint16_t *ids,uint32_t count,int8_t *loci) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!ids || !loci) return PLAYGO_BAD_POINTER;
-    if (!count) return PLAYGO_BAD_SIZE;
-    for (uint32_t i=0;i<count;++i) {
-        if (ids[i]>=playgo_chunks) return PLAYGO_BAD_CHUNK;
-        loci[i]=3; /* LocalFast */
-    }
+    pthread_mutex_lock(&playgo_lock);
+    if (!playgo_initialized) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_NOT_INITIALIZED; }
+    if (!handle) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    if (playgo_handle) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_ALREADY_STARTED; }
+    playgo_handle=1; *handle=1;
+    pthread_mutex_unlock(&playgo_lock);
     return 0;
 }
-static ABI int32_t playgo_speed(int32_t handle,int32_t speed) { (void)speed; return handle==playgo_handle && handle ? 0 : PLAYGO_BAD_HANDLE; }
-static ABI int32_t playgo_get_speed(int32_t handle,int32_t *speed) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!speed) return PLAYGO_BAD_POINTER;
-    *speed=2; return 0; /* Full: nothing left to install */
+static ABI int32_t playgo_chunk_ids(int32_t handle,uint16_t *ids,uint32_t count,uint32_t *out) {
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!out) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    if (ids && !count) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_SIZE; }
+    if (!ids) { *out=(uint32_t)playgo_chunks; pthread_mutex_unlock(&playgo_lock); return 0; }
+    uint32_t n=count<(uint32_t)playgo_chunks ? count : (uint32_t)playgo_chunks;
+    for (uint32_t i=0;i<n;++i) ids[i]=(uint16_t)i;
+    *out=n;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
 }
-/* Progress of installed chunks: done (1 of 1, never a zero total to divide by). */
+static ABI int32_t playgo_locus(int32_t handle,const uint16_t *ids,uint32_t count,int8_t *loci) {
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!ids || !loci) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    err=playgo_validate_chunks_locked(ids,count);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    int8_t locus=playgo_content_ready ? 3 : 0; /* LocalFast vs NotDownloaded */
+    for (uint32_t i=0;i<count;++i) loci[i]=locus;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
+}
+static ABI int32_t playgo_speed(int32_t handle,int32_t speed) {
+    (void)speed;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    pthread_mutex_unlock(&playgo_lock);
+    return err;
+}
+static ABI int32_t playgo_get_speed(int32_t handle,int32_t *speed) {
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!speed) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    *speed=playgo_content_ready ? 2 : 0; /* Full vs Suspended */
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
+}
+/* Progress of installed chunks: done (1 of 1) when installed, 0 of 1 when incomplete (never divide by zero). */
 static ABI int32_t playgo_progress(int32_t handle,const uint16_t *ids,uint32_t count,uint64_t *out) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!ids || !out) return PLAYGO_BAD_POINTER;
-    if (!count) return PLAYGO_BAD_SIZE;
-    for (uint32_t i=0;i<count;++i) if (ids[i]>=playgo_chunks) return PLAYGO_BAD_CHUNK;
-    out[0]=out[1]=1; return 0;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!ids || !out) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    err=playgo_validate_chunks_locked(ids,count);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    out[0]=playgo_content_ready ? 1u : 0u;
+    out[1]=1u;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
 }
 static ABI int32_t playgo_todo(int32_t handle,const void *list,uint32_t count) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    pthread_mutex_unlock(&playgo_lock);
+    if (err) return err;
     if (!list) return PLAYGO_BAD_POINTER;
-    return count ? 0 : PLAYGO_BAD_SIZE; /* everything is installed: nothing to schedule */
+    return count ? 0 : PLAYGO_BAD_SIZE;
 }
 static ABI int32_t playgo_close(int32_t handle) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    playgo_handle=0; return 0;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    playgo_handle=0;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
 }
-static ABI int32_t playgo_terminate(void) { playgo_handle=0; return 0; }
-/* Fully installed: nothing left to download (ETA 0) and nothing to prefetch. */
+static ABI int32_t playgo_terminate(void) {
+    pthread_mutex_lock(&playgo_lock);
+    if (!playgo_initialized) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_NOT_INITIALIZED; }
+    playgo_initialized=0; playgo_handle=0; playgo_chunks=0; playgo_content_ready=0;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
+}
+/* Installed: ETA 0; incomplete: ETA unknown (UINT64_MAX). */
 static ABI int32_t playgo_eta(int32_t handle,const uint16_t *ids,uint32_t count,uint64_t *eta) {
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!ids || !eta) return PLAYGO_BAD_POINTER;
-    if (!count) return PLAYGO_BAD_SIZE;
-    for (uint32_t i=0;i<count;++i) if (ids[i]>=playgo_chunks) return PLAYGO_BAD_CHUNK;
-    *eta=0; return 0;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!ids || !eta) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    err=playgo_validate_chunks_locked(ids,count);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    *eta=playgo_content_ready ? 0u : UINT64_MAX;
+    pthread_mutex_unlock(&playgo_lock);
+    return 0;
 }
 static ABI int32_t playgo_prefetch(int32_t handle,const uint16_t *ids,uint32_t count,int32_t minimum) {
     (void)minimum;
-    if (handle!=playgo_handle || !handle) return PLAYGO_BAD_HANDLE;
-    if (!ids) return PLAYGO_BAD_POINTER;
-    if (!count) return PLAYGO_BAD_SIZE;
-    for (uint32_t i=0;i<count;++i) if (ids[i]>=playgo_chunks) return PLAYGO_BAD_CHUNK;
-    return 0;
+    pthread_mutex_lock(&playgo_lock);
+    int32_t err=playgo_check_handle_locked(handle);
+    if (err) { pthread_mutex_unlock(&playgo_lock); return err; }
+    if (!ids) { pthread_mutex_unlock(&playgo_lock); return PLAYGO_BAD_POINTER; }
+    err=playgo_validate_chunks_locked(ids,count);
+    pthread_mutex_unlock(&playgo_lock);
+    return err;
 }
 
 /* ---- DiscMap: the game is fully installed, no disc bitmap exists ---- */
