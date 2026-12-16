@@ -1,367 +1,270 @@
-<p align="center"><img src="docs/images/v0.2.5/hero.jpg" width="100%" alt="The Order: 1886 running on PC at native 4K: Galahad on a London rooftop in Chapter I"></p>
+> [!WARNING]
+> **Intel GPUs, integrated GPUs (iGPUs) and NVIDIA Pascal (GeForce GTX 10 series) are not 100%
+> supported yet.** The game may not run or look right on them. If you play on one, please
+> [report what you see](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues).
 
-<h1 align="center">The Order: 1886 — PC</h1>
+## Development Roadmap
 
-<p align="center">Native x86-64 execution · PS4 compatibility runtime · Vulkan graphics · Windows and Linux</p>
+The long-term plan for Actually Alive. Targets are provisional; full objectives and validation
+requirements are in [ROADMAP.md](ROADMAP.md).
+
+| Phase | Milestone | Target | Status |
+| --- | --- | --- | --- |
+| I | Performance, Runtime Stability & Vulkan Synchronization | v0.2.72–v0.2.76 | Released |
+| II | Native PC Mouse Experience | v0.2.77 | Released |
+| III | PlayGo & Game Progression | v0.2.78 | Planned |
+| IV | Adaptive Memory Management | v0.2.79 | Research |
+| V | Performance & Frame Pacing | v0.2.80+ | Planned |
+| VI | **Next-Generation Rendering Architecture — Renderer 2.0** | v0.3.0 | Flagship goal |
+| VII | Local Co-op — Split-Screen Multiplayer | — | Long-term · experimental |
+
+**Near-term priorities:** investigate chapter-loading
+and progression issues, reduce avoidable memory pressure, and prioritize consistent frametimes
+and stuttering investigation.
+
+**Parallel research:** temporal upscaling and image quality (DLSS/FSR super resolution), and
+cinematic control and quality-of-life improvements. No release version is committed for these tracks.
+
+**Ongoing compatibility and visual correctness:** facial rendering artifacts ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)),
+NVIDIA Pascal, Intel Arc and integrated graphics remain distinct validation targets. The hardware
+warning above remains in effect.
+
+**Renderer 2.0:** architectural research into dependency-aware parallel command preparation,
+reduced serial CPU-side submission bottlenecks and better rendering scalability. Stable native
+60 FPS on suitable hardware is a goal, not a guarantee.
+
+**Local co-op:** the existing experimental split-screen prototype is not available in public
+releases. Full two-player campaign compatibility remains a long-term research goal.
+
+### Experimental Development Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/split-screen-independent-cameras.png" width="100%" alt="Experimental horizontal split-screen showing two independent camera perspectives rendering the same game world"></td>
+    <td width="50%"><img src="docs/images/split-screen-london-plaza.png" width="100%" alt="Experimental two-player split-screen gameplay in the London plaza, each player with an independent camera"></td>
+  </tr>
+  <tr>
+    <td align="center"><i>Independent camera perspectives within the same game world.</i></td>
+    <td align="center"><i>Experimental split-screen gameplay in the London plaza.</i></td>
+  </tr>
+</table>
+
+Original test hardware: Linux, AMD Ryzen 9 9900X, AMD Radeon RX 9070 XT. These shots show roughly
+59–60 reported game FPS and 28–30 presented FPS — not native 60 FPS per player.
+
+> These screenshots showcase an early experimental local split-screen implementation. The feature
+> remains under development and is not available in public releases.
+
+*Development priorities, version targets, hardware compatibility goals and planned features may
+evolve based on technical feasibility, performance, stability and testing. No fixed release dates
+are currently announced.*
+
+---
+
+<p align="center"><img src="docs/images/hero-london-plaza.jpg" width="100%" alt="Galahad in a sunlit London plaza beside a stone fountain, with real sun shadows and wet-stone specular"></p>
+
+<h1 align="center">The Order: 1886 — Actually Alive</h1>
+
+<p align="center"><i>A PC port of The Order: 1886 that keeps moving: Linux first, Vulkan, FSR 4, 60 FPS, no letterbox.</i></p>
 
 <p align="center">
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/releases"><img src="https://img.shields.io/github/v/release/JulioCacko/The-Order-1886_pc?include_prereleases&label=preview&color=d4bd75" alt="Latest preview"></a>
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/releases"><img src="https://img.shields.io/github/downloads/JulioCacko/The-Order-1886_pc/total?color=2b2c24" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2b2c24" alt="Windows and Linux">
+  <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest"><img src="https://img.shields.io/github/v/release/DivinusX/a-port-of-the-order-1886-thats-actually-alive?label=latest&color=d4bd75" alt="Latest release"></a>
+  <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases"><img src="https://img.shields.io/github/downloads/DivinusX/a-port-of-the-order-1886-thats-actually-alive/total?color=2b2c24" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Linux%20x86--64-2b2c24" alt="Linux x86-64">
   <img src="https://img.shields.io/badge/graphics-Vulkan-a41e22" alt="Vulkan">
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/actions/workflows/order1886-go-preview.yml"><img src="https://github.com/JulioCacko/The-Order-1886_pc/actions/workflows/order1886-go-preview.yml/badge.svg" alt="Windows build"></a>
+  <img src="https://img.shields.io/badge/upscaling-AMD%20FSR%204-ed1c24" alt="AMD FSR 4">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="GPL-2.0-or-later"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-go-windows.zip"><b>⬇ Windows package</b></a> ·
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-linux-x86_64.tar.gz"><b>⬇ Linux package</b></a> ·
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.7">Release notes</a> ·
-  <a href="README.pt-BR.md">Português (Brasil)</a> ·
-  <a href="README.es.md">Español</a> ·
-  <a href="https://github.com/JulioCacko/The-Order-1886_pc/issues">Report a problem</a>
+  <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest"><b>⬇ Download the latest build</b></a> ·
+  <a href="CHANGES.md">Changelog</a> ·
+  <a href="QUICKSTART.txt">Quick start</a> ·
+  <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues">Report a problem</a>
 </p>
 
-> **Development preview.** Gameplay runs from a player's save at about 53 FPS in the night courtyard on an RTX 3070 (60 FPS mode), and the hotel lobby fight averages 38 FPS with dips. New in v0.2.5: the game can render natively at up to 4K with no upscaler, at 30 FPS on the same GPU. Full progression, long-session stability, the Chapter 6/9 QTE timing and sustained 4K/60 are not accepted yet. See [Status](#status).
+---
 
-**The Order: 1886** for PlayStation 4, running on a PC through a dedicated
-compatibility runtime. The original x86-64 executable runs on the host CPU,
-PS4 system interfaces are reimplemented, and a
-[shadPS4-derived video core](https://github.com/shadps4-emu/shadPS4) translates
-GPU commands and shaders to Vulkan. The target is The Order: 1886 update 1.02 in any edition
-(CUSA00076, CUSA00035, CUSA00070, CUSA00100, CUSA00670, CUSA00785), on Windows and Linux x86-64.
-Only CUSA00076 has been run with a real dump; the others are accepted as experimental.
+## Why this exists
 
-> **No game files are included.** You need your own extracted copy. This is an
-> unofficial community project, not an official PC release.
+The Order: 1886 is one of the best-looking games of its generation, and it has been stuck on
+the PS4 since 2015. Community work has already got it booting on PC. I wanted it to be
+**playable and pleasant on my own machine**: a Linux desktop with an AMD card, a controller in
+hand, no black bars and a steady 60.
 
-## Native 4K, no upscaler
+So this repo is where I keep pushing it forward. I ship small, frequent releases, each one
+fixing something you can actually see, and each one documented with how it was tested.
 
-New in v0.2.5. Graphics → **Render resolution** makes the game itself draw every screen-sized pass at the chosen size; at 3840 wide that is 3840×1600 (or 3840×2160 with 16:9 framing), presented 1:1. RTX 3070, 30 FPS mode.
+> **You need your own game.** No game files, firmware or saves are included. Use your own
+> extracted PS4 copy of The Order: 1886. This is an unofficial fan project and is not
+> affiliated with Sony or Ready at Dawn.
 
-<table>
-  <tr>
-    <td colspan="2"><img src="docs/images/v0.2.5/native-4k-rooftop-night.jpg" alt="Native 3840x1600: Galahad on a rooftop at night beside a crane, captured from the v0.2.5 package"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/v0.2.5/native-4k-even-watchful.jpg" alt="Chapter I, Even Watchful: the London skyline from a rooftop, rendered at 3840x1600"></td>
-    <td width="50%"><img src="docs/images/v0.2.5/native-4k-council.jpg" alt="Chapter II: the Council chamber cutscene, rendered at 3840x1600"></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/fixes/native-4k-ch1-even-watchful-compare.jpg" alt="Detail: the original 1920x800 scene shown at 2x beside the native 3840x1600 scene at 1:1"></td>
-  </tr>
-</table>
-
-The top image is the full 3840×1600 scene, taken from the v0.2.5 Windows package in a borderless window on a 3840×2160 display. The two below were rendered at 3840×1600 and captured from a 1920×1080 window. The bottom comparison is a 1:1 crop. Measured at 3840×1600: 30 FPS in the street and on the Chapter I rooftop, with drops to 27 FPS in the Chapter II Council cutscene. Shadow maps and MSAA keep their original sizes, and only update 1.02 is supported so far. [Evidence](docs/verification/2026-10-29-native-resolution.md).
-
-## Gameplay on PC
-
-Captured from the preview 9 Windows package on an RTX 3070 at 1920×1080 in 60 FPS mode. Each image is the game window only, cropped to the 1920×800 scene the game renders.
+## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/preview9/gameplay-lobby.jpg" alt="Galahad in cover in the hotel lobby, aiming across the dining tables"></td>
-    <td width="50%"><img src="docs/images/preview9/gameplay-reception.jpg" alt="Running past the hotel reception towards the red-carpeted stairs"></td>
+    <td colspan="2"><img src="docs/images/launcher-home.png" alt="The launcher Home page: Running state, Borderless display, FSR 4 upscaling, 60 FPS, bars off, game installation CUSA00035 v01.02"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/preview9/gameplay-weapon-wheel.jpg" alt="The weapon wheel open during the hotel lobby fight"></td>
-    <td><img src="docs/images/preview9/gameplay-grenade.jpg" alt="The smoke grenade tutorial in the hotel lobby"></td>
+    <td colspan="2" align="center"><sub>The launcher: Borderless · <b>FSR 4</b> · <b>60 FPS</b> · <b>Bars off</b>, running a CUSA00035 v1.02 dump</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/preview9/title-menu.jpg" alt="The Order: 1886 title menu"></td>
-    <td><img src="docs/images/preview9/gameplay-courtyard.jpg" alt="The night courtyard outside the hotel"></td>
+    <td width="50%"><img src="docs/images/gameplay-tunnel-60fps.jpg" alt="Galahad following a constable down a dark tunnel; the overlay reads game output 60.0 FPS, presentation 60.0 FPS"></td>
+    <td width="50%"><img src="docs/images/cutscene-galahad-60fps.jpg" alt="Sir Galahad in a candle-lit cutscene; the overlay reads game output 60.0 FPS, 16.7 ms frame interval"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Gameplay at a locked 60.0 FPS (16.7 ms)</sub></td>
+    <td align="center"><sub>Cutscene at 60.0 FPS, full 16:9 frame</sub></td>
   </tr>
 </table>
 
-### Video demonstration
+## What this build does differently
 
-[![Watch The Order: 1886 running on PC](https://i.ytimg.com/vi/wpNkwih0cxI/hqdefault.jpg)](https://youtu.be/wpNkwih0cxI)
+| | |
+| --- | --- |
+| 🐧 **Linux first** | Built, tested and released on Linux (RX 9070 XT / Mesa RADV). The runtime and launcher ship as one self-contained package. |
+| ✨ **AMD FSR 4** | FSR 4 (v07 ML model) replaces the game's own temporal anti-aliasing, with FSR 3.1 as the automatic fallback when a GPU can't run it. |
+| 🌅 **HDR10** | Graphics → **HDR10 output** (v0.2.59): the sun, bright sky and lamps the game squeezes into SDR white come back brighter on an HDR display (BT.2020, PQ), while faces, the HUD and menus keep their SDR look. Paper white, peak brightness and highlight start are in the launcher and the F1 menu, and change live in game. |
+| ☀️ **Sun, steady** | Draw-time HTILE expand brings back outdoor sun shadows and wet-stone reflections; staging sun-shadow readback sync (v0.2.17) ends the flicker in The Chase — 385 → 0 measured brightness flips. |
+| 🎬 **No letterbox by default** | Graphics → **Cinematic bars** lets you choose. Bars are **off** by default, so the game renders the full 16:9 picture. Your game files are never touched. |
+| 💬 **Subtitles and prompts that show** | With the bars off, the game's interface keeps its original 2.4:1 layout, centred on the 16:9 picture: subtitles, QTE and interaction prompts appear where they should, and subtitle letters are spelled right (v0.2.23). |
+| 🎮 **Controllers that work** | Hot-plug detection, Xbox or PlayStation button prompts (both built from your own game files), keyboard prompts that follow your key bindings, and a built-in pad check that tells you *why* a pad isn't seen. |
+| 🎵 **A launcher with a soul** | Background music with a volume bar, a clear Home strip showing your display, upscaler, frame rate and bars at a glance. |
+| 📂 **Any dump, any case** | Dumps with mixed-case folder names (CUSA00035 and others) load correctly. |
+| 🧊 **Warm pipelines on a fresh install** | The pipeline cache really lives in the package (v0.2.24), and a captured **shader cache seed** dropped in `shader-cache/` is hash-verified and replayed during boot instead of compiled mid-game (#17). |
 
-[**Watch the demonstration on YouTube**](https://youtu.be/wpNkwih0cxI), published by **Julio Cacko**.
+## Release history
 
-## Proof: preview 9 on Windows and Linux
+Every release has a full write-up in [CHANGES.md](CHANGES.md), with evidence in
+[`docs/verification/`](docs/verification).
 
-<table>
-  <tr>
-    <th width="50%">Windows 11 · RTX 3070 · packaged build</th>
-    <th width="50%">Ubuntu 26.04 (WSL) · packaged build</th>
-  </tr>
-  <tr>
-    <td><img src="docs/images/preview9/windows-proof-overlay.jpg" alt="Windows: night courtyard with the performance overlay showing 50.6 FPS on an RTX 3070"></td>
-    <td><img src="docs/images/preview9/linux-runtime.jpg" alt="Linux: the title menu reached through the Linux package on Ubuntu 26.04"></td>
-  </tr>
-  <tr>
-    <td>Gameplay from a copied save. Overlay: 50.6 FPS, GPU 36 %, VRAM 2.1 GB. Over the measured minute: <b>53.2 FPS, p99 23 ms</b>.</td>
-    <td>The Linux package's own runtime on a clean Ubuntu 26.04 that has none of the build machine's libraries: intro, start screen and title menu, driven by keyboard input. WSL offers only software Vulkan (lavapipe), so it runs at 1–2 FPS and the menu's 3D background stays dark; playing needs a GPU driver.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/v0.2.6/launcher-home.jpg" alt="Windows launcher Home page, v0.2.6"></td>
-    <td><img src="docs/images/preview9/linux-launcher.jpg" alt="Linux launcher Home page under WebKitGTK"></td>
-  </tr>
-</table>
-
-How these were taken, with hashes and logs: [preview 9 release verification](docs/verification/2026-10-21-preview9-release.md).
-
-## What's new
-
-**v0.2.77 — Native PC Mouse Input Update.** Mouse movement drives the gameplay camera directly in the new opt-in Native mode (Legacy stays the default): covered and uncovered aiming with the F1 ADS multiplier, continuous focus/Examine transitions, tutorial LOOK/Examine prompts completable with the mouse alone, and a cursor in the supported original menus (hover, click, scroll, right-click; chapter arrows unchanged). Infinite Throwables keeps the last grenade. Live F1 sensitivity/ADS/invert/Aim Assist with shared launcher settings. Linux-validated on RX 9070 XT; Windows build and on-machine qualification for this source are pending, none claimed.
-[Release notes](docs/releases/v0.2.77.md)
-
-**v0.2.76 — Vulkan Stability Update.** Fixes device loss at internal render widths above about 3100 (GAP-17: GDS operations limited to the 64 KiB GDS). Adds the PKG-2A Vulkan synchronization corrections and a hardened swapchain acquire lifecycle. Release builds now verify link-time optimization. Launcher, F1, controls and saves are unchanged.
-[Release notes](docs/releases/v0.2.76.md)
-
-**v0.2.75 — Vulkan Stability, Shader Correctness & Settings Persistence Update.** Hardens Vulkan
-device-loss handling and swapchain synchronization (PKG-1A), eliminates invalid SPIR-V `Flat`
-decorations on vertex subgroup built-ins and gates `subgroupSize=64` by stage (PKG-1C), bumps
-`ShaderBinaryVersion` to 18/50 for automatic cache migration (PKG-1C-V1), preserves runtime-owned
-keys and fresh-install F1 menu edits across Play (PKG-1B), retains the original Go/Wails launcher
-interface, and fixes Windows PowerShell 5.1 ZIP path separators. Windows updates in the
-launcher; on Linux, extract the new tarball over the existing folder (your `user` folder is kept).
-No performance change: frame pacing and memory measured equal to v0.2.74.
-[Release notes](docs/releases/v0.2.75.md)
-
-**v0.2.74 — Cheat Stability Hotfix.** Fixes a crash to desktop when firing with Infinite
-Health enabled (for example in the hospital basement, issue #104); Enemy One-Hit Kill gets the
-same fix. Nothing changes with cheats off.
-[Release notes](docs/releases/v0.2.74.md)
-
-**v0.2.73 — Windows Facial Rendering & Visual Stability Update.** Reduced severity of
-intermittent black facial artifacts in selected Windows cinematic sequences (notably Nikola
-Tesla): eleven validated shader-pair slope-bias entries joined the Windows redraw list; Linux
-behavior unchanged. New **F1 → Debugging tab**: Mark Visual Issue (F7), Mark Clean Reference
-(F8) and Capture Diagnostics (F10), as shortcuts and as buttons with plain-language help —
-captures stay local and are never uploaded. v0.2.72 performance fully preserved (matched-route
-comparison: +0.52% / +0.09% FPS, slightly better P99). This reduces but does not resolve the
-facial artifacts — issue #27 remains open.
-[Release notes](docs/releases/v0.2.73.md)
-
-**v0.2.72 — Performance & Stability Update.** Accepted performance optimizations (Deferred
-Copy-Batch Flush, Recorder Thread, Blit Deferral) plus pipeline-cache reliability: an in-memory
-blob index (R1) and bounded, drain-on-shutdown cache persistence (R2). Preliminary local Windows
-results (limited samples): controlled warm-cache rendered-flip FPS 45.9 → 53.05 (≈+15.6%), P99
-30.77 → 24.97 ms, 1% low 32.5 → 40.05; one demanding *A Lady in Waiting* spot 29 → 49 FPS (an
-individual scene observation, not a universal gain). Heavy gameplay can remain CPU-thread-bound and
-cold shader compilation can still stutter; no sustained-60 or stutter-elimination promise.
-`frames_queued=1` and Enhanced-Replay default-off preserved; existing caches/saves/mods untouched.
-[Release notes](docs/releases/v0.2.72.md)
-
-**v0.2.7 — 1 November 2026.** **Xbox and keyboard button prompts** (#135): Controls → Button prompts shows Xbox letters or keycaps and mouse buttons in every prompt, menu, quick-time event, takedown and the weapon HUD, built from your own game files (131 Xbox and 185 keyboard bitmaps; pictures of the DualShock 4 itself stay). Keyboard and mouse also applies a matching key layout; Controls → Keyboard buttons still lets you assign any key. The Windows worker no longer crashes while building them. [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.7)
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/v0.2.7/prompts-chapter-select.jpg" alt="Chapter selection with Xbox prompts: A Select, B Back"></td>
-    <td width="50%"><img src="docs/images/v0.2.7/launcher-button-prompts.jpg" alt="Launcher Controls page: Button prompts set to Xbox"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/v0.2.7/prompts-turning-point.jpg" alt="The Turning Point prompt with PlayStation, Xbox and keyboard-and-mouse buttons"></td>
-    <td width="50%"><img src="docs/images/v0.2.7/launcher-keyboard-buttons.jpg" alt="Launcher Controls page: Keyboard buttons, a host input for each PS4 button"></td>
-  </tr>
-</table>
-
-**v0.2.6 — 1 November 2026.** **Launcher folder buttons and update checks work** (#131): Open installation, logs and player data open the folder, and an installed release now reads **Up to date**. **A wrong Runtime executable is refused when you choose it**, and a closed game window is named as the reason a session ended (#127). **Fewer GPU-library stops (exit 23)**: invalid shader pointers read zero as on the PS4, and seven crash fixes come from SpartanPort (#133, not confirmed against the report). **First CPU-use changes for 6-thread processors**, with a per-thread CPU report in the boot log (#134, no measured drop yet). [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.6)
-
-**v0.2.5 — 29 October 2026.** **Native resolution up to 4K with no upscaler** (#3, #128): Graphics → Render resolution offers Original, 2560, 3840 or a custom width, and the game draws every screen-sized pass at that size. **Borderless no longer turns into exclusive full-screen** on Windows (#121, #125). **Linux runs dumps with mixed-case folder names** (#124). TOport is credited for the renderer fixes ported from it (#112, #123). [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.5)
-
-**v0.2.4 — 28 October 2026.** The Linux package starts without WebKitGTK 4.1, for example on SteamOS (#114). `Play The Order 1886` starts the game directly with the saved settings, and `--game-dir` sets the game folder. `The Order 1886` opens the launcher window, which still needs WebKitGTK 4.1, and without it reports what is missing and plays the saved settings. Tested in an Arch Linux container on software Vulkan, not on a Steam Deck. Linux packages also find their runtime again. [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.4)
-
-**v0.2.3 — 28 October 2026.** 60 FPS, 16:9 and the other experimental options work with update 1.02, and all six editions of the game are accepted (#113). Save import refuses an export without a title ID and imports mixed folders. [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.3)
-
-**v0.2.2 — 24 October 2026 (launcher hotfix).** Import saves… accepts decrypted PS4 save exports (Apollo Save Tool folders with `sce_sys\param.sfo`). [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.2)
-
-**v0.2.1 — 24 October 2026 (launcher hotfix).** Game & Content → Saves shows the saves folder and imports saves from another installation, a backup or one save; options that do not work yet are hidden. [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.1)
-
-**v0.2.0 — 24 October 2026.** [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.2.0)
-
-- **Aiming no longer explodes the scene** (#106), **the smoke grenade draws its cloud** (#107), **no black flecks on faces** (#101) and **no mid-fight freeze** on a runaway indirect draw (#103).
-
-<table>
-  <tr><td><img src="docs/images/fixes/aim-watch-explosion-before-after.jpg" alt="Before and after: stretched geometry while aiming, then the Council chamber rendered correctly"></td></tr>
-  <tr><td><img src="docs/images/fixes/smoke-grenade-cloud-before-after.jpg" alt="Before and after: the smoke grenade with no cloud, then with its cloud"></td></tr>
-</table>
-
-- **AMD FSR 3.1 and NVIDIA DLAA** replace the game's temporal anti-aliasing (#97, #98). **Shaders compile in the background** by default (#105). **Trophy names** come from your own game with your console key (#99).
-- **Go launcher only** (#108): the old Tkinter launcher and the inherited God of War leftovers are gone.
-- **Known issue:** short black flashes still appear during gameplay; the cause is being investigated.
-
-**Preview 9 — 21 October 2026.** [Release notes](https://github.com/JulioCacko/The-Order-1886_pc/releases/tag/v0.1.0-go-preview.9)
-
-- **Playable frame rate.** The slow courtyard went from 7.2 to about 53 FPS. Memory-table locking, buffer readbacks and the draw pipeline were ported from [IgorAugustoHH/The-Order-1886-PC-Port](https://github.com/IgorAugustoHH/The-Order-1886-PC-Port) (#93).
-- **Graphics options that work.** Output resolution, sharpening, anisotropic filtering, overlay items, frames queued, async shaders and warm-up now reach the runtime (#90). 90 FPS and Unlocked engine timing come with a 30–240 presentation cap (#91). Film grain, motion blur, depth of field and chromatic aberration really switch off (#92).
-- **Temporal upscaling groundwork.** The game's temporal resolve is mapped and its velocity validated in the runtime, and an FSR 3.1 provider can replace it at native resolution (#94). The launcher does not offer it yet.
-- **A Linux package that starts.** It now carries its FFmpeg, SDL3, fmt and Zydis libraries instead of expecting the build machine's; before, the runtime failed on any other system.
-- **Fixes.** Gameplay no longer renders flat blue after a depth clear (#88). A startup heap corruption with async shaders is gone. Launcher text is readable under a light desktop theme. The in-launcher updater accepts this release's receipt.
-
-See [implementation and issue status](docs/order1886-issue-status.md).
-
-## Status
-
-| Area | Current evidence | Remaining acceptance |
+| Version | Date | Highlights |
 | --- | --- | --- |
-| Boot and rendering | Title, menus, cinematics and gameplay in the courtyard and the hotel from copied saves | Full progression, checkpoint save/load across chapters |
-| Performance | About 53 FPS in the courtyard and 38 FPS in the hotel fight (RTX 3070, 60 FPS mode). Native 3840×1600 at 30 FPS, dipping to 27 in the Chapter II Council cutscene (30 FPS mode) | Sustained 60 in fights; native 4K at 60, shadow maps and MSAA at 4K, base 1.00 ([#3](https://github.com/JulioCacko/The-Order-1886_pc/issues/3)) |
-| Launcher | Go launcher on Windows and Linux; graphics, timing and effect options reach the runtime | Broader DPI and language coverage |
-| Temporal providers | FSR 1 presentation; FSR 3.1 or NVIDIA DLAA (DLSS at native size) in place of the game's temporal resolve, selectable in the launcher on Windows (next preview) | Lower render sizes and DLSS quality modes, XeSS and FSR 4 ([#10](https://github.com/JulioCacko/The-Order-1886_pc/issues/10)–[#13](https://github.com/JulioCacko/The-Order-1886_pc/issues/13)) |
-| Linux | The package starts on Ubuntu 26.04 and reaches the title menu on software Vulkan | Gameplay on a Linux GPU driver |
-| Game versions | CUSA00076 with or without update 1.02 (base and update SFOs); the 60 FPS, 16:9 and effect recipes check the executable's instructions, not its version ([#113](https://github.com/JulioCacko/The-Order-1886_pc/issues/113)) | The other five editions with real dumps; update 1.02 crash report [#23](https://github.com/JulioCacko/The-Order-1886_pc/issues/23) |
+| **v0.2.77** | Dec 15, 2026 | **Windows and Linux — Native PC Mouse Input Update**: opt-in Native mouse mode drives the gameplay camera directly (Legacy stays the default for new installs); independent Look and ADS sensitivity; configurable Aim Assist; mouse capture and menu interaction improvements — cursor hover, click, scroll and right-click in the original menus in Native mode, and tutorial LOOK/Examine prompts completable with the mouse alone; seamless controller ↔ keyboard/mouse switching with no drift takeover; continuous focus/Examine hand-offs; Infinite Throwables keeps the last grenade; live F1 Controls with settings persisted and shared with the launcher. Validated natively on Windows and Linux; updater-compatible, saves and content unchanged ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.77)). |
+| **v0.2.76** | Dec 12, 2026 | **Windows and Linux — Vulkan Stability Update**: fixes device loss at internal render widths above about 3100 (GAP-17: GDS operations limited to the 64 KiB GDS); adds the PKG-2A Vulkan synchronization corrections and a hardened swapchain acquire lifecycle; release builds now verify link-time optimization. Launcher, F1, controls and saves are unchanged ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.76)). |
+| **v0.2.75** | Dec 9, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Vulkan Stability, Shader Correctness & Settings Persistence Update**: device-loss breadcrumbs and clean exit 23 in semaphore waits and swapchain paths, swapchain recreation under the submit lock, invalid vertex-stage SPIR-V `Flat` decorations removed, stage-gated `subgroupSize=64`, shader cache version 18 (older caches rebuilt once), F1 changes kept on fresh installs and runtime-owned settings kept across Play. Linux validated on an RX 9070 XT (cache migration under Vulkan validation, tarball upgrade from v0.2.74, F1 persistence across restart); frame pacing and memory equal to v0.2.74. Linux upgrades by extracting the tarball over the existing folder ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.75)). |
+| **v0.2.74** | Dec 8, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Cheat Stability Hotfix**: no more crash to desktop when firing with Infinite Health enabled (#104); Enemy One-Hit Kill gets the same guard; nothing changes with cheats off ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.74)). |
+| **v0.2.73** | Dec 7, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Windows Facial Rendering & Visual Stability Update**: reduced intermittent black facial artifacts in some Windows cinematics (#27 still open; Linux unchanged) and a new F1 Debugging tab with F7/F8/F10 local captures; v0.2.72 performance preserved ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.73)). |
+| **v0.2.72** | Dec 5, 2026 | **Windows and Linux — Performance & Stability Update**: dedicated recorder thread, deferred copy-batch flush, small guest copies on copy threads, a deferred blit, an in-memory pipeline-cache index (R1) and cache persistence-reliability fixes (R2). Measured on specific Windows hardware: a demanding scene 29→49 FPS, a controlled ≈+15.6% rendered-flip improvement with better P99 and 1% low — limited samples, not a universal guarantee; heavy gameplay can remain CPU-thread-bound and cold shader compilation can still stutter. F1, shadows, Vulkan synchronization, Shader Precompilation, Enhanced Replay (off), `frames_queued=1`, saves/mods/updater and multiplayer isolation preserved. Linux validated by native CI build + regression tests + package verification (native AMD gameplay performance not yet measured). ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.72)) |
+| **v0.2.71** | Dec 4, 2026 | **Windows and Linux — Runtime Stability & Diagnostics Update** (#40): corrected guest event-flag priority ordering, safer MsgDialog diagnostic tracing, and bounded aggregation of the exact repeated empty guest error. Opt-in loading evidence is available through the packaged worker. **Infinite chapter loading remains unresolved pending reporter validation**; Enhanced Replay remains experimental/off. F1, shadows, Vulkan synchronization, Shader Precompilation, content validation and updater compatibility are preserved ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.71)). |
+| **v0.2.70** | Dec 4, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shadow Stability Update**: the single-player shadow flicker on the Chapter I storefront street is fixed — a CPU write beside the game's cascade-fit slots could roll a stale page copy back over newer GPU shadow data every other frame; unchanged delivered words now stay on the GPU (the rule deferred readbacks already follow). Single-player only, no quality changes; `ORDER1886_SUN_UPLOAD_GUARD=0` remains as the A/B switch ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.70)). |
+| **v0.2.69** | Dec 4, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shader Precompilation & Compatibility Update**: the launcher gains **Precompile cached shaders** (#71) — it runs the game's own pipeline warm-up before you play, reports real `N/M pipelines` progress and records the result; a new **Enhanced replay (experimental)** setting (off by default) replays the cached shader variants the conservative policy refuses — measured on Chapter VI: translations 260 → 6, worst frame 1231 → 210 ms, at the cost of more frequent moderate drops because the full-fidelity variants now actually draw. Game content is validated by metadata before anything runs (#92): a DLC param.sfo in a base-game folder is refused with an actionable message instead of crashing later. F1, saves, mods, updater and all v0.2.68 behavior are preserved; RX 6600/Adrenalin and NVIDIA validation is requested via the issue comments ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.69)). |
+| **v0.2.68** | Dec 3, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Vulkan stability & synchronization fix** (#91): a race in the multithreaded draw pipeline could let the GPU read stale staging memory and lose the device (exit 23); queued uploads are now published before command-buffer ownership passes between the rendering threads, in both directions, with no global serialization or extra blocking waits. SRT-fallback shader replay remains opt-in ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.68)). |
+| v0.2.67 | Dec 2, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Mod overlays no longer copy the game** (#76): the overlay folder now holds only the replaced files — unchanged folders become folder links and the other files hard or symbolic links, with a full copy only where no link is possible and a free-space check first; identical configurations reuse the overlay, and old full mirrors are removed only when every file is provably regenerable ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.67)). |
+| v0.2.66 | Dec 2, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Optional RecompLauncher support** (#85): the Windows zip and the Linux tarball carry `recomplauncher.json`, so RecompLauncher can set the game up from your own extracted folder and start the same direct play — same preparation, settings, logs and saves under `user/order1886`; F1 menu changes made during direct play are adopted into the launcher settings when the game ends ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.66)). |
+| v0.2.65 | Dec 1, 2026 | 🪟 **Windows** + 🐧 **Linux**. **More detail in crash logs** (#83): when the game crashes, the report now records all CPU registers and the top of the stack, including the size of the failed memory request; the #83 crash was identified as the game's fixed 350 MB physics heap running out (not reproduced here, not fixed yet). Gameplay and rendering are unchanged ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.65)). |
+| v0.2.64 | Dec 1, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shader cache diagnostics** (#79): the log now says why each cached pipeline was refused at boot (`Pipeline warm-up refusals: …`) — SRT-fallback variants, 45-65% of real caches, are why shaders compile again every session; the opt-in `ORDER1886_REPLAY_SRT_FALLBACK=1` tests replaying them. Default rendering behaviour is unchanged ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.64)). |
+| v0.2.63 | Nov 28, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Smoother FPS on 8 GB GPUs** (#71): the texture cache no longer treats normal gameplay as memory pressure on 8 GB cards (70% / 82% / 90% thresholds), cleanup is frame-paced and staging-cache limits were fixed; keeps the v0.2.62 4 GB headroom fix ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.63)). |
+| v0.2.62 | Nov 28, 2026 | 🪟 **Windows** + 🐧 **Linux**. **4 GB GPU VRAM crash fix** (#73): pipeline creation no longer dies with `ErrorOutOfDeviceMemory` on 4 GB cards such as the RX 580 — live VMA budget tracking is enabled, discrete-GPU GC thresholds follow the driver's live budget, and VRAM is reclaimed before retrying pipeline creation ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.62)). |
+| **v0.2.61** | Nov 27, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Surround sound** (#69): the game now gets the speaker count of your output device, so on 5.1 and 7.1 setups it mixes for the centre, subwoofer and surrounds instead of stereo. Stereo and headphones are unchanged ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.61)). |
+| v0.2.60 | Nov 27, 2026 | 🪟 **Windows** + 🐧 **Linux**. **AMD FSR 4 no longer crashes after a few minutes** (#70): FSR 4 now frees a frame only after the GPU has finished it. **F1 menu settings are kept after a restart**, also when the game is closed with the menu open, including Output resolution and every Game frame rate choice ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.60)). |
+| v0.2.59 | Nov 26, 2026 | 🪟 **Windows** + 🐧 **Linux**. **HDR10 output** (#66): the highlights the game squeezes into SDR white (sun, sky, lamps, metal glints) are shown brighter on an HDR display, natively (BT.2020, PQ), with paper white, peak brightness and highlight start in the launcher and the F1 menu. **A simpler launcher**: six pages with sections, one-line options and the diagnostics under System → Advanced. The F1 menu scrolls with the mouse ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.59)). |
+| v0.2.58 | Nov 25, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Rugs and carpets no longer flicker or pop out at low angles** (#67): the face-spot fix's extra depth room now goes only to the player's face, picked by the game's own shader IDs; every other surface is drawn as before v0.2.56. Known issue: a rug can briefly turn black at the edge of the view, a separate bug under investigation ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.58)). |
+| v0.2.57 | Nov 25, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Carpets, windows and frames no longer flicker indoors** and **cutscene camera cuts stutter less** (#67, #61): the v0.2.56 face-spot fix was set too high and let floors draw over carpets; it now uses a quarter of that, which keeps faces clean too. The wait for compiling shaders at a cut is capped at 33 ms ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.57)). |
+| v0.2.56 | Nov 24, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Black spots on faces outdoors fixed** (#27) with a slope-scaled depth bias, and **faces no longer go black after cutscene camera cuts** (#61): the game waits briefly for compiling shaders. Built on v0.2.49 ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.56)). |
+| ~~v0.2.50 – v0.2.55~~ | Nov 23–24, 2026 | **Withdrawn.** Frame generation (#47, #63) broke too much; v0.2.49 was re-published as the current release on Nov 24 and frame generation will return in a later release. |
+| v0.2.49 | Nov 23, 2026 | 🪟 **Windows** + 🐧 **Linux**. The in-app updater no longer offers the Windows package to Linux players (#60 follow-up). Re-published on Nov 24 as the rollback from frame generation ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.49)). |
+| v0.2.48 | Nov 23, 2026 | 🪟 **Windows** + 🐧 **Linux**. **The launcher's updater works again** (#60): Download update no longer collapses the panel ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.48)). |
+| v0.2.47 | Nov 23, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Xbox button prompts are back** (#59), built from your own game files; dumps with mixed-case update folders no longer fail ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.47)). |
+| v0.2.46 | Nov 23, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Intermittent exit 23 after a cutscene fixed** (#18), and **shader caches are isolated per build and heal themselves** after an update (#54) ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.46)). |
+| **v0.2.45** | Nov 22, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Button-mash QTE presses no longer count for less above 30 FPS** (#43). The prologue guard sequence passed at 60 FPS on Linux ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.45)). |
+| v0.2.44-go-preview.1 | Preview | Windows + Linux. Corrected an unflattened shader constant read. [Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27) remains open for Windows/NVIDIA retesting. |
+| **v0.2.43** | Nov 20, 2026 | 🪟 **Windows** + 🐧 **Linux**. **DLSS fixed: the bridge and NVIDIA's runtime were never shipped, so DLSS could never start** (#46) — Windows packages now include both with a pipeline that refuses to ship without them ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.43)) |
+| v0.2.42 | Nov 20, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Screenshots now save to a `Screenshots` folder in the game's own folder** (#42), and the F1 menu's band fill adapts to **any** window shape — 20:9, 21:9, streaming resolutions (#45) ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.42)) |
+| v0.2.41 | Nov 20, 2026 | 🪟 **Windows** + 🐧 **Linux**. **A stuck session can no longer write a multi-GB log** (#40, partial): per-shader failure-line budget with one cap notice ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.41)) |
+| v0.2.40 | Nov 20, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Fixed the prologue lift cutscene above 30 FPS** (#38, #33): the port holds 30 FPS for that scene only, then returns to your frame rate ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.40)) |
+| v0.2.39 | Nov 20, 2026 | 🪟 **Windows** + 🐧 **Linux**. **DLC support** (#39): *The Knight's Arsenal* and *The Knight's Endurance* — choose your extracted DLC folder in the launcher (Game > DLC folder); the uniforms appear in La Armería / The Armory ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.39)) |
+| v0.2.38 | Nov 19, 2026 | 🪟 **Windows** + 🐧 **Linux**. **DLSS stays in the in-game Upscaling list** after switching away (#33) ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.38)) |
+| v0.2.37 | Nov 19, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Fixed a crash at startup while preparing shaders** (#35), caused by the FPS counter ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.37)) |
+| v0.2.36 | Nov 19, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Render resolution, upscaling (FSR 1 / FSR 3.1 / FSR 4 / DLAA) and sharpening in the in-game menu**; upscaling now works at every render resolution ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.36)) |
+| v0.2.35 | Nov 19, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Temporal AA On/Off** in the in-game menu (#29): turn off the game's frame blending for a sharp picture at native resolution; **HUD and text fixed above 1920 wide** (native 4K). Linux RX 9000: Mesa 26.3.1 crashes at 4K, use 26.2.x ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.35)) |
+| v0.2.34 | Nov 18, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Mods in the in-game menu** (#24): infinite health, infinite ammunition, infinite throwables and enemy one-hit kill, applied automatically and kept between starts; **redesigned F1 menu**. Mods verified on CUSA00785 USA 1.02 ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.34)) |
+| v0.2.33 | Nov 18, 2026 | 🪟 **Windows** + 🐧 **Linux**. **New performance overlay** (FPS, frame-time graph, GPU/CPU load and temperature, RAM/VRAM), **graphics presets** in the in-game menu (Steam Deck / Low / Medium / High: shadows, filtering, frame rate) with the menu's Unlocked/90+ FPS now going past 60, and **ultrawide 21:9 fill screen** (#30). Known bug: prompt button symbols ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.33)) |
+| v0.2.32 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **GTX 10 (Pascal): fix for the colour flicker, glowing characters and black patches** (#26), not yet confirmed on a real GTX 10. Other GPUs unchanged. Known bug: prompt button symbols ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.32)) |
+| v0.2.31 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **GTX 10 (Pascal) cards render correctly** (#26), **the launcher's file check passes** (#14), crash reports show the cause (#18), asynchronous shaders on by default again. Known bug: prompt button symbols ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.31)) |
+| v0.2.30 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **No GPU hang, faster.** The draw pipeline's constant ring bug behind the exit-23 hang is fixed, the ring is bigger (an interior went from ~63 to ~120 fps) and the draw pipeline is back on. **Known bug:** prompt button symbols can show as an empty circle ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.30)) |
+| v0.2.29 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Mouse look feels like a PC game:** less input lag, small motion gets past the stick dead zone, diagonals keep their angle. Set the game's **Look / Aim / Scope sensitivity to 8 of 10** for the closest PC-shooter feel. Lost the mouse after Esc? Press **F6** (#15) ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.29)) |
+| v0.2.28 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux** hotfix. **No more instant crash on launch (exit 139).** Replaying the shader cache at boot could hand one pipeline's leftover shaders to the next and crash the AMD driver; the replay now starts clean for every pipeline, and the launcher sets a cache aside by itself if its replay ever crashes a boot. **No more GPU hang mid-play (exit 23):** the two-stage draw pipeline that triggered it is off by default. Also ships the v0.2.27 prompt fix and repairs in-app updates on Windows ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.28)) |
+| v0.2.27 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Interaction prompts stop depending on luck.** The constant ring silently skipped uploads when its tail was still in flight, so prompt sprites bound the previous draw's table — invisible or wrong glyph, per-session timing lottery. Allocation now resumes at the GPU-retired frontier; uploads are never skipped ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.27)) |
+| v0.2.26 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **World interaction prompts keep their button glyph.** Shaders whose descriptor-table flattening falls back were cached without recording that fact, so replays rendered the prompt disc empty — forever. The fallback is now recorded, never replayed (those variants always compile fresh, the path that renders correctly), and the cache format bump heals every existing install on first launch ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.26)) |
+| v0.2.25 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux** hotfix. **Subtitles and button prompts restored** — v0.2.24 shipped a stale preparation script from the engine repository that dropped the v0.2.23 UI fix; the file is now correct in both packages **and** in the engine repo, with a release-time drift check so it cannot silently regress again ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.25)) |
+| v0.2.24 | Nov 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Shader cache seeds** (#17): the pipeline cache now really lives in `user/order1886` (on Linux it was quietly falling back to a per-user folder), any pre-fix cache is adopted once, and a captured **seed bundle** dropped in `shader-cache/` is hash-verified and replayed at boot so a fresh install starts with warm pipelines. Same engine as v0.2.23 ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.24)) |
+| v0.2.23 | Nov 16, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Subtitles and button prompts now show with the bars off** (the interface is drawn in its original 2.4:1 band, centred on the full 16:9 picture), and **subtitle letters come out right** (no more "Eigan." for "Sigan."). Same binaries as v0.2.22, one preparation script changed ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.23)) |
+| v0.2.22 | Nov 15, 2026 | 🪟 **Windows** + 🐧 **Linux**, one source revision built by CI. Windows gets everything Linux had since v0.2.19: the **black stripes on RX 6600-class GPUs** fixed (#4), **in-game menu on F1**, **game language** selector (21 languages incl. Español (Latinoamérica)), pre-patched copies accepted (#3). Linux: same as v0.2.21, built on Ubuntu 24.04 so it needs **glibc 2.39+** again ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.22)) |
+| v0.2.21 | Nov 14, 2026 | 🐧 Linux. **In-game menu on F1**: change the frame rate (30/60/90/120/144/165/240/Unlocked), window mode, V-Sync and output resolution **while you play**. First engine built from this repository (`packaging/linux/build-engine.sh`) |
+| v0.2.20 | Nov 14, 2026 | 🐧 Linux. **Choose the game's language**: Game & Content → Game language, 21 languages including **Español (Latinoamérica)** (before, every language came out in English). Search magnifier centred |
+| v0.2.19 | Nov 14, 2026 | 🐧 Linux. **The game starts on Bazzite, Fedora and other distros**: every library now ships inside the package (the `libZydis.so.5` error, #5). Copies with the 60 FPS or 16:9 patch already applied are accepted, and 30 FPS really runs at 30 (#3). Needs glibc 2.44+ |
+| **v0.2.18** | Nov 8, 2026 | 🪟 **Windows x86-64 package** with the same fixes as v0.2.17 ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.18)) |
+| v0.2.17 | Nov 8, 2026 | **The Chase sun flicker fixed** — staging sun-shadow readback sync; 20-frame bursts at the video's framing: 385 → 0 brightness flips |
+| v0.2.16 | Nov 8, 2026 | Sun shadows and wet-surface specular restored (draw-time HTILE expand); brightness flicker measured at 3 → 0 flips |
+| v0.2.15 | Nov 8, 2026 | **AMD FSR 4** replaces the game's TAA on Linux; FSR 3.1 selectable on Linux as fallback |
+| v0.2.14 | Nov 7, 2026 | **Cinematic bars** option, bars removed by default |
+| v0.2.13 | Nov 7, 2026 | Launcher adjustments; real pad-check diagnostics and CONTROLLERS docs |
+| v0.2.12 | Nov 7, 2026 | Controller fixes: Steam grab and HID access guidance |
+| v0.2.11 | Nov 7, 2026 | Hot-plug gamepad detection; Xbox controller verified |
+| v0.2.10 | Nov 7, 2026 | Chapter I shadow flicker fixed |
+| v0.2.9 | Nov 7, 2026 | Original button layout restored; keyboard prompts follow your key mapping |
+| v0.2.8 | Nov 7, 2026 | Launcher background music; Linux runtime fix |
+| v0.2.7-hotfix.1 | Nov 6, 2026 | Mixed-case game dumps fixed |
 
-See [current status](docs/STATUS.md) and the [4K/60 acceptance plan](docs/order1886-4k60-verification.md).
+## Getting started
 
-## Download and start
+1. **Download** the latest `order1886-linux-x86_64-*.tar.gz` from
+   [Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest)
+   and check it against the `.sha256` file.
+2. **Extract** the whole archive to a writable folder. Keep the entry points and `bin/` together.
+3. **Run** `The Order 1886` and pick your game folder on **Game & Content**. Pick the folder
+   that directly contains `eboot.bin`, `archivemap.bin`, `_data`, `sce_sys` and `sce_module`.
+4. Choose your settings (I play with Borderless + FSR 4 + 60 FPS + bars off) and press **Play**.
 
-**Published download: v0.2.7 (November 1).** Windows and Linux x86-64 packages. Keep your `user` folder when upgrading.
+**Requirements:** x86-64 Linux, glibc 2.39+, a Vulkan GPU driver. The launcher window needs
+WebKitGTK 4.1. Without it (for example on SteamOS), use
+`Play The Order 1886 --game-dir /path/to/game` to play directly.
 
-**[Download the Windows package](https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-go-windows.zip)** ·
-**[Download the Linux package](https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-linux-x86_64.tar.gz)** ·
-[Setup guide](https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/QUICKSTART.txt) ·
-[Windows checksum](https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-go-windows.zip.sha256) ·
-[Linux checksum](https://github.com/JulioCacko/The-Order-1886_pc/releases/download/v0.2.7/order1886-linux-x86_64.tar.gz.sha256)
+**Supported editions:** update 1.02 of CUSA00076, CUSA00035, CUSA00070, CUSA00100, CUSA00670
+and CUSA00785. CUSA00035 is the one I play on.
 
-The packages include the launcher, the dedicated runtime and the libraries they need. No Python, MSYS2 or compiler is required. GitHub's "Source code" archives are for developers.
+Settings, caches, logs and saves live in `user/order1886` next to the launcher. Keep that folder
+when you upgrade.
 
-**Windows**
+**Shader cache seeds (#17):** the runtime records the pipelines it compiles and replays them at
+boot. If someone gives you a captured cache, put it at `shader-cache/CUSAxxxxx/` (a
+`bundle.json` + `blobs/` next to the launcher) and the next launch on a fresh install imports and
+replays it; on a GPU/driver the capture wasn't made for, the runtime rebuilds as before.
+`python3 scripts/order1886_cache.py --export …` makes a bundle from your own cache (QUICKSTART).
 
-1. Extract the entire ZIP to a writable folder. Keep the executables and `bin` together.
-2. Read **QUICKSTART.txt**, then open **The Order 1886.exe**.
-3. Choose your extracted game folder (any name; CUSA00076, CUSA00035, CUSA00070, CUSA00100, CUSA00670 or CUSA00785). It must contain `eboot.bin`, `sce_sys`, `sce_module`, `_data` and `archivemap.bin`.
-4. Start with **30 FPS** or **60 FPS**, choose a display mode and press **Play**.
+Full setup, SteamOS notes and troubleshooting are in [QUICKSTART.txt](QUICKSTART.txt).
 
-**Linux x86-64**
+## Controllers
 
-Extract the `tar.gz` and run `The Order 1886`. You need a Vulkan GPU driver and glibc 2.39 or newer. The launcher window also needs GTK 3 and WebKitGTK 4.1. Without them, `Play The Order 1886 --game-dir /path/to/game` plays directly (SteamOS and Steam: see `QUICKSTART.txt` in the package). The package has started on Ubuntu 26.04; gameplay on a Linux GPU driver is not tested yet.
+Plug the pad in before launching. The runtime logs `Runtime: gamepad connected: <name>`, and
+`bin/order1886-runtime --gamepad` checks detection without starting the game. If something's
+wrong, look for `Order1886: pad check:` warnings in the log. The usual causes are:
 
-Original game files stay unchanged. Prepared images, settings, caches, logs, saves and backups live under the installation's `user/order1886` folder.
+- **No kernel driver loaded.** Updating the kernel without rebooting is the classic cause.
+- **Your user can't read the device.** Join the `input` group or install the shipped udev rule.
+- **Steam is grabbing it.** Quit Steam, or turn off Steam Input for that controller family.
 
-**RecompLauncher (optional).** From the release after v0.2.65, the versioned Windows zip and the Linux tarball carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can install the package, check your extracted game folder, show the main settings and back up your saves (`user/order1886/savedata`). It starts `Play The Order 1886 --game-dir=<your folder>`, the same direct play as above; the standalone launcher and the F1 menu stay as they are. Under RecompLauncher the in-app updater is off, because RecompLauncher installs the updates itself.
+## Known limits
 
-For a source checkout, open `Launch The Order 1886.cmd` or run the Go launcher you built:
+- 60 FPS is still experimental. Chapters 6 and 9 may softlock on QTEs; switch to 30 FPS for those.
+- FSR 4 renders at the game's own size (keep Render resolution on *Original*). Sub-native
+  quality modes aren't wired yet.
+- With the bars off, a button prompt for an object at the very top or bottom of the picture stays at
+  the edge of the 2.4:1 interface band.
+- Full campaign progression and very long sessions aren't verified end to end.
 
-```powershell
-./launcher-go/build/bin/The Order 1886.exe
-```
-
-## The launcher
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/preview9/launcher-graphics.jpg" alt="Graphics page: display mode, framing, upscaling, VSync and output resolution"></td>
-    <td width="50%"><img src="docs/images/preview9/launcher-performance.jpg" alt="Performance page: frame rate, in-game menu and presentation cap"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/preview9/launcher-controls.jpg" alt="Controls page: mouse camera, sensitivity and keyboard bindings"></td>
-    <td><img src="docs/images/preview9/launcher-game.jpg" alt="Game and Content page: game folder, language and patches"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/preview9/launcher-achievements.jpg" alt="Achievements page"></td>
-    <td><img src="docs/images/preview9/launcher-system.jpg" alt="System page: runtime, performance data, language and updates"></td>
-  </tr>
-</table>
-
-| Page | Available controls |
-| --- | --- |
-| **Home** | Play, the launch configuration and the game installation check |
-| **Graphics** | Display mode, framing, render resolution (native up to 4K), FSR 1/Linear, VSync, output resolution, sharpening, anisotropy and the four post effects |
-| **Performance** | 30/60/90 FPS and Unlocked, the presentation cap, the in-game menu and overlay items |
-| **Controls** | Mouse camera, sensitivity, inverted Y and keyboard bindings |
-| **Game & Content** | Game folder, game language, catalogued patches, saves, mods, desktop shortcut and Add to Steam |
-| **Achievements** | Earned trophies, read from the game's own trophy data |
-| **System** | Runtime override, performance recording, launcher language, updates, logs and cache tools |
-
-Use **Save settings** after editing; launching from a settings page saves its values. Navigation keeps unsaved edits, and **Escape** returns Home. The launch bar stays available on every page.
-
-**Saves:** on Game & Content, select a backup and press Play to confirm restoration before launch, or use Restore selected backup. Current saves are backed up first; then choose Continue/Load in the game. Older snapshots may lack Profile or progress. Saves use the SFO’s `INSTALL_DIR_SAVEDATA=CUSA00035`; do not rename that folder to CUSA00076.
-
-**Language:** save the choice on System and restart the launcher. The next game launch requests that PS4 system language, including Brazilian Portuguese. Matching game language assets must be installed; independent text/voice controls remain open.
-
-For mouse look, open **Controls**: sensitivity and inverted Y persist. In the game window **Esc** releases the cursor and **F6** toggles capture; focus loss releases it automatically. This supplies the PS4 right stick; a direct 1:1 camera hook and remapping UI remain open. See the [input/direct-play guide](docs/order1886-input.md).
-
-**Play The Order 1886.exe** starts with the same saved configuration, preparation and logs as Play. Keep it beside `_internal` and `bin`. Use **Game & Content → Add to Steam** with Steam closed; the action preserves existing shortcuts and is idempotent. Reopen Steam afterwards.
-
-[Asset mod formats and limits](docs/order1886-mods.md) describe reversible `_data` overlays. Updates are installed manually; automatic updating, external executable patches, a Cheats page, independent game text/voice and a live Achievements page are not complete. The Tk window that used to be the fallback launcher has been removed; the Go launcher is the only one.
-
-## Graphics and performance
-
-**FSR 1** is spatial presentation scaling. **AMD FSR 3.1 (native AA) + FSR 1** replaces the game's own
-temporal resolve at its render size, then FSR 1 scales to the output (Windows, from the next preview). **NVIDIA DLAA (DLSS at native size) + FSR 1** does the same on GeForce RTX GPUs; DLSS quality modes, which render below the output size, wait for render-target scaling. XeSS and FSR 4 follow. The 4K/60 target is **3840×2160 output with upscaling acceptable**,
-preserved detail and sustained 60 FPS in gameplay. It has not passed. Separately, **Render resolution** makes the
-game itself render larger with no upscaler: 3840 wide is native 4K (3840×1600 scene, or 3840×2160 with 16:9 framing),
-at 30 FPS in gameplay on an RTX 3070, with drops to 27 FPS (67 ms frames) in the Chapter II Council cutscene. It is experimental ([evidence](docs/verification/2026-10-29-native-resolution.md)).
-
-**60 FPS, 90 FPS and Unlocked are experimental.** The 60 FPS recipe warns of possible
-QTE softlocks in Chapters 6 and 9, and gameplay timing above 60 FPS has not been measured.
-On matching game builds, the port keeps button-mash presses from counting less on short
-frames ([#43](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/43)).
-This does not change hold or stick prompts, or the timing of scripted sequences.
-On a 60 Hz display, VSync holds every rate at 60. A host presentation rate or selected cap does not establish
-that the game produces that many new frames. Use the 30 FPS baseline first.
-
-Shader caches are reused only with the same runtime and renderer binaries. After an
-update, the first launch builds a new cache; earlier caches stay available for rollback.
-Save data and settings are not part of the shader cache.
-See [issue #54](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/54).
-
-## Known problems and reporting
-
-| Problem | What to do |
-| --- | --- |
-| `Image exceeds device format limits`, `layers=8029/2048` | Preserve the boot log and matching `last-run.json`. Descriptor validation and targeted inactive-resource guards remain enabled. Keep the matching descriptor/shader evidence; the original crash is not closed by a timeout run. |
-| Low or varying frame rate | Include the scene, settings, GPU/driver and matching log. Shader compilation and compatibility work remain in progress. |
-| Runtime missing or identity rejected | Keep the complete package together, or build a matching runtime. Use System for an explicit runtime override. |
-| Experimental 60/90 FPS or Unlocked timing problems | Return to 30 FPS and report the chapter and reproduction steps. |
-| Black spots / flickering on faces in cinematics (Windows) | Partially reduced since v0.2.73; still varies by scene, angle and driver. Use the Debugging tools below to capture evidence. |
-
-**Debugging tools (v0.2.73):** press **F1 → Debugging** (or the keys directly): **F7** marks a
-visual issue, **F8** marks a clean reference, **F10** captures the current scene immediately.
-Captures are saved locally under the game-data `captures/artifact` folder (the Debugging tab
-shows the exact path and status), are created only when you ask, and are **never uploaded
-automatically**. Each capture package contains short frame recordings and technical logs, and
-the manifest lists your local folder paths - review the folder before sharing it and remove
-anything personal. Never attach saves or game files. When reporting a graphical issue, include
-the chapter, affected character or scene, your operating system, GPU model and driver version,
-together with the capture folder.
-
-Open **System → Open logs**. When
-[reporting a problem](https://github.com/JulioCacko/The-Order-1886_pc/issues), include
-`last-run.json`, the matching boot/session log, runtime SHA256, game metadata,
-GPU/driver and reproduction steps. Review logs for personal paths before sharing;
-do not upload game binaries or saves.
-
-A previous instrumented session coincided with a full-PC freeze requiring a
-reset; its cause remains unknown. The October 17 image assertion is separate
-evidence and does not establish the cause of that freeze.
-
-## Building from source
-
-Follow the [Windows build guide](docs/order1886-build.md) and initialize its
-required submodules. From PowerShell:
-
-```powershell
-& C:\msys64\usr\bin\bash.exe build.sh --test
-out/order1886-pyenv/Scripts/python.exe -m unittest discover -s tests
-```
-
-After the native build succeeds, create the portable preview. The Go launcher is
-the only launcher, and this builder packages it together with the payload from
-source:
-
-```powershell
-./packaging/windows/order1886-go-build.ps1 -Runtime ./out/order1886-runtime.exe
-```
-
-The builder bundles the Go launcher (as both entry points), the dedicated
-runtime with every DLL it imports, the worker the launcher drives, build identity
-and license notices. The
-[portable smoke verifier](packaging/windows/order1886-go-smoke.py) checks a
-relocated package without starting gameplay. Build, CPU and smoke checks are
-separate from graphics and gameplay acceptance.
+Found a bug? [Open an issue](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues)
+with your `last-run.json`, the matching session log, your GPU/driver and steps to reproduce.
+Check logs for personal paths before you share them, and never upload game files or saves.
 
 ## How it works
 
-| Layer | Role |
-| --- | --- |
-| Loader | Prepares a hash-checked copy of the original executable and links its modules |
-| Runtime | Reimplements the PS4 system interfaces used by this title |
-| Video | Translates PS4 GPU commands and shaders to Vulkan/SPIR-V |
-| Launcher | Configures the dedicated backend and manages sessions, logs and save backups |
+The original PS4 x86-64 executable runs directly on your CPU. A compatibility runtime
+reimplements the PS4 system interfaces the game uses, and a Vulkan video core translates the
+PS4 GPU commands and shaders to SPIR-V. The launcher prepares a hash-checked copy of the game
+executable (your originals are only read), applies the options you chose and manages
+sessions, logs and save backups.
 
 ## Support the Project
 
@@ -373,19 +276,31 @@ everyone.
 
 ## Credits and license
 
-[GPL-2.0-or-later](LICENSE). Loader/build infrastructure derives from
-[FelipePrado0/gow3_pc](https://github.com/FelipePrado0/gow3_pc); graphics/API work
-derives from [shadPS4](https://github.com/shadps4-emu/shadPS4).
-Renderer fixes (memory-table lock, deferred readbacks, draw pipe, redraw depth
-bias and the HTILE diagnosis) come from TOport,
-[IgorAugustoHH/The-Order-1886-PC-Port](https://github.com/IgorAugustoHH/The-Order-1886-PC-Port) (GPL-2.0).
-The five-page launcher structure is adapted from
-[mateussmeneses/theorder1886-port](https://github.com/mateussmeneses/theorder1886-port).
-README organization is inspired by [HayatoG/iss_pc](https://github.com/HayatoG/iss_pc).
-Exact revisions and reuse decisions are recorded in the
-[assessment](docs/order1886-reference-reuse.md); portable builds retain the
-[attribution notice](packaging/windows/ATTRIBUTION-Order1886.txt).
+Licensed under [GPL-2.0-or-later](LICENSE).
 
-The Order: 1886 belongs to its respective rights holders, including Sony
-Computer Entertainment and Ready at Dawn. This project is not affiliated with
-or endorsed by them. No game executable, dump or player save is distributed.
+This project stands on a lot of community work, and I want to name it:
+
+- [JulioCacko/The-Order-1886_pc](https://github.com/JulioCacko/The-Order-1886_pc): the base
+  runtime and launcher this project continues from
+- [shadPS4](https://github.com/shadps4-emu/shadPS4): the graphics and PS4 API core
+- [FelipePrado0/gow3_pc](https://github.com/FelipePrado0/gow3_pc): loader and build infrastructure
+- [IgorAugustoHH/The-Order-1886-PC-Port](https://github.com/IgorAugustoHH/The-Order-1886-PC-Port)
+  (TOport): renderer fixes, including the HTILE work
+- [mateussmeneses/theorder1886-port](https://github.com/mateussmeneses/theorder1886-port):
+  launcher structure and the sun-shadow investigation (#26)
+- AMD FidelityFX / [FireBurn/FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan): the FSR 4 provider (MIT)
+
+Full attribution is in [`notices/ATTRIBUTION.txt`](notices/ATTRIBUTION.txt).
+
+*The Order: 1886* belongs to Sony Interactive Entertainment and Ready at Dawn. This project is
+not affiliated with or endorsed by them. No game executable, dump or save is distributed.
+
+---
+
+<p align="center">
+  <img src="docs/images/divinusx-avatar.png" width="120" alt="DivinusX: a pixel-art astronaut robot with a red scarf holding a game controller and giving a thumbs-up">
+</p>
+<p align="center">
+  Maintained by <a href="https://github.com/DivinusX"><b>DivinusX</b></a><br>
+  <sub>If this got the game running for you, a ⭐ helps others find it.</sub>
+</p>
