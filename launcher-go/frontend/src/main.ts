@@ -7,6 +7,7 @@ import {createSettingsSaver} from './settings-save';
 import {parseUpdate, updateHeadline, updateSection, type UpdateStatus} from './updates';
 import {timingPanel, type Timing} from './timing-panel';
 import {patchCatalogue, type CatalogueRow} from './patch-catalogue';
+import {framingChip, type Framing} from './framing';
 import wails from '../../wails.json';
 
 type Choice = {value:string|number; label:string; available:boolean; reason:string};
@@ -17,7 +18,7 @@ type Snapshot = {trophies:{id:number;unlocked_at:number}[];trophy_error:string;s
   trophy_catalog?:TrophyArtwork[];trophy_catalog_error?:string;
   languages:Record<string,string>;translations:Record<string,string>;game:{ready:boolean;message:string;metadata:Record<string,unknown>;experimental?:boolean};
   busy:boolean;backups:string[];saves_dir:string;logs:string[];logfile:string;state_dir:string;last_exit:number|null;acceptance:string;
-  timing?:Timing;patches?:CatalogueRow[];
+  timing?:Timing;patches?:CatalogueRow[];framing?:Framing;
   shader_cache?:{dir:string;pipelines:number;stages:number;binaries:number;archived:boolean;
     last:null|{utc:string;status:string;done:number;total:number;seconds:number|null;exit_code:number|null;replay:string}}};
 type AppBridge = {Call:(method:string,params:Record<string,unknown>)=>Promise<string>;
@@ -186,7 +187,7 @@ function home() {
  <div><dt>${escape(t('Display'))}</dt><dd>${escape(values.display_mode)}</dd></div>
  <div><dt>${escape(t('Upscaling'))}</dt><dd>${escape(values.presentation_filter==='fsr1'?'FSR 1':values.presentation_filter)}</dd></div>
  <div><dt>${escape(t('Game frame rate'))}</dt><dd>${escape(values.frame_rate)} FPS</dd></div>
- <div><dt>${escape(t('Framing'))}</dt><dd>${escape(values.aspect_ratio)}</dd></div></dl>
+ <div><dt>${escape(t('Framing'))}</dt><dd>${escape(framingChip(snapshot.framing, values.aspect_ratio, t))}</dd></div></dl>
  <p class="quiet-copy">${escape(t('GPU readback policy'))}: ${escape(values.readbacks||'relaxed')}</p>
  <p class="quiet-copy">${escape(t('Configured values; measured performance is recorded separately.'))}</p></div>
  <div class="installation"><h2>${escape(t('Game installation'))}</h2>

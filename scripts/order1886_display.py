@@ -48,6 +48,25 @@ UI_SITES = tuple((rva, bytes.fromhex(old), bytes.fromhex(new)) for rva, old, new
     (0x87e4c7, 'e804f178ff', '0f1f440000'),
     (0x87e5c8, 'e803f078ff', '0f1f440000'),
     (0x881c59, 'e872b978ff', '0f1f440000')))
+# Vert+ framing, ported from saxons-kicks/theorder1886-port (patches/TheOrder1886-Orbis.xml,
+# "Aspect Ratio - 16:9"; docs/ENGINE_RE.md "Field of view"). The aspect constant alone keeps
+# the vertical view and crops the sides (Hor-, looks like a zoom). Cameras turn their 16:9
+# horizontal FOV into a vertical one with 2*atan(tan(h/2) * 0.5625); scaling those doubles by
+# 2.4/(16/9) keeps the original horizontal view and shows more above and below instead.
+# 0x147f5d0 is left alone: its function converts back with 2.4 (0x147f5d8).
+# Restored from PR #78 (Oreo81, 4120a55), lost at the lineage-join merge 7a43f40.
+FOV_FIX_VERSION = 1
+FOV_ORIGINAL = struct.pack('<d', 0.5625)
+FOV_16X9 = struct.pack('<d', 0.759375)  # 0.5625 * 2.4 / (16/9)
+FOV_SITES = (0x147f2b0, 0x147f2d0, 0x147f3c0, 0x147f3d0, 0x147f5e8, 0x147f610, 0x147f670)
+# Three more 2.4f immediates the engine stores (mov [reg+disp], 0x4019999a); (rva of the
+# immediate, instruction bytes before it).
+ASPECT_FLOAT_SITES = tuple((rva, bytes.fromhex(prefix)) for rva, prefix in (
+    (0x896b62, 'c783ac00000001000000c74348'),
+    (0x89f87c, 'c7459c01000000c78538ffffff'),
+    (0x8a0dd5, 'c7834401000001000000c783e0000000')))
+FLOAT_2_4 = bytes.fromhex('9a991940')
+FLOAT_16X9 = bytes.fromhex('398ee33f')
 WARNING = ('Full-screen 16:9 is experimental. The source patch warns of visual issues at native '
            '1080p; image quality and gameplay require verification. Select Original to recover.')
 
@@ -70,12 +89,39 @@ def recipe(aspect):
                       public_patch_address='0x0084ce8c', public_patch_file='patches/TheOrder1886-Orbis.xml',
                       public_patch_xml_sha256_lf=timing.PUBLIC_PATCH_XML_SHA256,
                       author='illusion; instruction verification by this project',
-                      render_size_policy='native; no resolution patch', warning=WARNING)
+                      render_size_policy='native; no resolution patch', warning=WARNING,
+                      fov_fix_version=FOV_FIX_VERSION)
     return result
 
 
 def recipe_sha256(aspect):
     return hashlib.sha256(json.dumps(recipe(aspect), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def apply_fov_fix(data, start, size):
+    """Vert+ FOV and remaining aspect floats for 16:9, edited in `data` in place.
+
+    Every site must hold its original (or already patched) bytes, otherwise nothing is
+    changed and the result says why: the bars still go away, only the framing stays Hor-."""
+    sites = [(rva, FOV_ORIGINAL, FOV_16X9) for rva in FOV_SITES]
+    sites += [(rva, FLOAT_2_4, FLOAT_16X9) for rva, _ in ASPECT_FLOAT_SITES]
+    mismatch = []
+    for rva, old, new in sites:
+        if rva + len(old) > size or bytes(data[start + rva:start + rva + len(old)]) not in (old, new):
+            mismatch.append(hex(rva))
+    for rva, prefix in ASPECT_FLOAT_SITES:
+        if (rva < len(prefix) or rva > size
+                or bytes(data[start + rva - len(prefix):start + rva]) != prefix):
+            mismatch.append(hex(rva))
+    if mismatch:
+        return {'version': FOV_FIX_VERSION, 'applied': False,
+                'reason': 'signature mismatch at RVA ' + ', '.join(sorted(set(mismatch)))}
+    changed = 0
+    for rva, old, new in sites:
+        if bytes(data[start + rva:start + rva + len(new)]) != new:
+            data[start + rva:start + rva + len(new)] = new
+            changed += 1
+    return {'version': FOV_FIX_VERSION, 'applied': True, 'changed_sites': changed}
 
 
 def validate_source(eboot, aspect, metadata):
@@ -123,6 +169,10 @@ def apply_prepared(boot, profile):
     path = Path(boot).resolve()
     if profile.get('source_eboot') and path == Path(profile['source_eboot']).resolve():
         raise ValueError('Aspect patches may only modify a derived prepared image')
+    if aspect == 'original' and not prepatched and not path.exists():
+        # Original framing on a derived image that was never produced: nothing to edit and
+        # nothing to fail; a missing file must never be created or read here.
+        return profile
     profile = {**profile, 'ui_fix': apply_ui_fix(path)}
     if aspect == 'original' and not prepatched:
         return profile
@@ -143,9 +193,13 @@ def apply_prepared(boot, profile):
     before = hashlib.sha256(data).hexdigest()
     changed = sum(a != b for a, b in zip(instruction, wanted))
     data[offset + 6:offset + 10] = wanted[6:10]
+    fov_fix = apply_fov_fix(data, start, size) if aspect == '16:9' else None
     after = hashlib.sha256(data).hexdigest()
-    if changed:
+    if changed or (fov_fix and fov_fix.get('changed_sites')):
         path.write_bytes(data)
-    return {**profile, 'applied': True, 'changed_bytes': changed, 'boot_file_offset': hex(offset + 6),
-            'instruction_before': instruction.hex(), 'instruction_after': wanted.hex(),
-            'boot_sha256_before': before, 'boot_sha256_after': after}
+    result = {**profile, 'applied': True, 'changed_bytes': changed, 'boot_file_offset': hex(offset + 6),
+              'instruction_before': instruction.hex(), 'instruction_after': wanted.hex(),
+              'boot_sha256_before': before, 'boot_sha256_after': after}
+    if fov_fix is not None:
+        result = {**result, 'fov_fix': fov_fix}
+    return result

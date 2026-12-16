@@ -158,6 +158,13 @@ struct Values {
     std::atomic<unsigned> upscaler_available_mask{0};
     /// The launcher's render width for the next launch (settings.json), 0 when unknown.
     std::atomic<int> launcher_render_width{0};
+    /// WP-02B framing (aspect ratio): the launcher's requested value for the next launch
+    /// (settings.json) and the framing the running prepared image actually uses
+    /// (prepared/prepared.json). 0 Original (2.4:1 with bars), 1 16:9 Vert+, -1 unknown.
+    /// The FOV/aspect patch is baked into the prepared image, so a difference is
+    /// restart-required, never live (the launcher prepares the game again once).
+    std::atomic<int> launcher_aspect{-1};
+    std::atomic<int> effective_aspect{-1};
     bool startup_object_motion = false;
     int startup_output_res = OutputDefault;
     int startup_live_resolution = 0;
@@ -229,6 +236,14 @@ bool StoreForNextLaunch(int render_width, int frame_rate, int anisotropy);
 /// One numeric launcher setting (settings.json key) for the next launch; false when the file
 /// or the key is missing.
 bool StoreLauncherNumber(const char* key, int value);
+/// WP-02B: the framing the prepared image uses (0 Original, 1 16:9, -1 absent) parsed from a
+/// prepared.json text, and the framing the launcher requests next parsed from a settings.json
+/// text (first occurrence). Pure; unit-tested in tests/test_order1886_aspect_settings.cpp.
+int ParseEffectiveAspect(const std::string& prepared_json);
+int ParseRequestedAspect(const std::string& settings_json);
+/// One string launcher setting (settings.json key) for the next launch; false when the file or
+/// the key is missing. Atomic tmp+rename write like StoreLauncherNumber; never creates the file.
+bool StoreLauncherString(const char* key, const char* value);
 
 /// Render resolution divisor of a preset (1.0 native, 1.5 quality, ...).
 float PresetScale(int preset);

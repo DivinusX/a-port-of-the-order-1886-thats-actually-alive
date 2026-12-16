@@ -26,6 +26,7 @@ let update = null;          // normalised updater state
 let confirmResolve = null;  // the open confirmation dialog's resolver
 let advancedOpen = false;   // System > Advanced expanded
 const openDetails = new Set(); // "More information" panels the player opened
+let framingCompareOpen = false; // Graphics > Framing "View comparison" dialog (kept across re-renders)
 
 const root = document.querySelector("#app");
 
@@ -272,9 +273,40 @@ function fieldRow(field) {
         : `<label for="field-${field.key}">${escape(t(field.label))}</label>`;
     return `<div class="setting-row${field.kind === "bindings" ? " binding-row" : ""}${field.depends_on ? " dependent" : ""}" data-field-row="${field.key}">
   <div class="setting-copy">${heading}
-  <p id="help-${field.key}">${escape(t(summary))}</p>${more}
+  <p id="help-${field.key}">${escape(t(summary))}</p>${more}${field.key === "aspect_ratio" ? framingPreview() : ""}
   ${field.reason ? `<p class="availability">${escape(t(field.reason))}</p>` : ""}</div>
   <div class="setting-control">${control(field)}</div></div>`;
+}
+
+// WP-02C: framing preview beside the existing Framing selector. Real gameplay captures of one
+// Whitechapel scene, desktop chrome and an overlay cropped identically from both; Original keeps
+// its exact 2.40:1 band inside the game's black bars. The preview follows the REQUESTED profile;
+// the running (effective) one is named when it differs, because the prepared image bakes the
+// framing and a change applies only after restart. Vert+ field of view: PR #78 by Oreo81.
+const FRAMING = {
+    original: { image: "/assets/framing-original.jpg", label: "Original cinematic aspect", ratio: "2.40:1" },
+    "16:9": { image: "/assets/framing-vertplus.jpg", label: "Full-screen 16:9", ratio: "Vert+" },
+};
+
+function framingPreview() {
+    const requested = FRAMING[snapshot.settings.aspect_ratio] ? snapshot.settings.aspect_ratio : "original";
+    const running = FRAMING[snapshot.framing?.effective] ? snapshot.framing.effective : "";
+    const shown = FRAMING[requested];
+    const pending = running && running !== requested;
+    const status = running
+        ? `${t("Running now")}: ${t(FRAMING[running].label)}${pending ? ` · ${t("Restart the game to apply this framing.")}` : ""}`
+        : "";
+    return `<figure class="framing-preview"><img src="${shown.image}" alt="${escape(t(shown.label))}" width="320" height="180" decoding="async">
+  <figcaption><strong>${escape(t(shown.label))} · ${escape(t(shown.ratio))}</strong>${status ? `<span class="framing-status${pending ? " pending" : ""}">${escape(status)}</span>` : ""}
+  <button class="quiet" data-action="framing.compare">${escape(t("View comparison"))}</button></figcaption></figure>`;
+}
+
+function framingCompareDialog() {
+    const pane = (key) => `<figure><img src="${FRAMING[key].image}" alt="${escape(t(FRAMING[key].label))}" width="480" height="270" decoding="async"><figcaption>${escape(t(FRAMING[key].label))} · ${escape(t(FRAMING[key].ratio))}</figcaption></figure>`;
+    return `<dialog id="framing-compare" aria-labelledby="framing-compare-title"><h2 id="framing-compare-title">${escape(t("Framing comparison"))}</h2>
+ <div class="framing-pair">${pane("original")}${pane("16:9")}</div>
+ <p>${escape(t("Real gameplay captures of the same scene: Vert+ keeps the horizontal view and shows more above and below."))} ${escape(t("Vert+ field of view: PR #78 by Oreo81."))}</p>
+ <div class="actions"><button id="framing-compare-close" class="primary">${escape(t("Close"))}</button></div></dialog>`;
 }
 
 function sectionBlock(title, fields, extra = "") {
@@ -517,14 +549,20 @@ function render() {
  <p class="launch-context">${escape(t(selectedBackup ? "Selected backup will be restored after confirmation." : "Original game files and player data are protected."))}</p></div>
  <div class="build-info"><span>${escape(statusWord())}</span><span>${escape(snapshot.game.metadata?.TITLE_ID ?? "")}</span><button class="quiet" data-link="releases">${escape(t("View releases"))}</button></div>
  <button id="launch" class="primary" data-action="play"${pendingSaves || starting || disconnected ? " disabled" : ""}>${escape(t(snapshot.busy ? "Stop" : "Play"))}</button></footer>`;
+    // The replaced comparison dialog must not report a close the player never made.
+    const previousCompare = document.querySelector("#framing-compare");
+    if (previousCompare) previousCompare.onclose = null;
     replaceView(`<div class="shell${home ? " is-home" : ""}">
  <header class="topbar"><a href="#" class="brand" data-page="home" aria-label="The Order: 1886 — ${escape(t("Home"))}"><img src="/assets/logo-brand.png" alt="The Order: 1886"></a>
  <nav class="tabs" aria-label="${escape(t("Main navigation"))}">${tabs}</nav>
  <label class="search">${icon("search")}<span class="sr-only">${escape(t("Search all settings"))}</span><input id="search" type="search" placeholder="${escape(t("Search all settings"))}" value="${escape(query)}" autocomplete="off"></label></header>
  <div id="content" class="content">${home ? homePage() : query ? searchPage() : settingsPage()}</div>
  ${footer}</div>
- <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail"><h2 id="confirm-title"></h2><p id="confirm-detail"></p><div class="actions"><button id="confirm-no">${escape(t("Cancel"))}</button><button id="confirm-yes" class="primary"></button></div></dialog>`);
+ <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail"><h2 id="confirm-title"></h2><p id="confirm-detail"></p><div class="actions"><button id="confirm-no">${escape(t("Cancel"))}</button><button id="confirm-yes" class="primary"></button></div></dialog>
+ ${framingCompareDialog()}`);
     bind();
+    // Worker events re-render the window; a comparison the player opened stays open.
+    if (framingCompareOpen) document.querySelector("#framing-compare")?.showModal();
     if (activeSetting) {
         const target = active?.id ? document.getElementById(active.id) : document.querySelector(`[data-setting="${activeSetting}"]`);
         target?.focus({ preventScroll: true });
@@ -635,6 +673,11 @@ function bind() {
     document.querySelectorAll("details[data-more]").forEach((node) => {
         node.ontoggle = () => { if (node.open) openDetails.add(node.dataset.more); else openDetails.delete(node.dataset.more); };
     });
+    const compare = document.querySelector("#framing-compare");
+    if (compare) {
+        compare.onclose = () => { framingCompareOpen = false; };
+        document.querySelector("#framing-compare-close").onclick = () => compare.close();
+    }
     const advanced = document.querySelector("#advanced");
     if (advanced) advanced.ontoggle = () => { advancedOpen = advanced.open; };
     const backup = document.querySelector("#backup");
@@ -671,6 +714,11 @@ async function startSession(action) {
 
 async function runAction(action) {
     try {
+        if (action === "framing.compare") {
+            framingCompareOpen = true;
+            document.querySelector("#framing-compare")?.showModal();
+            return;
+        }
         if (pendingSaves) {
             setFeedback(t("Wait for settings to finish saving."));
             return;
