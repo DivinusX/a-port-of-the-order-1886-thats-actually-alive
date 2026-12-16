@@ -72,6 +72,27 @@ static void set_language(const char *value) {
 #endif
 }
 
+/* Concurrency regression for playgo_lock: every PlayGo entry point must return the same
+   deterministic result under parallel callers as under serial ones (review hardening, f9c397a).
+   Returns nonzero in the (void *) result if any call deviated. */
+static void *playgo_conc_worker(void *arg) {
+    const int32_t handle = *(const int32_t *)arg;
+    static const uint16_t valid[4]={0,1,42,99}, invalid[1]={100};
+    int8_t loci[4];
+    uint64_t progress[4], eta=0;
+    int bad=0;
+    for (int i=0;i<250;++i) {
+        bad |= playgo_locus(handle,valid,4,loci)!=0 || loci[0]!=3 || loci[3]!=3;
+        bad |= playgo_progress(handle,valid,4,progress)!=0 || progress[0]!=1;
+        bad |= playgo_eta(handle,valid,4,&eta)!=0 || eta!=0;
+        bad |= playgo_prefetch(handle,valid,4,3)!=0;
+        bad |= playgo_locus(handle,invalid,1,loci)!=PLAYGO_BAD_CHUNK;
+        bad |= playgo_eta(handle,invalid,1,&eta)!=PLAYGO_BAD_CHUNK;
+        bad |= playgo_prefetch(handle,invalid,1,3)!=PLAYGO_BAD_CHUNK;
+    }
+    return (void *)(intptr_t)bad;
+}
+
 int main(void) {
     unsigned char param[128]={0}, result[64]={0}; /* the game zeroes the pointers it does not want */
     uint32_t value;
@@ -678,6 +699,38 @@ int main(void) {
         assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
         assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==0);
         assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+    /* 10. Concurrency: playgo_lock serializes all PlayGo entry points; 4 parallel callers with
+           mixed valid/invalid batches must see exactly the serial results (no torn reads, no
+           cross-call state corruption). */
+        {
+            mock_read_step=0;
+            mock_fail_read_after=-1;
+            const MockFile fs_conc[]={
+                {"/app0/sce_sys/playgo-chunk.dat", plgo_100, sizeof(plgo_100)},
+                {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
+                {"/app0/_data", NULL, 0},
+                {"/app0/eboot.bin", dummy, sizeof(dummy)},
+                {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
+                {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
+                {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
+            };
+            mock_fs_set(fs_conc,sizeof(fs_conc)/sizeof(fs_conc[0]));
+            int32_t conc_handle=0;
+            assert(playgo_init(NULL)==0 && playgo_open(&conc_handle,NULL)==0);
+            pthread_t conc_threads[4];
+            void *conc_rets[4];
+            for (size_t t=0;t<4;++t)
+                assert(pthread_create(&conc_threads[t],NULL,playgo_conc_worker,&conc_handle)==0);
+            int raced=0;
+            for (size_t t=0;t<4;++t) {
+                assert(pthread_join(conc_threads[t],&conc_rets[t])==0);
+                raced |= conc_rets[t]!=NULL;
+            }
+            assert(raced==0);
+            assert(playgo_close(conc_handle)==0 && playgo_terminate()==0);
+            mock_fs_set(NULL,0);
+        }
 
         mock_fs_set(NULL,0);
     }
