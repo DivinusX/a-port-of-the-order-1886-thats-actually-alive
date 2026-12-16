@@ -115,6 +115,11 @@ int main() {
         Ps4Settings::SaveQuality();
         assert(ReadFile("graphics.ini").find("ultrawide=1") != std::string::npos);
     }
+    // No usable receipt (absent prepared.json): the row stays, shown unavailable, as before.
+    fs::remove("prepared/prepared.json");
+    Ps4Settings::LoadQuality();
+    assert(Ps4Settings::Get().effective_aspect.load() == -1);
+    assert(Ps4Settings::CinematicFillVisible() && !Ps4Settings::Get().ultrawide_available.load());
     fs::current_path(fs::temp_directory_path());
     fs::remove_all(vis);
 
