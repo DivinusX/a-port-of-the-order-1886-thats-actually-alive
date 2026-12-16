@@ -251,6 +251,35 @@ static void test_chapter_activation(void) {
     CHECK(menu_pointer_step(&first) == 0, "a reopened page awaits the current chapter");
 }
 
+/* V278-INPUT-01: the production order seen in every traced Chapter Select entry
+ * (nm5c 20261213T162752Z, nm6r3 20261215T045149Z): the page sends one generic Text/Add for
+ * option 0, then the chapter value, then OpenMenu. Opening must keep the shown chapter's
+ * mission rows; the option-0 placeholder build must not shrink them to row 0. */
+static void test_chapter_open_after_placeholder_build(void) {
+    menu_reset();
+    for (int row = 0; row < 5; row++) menu_on_chapter_option(0, row, 1);
+    menu_on_text(MENU_CHAPTER_SELECTION, 0, 0);
+    menu_on_add(MENU_CHAPTER_SELECTION, 0, 5);
+    menu_on_chapter_value(0);
+    menu_on_open(MENU_CHAPTER_SELECTION);
+    for (int row = 0; row < 5; row++) {
+        menu_on_selected(MENU_CHAPTER_SELECTION, row);
+        float x, y;
+        centre(MENU_CHAPTER_SELECTION, row, &x, &y);
+        CHECK(menu_pointer_step(&(MenuPointer){1, x, y, 0, 1, 0, 0}) == MENU_PAD_ACCEPT,
+              "mission row %d confirms by click right after opening", row);
+        menu_pointer_step(NULL);
+    }
+    /* Locked missions stay refused, and right click stays Back. */
+    menu_on_chapter_option(0, 3, 0);
+    menu_on_selected(MENU_CHAPTER_SELECTION, 3);
+    float x, y;
+    centre(MENU_CHAPTER_SELECTION, 3, &x, &y);
+    CHECK(menu_pointer_step(&(MenuPointer){1, x, y, 0, 1, 0, 0}) == 0, "locked mission row is refused");
+    menu_pointer_step(NULL);
+    CHECK(menu_pointer_step(&(MenuPointer){1, x, y, 0, 0, 1, 0}) == MENU_PAD_BACK, "right click stays Back");
+}
+
 static uint32_t widget(float x, float y, int flags, int moved, int wheel) {
     return menu_pointer_step(&(MenuPointer){1, x, y, moved, flags, 0, wheel});
 }
@@ -410,6 +439,7 @@ int main(void) {
     test_clicks();
     test_activation_coverage();
     test_chapter_activation();
+    test_chapter_open_after_placeholder_build();
     test_settings_widgets();
     test_gamma();
     test_language_and_arrows();
