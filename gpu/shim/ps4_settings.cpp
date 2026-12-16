@@ -421,6 +421,20 @@ std::string SiblingPath(const char* name) {
     const size_t slash = config.find_last_of("/\\");
     return slash == std::string::npos ? std::string(name) : config.substr(0, slash + 1) + name;
 }
+
+// The quoted value after "key": at `at` -> 0 (original), 1 (16:9), -1 (absent or unknown).
+int AspectValueAt(const std::string& text, size_t at) {
+    const size_t colon = text.find(':', at);
+    if (colon == std::string::npos) return -1;
+    const size_t open = text.find('"', colon + 1);
+    if (open == std::string::npos) return -1;
+    const size_t close = text.find('"', open + 1);
+    if (close == std::string::npos || close < open) return -1;
+    const std::string value = text.substr(open + 1, close - open - 1);
+    if (value == "original") return 0;
+    if (value == "16:9") return 1;
+    return -1;
+}
 } // namespace
 
 bool PresetRecipe(int preset, QualityRecipe& out) {
@@ -451,8 +465,8 @@ void LoadQuality() {
             for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), file)) > 0;) prepared.append(buffer, n);
             std::fclose(file);
         }
-        v.ultrawide_available = prepared.find("\"aspect_ratio\": \"original\"") != std::string::npos &&
-                                prepared.find("\"aspect_ratio\": \"16:9\"") == std::string::npos;
+        v.effective_aspect = ParseEffectiveAspect(prepared);
+        v.ultrawide_available = v.effective_aspect == 0;
     }
     // The render width the launcher will prepare next (Custom stores 0 and the width beside it).
     {
@@ -471,6 +485,7 @@ void LoadQuality() {
         int width = number("render_width");
         if (width == 0) width = number("custom_render_width");
         v.launcher_render_width = width > 0 ? width : 0;
+        v.launcher_aspect = ParseRequestedAspect(saved);
     }
     const std::string path = SiblingPath("graphics.ini");
     FILE* file = std::fopen(path.c_str(), "r");
@@ -592,6 +607,63 @@ bool StoreForNextLaunch(int render_width, int frame_rate, int anisotropy) {
 
 bool StoreLauncherNumber(const char* key, int value) {
     return EditLauncherNumbers({{key, value}});
+}
+
+int ParseEffectiveAspect(const std::string& prepared_json) {
+    // prepared.json records the framing in both inputs and display_profile; either 16:9
+    // occurrence means the image is Vert+-prepared. Unknown values are not receipts.
+    int found = -1;
+    for (size_t at = prepared_json.find("\"aspect_ratio\""); at != std::string::npos;
+         at = prepared_json.find("\"aspect_ratio\"", at + 1)) {
+        const int value = AspectValueAt(prepared_json, at);
+        if (value == 1) return 1;
+        if (value == 0) found = 0;
+    }
+    return found;
+}
+
+int ParseRequestedAspect(const std::string& settings_json) {
+    const size_t at = settings_json.find("\"aspect_ratio\"");
+    return at == std::string::npos ? -1 : AspectValueAt(settings_json, at);
+}
+
+bool StoreLauncherString(const char* key, const char* value) {
+    // Replace the quoted value in place; the launcher owns the rest of the file. Missing file
+    // or missing key: refuse (never create, never corrupt), like EditLauncherNumbers.
+    const std::string path = SiblingPath("settings.json");
+    std::string text;
+    if (FILE* file = std::fopen(path.c_str(), "rb")) {
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), file)) > 0;) text.append(buffer, n);
+        std::fclose(file);
+    }
+    if (text.empty()) {
+        return false;
+    }
+    const std::string quoted = std::string("\"") + key + "\"";
+    size_t at = text.find(quoted);
+    if (at == std::string::npos) return false;
+    at = text.find(':', at + quoted.size());
+    if (at == std::string::npos) return false;
+    const size_t open = text.find('"', at + 1);
+    if (open == std::string::npos) return false;
+    const size_t close = text.find('"', open + 1);
+    if (close == std::string::npos) return false;
+    text.replace(open + 1, close - open - 1, value);
+    const std::string temp = path + ".tmp";
+    FILE* out = std::fopen(temp.c_str(), "wb");
+    if (!out) return false;
+    const bool ok = std::fwrite(text.data(), 1, text.size(), out) == text.size();
+    std::fclose(out);
+    if (!ok) {
+        std::remove(temp.c_str());
+        return false;
+    }
+#ifdef _WIN32
+    // The Windows C runtime's rename() refuses an existing destination.
+    std::remove(path.c_str());
+#endif
+    return std::rename(temp.c_str(), path.c_str()) == 0;
 }
 
 float PresetScale(int preset) {

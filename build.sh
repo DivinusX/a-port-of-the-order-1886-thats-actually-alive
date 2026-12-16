@@ -219,6 +219,9 @@ if [[ ${1:-} == --test ]]; then
     # NM-5A/5B: mouse control settings (F1 > Controls) and their persistence in runtime.ini.
     "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_mouse_settings.cpp gpu/shim/ps4_settings.cpp gpu/shim/ps4_cheats.cpp -o out/mouse-settings-test
     (cd out && ./mouse-settings-test)
+    # WP-02B: F1 framing control backing (aspect parsers + string launcher-settings writer).
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_order1886_aspect_settings.cpp gpu/shim/ps4_settings.cpp gpu/shim/ps4_cheats.cpp -o out/aspect-settings-test
+    (cd out && ./aspect-settings-test)
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o out/runtime-camera-test
     out/runtime-camera-test
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_aim_assist.c src/runtime_aim_assist.c src/runtime_camera.c -o out/runtime-aim-assist-test
