@@ -6,7 +6,7 @@
 uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *nid) { (void)table; (void)count; (void)nid; return 0; }
 int ps4gpu_text_input_begin(const char *text, const char *prompt) { (void)text; (void)prompt; return 0; }
 int ps4gpu_text_input_poll(char *text, uint64_t size) { (void)text; (void)size; return 0; }
-/* Fake read-only /app0 virtual filesystem for deterministic PlayGo tests. */
+/* Fake read-only /app0 virtual filesystem for deterministic PlayGo tests (data==NULL denotes directory). */
 typedef struct {
     const char *path;
     const unsigned char *data;
@@ -14,16 +14,20 @@ typedef struct {
 } MockFile;
 static const MockFile *mock_files=NULL;
 static size_t mock_file_count=0;
+static size_t mock_read_step=0;        /* 0 = unlimited; >0 = cap bytes per read() to test partial reads */
+static int mock_fail_read_after=-1;    /* >=0 = return -5 (-EIO) once pos >= threshold */
 static struct { int used; size_t idx; size_t pos; } mock_fds[16];
 static void mock_fs_set(const MockFile *files, size_t count) {
     mock_files=files; mock_file_count=count;
+    mock_read_step=0; mock_fail_read_after=-1;
     memset(mock_fds,0,sizeof(mock_fds));
 }
 int64_t runtime_file_open(const char *path, int flags, int mode) {
-    (void)flags; (void)mode;
+    (void)mode;
     if (!path || !mock_files) return -1;
     for (size_t i=0;i<mock_file_count;++i) {
         if (!strcmp(mock_files[i].path,path)) {
+            if ((flags & 0x20000) && mock_files[i].data!=NULL) return -20; /* -ENOTDIR */
             for (int fd=3;fd<16;++fd) {
                 if (!mock_fds[fd].used) {
                     mock_fds[fd].used=1; mock_fds[fd].idx=i; mock_fds[fd].pos=0;
@@ -38,10 +42,13 @@ int64_t runtime_file_open(const char *path, int flags, int mode) {
 int64_t runtime_file_read(int fd, void *buffer, uint64_t size) {
     if (fd<3 || fd>=16 || !mock_fds[fd].used || !buffer) return -1;
     const MockFile *f=&mock_files[mock_fds[fd].idx];
+    if (f->data==NULL) return -21; /* -EISDIR */
+    if (mock_fail_read_after>=0 && mock_fds[fd].pos>=(size_t)mock_fail_read_after) return -5;
     if (mock_fds[fd].pos>=f->size) return 0;
     size_t avail=f->size-mock_fds[fd].pos;
     size_t n=(size_t)size<avail ? (size_t)size : avail;
-    if (n && f->data) memcpy(buffer,f->data+mock_fds[fd].pos,n);
+    if (mock_read_step>0 && n>mock_read_step) n=mock_read_step;
+    if (n) memcpy(buffer,f->data+mock_fds[fd].pos,n);
     mock_fds[fd].pos+=n;
     return (int64_t)n;
 }
@@ -247,6 +254,10 @@ int main(void) {
         assert(playgo_eta(1,&c0,1,&eta)==PLAYGO_NOT_INITIALIZED);
         assert(playgo_prefetch(1,&c0,1,3)==PLAYGO_NOT_INITIALIZED);
         assert(playgo_chunk_ids(1,NULL,0,&out_n)==PLAYGO_NOT_INITIALIZED);
+        assert(playgo_get_speed(1,&speed)==PLAYGO_NOT_INITIALIZED);
+        assert(playgo_speed(1,2)==PLAYGO_NOT_INITIALIZED);
+        assert(playgo_todo(1,&c0,1)==PLAYGO_NOT_INITIALIZED);
+        assert(playgo_close(1)==PLAYGO_NOT_INITIALIZED);
         assert(playgo_terminate()==PLAYGO_NOT_INITIALIZED);
 
         /* 2. Tier 1: Primary valid playgo-chunk.dat (100 chunks) + complete install + precedence over alt. */
@@ -254,7 +265,7 @@ int main(void) {
             {"/app0/sce_sys/playgo-chunk.dat", plgo_100, sizeof(plgo_100)},
             {"/app0/sce_sys/app/playgo-chunk.dat", plgo_2_min12, sizeof(plgo_2_min12)},
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -264,6 +275,10 @@ int main(void) {
         assert(playgo_init(NULL)==0);
         assert(playgo_open(NULL,NULL)==PLAYGO_BAD_POINTER);
         assert(playgo_open(&handle,NULL)==0 && handle==1);
+        /* Double init and double open must fail cleanly without disrupting the active handle. */
+        assert(playgo_init(NULL)==PLAYGO_ALREADY_INITIALIZED);
+        int32_t handle2=99;
+        assert(playgo_open(&handle2,NULL)==PLAYGO_ALREADY_STARTED && handle2==99);
         assert(playgo_get_speed(handle,&speed)==0 && speed==2);
         assert(playgo_get_speed(handle,NULL)==PLAYGO_BAD_POINTER);
         assert(playgo_speed(handle,2)==0 && playgo_speed(handle+1,2)==PLAYGO_BAD_HANDLE);
@@ -308,7 +323,7 @@ int main(void) {
         const MockFile fs_alt[]={
             {"/app0/sce_sys/app/playgo-chunk.dat", plgo_2_min12, sizeof(plgo_2_min12)},
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -317,6 +332,7 @@ int main(void) {
         mock_fs_set(fs_alt,sizeof(fs_alt)/sizeof(fs_alt[0]));
         assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
         assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==2);
+        assert(playgo_chunk_ids(handle,ids_buf,8,&out_n)==0 && out_n==2 && ids_buf[0]==0 && ids_buf[1]==1);
         assert(playgo_locus(handle,&c0,1,loci)==0 && loci[0]==3);
         assert(playgo_locus(handle,&c1,1,loci)==0 && loci[0]==3);
         assert(playgo_locus(handle,&c2,1,loci)==PLAYGO_BAD_CHUNK && playgo_locus(handle,&c42,1,loci)==PLAYGO_BAD_CHUNK);
@@ -327,7 +343,7 @@ int main(void) {
         const MockFile fs_1000[]={
             {"/app0/sce_sys/playgo-chunk.dat", plgo_1000, sizeof(plgo_1000)},
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -344,7 +360,7 @@ int main(void) {
         const MockFile fs_manifest[]={
             {"/app0/sce_sys/playgo-manifest.xml", manifest_100, sizeof(manifest_100)-1},
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -360,7 +376,7 @@ int main(void) {
         /* 6. Tier 4: Missing all PKG metadata (PFS-only uroot) -> derived strictly from archivemap.bin! */
         const MockFile fs_uroot[]={
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -387,7 +403,7 @@ int main(void) {
         /* Alternate archivemap.bin max bounds: 0 -> 1 chunk, 99 -> 100 chunks. */
         const MockFile fs_uroot_0[]={
             {"/app0/archivemap.bin", amap_0, sizeof(amap_0)},
-            {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
             {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -400,7 +416,7 @@ int main(void) {
 
         const MockFile fs_uroot_99[]={
             {"/app0/archivemap.bin", amap_99, sizeof(amap_99)},
-            {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
             {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -425,7 +441,7 @@ int main(void) {
                 {"/app0/sce_sys/playgo-chunk.dat", bad_plgos[i].buf, bad_plgos[i].sz},
                 {"/app0/sce_sys/app/playgo-chunk.dat", plgo_100, sizeof(plgo_100)},
                 {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-                {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+                {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
                 {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -444,7 +460,7 @@ int main(void) {
             {"/app0/sce_sys/app/playgo-chunk.dat", plgo_bad_magic, sizeof(plgo_bad_magic)},
             {"/app0/sce_sys/playgo-manifest.xml", manifest_100, sizeof(manifest_100)-1},
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
             {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -463,7 +479,7 @@ int main(void) {
             const MockFile fs_bm[]={
                 {"/app0/sce_sys/playgo-manifest.xml", bad_manifests[i].buf, bad_manifests[i].sz},
                 {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-                {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+                {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
                 {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -484,7 +500,7 @@ int main(void) {
         for (size_t i=0;i<sizeof(bad_amaps)/sizeof(bad_amaps[0]);++i) {
             const MockFile fs_ba[]={
                 {"/app0/archivemap.bin", bad_amaps[i].buf, bad_amaps[i].sz},
-                {"/app0/_data", dummy, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+                {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
                 {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
                 {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
@@ -542,7 +558,7 @@ int main(void) {
         /* 8d. Zero-byte core file (empty eboot.bin) -> incomplete, NOT installed! */
         const MockFile fs_empty_eboot[]={
             {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
-            {"/app0/_data", dummy, 0},
+            {"/app0/_data", NULL, 0},
             {"/app0/eboot.bin", dummy, 0},
             {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
             {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
@@ -554,6 +570,115 @@ int main(void) {
         assert(playgo_get_speed(handle,&speed)==0 && speed==0);
         assert(playgo_locus(handle,&c0,1,loci)==0 && loci[0]==0);
         assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* 8e. Regular file at /app0/_data (not a directory) -> rejected via O_DIRECTORY! */
+        const MockFile fs_file_data[]={
+            {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
+            {"/app0/_data", dummy, sizeof(dummy)},
+            {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
+        };
+        mock_fs_set(fs_file_data,sizeof(fs_file_data)/sizeof(fs_file_data[0]));
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==15);
+        assert(playgo_get_speed(handle,&speed)==0 && speed==0);
+        assert(playgo_locus(handle,&c0,1,loci)==0 && loci[0]==0);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* 8f. Valid playgo-chunk.dat + malformed archivemap.bin -> 100-chunk bound, NOT installed! */
+        const MockFile fs_good_dat_bad_amap[]={
+            {"/app0/sce_sys/playgo-chunk.dat", plgo_100, sizeof(plgo_100)},
+            {"/app0/archivemap.bin", amap_trunc, sizeof(amap_trunc)},
+            {"/app0/_data", NULL, 0},
+            {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
+        };
+        mock_fs_set(fs_good_dat_bad_amap,sizeof(fs_good_dat_bad_amap)/sizeof(fs_good_dat_bad_amap[0]));
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==100);
+        assert(playgo_get_speed(handle,&speed)==0 && speed==0);
+        assert(playgo_locus(handle,&c0,1,loci)==0 && loci[0]==0);
+        assert(playgo_progress(handle,&c0,1,progress)==0 && progress[0]==0 && progress[1]==1);
+        assert(playgo_eta(handle,&c0,1,&eta)==0 && eta==UINT64_MAX);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* 9. Review hardening: XML tag/attribute boundaries, embedded NUL, chunked reads, I/O errors, fsize<n. */
+        static const unsigned char xml_bleed[]="<chunk_info scenario_count=\"1\"/><other chunk_count=\"100\"/>";
+        static const unsigned char xml_unclosed[]="<chunk_info chunk_count=\"100\"";
+        static const unsigned char xml_tag_collide[]="<chunk_info_fake chunk_count=\"100\"/>";
+        static const unsigned char xml_attr_collide[]="<chunk_info max_chunk_count=\"100\"/>";
+        static const unsigned char xml_over_1000[]="<chunk_info chunk_count=\"1001\"/>";
+        static const unsigned char xml_nul[]="<chunk_info chunk_count=\"10\"/>\0garbage";
+        const struct { const unsigned char *buf; size_t sz; } bad_xml_hard[]={
+            {xml_bleed, sizeof(xml_bleed)-1},
+            {xml_unclosed, sizeof(xml_unclosed)-1},
+            {xml_tag_collide, sizeof(xml_tag_collide)-1},
+            {xml_attr_collide, sizeof(xml_attr_collide)-1},
+            {xml_over_1000, sizeof(xml_over_1000)-1},
+            {xml_nul, sizeof(xml_nul)-1},
+        };
+        for (size_t i=0;i<sizeof(bad_xml_hard)/sizeof(bad_xml_hard[0]);++i) {
+            const MockFile fs_xh[]={
+                {"/app0/sce_sys/playgo-manifest.xml", bad_xml_hard[i].buf, bad_xml_hard[i].sz},
+                {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
+                {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+                {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
+                {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
+                {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
+            };
+            mock_fs_set(fs_xh,sizeof(fs_xh)/sizeof(fs_xh[0]));
+            assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+            assert(playgo_chunk_ids(handle,ids_buf,8,&out_n)==0 && out_n==0);
+            assert(playgo_locus(handle,&c0,1,loci)==PLAYGO_BAD_CHUNK);
+            assert(playgo_close(handle)==0 && playgo_terminate()==0);
+        }
+
+        /* Corrupt fsize=15 (< 20 bytes read) in 20-byte playgo-chunk.dat -> fail closed. */
+        static const unsigned char plgo_fsize_15[20]={
+            'p','l','g','o', 0,0,0,0, 1,0, 100,0, 2,0, 1,0, 15,0,0,0
+        };
+        const MockFile fs_f15[]={
+            {"/app0/sce_sys/playgo-chunk.dat", plgo_fsize_15, sizeof(plgo_fsize_15)},
+            {"/app0/archivemap.bin", amap_14, sizeof(amap_14)},
+            {"/app0/_data", NULL, 0}, {"/app0/eboot.bin", dummy, sizeof(dummy)},
+            {"/app0/sce_sys/param.sfo", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libc.prx", dummy, sizeof(dummy)},
+            {"/app0/sce_module/libSceFios2.prx", dummy, sizeof(dummy)},
+        };
+        mock_fs_set(fs_f15,sizeof(fs_f15)/sizeof(fs_f15[0]));
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==0);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* Partial/chunked reads (3 bytes per call) on valid playgo-chunk.dat & archivemap.bin -> PASS. */
+        mock_fs_set(fs_primary,sizeof(fs_primary)/sizeof(fs_primary[0]));
+        mock_read_step=3;
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==100);
+        assert(playgo_locus(handle,&c99,1,loci)==0 && loci[0]==3);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* Mid-read I/O error (r < 0 after 12 bytes) on playgo-chunk.dat -> must FAIL CLOSED! */
+        mock_fs_set(fs_primary,sizeof(fs_primary)/sizeof(fs_primary[0]));
+        mock_read_step=12;
+        mock_fail_read_after=12;
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==0);
+        assert(playgo_locus(handle,&c0,1,loci)==PLAYGO_BAD_CHUNK);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
+        /* Mid-read I/O error on playgo-manifest.xml after reading tag -> must FAIL CLOSED! */
+        mock_fs_set(fs_manifest,sizeof(fs_manifest)/sizeof(fs_manifest[0]));
+        mock_read_step=64;
+        mock_fail_read_after=64;
+        assert(playgo_init(NULL)==0 && playgo_open(&handle,NULL)==0);
+        assert(playgo_chunk_ids(handle,NULL,0,&out_n)==0 && out_n==0);
+        assert(playgo_close(handle)==0 && playgo_terminate()==0);
+
         mock_fs_set(NULL,0);
     }
 
