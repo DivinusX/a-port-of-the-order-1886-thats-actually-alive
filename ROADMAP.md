@@ -25,16 +25,16 @@ still stutter. No promise of sustained 60 FPS.
 Subsequent releases through v0.2.76 continued runtime stability and Vulkan synchronization work.
 See the [published release history](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases) for shipped changes.
 
-## Phase II — Native PC Mouse Experience (v0.2.77) — Final qualification
+## Phase II — Native PC Mouse Experience (v0.2.77) — Released
 
-Native mouse input is the focus of the next release. Linux functional qualification is complete;
-Windows release verification is pending. This milestone is not yet a published release.
+v0.2.77 was published on December 15, 2026 with native mouse input for both platforms.
+Linux and Windows native functional qualification are complete.
 
 - Native mouse camera input rather than controller-stick emulation in Native mode.
 - Independent look and ADS sensitivity, configurable aim assist and Legacy mode compatibility.
 - Mouse capture recovery, menu interaction and switching between controller and keyboard/mouse.
 - Preserve gameplay progression, QTEs, cinematics, saved settings and the original launcher.
-- Complete cross-platform release verification before publication.
+- Cross-platform release verification completed before publication.
 
 Related community requests: [#34](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/34)
 and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/109).

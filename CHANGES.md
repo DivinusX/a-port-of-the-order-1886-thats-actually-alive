@@ -2,7 +2,7 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
-## v0.2.77 — Native PC Mouse Input Update
+## v0.2.77 — Native PC Mouse Input Update — December 15, 2026 (Windows and Linux)
 
 - **Native Mouse Input (research/native-pc-mouse, Issue #109):** mouse movement drives the gameplay camera directly instead of emulating the right stick, gated on the game's own camera-ownership states. Covered and uncovered weapon aiming, ADS entry/release blends, grenade aiming and Blacksight keep their documented behaviors; the F1 ADS multiplier applies to the native contribution on the conventional aim route only. Off by default; selected in the launcher Controls page or F1 → Controls (restart applies the mode).
 - **Tutorial prompts in Native mode:** the Chapter I LOOK/Examine prompts complete with a steady mouse turn (the game's directional action 0xd2 is fed only by mouse motion, and real stick/arrow values always win); arrows, stick and touchpad paths are unchanged.
@@ -10,7 +10,7 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 - **Original menus (Native mode):** cursor support with hover/click/scroll/right-click across main, pause, settings and chapter-select widgets; improved capture restore after menus; Wayland fractional-scaling pointer alignment fixed.
 - **Infinite Throwables:** keeps the last grenade available after throwing.
 - **Unchanged:** public input default (Legacy), updater (`order1886-update-2`), shader cache v18, graphics providers, saves, and the original launcher interface. The launcher Controls page **gained** the Mouse Input selector (Native/Legacy), a live Mouse status block (effective ADS sensitivity, next-launch request, last game startup) and a Restore Control Defaults action as part of this update.
-- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): clean-source build, full automated suite (native tests + mutants + Python), owner physical qualification sessions with sealed camera/pad telemetry, portable package smoke on the relocated tarball. Windows: native build and on-machine qualification are pending for this source; none are claimed here.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): clean-source build, full automated suite (native tests + mutants + Python), owner physical qualification sessions with sealed camera/pad telemetry, portable package smoke on the relocated tarball. Windows (native x86-64): CI build and packaging verification (68 native checks, effective LTO, full package-manifest digests, DLSS/FSR provider contracts) and owner-verified manual functional qualification 8/8 PASS on the packaged build — launcher startup and game boot, title/chapter/pause menu mouse navigation, F1 overlay mouse interaction, Native mouse camera movement, ADS and sensitivity, controller ↔ keyboard/mouse switching, Alt-Tab recovery and normal shutdown. Wine-based runtime startup was also confirmed; the launcher GUI's WebView2 dependency is not supported under Wine and is not a Windows defect.
 - **Release notes:** [v0.2.77](docs/releases/v0.2.77.md)
 
 ## v0.2.76 — Vulkan Stability Update
