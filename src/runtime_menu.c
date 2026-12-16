@@ -141,7 +141,12 @@ void menu_on_open(int menu) {
     clear_pointer();
     MenuState *m = &menus[menu];
     if (m->text_build || m->add_build) {
-        m->accept_rows = m->text_build & m->add_build;
+        /* Chapter Select's rows are the shown chapter's missions (menu_on_chapter_value); the page
+         * sends one Text/Add placeholder for option 0 before OpenMenu, which must not reduce them
+         * to row 0 (V278-INPUT-01). Every other page's rows are its complete Text/Add pairs. */
+        m->accept_rows = menu == MENU_CHAPTER_SELECTION
+            ? (chapter_shown >= 0 ? chapters[chapter_shown].rows : 0)
+            : m->text_build & m->add_build;
         m->text_build = m->add_build = 0;
     }
     m->fading = 0;
