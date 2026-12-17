@@ -75,11 +75,14 @@ The review found no blockers. Each finding and what was done:
 
 ## Build identity (local, not a release)
 
-`out/runtime-build.json`: source_revision `97e7def` (built before the F1 commit was made, so
-`source_dirty: true`; the tree then matched `cc322c6`), runtime_sha256
-`738b7f871a3286ff21f1d13bb29d3241b10f0f5824e40fff02dbf8cfad547989`. `libps4gpu.so` exports
-`ps4gpu_audio_speakers` and contains the F1 strings. Rebuild from a clean HEAD before any physical
-test so the identity is clean.
+Clean rebuild at `a95afb4` (`bash build.sh --test` exit 0; Linux, clang, deps from
+`~/Projects/order1886-deps/install`): `out/runtime-build.json` source_revision `a95afb4d16b9`,
+**source_dirty false**. `out/order1886-runtime` sha256
+`738b7f871a3286ff21f1d13bb29d3241b10f0f5824e40fff02dbf8cfad547989` (unchanged by this feature:
+`src/runtime_audio.c` only adds the report call, and the executable's hash matches the earlier
+build of the same sources). `out/gpu/libps4gpu.so` sha256
+`2119e08bad414fdd291e4c64936506bf7079fa910344d72b681899ed48dc63a3`; it exports
+`ps4gpu_audio_speakers`. The later commit only adds this paragraph to the docs.
 
 ## Visual preview
 
