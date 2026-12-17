@@ -2,6 +2,19 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.78 — Campaign Progression & Widescreen Update — December 16, 2026 (Windows and Linux)
+
+- **True 16:9 — No Black Bars. No Zoom. Real Vert+ FOV (experimental):** restores PR #78 (Oreo81): the original horizontal field of view is kept and the vertical view extends to fill 16:9 — no zoom, stretching or horizontal cropping. All-or-nothing site patching; 16:9 images prepared by earlier versions are rebuilt once automatically. Verified on CUSA00785 v01.02; executable-specific.
+- **Framing choice and previews:** Original cinematic aspect (default) or 16:9 Vert+ in the launcher (Graphics → Display → Framing) and F1 (Cinematic framing), restart to apply, with requested/running state; preview and **View comparison** in both, from real gameplay captures.
+- **Campaign progression (Issue #40):** PlayGo metadata validated from `playgo-chunk.dat` with an `archivemap.bin` fallback, fail-closed parsing, consistent content readiness and serialized PlayGo calls; boot log `PlayGo initialized; N chunks (…)`. #40 and #118 stay open pending reporter confirmation.
+- **Native Mouse Chapter Select:** a left click selects any mission right after the menu opens (previously only the first until the chapter changed).
+- **Contextual cinematic fill:** the F1 "Cinematic picture fills the window" option shows only while Original framing runs.
+- **Security maintenance:** frontend build tool vite 7.3.8 (GHSA-p4f5-76q4-ffq7); build-time only, not shipped.
+- **Unchanged:** updater (`order1886-update-2`), runtime ABI, prepared format, shader cache, saves, controls, launcher layout, FSR 1/3.1/4 and DLSS providers.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): automated suites, maintainer physical qualification, portable package smoke. Windows: native CI build, tests, package smoke and updater gates; gameplay checked by the maintainer under Wine only (maintainer-reported, not corroborated by recorded logs) — native Windows gameplay not qualified; DLSS not runtime-tested on NVIDIA. FSR 3.1/4 run at native resolution (no resolution-scaling presets).
+- **Credits:** Oreo81 (PR #78), saxons-kicks (`theorder1886-port`), illusion (01.02 patches), kevnician (#40 analysis), DivinusX.
+- **Release notes:** [v0.2.78](docs/releases/v0.2.78.md)
+
 ## v0.2.77 — Native PC Mouse Input Update — December 15, 2026 (Windows and Linux)
 
 - **Native Mouse Input (research/native-pc-mouse, Issue #109):** mouse movement drives the gameplay camera directly instead of emulating the right stick, gated on the game's own camera-ownership states. Covered and uncovered weapon aiming, ADS entry/release blends, grenade aiming and Blacksight keep their documented behaviors; the F1 ADS multiplier applies to the native contribution on the conventional aim route only. Off by default; selected in the launcher Controls page or F1 → Controls (restart applies the mode).

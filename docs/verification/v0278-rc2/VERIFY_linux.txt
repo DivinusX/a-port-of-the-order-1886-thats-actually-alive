@@ -1,0 +1,18 @@
+PASS  runtime source_revision == frozen                      6016cf4358b53886f66614325419e2efeb88d947
+PASS  runtime source_dirty false                             False
+PASS  runtime sha matches identity                           order1886-runtime 7d368b75930fa8b1
+PASS  runtime ELF sha matches identity (runtime_elf_sha256)  49408e76f6f151f2
+PASS  runtime ABI / prepared / shader cache                  order1886-native-1 PS4BOOT5 native-ps4-v1
+PASS  authentic frontend files embedded                      12/12 in bin/order1886-launcher
+PASS  retired sidebar bundle absent (all launchers)          
+PASS  F1 framing previews embedded                           
+PASS  F1 cinematic-fill visibility code present              
+PASS  FSR 3.1 provider present                               
+PASS  FSR 4 provider present                                 
+PASS  FSR 4 bundle 285/285, no extras                        285/285 extra=0
+PASS  Zydis/Zycore NEEDED sonames bundled in bin/gpu         {'libZycore.so.1.4': True, 'libZydis.so.4.0': True}
+PASS  runtime deps resolve (LD_LIBRARY_PATH unset)           missing=[]
+PASS  package-manifest digests                               751 files, bad=[]
+PASS  package-manifest source                                6016cf4358b53886f66614325419e2efeb88d947 dirty=False
+PASS  updater contract order1886-update-2                    launcher/manifest mention
+SUMMARY linux: 17/17 PASS

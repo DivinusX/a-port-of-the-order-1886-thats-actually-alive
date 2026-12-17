@@ -1,0 +1,8 @@
+[runtime-help] rc=0 :: Usage: order1886-runtime.exe image --app0 game --user state [--check-imports] [--cpu-only]        order1886-runtime.exe --runtime-info | --input-options 
+[runtime-info] rc=0 :: {"runtime_abi":"order1886-native-1","title_id":"CUSA00076","prepared_format":"PS4BOOT5","renderer_profile":"native-ps4"} 
+[worker-smoke-launcher] rc=0 :: Go launcher worker smoke passed 
+[worker-smoke-play] rc=0 :: Go launcher worker smoke passed 
+[update-recover] rc=0 :: update recover finished: phase= recovered=false relaunched=false 
+[journal-after-recover] absent-ok
+[backend-help] rc=0 ::   --in-game-menu        Allow the in-game settings menu (unqualified for                         gameplay) 
+[worker-CFG-flag] clear-ok

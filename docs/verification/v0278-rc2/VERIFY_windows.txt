@@ -1,0 +1,19 @@
+PASS  runtime source_revision == frozen              6016cf4358b53886f66614325419e2efeb88d947
+PASS  runtime source_dirty false                     False
+PASS  runtime sha matches identity                   order1886-runtime.exe b508882855765649
+PASS  runtime ABI / prepared / shader cache          order1886-native-1 PS4BOOT5 native-ps4-v1
+PASS  authentic frontend files embedded              12/12 in Play The Order 1886.exe
+PASS  retired sidebar bundle absent (all launchers)  
+PASS  F1 framing previews embedded                   
+PASS  F1 cinematic-fill visibility code present      
+PASS  FSR 3.1 provider present                       
+PASS  FSR 4 provider present                         
+PASS  FSR 4 bundle 285/285, no extras                285/285 extra=0
+PASS  DLSS order1886_dlss.dll                        
+PASS  DLSS nvngx_dlss.dll                            
+PASS  NVIDIA DLSS licence notice                     
+PASS  Zydis DLL bundled                              
+PASS  package-manifest digests                       663 files, bad=[]
+PASS  package-manifest source                        6016cf4358b53886f66614325419e2efeb88d947 dirty=False
+PASS  updater contract order1886-update-2            launcher/manifest mention
+SUMMARY windows: 18/18 PASS
