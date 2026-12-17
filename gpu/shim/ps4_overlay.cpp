@@ -57,6 +57,30 @@ asm(".section .rodata\n"
     "ps4_font_ttf_end:\n"
     ".previous\n");
 #endif
+// Cinzel (SIL OFL 1.1, third_party/fonts/LICENSE-Cinzel-OFL.txt): F1 title and section headings.
+#ifdef _WIN32
+asm(".section .rdata,\"dr\"\n"
+    ".balign 16\n"
+    ".global ps4_display_font_ttf\n"
+    "ps4_display_font_ttf:\n"
+    ".incbin \"" PS4_DISPLAY_FONT_PATH "\"\n"
+    ".global ps4_display_font_ttf_end\n"
+    "ps4_display_font_ttf_end:\n"
+    ".text\n");
+#else
+asm(".section .rodata\n"
+    ".balign 16\n"
+    ".hidden ps4_display_font_ttf\n"
+    ".global ps4_display_font_ttf\n"
+    "ps4_display_font_ttf:\n"
+    ".incbin \"" PS4_DISPLAY_FONT_PATH "\"\n"
+    ".hidden ps4_display_font_ttf_end\n"
+    ".global ps4_display_font_ttf_end\n"
+    "ps4_display_font_ttf_end:\n"
+    ".previous\n");
+#endif
+extern "C" const unsigned char ps4_display_font_ttf[];
+extern "C" const unsigned char ps4_display_font_ttf_end[];
 extern "C" const unsigned char ps4_font_ttf[];
 extern "C" const unsigned char ps4_font_ttf_end[];
 
@@ -102,6 +126,11 @@ std::atomic<bool> choice_retiring{false};
 // library, decoded and uploaded once the first time the row's information panel shows them, then
 // kept for the session like the font atlas (no per-frame decoding or uploads).
 ImTextureData* framing_textures[2] = {};
+// v0.2.78.1 header: the game's emblem, cropped by the launcher from the player's own
+// sce_sys/icon0.png (ORDER1886_MENU_EMBLEM); uploaded once, null when absent (text-only header).
+ImTextureData* emblem_texture = nullptr;
+bool emblem_tried = false;
+ImFont* display_font = nullptr; // Cinzel; null falls back to the default font
 bool framing_wanted = false, framing_failed = false, framing_compare = false;
 float base_scale = 1.0f;
 
@@ -785,37 +814,40 @@ void Notice() {
 
 
 // ---- In-game settings menu (F1) -------------------------------------------------------------
-// Laid out like Longshot's (rows of label | value, a description panel, key hints), coloured
-// with the launcher's palette, which follows the game's: charcoal, parchment and gold.
+// Laid out like Longshot's (rows of label | value, a description column, key hints). v0.2.78.1
+// visual language, "Victorian minimalism": flat charcoal, ivory text, antique brass for selection,
+// focus and hierarchy only; thin dividers instead of cards; Cinzel for the title and headings.
+// Every colour, size and corner the menu draws with is set here.
 namespace Menu {
 
 constexpr ImU32 Rgba(u32 rgb, float alpha = 1.0f) {
     return IM_COL32((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff, int(alpha * 255.0f));
 }
-constexpr ImU32 Backdrop = IM_COL32(4, 5, 7, 165);
-constexpr ImU32 BackdropLow = IM_COL32(0, 0, 0, 220);
-constexpr ImU32 Panel = Rgba(0x0d0f12, 0.97f);
-constexpr ImU32 PanelTop = Rgba(0x171a1f, 0.97f);
-constexpr ImU32 Surface = Rgba(0x15181c);
-constexpr ImU32 Surface2 = Rgba(0x1b1f24);
-constexpr ImU32 SurfaceHi = Rgba(0x232830);
-constexpr ImU32 Line = IM_COL32(255, 255, 255, 16);
-constexpr ImU32 LineStrong = IM_COL32(255, 255, 255, 34);
-constexpr ImU32 Ink = Rgba(0xf3efe6);
-constexpr ImU32 Muted = Rgba(0x8f939a);
-constexpr ImU32 Dim = Rgba(0x5d6168);
-constexpr ImU32 Accent = Rgba(0xd9b766);
-constexpr ImU32 AccentSoft = Rgba(0xd9b766, 0.14f);
-constexpr ImU32 AccentLine = Rgba(0xd9b766, 0.55f);
-constexpr ImU32 AccentInk = Rgba(0x16130b);
-constexpr ImU32 Focus = Rgba(0xf4d88f);
-constexpr ImU32 RowFocus = Rgba(0x241f16);
-constexpr ImU32 Good = Rgba(0x7fcf8e);
-constexpr ImU32 GoodSoft = Rgba(0x7fcf8e, 0.14f);
-constexpr ImU32 Warn = Rgba(0xe3a95c);
-constexpr ImU32 WarnSoft = Rgba(0xe3a95c, 0.14f);
-constexpr ImU32 Bad = Rgba(0xdc7d70);
-constexpr ImU32 BadSoft = Rgba(0xdc7d70, 0.14f);
+constexpr ImU32 Backdrop = IM_COL32(6, 6, 5, 175);
+constexpr ImU32 BackdropLow = IM_COL32(0, 0, 0, 225);
+constexpr ImU32 Panel = Rgba(0x10100f, 0.97f);      // primary background
+constexpr ImU32 PanelTop = Rgba(0x151412, 0.98f);   // dialogs' title band
+constexpr ImU32 Surface = Rgba(0x1c1b18);           // secondary surface (key caps, tracks)
+constexpr ImU32 Surface2 = Rgba(0x171614);          // hovered row, empty picture
+constexpr ImU32 SurfaceHi = Rgba(0x24221d);         // hovered control
+constexpr ImU32 Line = Rgba(0x35312a);              // dividers
+constexpr ImU32 LineStrong = Rgba(0x4a443a);
+constexpr ImU32 Ink = Rgba(0xe5dfd3);               // primary text
+constexpr ImU32 Muted = Rgba(0xa8a397);             // secondary text
+constexpr ImU32 Dim = Rgba(0x7a766c);               // disabled, captions (still >= 4:1 on Panel)
+constexpr ImU32 Accent = Rgba(0xa78b56);            // antique brass
+constexpr ImU32 AccentSoft = Rgba(0xa78b56, 0.12f);
+constexpr ImU32 AccentLine = Rgba(0xa78b56, 0.60f);
+constexpr ImU32 AccentInk = Rgba(0x10100f);         // text on brass
+constexpr ImU32 Focus = Rgba(0xd9c49a);             // pale gold: selected text
+constexpr ImU32 RowFocus = Rgba(0x29241a);          // selected row
+constexpr ImU32 Good = Rgba(0x9fb98e);
+constexpr ImU32 GoodSoft = Rgba(0x9fb98e, 0.12f);
+constexpr ImU32 Warn = Rgba(0xd2a463);
+constexpr ImU32 WarnSoft = Rgba(0xd2a463, 0.12f);
+constexpr ImU32 Bad = Rgba(0xcc8473);
+constexpr ImU32 BadSoft = Rgba(0xcc8473, 0.12f);
+constexpr float Corner = 2.0f; // every rectangle's rounding, times the UI scale
 
 // Slider (NM-5A): a Choice over evenly spaced values that stops at its ends and shows a track
 // the mouse can click or drag; arrows, D-pad and the value's edges step it like a Choice.
@@ -1537,8 +1569,8 @@ std::vector<Row> BuildAudioRows() {
         rows.push_back({"Output", "Speakers", Kind::Choice, labels,
                         Ps4Settings::SpeakerChoiceIndex(requested >= 0 ? requested : startup), requested >= 0,
                         "Speakers",
-                        "If dialogue sounds distant or echoey, select Stereo. Restart the game to apply "
-                        "changes: quit and start it again from the launcher. Auto mixes for the speaker "
+                        "If dialogue sounds distant or echoey, select Stereo. Exit the game and launch it "
+                        "again to apply changes. Auto mixes for the speaker "
                         "layout your output device reports; Stereo, 5.1 and 7.1 tell the game that "
                         "layout whatever the device reports. The launcher's Game page carries the same "
                         "setting.",
@@ -1854,21 +1886,10 @@ void KeyCap(ImDrawList* dl, float s, ImVec2& pos, const char* key, float h = 34.
     h *= s;
     const ImVec2 t = TextSize(size, key);
     const ImVec2 a = pos, b = ImVec2(pos.x + std::max(t.x + 18.0f * s, h), pos.y + h);
-    dl->AddRectFilled(ImVec2(a.x, a.y + 2.0f * s), ImVec2(b.x, b.y + 2.0f * s), IM_COL32(0, 0, 0, 120), 6.0f * s);
-    dl->AddRectFilled(a, b, SurfaceHi, 6.0f * s);
-    dl->AddRect(a, b, LineStrong, 6.0f * s);
+    dl->AddRectFilled(a, b, Surface, Corner * s);
+    dl->AddRect(a, b, LineStrong, Corner * s);
     TextCentered(dl, size, a, b, Ink, key);
     pos.x = b.x + 6.0f * s;
-}
-// A soft drop shadow: a few widening translucent layers behind a rounded rectangle.
-void Shadow(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, float spread, float s) {
-    const int layers = 8;
-    for (int i = layers; i >= 1; --i) {
-        const float g = spread * s * float(i) / float(layers);
-        const float drop = spread * 0.35f * s;
-        dl->AddRectFilled(ImVec2(a.x - g, a.y - g + drop), ImVec2(b.x + g, b.y + g + drop),
-                          IM_COL32(0, 0, 0, int(26.0f * (1.0f - float(i - 1) / float(layers)))), rounding + g);
-    }
 }
 ImU32 ToneInk(int tone) {
     return tone == 1 ? Good : tone == 2 ? Warn : tone == 3 ? Bad : Accent;
@@ -1880,37 +1901,55 @@ ImU32 ToneSoft(int tone) {
 float Chip(ImDrawList* dl, float s, ImVec2 pos, const char* text, int tone, float size = 17.0f) {
     const ImVec2 t = TextSize(size * s, text);
     const ImVec2 a = pos, b(pos.x + t.x + 18.0f * s, pos.y + t.y + 8.0f * s);
-    dl->AddRectFilled(a, b, ToneSoft(tone), (b.y - a.y) * 0.5f);
-    dl->AddRect(a, b, (ToneInk(tone) & 0x00ffffffu) | 0x80000000u, (b.y - a.y) * 0.5f);
+    dl->AddRectFilled(a, b, ToneSoft(tone), Corner * s);
+    dl->AddRect(a, b, (ToneInk(tone) & 0x00ffffffu) | 0x99000000u, Corner * s);
     Text(dl, size * s, ImVec2(a.x + 9.0f * s, a.y + 4.0f * s), ToneInk(tone), text);
     return b.x - a.x;
 }
-// iOS-style switch: a pill track with a round knob.
+// A flat rectangular switch: brass with the knob right when on, an outline with the knob left when
+// off (position, not only colour, tells the state).
 void Switch(ImDrawList* dl, float s, ImVec2 center, bool on, bool focus, bool available) {
-    const float w = 62.0f * s, h = 32.0f * s, r = h * 0.5f;
-    const ImVec2 a(center.x - w * 0.5f, center.y - r), b(center.x + w * 0.5f, center.y + r);
-    const ImU32 track = !available ? Surface2 : on ? Accent : SurfaceHi;
-    dl->AddRectFilled(a, b, track, r);
-    dl->AddRect(a, b, on && available ? (focus ? Focus : AccentLine) : (focus ? AccentLine : LineStrong), r, 0,
-                focus ? 2.0f * s : 1.0f);
-    const float kx = on ? b.x - r : a.x + r;
-    dl->AddCircleFilled(ImVec2(kx, center.y + 1.5f * s), r - 3.0f * s, IM_COL32(0, 0, 0, 90), 24);
-    dl->AddCircleFilled(ImVec2(kx, center.y), r - 4.0f * s, available ? (on ? AccentInk : Ink) : Dim, 24);
+    const float w = 46.0f * s, h = 22.0f * s, k = h - 8.0f * s;
+    const ImVec2 a(center.x - w * 0.5f, center.y - h * 0.5f), b(center.x + w * 0.5f, center.y + h * 0.5f);
+    if (on && available) {
+        dl->AddRectFilled(a, b, focus ? Focus : Accent, Corner * s);
+    } else {
+        dl->AddRectFilled(a, b, Surface, Corner * s);
+    }
+    dl->AddRect(a, b, !available ? Line : focus ? Focus : on ? Accent : LineStrong, Corner * s, 0,
+                focus ? 1.5f * s : 1.0f);
+    const float kx = on ? b.x - 4.0f * s - k : a.x + 4.0f * s;
+    dl->AddRectFilled(ImVec2(kx, a.y + 4.0f * s), ImVec2(kx + k, b.y - 4.0f * s),
+                      !available ? Dim : on ? AccentInk : Muted, Corner * 0.5f * s);
+}
+// Cinzel (display_font) with optional letter spacing; ASCII text only.
+ImFont* DisplayFont() {
+    return display_font ? display_font : ImGui::GetFont();
+}
+ImVec2 DisplaySize(float size, const char* text, float tracking = 0.0f) {
+    ImVec2 t = DisplayFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+    const size_t n = std::strlen(text);
+    t.x += tracking * float(n > 0 ? n - 1 : 0);
+    return t;
+}
+void DisplayText(ImDrawList* dl, float size, ImVec2 pos, ImU32 color, const char* text, float tracking = 0.0f) {
+    ImFont* font = DisplayFont();
+    if (tracking <= 0.0f) {
+        dl->AddText(font, size, pos, color, text);
+        return;
+    }
+    for (const char* c = text; *c; ++c) {
+        const char glyph[2] = {*c, 0};
+        dl->AddText(font, size, pos, color, glyph);
+        pos.x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, glyph).x + tracking;
+    }
 }
 void Chevron(ImDrawList* dl, ImVec2 c, float r, bool right, ImU32 color, float thickness) {
-    const float d = right ? 1.0f : -1.0f;
+    const float d = right ? 1.0f : -1.0f; // a thin open angle, no box behind it
     const ImVec2 pts[3] = {ImVec2(c.x - d * r * 0.5f, c.y - r), ImVec2(c.x + d * r * 0.5f, c.y),
                            ImVec2(c.x - d * r * 0.5f, c.y + r)};
     dl->AddPolyline(pts, 3, color, 0, thickness);
 }
-std::string Upper(const char* text) {
-    std::string out(text);
-    for (char& c : out) {
-        if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
-    }
-    return out;
-}
-
 void Change(std::vector<Row>& rows, int row, int step) {
     Row& r = rows[row];
     if (!r.available || r.values.empty()) {
@@ -2041,166 +2080,141 @@ void Draw() {
     };
     dl->AddRectFilledMultiColor(ImVec2(0, 0), io.DisplaySize, Backdrop, Backdrop, BackdropLow, BackdropLow);
 
-    // Panel: shadow, vertical gradient, a gold hairline along the top edge.
+    // Panel: one flat charcoal plane with a thin divider-coloured edge; no shadow, no gradient.
     const float margin = std::min(56.0f * s, W * 0.03f);
-    const float round = 16.0f * s;
+    const float round = Corner * s;
     const ImVec2 p0(margin, margin), p1(W - margin, H - margin);
-    Shadow(dl, p0, p1, round, 26.0f, s);
     dl->AddRectFilled(p0, p1, Panel, round);
-    dl->AddRectFilled(p0, ImVec2(p1.x, p0.y + 96.0f * s), PanelTop, round, ImDrawFlags_RoundCornersTop);
-    dl->AddRect(p0, p1, LineStrong, round);
-    dl->AddLine(ImVec2(p0.x + round * 2, p0.y + 1.0f), ImVec2(p1.x - round * 2, p0.y + 1.0f), AccentLine, 1.5f * s);
+    dl->AddRect(p0, p1, Line, round);
 
-    // Header: emblem and title on the left, tab pills in the middle-right with Q/E (L1/R1) caps.
-    const float bar = 96.0f * s;
-    const ImVec2 emblem(p0.x + 50.0f * s, p0.y + bar * 0.5f);
-    dl->AddCircle(emblem, 22.0f * s, Accent, 32, 2.0f * s);
-    dl->AddCircle(emblem, 15.0f * s, AccentLine, 32, 1.0f * s);
-    for (int k = 0; k < 4; ++k) {
-        const float ang = 3.14159265f * 0.5f * float(k) + 3.14159265f * 0.25f;
-        const ImVec2 dir(std::cos(ang), std::sin(ang));
-        dl->AddLine(ImVec2(emblem.x + dir.x * 15.0f * s, emblem.y + dir.y * 15.0f * s),
-                    ImVec2(emblem.x + dir.x * 22.0f * s, emblem.y + dir.y * 22.0f * s), Accent, 2.0f * s);
+    // Header: the game's emblem (from the player's own files; text only without it), the title in
+    // Cinzel, then flat tabs with Q/E (L1/R1) caps.
+    const float bar = 104.0f * s;
+    float title_x = p0.x + 40.0f * s;
+    if (emblem_texture) {
+        const float eh = 68.0f * s;
+        const float ew = eh * float(emblem_texture->Width) / float(std::max(emblem_texture->Height, 1));
+        const ImVec2 ea(p0.x + 34.0f * s, p0.y + (bar - eh) * 0.5f);
+        dl->AddImage(emblem_texture->GetTexRef(), ea, ImVec2(ea.x + ew, ea.y + eh));
+        title_x = ea.x + ew + 20.0f * s;
     }
-    dl->AddCircleFilled(emblem, 5.0f * s, Accent, 16);
-    Text(dl, 27.0f * s, ImVec2(p0.x + 88.0f * s, p0.y + 22.0f * s), Ink, "THE ORDER: 1886");
-    Text(dl, 18.0f * s, ImVec2(p0.x + 89.0f * s, p0.y + 54.0f * s), Muted, "Settings and mods");
+    const char* title = "THE ORDER: 1886";
+    const float title_size = 30.0f * s;
+    DisplayText(dl, title_size, ImVec2(title_x, p0.y + 24.0f * s), Ink, title, 1.0f * s);
+    const char* subtitle = "Actually Alive";
+    const float sub_size = 17.0f * s;
+    const float sub_y = p0.y + 62.0f * s;
+    DisplayText(dl, sub_size, ImVec2(title_x + 1.0f * s, sub_y), Accent, subtitle, 2.0f * s);
+    {
+        const float sx = title_x + 1.0f * s + DisplaySize(sub_size, subtitle, 2.0f * s).x + 14.0f * s;
+        dl->AddLine(ImVec2(sx, sub_y + 3.0f * s), ImVec2(sx, sub_y + 18.0f * s), Line, 1.0f * s);
+        Text(dl, 17.0f * s, ImVec2(sx + 14.0f * s, sub_y + 0.5f * s), Muted, "Settings");
+    }
+    const float header_right = std::max(title_x + DisplaySize(title_size, title, 1.0f * s).x,
+                                        title_x + DisplaySize(sub_size, subtitle, 2.0f * s).x + 110.0f * s);
 
     unsigned active_mods = 0;
     for (unsigned m = Ps4Settings::Get().cheat_mask.load(std::memory_order_relaxed); m; m &= m - 1) {
         ++active_mods;
     }
-    // Five tabs fit at 196 each from 16:10 up; a narrower window (4:3) shrinks the pills so
-    // the E key cap stays inside the panel.
-    const float pill_h = 50.0f * s, pill_pad = 5.0f * s;
-    const float pill_w = std::min(196.0f * s, (p1.x - p0.x - 420.0f * s - 90.0f * s - pill_pad * 2) / TabCount);
-    const float tabs_w = pill_w * TabCount + pill_pad * 2;
-    const float tabs_x = std::max(p0.x + 420.0f * s, (p0.x + p1.x - tabs_w) * 0.5f);
-    const float tabs_y = p0.y + (bar - pill_h - pill_pad * 2) * 0.5f;
-    const ImVec2 ta(tabs_x, tabs_y), tb(tabs_x + tabs_w, tabs_y + pill_h + pill_pad * 2);
-    dl->AddRectFilled(ta, tb, Surface, (tb.y - ta.y) * 0.5f);
-    dl->AddRect(ta, tb, Line, (tb.y - ta.y) * 0.5f);
+    // Flat tabs: pale gold text and a thin brass underline for the active one, muted text for the
+    // rest. Spacing shrinks before the type does, so narrow windows (16:10, 4:3) keep every label.
+    float tab_size = 23.0f * s;
+    const float caps = 2.0f * (34.0f * s + 18.0f * s);
+    const float region_l = header_right + 48.0f * s, region_r = p1.x - 40.0f * s;
+    const auto tabs_width = [&](float size, float gap) {
+        float w = 0.0f;
+        for (int t = 0; t < TabCount; ++t) {
+            w += TextSize(size, TabNames[t]).x + (t == 1 && active_mods > 0 ? 26.0f * s : 0.0f);
+        }
+        return w + gap * float(TabCount - 1) + caps;
+    };
+    float tab_gap = 46.0f * s;
+    while (tab_gap > 16.0f * s && tabs_width(tab_size, tab_gap) > region_r - region_l) {
+        tab_gap -= 2.0f * s;
+    }
+    while (tab_size > 16.0f * s && tabs_width(tab_size, tab_gap) > region_r - region_l) {
+        tab_size -= 1.0f * s;
+    }
+    const float tabs_total = tabs_width(tab_size, tab_gap);
+    float tx = std::max(region_l, region_r - tabs_total) + 34.0f * s + 18.0f * s;
+    const float tab_mid = p0.y + bar * 0.5f;
+    const float first_tab_x = tx;
     for (int t = 0; t < TabCount; ++t) {
-        const ImVec2 a(ta.x + pill_pad + pill_w * float(t), ta.y + pill_pad), b(a.x + pill_w, a.y + pill_h);
+        const char* name = TabNames[t];
+        const ImVec2 nt = TextSize(tab_size, name);
+        const float extra = t == 1 && active_mods > 0 ? 26.0f * s : 0.0f;
+        const ImVec2 a(tx - tab_gap * 0.5f, p0.y), b(tx + nt.x + extra + tab_gap * 0.5f, p0.y + bar);
         const bool active = t == active_tab;
         const bool hover = !dialog && inside(a, b);
+        Text(dl, tab_size, ImVec2(tx, tab_mid - nt.y * 0.5f), active ? Focus : (hover ? Ink : Muted), name);
+        if (extra > 0.0f) {
+            const std::string n = std::to_string(active_mods);
+            Text(dl, tab_size * 0.72f, ImVec2(tx + nt.x + 8.0f * s, tab_mid - nt.y * 0.5f), active ? Focus : Good,
+                 n.c_str());
+        }
         if (active) {
-            dl->AddRectFilled(a, b, Accent, pill_h * 0.5f);
-        } else if (hover) {
-            dl->AddRectFilled(a, b, SurfaceHi, pill_h * 0.5f);
-        }
-        const char* name = TabNames[t];
-        const ImVec2 nt = TextSize(25.0f * s, name);
-        std::string count_text;
-        float extra = 0.0f;
-        if (t == 1 && active_mods > 0) {
-            count_text = std::to_string(active_mods);
-            extra = 34.0f * s;
-        }
-        const float tx = (a.x + b.x - nt.x - extra) * 0.5f, ty = (a.y + b.y - nt.y) * 0.5f;
-        Text(dl, 25.0f * s, ImVec2(tx, ty), active ? AccentInk : (hover ? Ink : Muted), name);
-        if (!count_text.empty()) {
-            const ImVec2 c(tx + nt.x + 22.0f * s, (a.y + b.y) * 0.5f);
-            dl->AddCircleFilled(c, 13.0f * s, active ? AccentInk : Good, 20);
-            TextCentered(dl, 17.0f * s, ImVec2(c.x - 13.0f * s, c.y - 13.0f * s), ImVec2(c.x + 13.0f * s, c.y + 13.0f * s),
-                         active ? Accent : AccentInk, count_text.c_str());
+            dl->AddRectFilled(ImVec2(tx, p0.y + bar - 3.0f * s), ImVec2(tx + nt.x + extra, p0.y + bar - 1.0f * s),
+                              Accent);
         }
         if (hover && !active && ImGui::IsMouseClicked(0)) {
             requested_tab = t;
         }
+        tx += nt.x + extra + tab_gap;
     }
     {
-        ImVec2 q(ta.x - 46.0f * s, ta.y + (tb.y - ta.y - 34.0f * s) * 0.5f);
-        KeyCap(dl, s, q, "Q");
-        ImVec2 e(tb.x + 12.0f * s, q.y);
-        KeyCap(dl, s, e, "E");
+        ImVec2 q(first_tab_x - 34.0f * s - 18.0f * s, tab_mid - 15.0f * s);
+        KeyCap(dl, s, q, "Q", 30.0f);
+        ImVec2 e(tx - tab_gap + 18.0f * s, q.y);
+        KeyCap(dl, s, e, "E", 30.0f);
     }
     dl->AddLine(ImVec2(p0.x + 24.0f * s, p0.y + bar), ImVec2(p1.x - 24.0f * s, p0.y + bar), Line);
 
-    // Content area: the list on the left, the description card on the right.
+    // Content area: the list on the left (58%), the description column on the right.
     const float left = p0.x + 40.0f * s, inner = p1.x - p0.x - 80.0f * s;
-    const float list_w = inner * 0.57f;
+    const float list_w = inner * 0.58f;
     float top = p0.y + bar + 30.0f * s;
     const float bottom = p1.y - 84.0f * s;
 
-    // Mods: a banner that says how mods work, above the list.
+    // Each tab but Graphics opens with one plain sentence on how its settings apply: a brass rule,
+    // a heading and a muted line, no card.
+    const auto intro = [&](const char* head, const char* body) {
+        const float wrap = list_w - 24.0f * s;
+        const float body_h = ImGui::GetFont()->CalcTextSizeA(20.0f * s, FLT_MAX, wrap, body).y;
+        const float h = 32.0f * s + body_h;
+        dl->AddRectFilled(ImVec2(left, top + 2.0f * s), ImVec2(left + 2.0f * s, top + h), Accent);
+        Text(dl, 22.0f * s, ImVec2(left + 20.0f * s, top), Ink, head);
+        Text(dl, 20.0f * s, ImVec2(left + 20.0f * s, top + 32.0f * s), Muted, body, wrap);
+        top += h + 28.0f * s;
+    };
     if (active_tab == 1) {
-        const char* head = "Mods apply automatically";
-        const char* body = "Switching a mod changes the game the moment you press it: no restart and no Apply "
-                           "button. Your choice is saved and applied again every time the game starts.";
-        const float wrap = list_w - 110.0f * s;
-        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
-        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
-        const ImVec2 a(left, top), b(left + list_w, top + bh);
-        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
-        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
-        const ImVec2 c(a.x + 42.0f * s, a.y + 40.0f * s);
-        dl->AddCircleFilled(c, 19.0f * s, Good, 24);
-        const ImVec2 tick[3] = {ImVec2(c.x - 8.0f * s, c.y + 0.5f * s), ImVec2(c.x - 2.5f * s, c.y + 6.0f * s),
-                                ImVec2(c.x + 8.5f * s, c.y - 6.0f * s)};
-        dl->AddPolyline(tick, 3, AccentInk, 0, 3.0f * s);
-        Text(dl, 24.0f * s, ImVec2(a.x + 80.0f * s, a.y + 16.0f * s), Ink, head);
-        Text(dl, 21.0f * s, ImVec2(a.x + 80.0f * s, a.y + 48.0f * s), Muted, body, wrap);
-        top = b.y + 26.0f * s;
+        intro("Mods apply automatically",
+              "Switching a mod changes the game the moment you press it: no restart and no Apply "
+              "button. Your choice is saved and applied again every time the game starts.");
+    } else if (active_tab == 2) {
+        intro("Help developers investigate graphical issues",
+              "Use these tools to help developers investigate graphical issues. "
+              "Captures are saved locally and are not automatically uploaded.");
+    } else if (active_tab == 3) {
+        intro("Changes apply as you make them",
+              "Sensitivity, aiming sensitivity, inversion and Aim Assist change the moment you set them and "
+              "are kept when you close this menu. Only switching on the native camera in a game "
+              "that started in legacy mode waits for the next start.");
+    } else if (active_tab == 4) {
+        intro("Applies at the next start",
+              "If dialogue sounds distant or echoey, select Stereo. Exit the game and launch it again to apply "
+              "changes. Your choice is saved at once and shared with the launcher.");
     }
 
-    // Debugging: plain-language intro banner (v0.2.73).
-    if (active_tab == 2) {
-        const char* head = "Help developers investigate graphical issues";
-        const char* body = "Use these tools to help developers investigate graphical issues. "
-                           "Captures are saved locally and are not automatically uploaded.";
-        const float wrap = list_w - 110.0f * s;
-        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
-        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
-        const ImVec2 a(left, top), b(left + list_w, top + bh);
-        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
-        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
-        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
-        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
-        top = b.y + 26.0f * s;
-    }
-
-    // Controls (NM-5A): what applies at once and what waits for a restart.
-    if (active_tab == 3) {
-        const char* head = "Changes apply as you make them";
-        const char* body = "Sensitivity, aiming sensitivity, inversion and Aim Assist change the moment you set them and "
-                           "are kept when you close this menu. Only switching on the native camera in a game "
-                           "that started in legacy mode waits for the next start.";
-        const float wrap = list_w - 84.0f * s;
-        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
-        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
-        const ImVec2 a(left, top), b(left + list_w, top + bh);
-        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
-        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
-        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
-        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
-        top = b.y + 26.0f * s;
-    }
-
-    // Audio (PROJECT AUDIO): the speaker layout is chosen when the game starts.
-    if (active_tab == 4) {
-        const char* head = "Applies at the next start";
-        const char* body = "If dialogue sounds distant or echoey, select Stereo. Your choice is saved at once and "
-                           "shared with the launcher; quit and start the game again from the launcher to apply it.";
-        const float wrap = list_w - 84.0f * s;
-        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
-        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
-        const ImVec2 a(left, top), b(left + list_w, top + bh);
-        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
-        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
-        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
-        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
-        top = b.y + 26.0f * s;
-    }
-
-    const float row_h = 62.0f * s, gap = 10.0f * s, rr = 12.0f * s;
-    const float label_w = list_w * 0.52f;
-    const float text = 25.0f * s;
+    // Flat rows separated by hairlines; the list scrolls inside its column.
+    const float row_h = 58.0f * s, gap = 0.0f;
+    const float label_w = list_w * 0.50f;
+    const float text = 23.0f * s;
     std::vector<float> ys(count), heads(count, 0.0f);
     float y = 0.0f;
     for (int i = 0; i < count; ++i) {
         if (rows[i].section) {
-            const float h = (i > 0 ? 18.0f * s : 0.0f) + 20.0f * s + 14.0f * s;
+            const float h = (i > 0 ? 26.0f * s : 0.0f) + 22.0f * s + 10.0f * s;
             heads[i] = h;
             y += h;
         }
@@ -2231,7 +2245,7 @@ void Draw() {
             scroll = ys[focused] + row_h - avail;
         }
     }
-    const float bar_x = left + list_w + 10.0f * s, bar_w = 8.0f * s;
+    const float bar_x = left + list_w + 12.0f * s, bar_w = 4.0f * s;
     if (!dialog && max_scroll > 0.0f && io.MouseWheel != 0.0f &&
         inside(ImVec2(left, top), ImVec2(bar_x + bar_w + 6.0f * s, bottom))) {
         scroll -= io.MouseWheel * (row_h + gap) * 1.5f;
@@ -2266,14 +2280,11 @@ void Draw() {
         Row& r = rows[i];
         const float ry = top + ys[i] - shift;
         if (r.section) {
-            const float hy = ry - heads[i] + (i > 0 ? 18.0f * s : 0.0f);
-            const std::string head = Upper(r.section);
-            const ImVec2 t = TextSize(19.0f * s, head.c_str());
-            const ImVec2 d(left + 6.0f * s, hy + t.y * 0.5f);
-            dl->AddQuadFilled(ImVec2(d.x, d.y - 5.0f * s), ImVec2(d.x + 5.0f * s, d.y), ImVec2(d.x, d.y + 5.0f * s),
-                              ImVec2(d.x - 5.0f * s, d.y), Accent);
-            Text(dl, 19.0f * s, ImVec2(left + 20.0f * s, hy), Accent, head.c_str());
-            dl->AddLine(ImVec2(left + 34.0f * s + t.x, hy + t.y * 0.55f), ImVec2(left + list_w, hy + t.y * 0.55f), Line);
+            // Section heading: Cinzel in brass (its lower case is small capitals), then a hairline.
+            const float hy = ry - heads[i] + (i > 0 ? 26.0f * s : 0.0f);
+            const ImVec2 t = DisplaySize(18.0f * s, r.section, 1.5f * s);
+            DisplayText(dl, 18.0f * s, ImVec2(left + 2.0f * s, hy), Accent, r.section, 1.5f * s);
+            dl->AddLine(ImVec2(left + 18.0f * s + t.x, hy + t.y * 0.55f), ImVec2(left + list_w, hy + t.y * 0.55f), Line);
         }
         if (ry + row_h < top || ry > bottom) {
             continue;  // scrolled out of the list area: not drawn, not clickable
@@ -2307,35 +2318,33 @@ void Draw() {
         if (slider_drag_row == i && ImGui::IsMouseDown(0)) {
             ChangeTo(rows, i, track_index());
         }
-        dl->AddRectFilled(a, b, focus ? RowFocus : (hover ? SurfaceHi : Surface2), rr);
-        dl->AddRect(a, b, focus ? AccentLine : Line, rr, 0, focus ? 1.5f * s : 1.0f);
+        // Selected: warm charcoal and a brass bar at the left edge; hovered: a faint lift only.
         if (focus) {
-            dl->AddRectFilled(ImVec2(a.x + 6.0f * s, a.y + 14.0f * s), ImVec2(a.x + 10.0f * s, b.y - 14.0f * s), Accent,
-                              2.0f * s);
+            dl->AddRectFilled(a, b, RowFocus);
+            dl->AddRectFilled(a, ImVec2(a.x + 3.0f * s, b.y), Accent);
+        } else if (hover) {
+            dl->AddRectFilled(a, b, Surface2);
         }
+        dl->AddLine(ImVec2(a.x, b.y - 0.5f), ImVec2(b.x, b.y - 0.5f), Line);
         const float ly = a.y + (row_h - text) * 0.5f - 1.0f * s;
-        Text(dl, text, ImVec2(a.x + 26.0f * s, ly), r.available ? Ink : Muted, r.label);
+        Text(dl, text, ImVec2(a.x + 24.0f * s, ly), !r.available ? Dim : focus ? Focus : Ink, r.label);
         if (r.badge) {
-            const float lx = a.x + 26.0f * s + TextSize(text, r.label).x + 12.0f * s;
+            const float lx = a.x + 24.0f * s + TextSize(text, r.label).x + 12.0f * s;
             if (lx + 90.0f * s < va.x) {
-                Chip(dl, s, ImVec2(lx, a.y + (row_h - 25.0f * s) * 0.5f), r.badge, r.badge_tone, 16.0f);
+                Chip(dl, s, ImVec2(lx, a.y + (row_h - 24.0f * s) * 0.5f), r.badge, r.badge_tone, 15.0f);
             }
         }
         if (r.kind == Kind::Toggle) {
             const bool on = r.current == 1;
-            const ImVec2 sc(vb.x - 52.0f * s, (a.y + b.y) * 0.5f);
+            const ImVec2 sc(vb.x - 44.0f * s, (a.y + b.y) * 0.5f);
             Switch(dl, s, sc, on, focus, r.available);
             const char* state = r.values[r.current].c_str();
             const ImVec2 t = TextSize(text, state);
-            Text(dl, text, ImVec2(sc.x - 48.0f * s - t.x, (a.y + b.y - t.y) * 0.5f),
+            Text(dl, text, ImVec2(sc.x - 40.0f * s - t.x, (a.y + b.y - t.y) * 0.5f),
                  !r.available ? Dim : on ? Ink : Muted, state);
         } else {
             const ImVec2 ca(va.x + 8.0f * s, a.y + 8.0f * s), cb(vb.x - 8.0f * s, b.y - 8.0f * s);
-            dl->AddRectFilled(ca, cb, focus && r.available ? AccentSoft : Surface, 9.0f * s);
-            if (focus) {
-                dl->AddRect(ca, cb, r.available ? AccentLine : LineStrong, 9.0f * s);
-            }
-            const ImU32 ink = r.available ? (focus ? Focus : Ink) : Muted;
+            const ImU32 ink = r.available ? (focus ? Focus : Ink) : Dim;
             const ImVec2 t = TextSize(text, r.values[r.current].c_str());
             const int n = int(r.values.size());
             const bool dots = r.kind == Kind::Choice && n > 1 && n <= 8;
@@ -2346,23 +2355,25 @@ void Draw() {
                 // Track along the bottom of the value box: filled up to the knob.
                 const float ty = cb.y - 9.0f * s, t = float(r.current) / float(n - 1);
                 const float kx = track_x0 + (track_x1 - track_x0) * t;
-                dl->AddRectFilled(ImVec2(track_x0, ty - 2.0f * s), ImVec2(track_x1, ty + 2.0f * s), Dim, 2.0f * s);
-                dl->AddRectFilled(ImVec2(track_x0, ty - 2.0f * s), ImVec2(kx, ty + 2.0f * s),
-                                  r.available ? Accent : Muted, 2.0f * s);
-                dl->AddCircleFilled(ImVec2(kx, ty), (focus || slider_drag_row == i ? 6.5f : 5.0f) * s,
-                                    r.available ? (focus ? Focus : Accent) : Muted, 16);
+                dl->AddRectFilled(ImVec2(track_x0, ty - 1.0f * s), ImVec2(track_x1, ty + 1.0f * s), LineStrong);
+                dl->AddRectFilled(ImVec2(track_x0, ty - 1.0f * s), ImVec2(kx, ty + 1.0f * s), r.available ? Accent : Dim);
+                const float kw = (focus || slider_drag_row == i ? 3.0f : 2.0f) * s;
+                dl->AddRectFilled(ImVec2(kx - kw, ty - 6.0f * s), ImVec2(kx + kw, ty + 6.0f * s),
+                                  r.available ? (focus ? Focus : Accent) : Dim);
             }
             if (dots) {
                 const float step = 10.0f * s, dx0 = (ca.x + cb.x) * 0.5f - step * float(n - 1) * 0.5f;
                 for (int k = 0; k < n; ++k) {
-                    dl->AddCircleFilled(ImVec2(dx0 + step * float(k), cb.y - 8.0f * s), k == r.current ? 3.0f * s : 2.0f * s,
-                                        k == r.current ? (r.available ? Accent : Muted) : Dim, 12);
+                    const float d = (k == r.current ? 2.5f : 1.5f) * s;
+                    const ImVec2 c(dx0 + step * float(k), cb.y - 6.0f * s);
+                    dl->AddRectFilled(ImVec2(c.x - d, c.y - d), ImVec2(c.x + d, c.y + d),
+                                      k == r.current ? (r.available ? Accent : Dim) : LineStrong);
                 }
             }
             if (r.available) {
-                const ImU32 arrow = focus ? Accent : Muted;
-                Chevron(dl, ImVec2(ca.x + 22.0f * s, (ca.y + cb.y) * 0.5f), 7.0f * s, false, arrow, 2.5f * s);
-                Chevron(dl, ImVec2(cb.x - 22.0f * s, (ca.y + cb.y) * 0.5f), 7.0f * s, true, arrow, 2.5f * s);
+                const ImU32 arrow = focus ? Focus : Dim;
+                Chevron(dl, ImVec2(ca.x + 16.0f * s, (ca.y + cb.y) * 0.5f), 6.0f * s, false, arrow, 1.5f * s);
+                Chevron(dl, ImVec2(cb.x - 16.0f * s, (ca.y + cb.y) * 0.5f), 6.0f * s, true, arrow, 1.5f * s);
             }
         }
     }
@@ -2371,17 +2382,16 @@ void Draw() {
         // Scroll bar beside the list: drag the thumb, click the track to move a page.
         const float y0 = top + (avail - thumb_h) * (shift / max_scroll);
         const bool bar_hover = !dialog && inside(ImVec2(bar_x - 6.0f * s, top), ImVec2(bar_x + bar_w + 6.0f * s, bottom));
-        dl->AddRectFilled(ImVec2(bar_x, top), ImVec2(bar_x + bar_w, bottom), Surface2, bar_w * 0.5f);
+        dl->AddRectFilled(ImVec2(bar_x + bar_w * 0.5f - 0.5f * s, top), ImVec2(bar_x + bar_w * 0.5f + 0.5f * s, bottom), Line);
         dl->AddRectFilled(ImVec2(bar_x, y0), ImVec2(bar_x + bar_w, y0 + thumb_h),
-                          dragging ? Accent : (bar_hover ? Focus : AccentLine), bar_w * 0.5f);
+                          dragging ? Focus : (bar_hover ? Accent : LineStrong));
     }
 
     // Description card for the focused row.
     const Row& r = rows[focused];
-    const ImVec2 da(left + list_w + 44.0f * s, p0.y + bar + 30.0f * s), db(p1.x - 40.0f * s, bottom);
-    dl->AddRectFilled(da, db, Surface, 14.0f * s);
-    dl->AddRectFilled(da, ImVec2(db.x, da.y + 92.0f * s), Surface2, 14.0f * s, ImDrawFlags_RoundCornersTop);
-    dl->AddRect(da, db, Line, 14.0f * s);
+    // Description column: no card, a hairline separates it from the list.
+    const ImVec2 da(left + list_w + 40.0f * s, p0.y + bar + 30.0f * s), db(p1.x - 40.0f * s, bottom);
+    dl->AddLine(ImVec2(da.x, da.y), ImVec2(da.x, db.y), Line);
     const float pad = 32.0f * s, wrap = db.x - da.x - pad * 2;
     // Long descriptions scroll with the mouse wheel over the card; the card's height last frame
     // tells how far. A new row starts at the top.
@@ -2398,11 +2408,11 @@ void Draw() {
     }
     desc_scroll = std::clamp(desc_scroll, 0.0f, desc_max);
     dl->PushClipRect(da, db, true);
-    float dy = da.y + pad - 4.0f * s - desc_scroll;
-    Text(dl, 31.0f * s, ImVec2(da.x + pad, dy), Focus, r.title);
-    dy += 46.0f * s;
-    dl->AddRectFilled(ImVec2(da.x + pad, dy), ImVec2(da.x + pad + 46.0f * s, dy + 3.0f * s), Accent, 1.5f * s);
-    dy += 20.0f * s;
+    float dy = da.y + 2.0f * s - desc_scroll;
+    Text(dl, 29.0f * s, ImVec2(da.x + pad, dy), Focus, r.title, wrap);
+    dy += ImGui::GetFont()->CalcTextSizeA(29.0f * s, FLT_MAX, wrap, r.title).y + 12.0f * s;
+    dl->AddRectFilled(ImVec2(da.x + pad, dy), ImVec2(da.x + pad + 40.0f * s, dy + 2.0f * s), Accent);
+    dy += 22.0f * s;
     {
         // Status chips: what the row is doing now.
         float cx = da.x + pad;
@@ -2410,25 +2420,26 @@ void Draw() {
             cx += Chip(dl, s, ImVec2(cx, dy), !r.available ? "Unavailable" : r.current ? "Active" : "Off",
                        !r.available ? 3 : r.current ? 1 : 0) + 10.0f * s;
             Chip(dl, s, ImVec2(cx, dy), "Applies automatically", 0);
-            dy += 46.0f * s;
+            dy += 42.0f * s;
         } else if (r.badge) {
             Chip(dl, s, ImVec2(cx, dy), r.badge, r.badge_tone);
-            dy += 46.0f * s;
+            dy += 42.0f * s;
         } else if (!r.available) {
             Chip(dl, s, ImVec2(cx, dy), "Unavailable", 3);
-            dy += 46.0f * s;
+            dy += 42.0f * s;
         }
     }
-    Text(dl, 24.0f * s, ImVec2(da.x + pad, dy), Ink, r.body, wrap);  // wrap is a width
-    dy += ImGui::GetFont()->CalcTextSizeA(24.0f * s, FLT_MAX, wrap, r.body).y + 26.0f * s;
+    Text(dl, 22.0f * s, ImVec2(da.x + pad, dy), Ink, r.body, wrap);  // wrap is a width
+    dy += ImGui::GetFont()->CalcTextSizeA(22.0f * s, FLT_MAX, wrap, r.body).y + 24.0f * s;
     if (!r.note.empty()) {
-        const float nw = wrap - 44.0f * s;
-        const ImVec2 t = ImGui::GetFont()->CalcTextSizeA(22.0f * s, FLT_MAX, nw, r.note.c_str());
+        // What the setting does now (requested vs effective, restart): a rule in the status tone.
+        const float nw = wrap - 22.0f * s;
+        const ImVec2 t = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, nw, r.note.c_str());
         const int tone = !r.available ? 3 : (r.cheat >= 0 && r.current) ? 1 : 0;
-        const ImVec2 na(da.x + pad, dy), nb(db.x - pad, dy + t.y + 30.0f * s);
-        dl->AddRectFilled(na, nb, ToneSoft(tone), 10.0f * s);
-        dl->AddRectFilled(ImVec2(na.x, na.y), ImVec2(na.x + 4.0f * s, nb.y), ToneInk(tone), 2.0f * s);
-        Text(dl, 22.0f * s, ImVec2(na.x + 24.0f * s, na.y + 15.0f * s), Ink, r.note.c_str(), nw);
+        const ImVec2 na(da.x + pad, dy), nb(db.x - pad, dy + t.y + 20.0f * s);
+        dl->AddRectFilled(na, nb, ToneSoft(tone));
+        dl->AddRectFilled(na, ImVec2(na.x + 2.0f * s, nb.y), ToneInk(tone));
+        Text(dl, 21.0f * s, ImVec2(na.x + 20.0f * s, na.y + 10.0f * s), Ink, r.note.c_str(), nw);
         dy = nb.y;
     }
     if (r.preview >= 0) {
@@ -2459,7 +2470,7 @@ void Draw() {
             } else {
                 dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, 255));
             }
-            dl->AddRect(a, b, which == r.preview ? AccentLine : LineStrong, 0.0f, 0, 1.0f);
+            dl->AddRect(a, b, which == r.preview ? Accent : Line, 0.0f, 0, 1.0f);
             Text(dl, 19.0f * s, ImVec2(a.x, b.y + 8.0f * s), which == r.preview ? Ink : Muted, captions[which], w);
             cap_h = std::max(cap_h, ImGui::GetFont()->CalcTextSizeA(19.0f * s, FLT_MAX, w, captions[which]).y);
         }
@@ -2475,14 +2486,14 @@ void Draw() {
         // A thin indicator inside the card's right edge.
         const float ch = db.y - da.y, th = std::max(ch * ch / desc_height, 30.0f * s);
         const float ty = da.y + (ch - th) * (desc_scroll / desc_max);
-        dl->AddRectFilled(ImVec2(db.x - 10.0f * s, ty + 6.0f * s), ImVec2(db.x - 6.0f * s, ty + th - 6.0f * s),
-                          AccentLine, 2.0f * s);
+        dl->AddRectFilled(ImVec2(db.x - 4.0f * s, ty + 6.0f * s), ImVec2(db.x - 1.0f * s, ty + th - 6.0f * s),
+                          LineStrong);
     }
 
     // Footer: a reminder on the left, key hints on the right.
     const float hy = p1.y - 60.0f * s;
     dl->AddLine(ImVec2(p0.x + 24.0f * s, hy - 16.0f * s), ImVec2(p1.x - 24.0f * s, hy - 16.0f * s), Line);
-    Text(dl, 19.0f * s, ImVec2(p0.x + 40.0f * s, hy + 7.0f * s), Dim,
+    Text(dl, 19.0f * s, ImVec2(p0.x + 40.0f * s, hy + 7.0f * s), Muted,
                    active_tab == 1 ? "Mods are saved as soon as you switch them."
           : active_tab == 2 ? "Debugging buttons act at once; nothing here is saved."
           : active_tab == 4 ? "Speakers is saved at once and applies at the next start."
@@ -2514,10 +2525,9 @@ void Draw() {
         const float dw = std::min(800.0f * s, W - 2 * margin - 40.0f * s);
         const float dh = 540.0f * s;
         const ImVec2 a((W - dw) * 0.5f, (H - dh) * 0.5f), b(a.x + dw, a.y + dh);
-        Shadow(dl, a, b, 16.0f * s, 30.0f, s);
-        dl->AddRectFilled(a, b, Panel, 16.0f * s);
-        dl->AddRectFilled(a, ImVec2(b.x, a.y + 100.0f * s), PanelTop, 16.0f * s, ImDrawFlags_RoundCornersTop);
-        dl->AddRect(a, b, AccentLine, 16.0f * s, 0, 1.5f * s);
+        dl->AddRectFilled(a, b, Rgba(0x10100f), Corner * s);
+        dl->AddRectFilled(a, ImVec2(b.x, a.y + 100.0f * s), PanelTop, Corner * s, ImDrawFlags_RoundCornersTop);
+        dl->AddRect(a, b, AccentLine, Corner * s, 0, 1.0f * s);
         const float dpad = 36.0f * s;
         float ty = a.y + dpad;
         const std::string title =
@@ -2537,7 +2547,7 @@ void Draw() {
         };
         for (const auto& [label, value] : lines) {
             const ImVec2 la(a.x + dpad, ty), lb(b.x - dpad, ty + 44.0f * s);
-            dl->AddRectFilled(la, lb, Surface2, 8.0f * s);
+            dl->AddLine(ImVec2(la.x, lb.y), ImVec2(lb.x, lb.y), Line);
             Text(dl, 23.0f * s, ImVec2(la.x + 18.0f * s, la.y + 10.0f * s), Muted, label);
             const ImVec2 vt = TextSize(23.0f * s, value.c_str());
             Text(dl, 23.0f * s, ImVec2(lb.x - 18.0f * s - vt.x, la.y + 10.0f * s), Ink, value.c_str());
@@ -2548,8 +2558,8 @@ void Draw() {
                            "Restart the game to apply all preset changes.";
         const float nw = dw - dpad * 2 - 40.0f * s;
         const float nh = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, nw, note).y + 26.0f * s;
-        dl->AddRectFilled(ImVec2(a.x + dpad, ty), ImVec2(b.x - dpad, ty + nh), AccentSoft, 10.0f * s);
-        dl->AddRectFilled(ImVec2(a.x + dpad, ty), ImVec2(a.x + dpad + 4.0f * s, ty + nh), Accent, 2.0f * s);
+        dl->AddRectFilled(ImVec2(a.x + dpad, ty), ImVec2(b.x - dpad, ty + nh), AccentSoft);
+        dl->AddRectFilled(ImVec2(a.x + dpad, ty), ImVec2(a.x + dpad + 2.0f * s, ty + nh), Accent);
         Text(dl, 21.0f * s, ImVec2(a.x + dpad + 22.0f * s, ty + 13.0f * s), Ink, note, nw);
         // Buttons: arrows move between them, Enter or the south button presses, east cancels.
         const float bw = 200.0f * s, bh = 58.0f * s, by = b.y - dpad - bh;
@@ -2558,9 +2568,9 @@ void Draw() {
         if (inside(apply_a, apply_b)) dialog_focus = 0;
         if (inside(cancel_a, cancel_b)) dialog_focus = 1;
         const auto button = [&](ImVec2 p, ImVec2 q, const char* label, bool focus, bool primary) {
-            const float br = (q.y - p.y) * 0.5f;
-            dl->AddRectFilled(p, q, focus ? (primary ? Accent : SurfaceHi) : Surface2, br);
-            dl->AddRect(p, q, focus ? Focus : LineStrong, br, 0, focus ? 2.0f * s : 1.0f);
+            const float br = Corner * s;
+            dl->AddRectFilled(p, q, focus ? (primary ? Accent : SurfaceHi) : Surface, br);
+            dl->AddRect(p, q, focus ? Focus : LineStrong, br, 0, focus ? 1.5f * s : 1.0f);
             TextCentered(dl, 25.0f * s, p, q, focus && primary ? AccentInk : Ink, label);
         };
         button(apply_a, apply_b, "Apply", dialog_focus == 0, true);
@@ -2642,6 +2652,10 @@ void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) 
     font_config.FontDataOwnedByAtlas = false;
     io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(ps4_font_ttf),
                                    int(ps4_font_ttf_end - ps4_font_ttf), 18.0f, &font_config);
+    // The first font stays the default; Cinzel is only used where the menu asks for it.
+    display_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(ps4_display_font_ttf),
+                                                  int(ps4_display_font_ttf_end - ps4_display_font_ttf), 18.0f,
+                                                  &font_config);
 
     const vk::Instance vk_instance = instance.GetInstance();
     ImGui_ImplVulkan_LoadFunctions(
@@ -2762,6 +2776,26 @@ void UpdateFramingTextures() {
         ImGui::RegisterUserTexture(tex);
         framing_textures[i] = tex;
     }
+}
+
+// imgui_mutex held, before NewFrame: the header emblem becomes a texture once and stays for the
+// session, like the framing previews. No file means a text-only header.
+void UpdateEmblemTexture() {
+    if (emblem_tried) {
+        return;
+    }
+    emblem_tried = true;
+    const char* path = std::getenv("ORDER1886_MENU_EMBLEM");
+    Ps4Png::Image picture;
+    if (!path || !*path || !Ps4Png::LoadRgba(path, picture) || picture.rgba.empty() || picture.width > 1024 ||
+        picture.height > 1024) {
+        return;
+    }
+    ImTextureData* tex = IM_NEW(ImTextureData)();
+    tex->Create(ImTextureFormat_RGBA32, picture.width, picture.height);
+    std::memcpy(tex->GetPixels(), picture.rgba.data(), picture.rgba.size());
+    ImGui::RegisterUserTexture(tex);
+    emblem_texture = tex;
 }
 
 // The save list takes the keys and buttons that move and confirm; the rest stays with the game
@@ -3066,6 +3100,7 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
 
     UpdateChoiceTextures();
     UpdateFramingTextures();
+    UpdateEmblemTexture();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     if (loading) {
