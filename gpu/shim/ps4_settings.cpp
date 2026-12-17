@@ -251,6 +251,9 @@ void Load() {
     v.startup_stale_readback = v.stale_readback;
     v.startup_anisotropy = v.anisotropy;
     v.startup_hdr = v.hdr;
+    // PROJECT AUDIO: the speaker layout this session runs with (the launcher sets the variable
+    // only for an explicit layout; the audio port reads it once when the game opens it).
+    v.startup_speakers = SpeakersFromEnv(std::getenv("ORDER1886_AUDIO_SPEAKERS"));
     std::printf("Settings: HDR %s (paper white %d nits, peak %d nits, highlights from %d%%)\n",
                 v.hdr ? "on" : "off", v.hdr_paper_white.load(), v.hdr_peak.load(), v.hdr_knee.load());
     const int out = v.output_res;
@@ -498,6 +501,7 @@ void LoadQuality() {
         if (width == 0) width = number("custom_render_width");
         v.launcher_render_width = width > 0 ? width : 0;
         v.launcher_aspect = ParseRequestedAspect(saved);
+        v.launcher_speakers = ParseRequestedSpeakers(saved);
     }
     const std::string path = SiblingPath("graphics.ini");
     FILE* file = std::fopen(path.c_str(), "r");
@@ -640,6 +644,77 @@ int ParseRequestedAspect(const std::string& settings_json) {
     return at == std::string::npos ? -1 : AspectValueAt(settings_json, at);
 }
 
+int SpeakerChoiceIndex(int speakers) {
+    return speakers == 2 ? 1 : speakers == 6 ? 2 : speakers == 8 ? 3 : 0;
+}
+
+int SpeakersFromChoice(int index) {
+    static constexpr int speakers[SpeakerChoiceCount] = {0, 2, 6, 8};
+    return index >= 0 && index < SpeakerChoiceCount ? speakers[index] : 0;
+}
+
+const char* SpeakerLayoutKey(int speakers) {
+    static constexpr const char* keys[SpeakerChoiceCount] = {"auto", "stereo", "5.1", "7.1"};
+    return keys[SpeakerChoiceIndex(speakers)];
+}
+
+const char* SpeakerLayoutLabel(int speakers) {
+    static constexpr const char* labels[SpeakerChoiceCount] = {"Auto (default)", "Stereo (2.0)",
+                                                               "Surround (5.1)", "Surround (7.1)"};
+    return labels[SpeakerChoiceIndex(speakers)];
+}
+
+int SpeakersFromEnv(const char* value) {
+    // Exactly the texts the launcher exports; speakers_for() also ignores anything else.
+    if (!value) return 0;
+    const std::string text(value);
+    return text == "2" ? 2 : text == "6" ? 6 : text == "8" ? 8 : 0;
+}
+
+int ParseRequestedSpeakers(const std::string& settings_json) {
+    const std::string quoted = "\"speaker_layout\"";
+    const size_t at = FindKeyAt(settings_json, quoted, 0);
+    if (at == std::string::npos) return -1;
+    const size_t colon = settings_json.find(':', at + quoted.size());
+    const size_t open = colon == std::string::npos ? colon : settings_json.find_first_not_of(" \t\r\n", colon + 1);
+    if (open == std::string::npos || settings_json[open] != '"') return 0;
+    const size_t close = settings_json.find('"', open + 1);
+    if (close == std::string::npos) return 0;
+    const std::string value = settings_json.substr(open + 1, close - open - 1);
+    for (int i = 1; i < SpeakerChoiceCount; ++i) {
+        if (value == SpeakerLayoutKey(SpeakersFromChoice(i))) return SpeakersFromChoice(i);
+    }
+    return 0;
+}
+
+bool SpeakerRestartPending(int requested, int startup) {
+    return requested >= 0 && requested != startup;
+}
+
+std::string SpeakerStatusNote(int requested, int startup, int game_speakers, int device_channels) {
+    std::string note = std::string("This session: ") + SpeakerLayoutLabel(startup);
+    if (game_speakers > 0) {
+        note += " \xe2\x80\x94 the game mixes for " + std::to_string(game_speakers) + " speakers";
+        if (device_channels > 0) {
+            note += " (output device: " + std::to_string(device_channels) + " channels)";
+        }
+    }
+    note += ".";
+    if (game_speakers >= 6 && !SpeakerRestartPending(requested, startup)) {
+        note += " Voices are on the centre speaker; if dialogue sounds distant or echoey, select Stereo.";
+    }
+    if (SpeakerRestartPending(requested, startup)) {
+        note += std::string(" Restart the game to use ") + SpeakerLayoutLabel(requested) + ".";
+    }
+    return note;
+}
+
+void ReportAudioSpeakers(int game_speakers, int device_channels) {
+    auto& v = Get();
+    v.audio_device_channels.store(device_channels, std::memory_order_relaxed);
+    v.audio_game_speakers.store(game_speakers, std::memory_order_release);
+}
+
 bool CinematicFillVisible() {
     // Only a running 16:9 Vert+ image hides the row (no bars to fill); Original and an unknown
     // receipt keep it, the latter shown unavailable as before.
@@ -664,8 +739,10 @@ bool StoreLauncherString(const char* key, const char* value) {
     if (at == std::string::npos) return false;
     at = text.find(':', at + quoted.size());
     if (at == std::string::npos) return false;
-    const size_t open = text.find('"', at + 1);
-    if (open == std::string::npos) return false;
+    // Only a JSON string value is replaced: searching on for the next quote would write into
+    // the following key ("key": 6, "other": "x") and corrupt the file.
+    const size_t open = text.find_first_not_of(" \t\r\n", at + 1);
+    if (open == std::string::npos || text[open] != '"') return false;
     const size_t close = text.find('"', open + 1);
     if (close == std::string::npos) return false;
     text.replace(open + 1, close - open - 1, value);

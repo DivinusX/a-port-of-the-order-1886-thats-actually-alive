@@ -159,6 +159,20 @@ class SpeakerLayoutPersistenceTests(unittest.TestCase):
             common.save_settings(state / 'settings.json', values)
             self.assertEqual(self.read(state)['speaker_layout'], 'stereo')
 
+    def test_launcher_worker_saves_refuses_and_resets(self):
+        from launcher.order1886_worker import Worker
+        with tempfile.TemporaryDirectory() as state:
+            state = Path(state)
+            worker = Worker(state, ROOT)
+            snapshot = worker.dispatch('settings.set', {'values': {'speaker_layout': '5.1'}})
+            self.assertEqual(snapshot['settings']['speaker_layout'], '5.1')
+            self.assertEqual(self.read(state)['speaker_layout'], '5.1')
+            with self.assertRaises(ValueError):
+                worker.dispatch('settings.set', {'values': {'speaker_layout': 'quad'}})
+            self.assertEqual(self.read(state)['speaker_layout'], '5.1')
+            worker.dispatch('settings.reset', {'page': 'game'})
+            self.assertEqual(self.read(state)['speaker_layout'], 'auto')
+
     def test_menu_import_never_touches_the_layout(self):
         # The layout is not a runtime.ini key: an F1 runtime.ini save cannot revert it.
         self.assertNotIn('speaker_layout', order1886.MENU_SETTING_MAP)

@@ -165,6 +165,16 @@ struct Values {
     /// restart-required, never live (the launcher prepares the game again once).
     std::atomic<int> launcher_aspect{-1};
     std::atomic<int> effective_aspect{-1};
+    /// PROJECT AUDIO speakers (0 Auto, 2, 6 or 8, the counts src/runtime_audio.c speakers_for()
+    /// accepts). launcher_speakers is the request in the launcher's settings.json speaker_layout
+    /// (-1 when the file or key is missing, so F1 cannot store it); startup_speakers is the layout
+    /// this session runs with (ORDER1886_AUDIO_SPEAKERS, set by the launcher only for an explicit
+    /// layout). The audio port is opened once at boot, so a change is restart-required, never live.
+    std::atomic<int> launcher_speakers{-1};
+    int startup_speakers = 0;
+    /// What the runtime told the game when it opened the main audio port, and the output device's
+    /// channel count then (ps4gpu_audio_speakers); 0 before the port opens.
+    std::atomic<int> audio_game_speakers{0}, audio_device_channels{0};
     bool startup_object_motion = false;
     int startup_output_res = OutputDefault;
     int startup_live_resolution = 0;
@@ -242,8 +252,25 @@ bool StoreLauncherNumber(const char* key, int value);
 int ParseEffectiveAspect(const std::string& prepared_json);
 int ParseRequestedAspect(const std::string& settings_json);
 /// One string launcher setting (settings.json key) for the next launch; false when the file or
-/// the key is missing. Atomic tmp+rename write like StoreLauncherNumber; never creates the file.
+/// the key is missing, or when the key's value is not a JSON string. Atomic tmp+rename write like StoreLauncherNumber; never creates the file.
 bool StoreLauncherString(const char* key, const char* value);
+/// PROJECT AUDIO speakers. Choices in F1 order: Auto, Stereo (2.0), Surround (5.1), Surround (7.1).
+/// Pure helpers, unit-tested in tests/test_order1886_speaker_settings.cpp.
+inline constexpr int SpeakerChoiceCount = 4;
+int SpeakerChoiceIndex(int speakers);        ///< 0..3; anything unknown is Auto (0)
+int SpeakersFromChoice(int index);           ///< 0 (Auto), 2, 6 or 8
+const char* SpeakerLayoutKey(int speakers);  ///< settings.json value: auto, stereo, 5.1, 7.1
+const char* SpeakerLayoutLabel(int speakers);
+/// ORDER1886_AUDIO_SPEAKERS text -> 2, 6 or 8; anything else (or unset) is Auto (0).
+int SpeakersFromEnv(const char* value);
+/// settings.json speaker_layout: -1 no key, 0 Auto (also any value the launcher does not offer).
+int ParseRequestedSpeakers(const std::string& settings_json);
+/// A known request that differs from the layout this session started with.
+bool SpeakerRestartPending(int requested, int startup);
+/// F1's status line: this session's layout and what the game was told, plus the restart notice.
+std::string SpeakerStatusNote(int requested, int startup, int game_speakers, int device_channels);
+/// The runtime's report when the main audio port opens (ps4gpu_audio_speakers).
+void ReportAudioSpeakers(int game_speakers, int device_channels);
 /// V278-CP-008: F1 shows "Cinematic picture fills the window" only while the EFFECTIVE (running)
 /// framing is not 16:9 Vert+ (effective_aspect from prepared.json). The requested framing never
 /// decides it; hiding leaves the saved ultrawide preference untouched.

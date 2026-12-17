@@ -524,6 +524,13 @@ target_compile_options(mouse-settings-test PRIVATE -UNDEBUG -Wall -Wextra -Werro
 find_package(Threads REQUIRED)
 target_link_libraries(mouse-settings-test PRIVATE Threads::Threads)
 
+# PROJECT AUDIO: F1 > Audio > Speakers backing (launcher settings.json value, requested vs effective).
+add_executable(speaker-settings-test EXCLUDE_FROM_ALL ../tests/test_order1886_speaker_settings.cpp
+    shim/ps4_settings.cpp shim/ps4_cheats.cpp)
+target_include_directories(speaker-settings-test PRIVATE shim)
+target_compile_options(speaker-settings-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_link_libraries(speaker-settings-test PRIVATE Threads::Threads)
+
 add_executable(cheats-test EXCLUDE_FROM_ALL ../tests/test_order1886_cheats.cpp
     shim/ps4_cheats.cpp)
 target_include_directories(cheats-test PRIVATE shim)

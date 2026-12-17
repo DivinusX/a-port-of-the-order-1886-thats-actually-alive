@@ -1003,6 +1003,24 @@ void ApplyFraming(int index) {
                6000);
 }
 
+void ApplySpeakers(int index) {
+    // PROJECT AUDIO: the layout is the launcher's settings.json speaker_layout. The game's audio
+    // port is opened once at boot with the speaker count it is told, so this records the request
+    // for the next launch only: no restart and no live audio-device change.
+    const int speakers = Ps4Settings::SpeakersFromChoice(index);
+    if (!Ps4Settings::StoreLauncherString("speaker_layout", Ps4Settings::SpeakerLayoutKey(speakers))) {
+        ShowNotice("Could not save the speaker layout: set it in the launcher (Game > Audio).", 6000);
+        return;
+    }
+    auto& s = Ps4Settings::Get();
+    s.launcher_speakers = speakers;
+    ShowNotice(std::string(Ps4Settings::SpeakerLayoutLabel(speakers)) + " saved." +
+                   (Ps4Settings::SpeakerRestartPending(speakers, s.startup_speakers)
+                        ? " Restart the game to apply it."
+                        : " This session already uses it."),
+               6000);
+}
+
 struct UpscalingChoice {
     const char* label;
     int upscaler; ///< Ps4Settings::Upscaler; UpscalerOff for Linear and FSR 1
@@ -1726,6 +1744,36 @@ std::vector<Row> BuildRows(int tab) {
                     "FPS counter", "The performance card in a corner of the screen: frame rate, frame "
                     "time, GPU and CPU load and temperature, memory. F9 also shows or hides it.",
                     "", [](int index) { Ps4Settings::Get().show_fps = index == 1; }});
+
+    // PROJECT AUDIO: speakers. Requested (the launcher's settings.json, shared with the launcher's
+    // Game > Audio setting) and effective (this session's layout and what the game was told) are
+    // shown apart; a different request is restart-required, never applied live.
+    {
+        const int requested = s.launcher_speakers.load();
+        const int startup = s.startup_speakers;
+        std::vector<std::string> labels;
+        for (int i = 0; i < Ps4Settings::SpeakerChoiceCount; ++i) {
+            labels.push_back(Ps4Settings::SpeakerLayoutLabel(Ps4Settings::SpeakersFromChoice(i)));
+        }
+        std::string note = Ps4Settings::SpeakerStatusNote(requested, startup, s.audio_game_speakers.load(),
+                                                          s.audio_device_channels.load());
+        if (requested < 0) {
+            note += " Not available here: the launcher's settings file has no speaker setting yet. "
+                    "Set it in the launcher (Game > Audio).";
+        }
+        rows.push_back({"Audio", "Speakers", Kind::Choice, labels,
+                        Ps4Settings::SpeakerChoiceIndex(requested >= 0 ? requested : startup), requested >= 0,
+                        "Speakers",
+                        "If dialogue sounds distant or echoey, select Stereo. Restart the game to apply "
+                        "changes. Auto mixes for your output device's layout: on a 5.1 or 7.1 output the "
+                        "game puts voices on the centre speaker, which stereo speakers and headphones do "
+                        "not play. Stereo, 5.1 and 7.1 tell the game that layout whatever the device "
+                        "reports. The launcher's Game page carries the same setting.",
+                        note, ApplySpeakers});
+        if (Ps4Settings::SpeakerRestartPending(requested, startup)) {
+            rows.back().badge = "Restart";
+        }
+    }
 
     // Quality: everything here changes right away except the render resolution of the Steam
     // Deck preset, which the launcher applies at the next start.

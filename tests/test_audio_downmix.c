@@ -8,6 +8,11 @@ uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *n
     (void)table; (void)count; (void)name;
     return 0;
 }
+/* The F1 report (gpu/shim/ps4gpu.cpp); recorded so the test can check the main port reports. */
+static int reported_speakers=-1, reported_channels=-1;
+void ps4gpu_audio_speakers(int game_speakers, int device_channels) {
+    reported_speakers=game_speakers; reported_channels=device_channels;
+}
 
 static int near(float a, float b) { return fabsf(a-b)<1e-3f; }
 
@@ -57,6 +62,25 @@ int main(void) {
     set_speakers("5"); /* not a PS4 value: ignored */
     assert(speakers_for(6)==6);
     set_speakers("");
+
+    /* PROJECT AUDIO: the main port reports what the game is told; other ports do not. Without an
+       audio device (ORDER1886_AUDIO=none) the device counts as stereo. */
+#ifdef _WIN32
+    assert(_putenv_s("ORDER1886_AUDIO","none")==0);
+#else
+    assert(setenv("ORDER1886_AUDIO","none",1)==0);
+#endif
+    assert(audio_init()==0);
+    int32_t bgm=audio_open(0,1,0,1024,48000,4);
+    assert(bgm>0 && reported_speakers==-1);
+    set_speakers("6");
+    int32_t main_port=audio_open(0,0,0,1024,48000,5);
+    assert(main_port>0 && reported_speakers==6 && reported_channels==2);
+    assert(audio_close(main_port)==0);
+    set_speakers("");
+    main_port=audio_open(0,0,0,1024,48000,5);
+    assert(main_port>0 && reported_speakers==2 && reported_channels==2);
+    assert(audio_close(main_port)==0 && audio_close(bgm)==0);
     puts("audio downmix ok");
     return 0;
 }

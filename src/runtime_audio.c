@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <time.h>
 #include <SDL3/SDL.h>
+#include "../gpu/ps4gpu.h"
 
 #define PORTS 25
 #define ERR_NOT_OPENED ((int32_t)0x80260001)
@@ -166,6 +167,7 @@ static ABI int32_t audio_open(int32_t user, int32_t type, int32_t index, uint32_
     p->speakers=p->channels>2 ? speakers_for(device_channels) : p->channels;
     ++ports_opened;
     pthread_mutex_unlock(&table_lock);
+    if (type==0) ps4gpu_audio_speakers(p->speakers,device_channels); /* F1 > Audio: what the game was told */
     printf("Runtime: audio port %d opened (type %d, %d ch, %s, %u frames%s; device %d ch, game told %d speakers)\n",
            id,type,p->channels,p->is_float ? "float" : "s16",length,
            p->downmix ? ", downmixed to stereo" : "",device_channels,p->speakers);

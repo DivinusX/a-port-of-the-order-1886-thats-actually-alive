@@ -76,6 +76,9 @@ enum {
 int ps4gpu_aim_assist_mode(void);
 void ps4gpu_aim_assist_installed(const char *problem);
 void ps4gpu_aim_assist_report(uint32_t status);
+/* PROJECT AUDIO: the speaker count the runtime told the game when it opened the main audio port
+ * (src/runtime_audio.c), and the output device's channel count then; F1 > Audio shows both. */
+void ps4gpu_audio_speakers(int game_speakers, int device_channels);
 /* NM-5C original menus with a PC mouse. menu_state(): active original menu ID (0 = none);
  * while one is open in native mouse mode the window releases the mouse and shows the
  * system cursor. The runtime calls this on a menu transition, dropping old pointer input.

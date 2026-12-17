@@ -64,7 +64,7 @@ MINGW*|MSYS*)
                order-render-baseline srt-descriptor-validation pad pad-map frame-trace
                perf-overlay cheats order-shader-math order-spirv spirv-stage-builtins vk-subgroup-size shader-cache-version addr64-readconst pipeline-binary-cache
                pipeline-binary-initialization amd-paths mouse-look mp3 videodec
-               trophy-history audio-downmix cpu-check isa-emulate isa-stub tsc-clock
+               trophy-history audio-downmix speaker-settings cpu-check isa-emulate isa-stub tsc-clock
                png-decode framing-preview aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
                wave-stats pass-census frame-capture async-pipeline-cache
                async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range)
@@ -223,6 +223,12 @@ if [[ ${1:-} == --test ]]; then
     # WP-02B: F1 framing control backing (aspect parsers + string launcher-settings writer).
     "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_order1886_aspect_settings.cpp gpu/shim/ps4_settings.cpp gpu/shim/ps4_cheats.cpp -o out/aspect-settings-test
     (cd out && ./aspect-settings-test)
+    # PROJECT AUDIO: F1 > Audio > Speakers backing (shared settings.json value, requested vs effective).
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread -Igpu/shim tests/test_order1886_speaker_settings.cpp gpu/shim/ps4_settings.cpp gpu/shim/ps4_cheats.cpp -o out/speaker-settings-test
+    (cd out && ./speaker-settings-test)
+    # Speakers reported to the game and the 7.1-to-stereo fold (src/runtime_audio.c).
+    "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -pthread "${includes[@]}" -I. -Isrc tests/test_audio_downmix.c "${libraries[@]}" -lm -o out/audio-downmix-test
+    out/audio-downmix-test
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_camera.c src/runtime_camera.c -o out/runtime-camera-test
     out/runtime-camera-test
     "$CC" -std=c11 -O2 -g -UNDEBUG -Wall -Wextra -Werror -I. -Isrc tests/test_runtime_aim_assist.c src/runtime_aim_assist.c src/runtime_camera.c -o out/runtime-aim-assist-test

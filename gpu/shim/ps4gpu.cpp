@@ -414,6 +414,9 @@ extern "C" void ps4gpu_aim_assist_installed(const char* problem) {
     }
     s.aim_assist_install.store(problem ? 2 : 1, std::memory_order_release);
 }
+extern "C" void ps4gpu_audio_speakers(int game_speakers, int device_channels) {
+    Ps4Settings::ReportAudioSpeakers(game_speakers, device_channels);
+}
 extern "C" void ps4gpu_aim_assist_report(uint32_t status) {
     Ps4Settings::Get().aim_assist_status.store(status, std::memory_order_relaxed);
 }
