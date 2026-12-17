@@ -5,3 +5,8 @@
 - Open (supervisor): whether a fix is warranted and its shape (e.g. speaker-layout setting vs default) — not decided.
 - D4 2026-12-17: CP-001a positive control treated as strong correlation, not causation (speaker count and listening device changed together).
 - D5 2026-12-17 (proposal, pending supervisor): launcher "Speakers: Auto/Stereo/5.1/7.1" -> ORDER1886_AUDIO_SPEAKERS; Auto default unchanged; no runtime C change.
+- D6 2026-12-17: Persistence = launcher settings.json speaker_layout edited in place by F1 (framing precedent), not a runtime.ini key, so menu_settings_import cannot revert it.
+- D7 2026-12-17: Launch adds a missing/invalid key to an existing settings.json (never creates it) so F1 can store on older installs.
+- D8 2026-12-17: Effective layout reported by runtime_audio.c via ps4gpu_audio_speakers (report only; mixing untouched).
+- D9 2026-12-17: StoreLauncherString refuses non-string values (prevents writing into the next key).
+- D10 2026-12-17: F1 row placed on the first tab under a new "Audio" heading between Overlay and Quality (no audio tab exists).

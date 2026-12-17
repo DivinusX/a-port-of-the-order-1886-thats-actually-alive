@@ -8,3 +8,5 @@
 - E7 Source: src/runtime_audio.c @ 8ced7cf; commits 7b35d42, 79db21f.
 - E8 Positive control (Sunshine/Moonlight, voices clear): boot logs 20261217T073511/073659 — "device 2 ch, game told 2 speakers, downmixed to stereo"; default sink sink-sunshine-stereo (null sink, 2 ch); SDL output_FL/FR -> sink-sunshine-stereo; runtime pid 28831.
 - E9 Launcher env stripping: order1886.py:480-495 drops inherited ORDER1886_* not in DIAGNOSTIC_ENVIRONMENT (ORDER1886_AUDIO_SPEAKERS not listed, not set by launcher).
+- E10 CP-002 launcher preview: docs/audio-hotfix/evidence/launcher-game-audio.png (local, git-ignored; headless Chromium, stub bridge, real worker snapshot; no desktop, no owner data).
+- E11 CP-002 build: out/build-test.log (build.sh --test exit 0), out/runtime-build.json (runtime_sha256 738b7f87…), not committed.
