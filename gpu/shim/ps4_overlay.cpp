@@ -1016,7 +1016,7 @@ void ApplySpeakers(int index) {
     s.launcher_speakers = speakers;
     ShowNotice(std::string(Ps4Settings::SpeakerLayoutLabel(speakers)) + " saved." +
                    (Ps4Settings::SpeakerRestartPending(speakers, s.startup_speakers)
-                        ? " Restart the game to apply it."
+                        ? " Quit and start the game again from the launcher to apply it."
                         : " This session already uses it."),
                6000);
 }
@@ -1755,8 +1755,10 @@ std::vector<Row> BuildRows(int tab) {
         for (int i = 0; i < Ps4Settings::SpeakerChoiceCount; ++i) {
             labels.push_back(Ps4Settings::SpeakerLayoutLabel(Ps4Settings::SpeakersFromChoice(i)));
         }
-        std::string note = Ps4Settings::SpeakerStatusNote(requested, startup, s.audio_game_speakers.load(),
-                                                          s.audio_device_channels.load());
+        // The runtime stores channels before speakers (release), so read speakers first.
+        const int told = s.audio_game_speakers.load(std::memory_order_acquire);
+        const int channels = s.audio_device_channels.load(std::memory_order_relaxed);
+        std::string note = Ps4Settings::SpeakerStatusNote(requested, startup, told, channels);
         if (requested < 0) {
             note += " Not available here: the launcher's settings file has no speaker setting yet. "
                     "Set it in the launcher (Game > Audio).";
@@ -1765,10 +1767,10 @@ std::vector<Row> BuildRows(int tab) {
                         Ps4Settings::SpeakerChoiceIndex(requested >= 0 ? requested : startup), requested >= 0,
                         "Speakers",
                         "If dialogue sounds distant or echoey, select Stereo. Restart the game to apply "
-                        "changes. Auto mixes for your output device's layout: on a 5.1 or 7.1 output the "
-                        "game puts voices on the centre speaker, which stereo speakers and headphones do "
-                        "not play. Stereo, 5.1 and 7.1 tell the game that layout whatever the device "
-                        "reports. The launcher's Game page carries the same setting.",
+                        "changes: quit and start it again from the launcher. Auto mixes for the speaker "
+                        "layout your output device reports; Stereo, 5.1 and 7.1 tell the game that "
+                        "layout whatever the device reports. The launcher's Game page carries the same "
+                        "setting.",
                         note, ApplySpeakers});
         if (Ps4Settings::SpeakerRestartPending(requested, startup)) {
             rows.back().badge = "Restart";

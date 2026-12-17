@@ -81,10 +81,9 @@ field("game_language", "Game language", "game", "select", "follow", GAME_LANGUAG
 # Speakers (PROJECT AUDIO): the speaker count the game is told to mix for. Auto keeps the output
 # device's layout (#69); an explicit layout reaches the runtime as ORDER1886_AUDIO_SPEAKERS. F1 >
 # Audio edits the same settings.json value, so both surfaces show one choice.
-SPEAKER_LAYOUT_DESCRIPTION = ("The speaker layout the game mixes for, applied on the next launch. Auto uses your "
-                              "output device's layout. If dialogue sounds distant or echoey, select Stereo: on a "
-                              "5.1 or 7.1 output the game puts voices on the centre speaker, which stereo speakers "
-                              "and headphones do not play. The in-game menu (F1) has the same setting.")
+SPEAKER_LAYOUT_DESCRIPTION = ("The speaker layout the game mixes for, applied on the next launch. Auto uses the layout "
+                              "your output device reports. If dialogue sounds distant or echoey, select Stereo. The "
+                              "in-game menu (F1) has the same setting.")
 field("speaker_layout", "Speakers", "game", "select", "auto", SPEAKER_LAYOUT_DESCRIPTION,
       [("auto", "Auto (default)", ""), ("stereo", "Stereo (2.0)", ""),
        ("5.1", "Surround (5.1)", ""), ("7.1", "Surround (7.1)", "")])

@@ -73,6 +73,8 @@ class SpeakerLayoutLauncherTests(unittest.TestCase):
         self.assertTrue(all(c['available'] for c in field['choices']))
         self.assertEqual((field['page'], field['section']), ('game', 'Audio'))
         self.assertIn('distant or echoey', field['description'])
+        # The centre-channel cause is a hypothesis (AUDIO-CP-001a): the UI must not state it as fact.
+        self.assertNotIn('puts voices on the centre speaker', field['description'])
 
     def test_load_defaults_and_normalises(self):
         with tempfile.TemporaryDirectory() as state:

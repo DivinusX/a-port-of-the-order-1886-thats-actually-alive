@@ -5,6 +5,7 @@
 // and the runtime reports what the game was actually told (ps4gpu_audio_speakers).
 #undef NDEBUG
 #include <cassert>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -50,7 +51,9 @@ int main() {
     // --- This session's layout from the launch variable; anything else is Auto.
     assert(SpeakersFromEnv(nullptr) == 0 && SpeakersFromEnv("") == 0);
     assert(SpeakersFromEnv("2") == 2 && SpeakersFromEnv("6") == 6 && SpeakersFromEnv("8") == 8);
-    assert(SpeakersFromEnv("5") == 0 && SpeakersFromEnv("stereo") == 0 && SpeakersFromEnv("8x") == 0);
+    // Read like speakers_for() (atoi, then 2/6/8), so F1 never mislabels what the runtime did.
+    assert(SpeakersFromEnv("02") == 2 && SpeakersFromEnv("8x") == 8 && SpeakersFromEnv(" 6") == 6);
+    assert(SpeakersFromEnv("5") == 0 && SpeakersFromEnv("stereo") == 0 && SpeakersFromEnv("0") == 0);
 
     // --- Requested layout from settings.json: -1 no key (F1 cannot store), invalid -> Auto.
     assert(ParseRequestedSpeakers("") == -1);
@@ -60,7 +63,9 @@ int main() {
     assert(ParseRequestedSpeakers("{\"speaker_layout\":\"5.1\"}") == 6);
     assert(ParseRequestedSpeakers("{\n  \"speaker_layout\": \"7.1\",\n  \"x\": 1\n}") == 8);
     assert(ParseRequestedSpeakers("{\"speaker_layout\": \"quad\"}") == 0);
-    assert(ParseRequestedSpeakers("{\"speaker_layout\": 6, \"x\": \"stereo\"}") == 0);
+    // Not a JSON string: F1 could not store into it, so the row is unavailable (the launch repairs it).
+    assert(ParseRequestedSpeakers("{\"speaker_layout\": 6, \"x\": \"stereo\"}") == -1);
+    assert(ParseRequestedSpeakers("{\"speaker_layout\": null}") == -1);
     // Key position only: a string value equal to the key text must not shadow the key.
     assert(ParseRequestedSpeakers("{\"game_dir\": \"speaker_layout\", \"speaker_layout\": \"stereo\"}") == 2);
     assert(ParseRequestedSpeakers("{\"game_dir\": \"speaker_layout\"}") == -1);
@@ -74,10 +79,11 @@ int main() {
     std::string note = SpeakerStatusNote(0, 0, 8, 8);
     assert(Has(note, "This session: Auto") && Has(note, "8 channels") && Has(note, "8 speakers"));
     assert(Has(note, "distant or echoey"));  // surround in effect: say what to try
+    assert(!Has(note, "Voices are on the centre"));  // the cause is not established: no claim
     assert(!Has(note, "Restart"));
     note = SpeakerStatusNote(2, 0, 6, 6);
     assert(Has(note, "This session: Auto") && Has(note, "6 speakers"));
-    assert(Has(note, "Restart the game to use Stereo (2.0)."));
+    assert(Has(note, "Quit and start the game again from the launcher to use Stereo (2.0)."));
     note = SpeakerStatusNote(2, 2, 2, 8);
     assert(Has(note, "This session: Stereo (2.0)") && Has(note, "2 speakers") && Has(note, "8 channels"));
     assert(!Has(note, "Restart") && !Has(note, "distant"));
@@ -109,8 +115,13 @@ int main() {
     assert(Get().startup_speakers == 2);
     assert(Get().launcher_speakers.load() == 0);
 
-    // --- F1 stores the request in place; neighbours and this session's layout stay.
+    // --- F1 stores the request in place; neighbours and this session's layout stay. The file keeps
+    // its modification time: order1886.py menu_settings_import compares it with runtime.ini, and a
+    // newer settings.json would hide F1 changes not yet re-saved (a crash before the menu closes).
+    const auto old_time = fs::file_time_type::clock::now() - std::chrono::hours(1);
+    fs::last_write_time("settings.json", old_time);
     assert(StoreLauncherString("speaker_layout", SpeakerLayoutKey(8)));
+    assert(fs::last_write_time("settings.json") == old_time);
     std::string text = ReadFile("settings.json");
     assert(Has(text, "\"speaker_layout\": \"7.1\"") && Has(text, "\"aspect_ratio\": \"original\"") &&
            Has(text, "\"hdr\": true"));

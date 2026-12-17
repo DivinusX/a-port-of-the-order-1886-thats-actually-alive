@@ -665,10 +665,11 @@ const char* SpeakerLayoutLabel(int speakers) {
 }
 
 int SpeakersFromEnv(const char* value) {
-    // Exactly the texts the launcher exports; speakers_for() also ignores anything else.
-    if (!value) return 0;
-    const std::string text(value);
-    return text == "2" ? 2 : text == "6" ? 6 : text == "8" ? 8 : 0;
+    // Read exactly like src/runtime_audio.c speakers_for() (atoi, then 2, 6 or 8), so F1 never
+    // labels a session differently from what the runtime told the game.
+    if (!value || !value[0]) return 0;
+    const int n = std::atoi(value);
+    return n == 2 || n == 6 || n == 8 ? n : 0;
 }
 
 int ParseRequestedSpeakers(const std::string& settings_json) {
@@ -677,7 +678,9 @@ int ParseRequestedSpeakers(const std::string& settings_json) {
     if (at == std::string::npos) return -1;
     const size_t colon = settings_json.find(':', at + quoted.size());
     const size_t open = colon == std::string::npos ? colon : settings_json.find_first_not_of(" \t\r\n", colon + 1);
-    if (open == std::string::npos || settings_json[open] != '"') return 0;
+    // Not a JSON string: StoreLauncherString cannot write it, so F1 shows the row unavailable
+    // (the next launch repairs the value, order1886.py ensure_speaker_layout_setting).
+    if (open == std::string::npos || settings_json[open] != '"') return -1;
     const size_t close = settings_json.find('"', open + 1);
     if (close == std::string::npos) return 0;
     const std::string value = settings_json.substr(open + 1, close - open - 1);
@@ -701,10 +704,13 @@ std::string SpeakerStatusNote(int requested, int startup, int game_speakers, int
     }
     note += ".";
     if (game_speakers >= 6 && !SpeakerRestartPending(requested, startup)) {
-        note += " Voices are on the centre speaker; if dialogue sounds distant or echoey, select Stereo.";
+        note += " If dialogue sounds distant or echoey, select Stereo.";
     }
     if (SpeakerRestartPending(requested, startup)) {
-        note += std::string(" Restart the game to use ") + SpeakerLayoutLabel(requested) + ".";
+        // "Apply and restart" re-runs with this launch's environment, so only a new start from
+        // the launcher applies a different layout.
+        note += std::string(" Quit and start the game again from the launcher to use ") +
+                SpeakerLayoutLabel(requested) + ".";
     }
     return note;
 }
@@ -746,6 +752,11 @@ bool StoreLauncherString(const char* key, const char* value) {
     const size_t close = text.find('"', open + 1);
     if (close == std::string::npos) return false;
     text.replace(open + 1, close - open - 1, value);
+    // Keep the file's modification time: order1886.py menu_settings_import adopts runtime.ini only
+    // while it is newer than settings.json, and the string keys written here are never imported,
+    // so a newer settings.json would only hide F1 changes not yet saved (a crash before close).
+    std::error_code time_error;
+    const auto modified = std::filesystem::last_write_time(path, time_error);
     const std::string temp = path + ".tmp";
     FILE* out = std::fopen(temp.c_str(), "wb");
     if (!out) return false;
@@ -759,7 +770,9 @@ bool StoreLauncherString(const char* key, const char* value) {
     // The Windows C runtime's rename() refuses an existing destination.
     std::remove(path.c_str());
 #endif
-    return std::rename(temp.c_str(), path.c_str()) == 0;
+    if (std::rename(temp.c_str(), path.c_str()) != 0) return false;
+    if (!time_error) std::filesystem::last_write_time(path, modified, time_error);
+    return true;
 }
 
 float PresetScale(int preset) {
