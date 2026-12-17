@@ -610,6 +610,9 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
     icon = user / 'window_icon.bmp'
     if icon.is_file():
         env['ORDER1886_WINDOW_ICON'] = str(icon)
+    emblem = user / 'menu_emblem.png'  # F1 header, cut from the player's own icon0 at launch
+    if emblem.is_file():
+        env['ORDER1886_MENU_EMBLEM'] = str(emblem)
     if capture:
         env['ORDER1886_FRAME_STATS'] = '1'
         env['ORDER1886_FRAME_TRACE'] = str(user / 'logs' / f'performance-{uuid.uuid4().hex}.csv')
@@ -790,6 +793,63 @@ SPEAKER_LAYOUTS = {'auto': None, 'stereo': 2, '5.1': 6, '7.1': 8}
 def speaker_layout(value):
     """The saved layout, or 'auto' for anything the launcher does not offer."""
     return value if isinstance(value, str) and value in SPEAKER_LAYOUTS else 'auto'
+
+
+def extract_menu_emblem(icon_path, out_path, threshold=40, margin=4):
+    """Crop the emblem from the player's own sce_sys/icon0.png for the F1 header (v0.2.78.1).
+
+    icon0 draws gold artwork on black: the emblem first, the title lettering below it. The first
+    band of non-black rows is the emblem; black becomes transparency (luminance is the alpha,
+    colour is un-premultiplied), so nothing is redrawn or approximated. Nothing from the game is
+    shipped: the crop is made on the player's machine into the state folder. Returns False, and
+    removes an earlier crop, when the picture holds no such artwork.
+    """
+    out_path = Path(out_path)
+    try:
+        from PIL import Image, ImageChops
+        with Image.open(icon_path) as icon:
+            rgb = icon.convert('RGB')
+    except (ImportError, OSError):
+        return False
+    red, green, blue = rgb.split()
+    lum = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    width, height = rgb.size
+    mask = lum.point(lambda v: 255 if v > threshold else 0).tobytes()
+    lit = [any(mask[y * width:(y + 1) * width]) for y in range(height)]
+    top = next((y for y, on in enumerate(lit) if on), None)
+    box = None
+    if top is not None:
+        bottom = next((y for y in range(top, height) if not lit[y]), height)
+        band = lum.crop((0, top, width, bottom)).point(lambda v: 255 if v > threshold else 0).getbbox()
+        if band:
+            left, right = band[0], band[2]
+            w, h = right - left, bottom - top
+            if w >= 48 and h >= 48 and 0.5 <= w / h <= 1.6 and bottom < height:
+                box = (max(left - margin, 0), max(top - margin, 0),
+                       min(right + margin, width), min(bottom + margin, height))
+    if box is None:
+        out_path.unlink(missing_ok=True)
+        return False
+    crop, glow = rgb.crop(box), lum.crop(box)
+    peak = max(glow.getdata()) or 1
+    pixels = []
+    for (r, g, b), v in zip(crop.getdata(), glow.getdata()):
+        alpha = min(255, round(v * 255 / peak))
+        if alpha == 0:
+            pixels.append((0, 0, 0, 0))
+        else:
+            k = 255 / alpha
+            pixels.append((min(255, round(r * k)), min(255, round(g * k)), min(255, round(b * k)), alpha))
+    emblem = Image.new('RGBA', crop.size)
+    emblem.putdata(pixels)
+    tmp = out_path.with_name(out_path.name + '.tmp')
+    try:
+        emblem.save(tmp, 'PNG')
+        os.replace(tmp, out_path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        return False
+    return True
 
 
 def ensure_speaker_layout_setting(user, layout):
@@ -1297,6 +1357,7 @@ def main(argv=None):
                     icon.convert('RGB').save(user / 'window_icon.bmp')
             except (ImportError, OSError):
                 pass
+            extract_menu_emblem(game / 'sce_sys/icon0.png', user / 'menu_emblem.png')
             if not args.check_imports:
                 save_backup.backup(user)
             env = runtime_environment(runtime, user, vars(args))

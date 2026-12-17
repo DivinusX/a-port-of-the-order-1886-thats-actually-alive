@@ -17,6 +17,13 @@ the user on the same date. Their unmodified PNG hashes and source filenames
 are in launcher/order1886/BRANDING.txt. Executable/window icons are format
 conversions of the supplied emblem. These images retain their owners' rights.
 
+The in-game menu (F1) header shows the game's emblem cropped at launch from the
+player's own game files (sce_sys/icon0.png) into the player's state folder; it
+is not included in the package. Its title and section headings use Cinzel by
+Natanael Gama, Copyright 2020 The Cinzel Project Authors
+(https://github.com/NDISCOVER/Cinzel), under the SIL Open Font License 1.1
+(gpu/third_party/fonts/LICENSE-Cinzel-OFL.txt), embedded in the GPU library.
+
 The five-page desktop launcher structure (Home, Graphics, Performance, Game,
 Advanced), sidebar navigation, scrollable pages and persistent launch controls
 are adapted from mateussmeneses/theorder1886-port, launcher/port_launcher_win.py,

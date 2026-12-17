@@ -175,9 +175,11 @@ target_sources(ps4gpu PRIVATE third_party/imgui/imgui.cpp third_party/imgui/imgu
     third_party/imgui/backends/imgui_impl_vulkan.cpp)
 target_include_directories(ps4gpu PRIVATE third_party/imgui third_party/imgui/backends)
 target_compile_definitions(ps4gpu PRIVATE IMGUI_IMPL_VULKAN_NO_PROTOTYPES
-    PS4_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf")
+    PS4_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf"
+    PS4_DISPLAY_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/Cinzel.ttf")
+# Cinzel (SIL OFL 1.1, third_party/fonts/LICENSE-Cinzel-OFL.txt): the F1 title and section headings.
 set_source_files_properties(shim/ps4_overlay.cpp PROPERTIES
-    OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf)
+    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf;${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/Cinzel.ttf")
 target_include_directories(ps4gpu PRIVATE shim shadps4 ${SHADER_INCLUDE} third_party/gcn/include third_party/half/include)
 target_compile_definitions(ps4gpu PRIVATE BOOST_ASIO_STANDALONE NDEBUG)
 target_compile_definitions(ps4gpu PUBLIC ORDER1886_RUNTIME=1)
