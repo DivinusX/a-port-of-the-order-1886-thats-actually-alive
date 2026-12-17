@@ -12,6 +12,7 @@
 #include "video_core/texture_cache/blit_helper.h"
 #include "video_core/texture_cache/image.h"
 #include "video_core/texture_cache/image_type_map.h"
+#include "video_core/renderer_vulkan/vk_amm_trace.h"
 
 #include <vk_mem_alloc.h>
 
@@ -81,14 +82,25 @@ static vk::FormatFeatureFlags2 FormatFeatureFlags(const vk::ImageUsageFlags usag
     return feature_flags;
 }
 
+static void AmmTraceImageFreed(VmaAllocator allocator, VmaAllocation allocation) {
+    if (Vulkan::AmmTrace::Enabled() && allocation) {
+        VmaAllocationInfo info{};
+        vmaGetAllocationInfo(allocator, allocation, &info);
+        Vulkan::AmmTrace::Sub(Vulkan::AmmTrace::Get().img_bytes, info.size);
+        Vulkan::AmmTrace::Sub(Vulkan::AmmTrace::Get().img_count, 1);
+    }
+}
+
 UniqueImage::~UniqueImage() {
     if (image) {
+        AmmTraceImageFreed(allocator, allocation);
         vmaDestroyImage(allocator, image, allocation);
     }
 }
 
 void UniqueImage::Destroy() {
     if (image) {
+        AmmTraceImageFreed(allocator, allocation);
         vmaDestroyImage(allocator, image, allocation);
         image = vk::Image{};
         allocation = {};
@@ -116,6 +128,7 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
     // One retry with the budget preference cleared beats taking the process down over an image
     // the guest asked for, and the warning makes the overspend visible.
     if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().img_oom_retries, 1);
         alloc_ci.flags &= ~VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT;
         result = vmaCreateImage(allocator, &image_ci_unsafe, &alloc_ci, &unsafe_image, &allocation,
                                 &alloc_info);
@@ -128,6 +141,8 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
                vk::to_string(vk::Result{result}));
     image = vk::Image{unsafe_image};
     size_bytes = alloc_info.size;
+    Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().img_bytes, alloc_info.size);
+    Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().img_count, 1);
 }
 
 Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,

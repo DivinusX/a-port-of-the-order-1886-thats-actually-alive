@@ -467,6 +467,18 @@ target_link_libraries(vk-acquire-lifecycle-test PRIVATE Vulkan::Headers)
 add_executable(vk-gds-range-test EXCLUDE_FROM_ALL ../tests/test_vk_gds_range.cpp)
 target_compile_options(vk-gds-range-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(vk-gds-range-test PRIVATE shadps4)
+# PROJECT AMM: opt-in memory trace core (vk_amm_trace.h; ORDER1886_AMM_TRACE, default off).
+add_executable(amm-trace-test EXCLUDE_FROM_ALL ../tests/test_amm_trace.cpp)
+target_compile_options(amm-trace-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(amm-trace-test PRIVATE shadps4)
+# Subprocess integration test for live activation (env set before startup; runtime-style env edits before
+# first activation-state use; enabled-path sampler lifecycle). The inline-variable init-order regression is
+# only observable when LTO reorders COMDAT ctors, so this test is always built with LTO.
+add_executable(amm-trace-subprocess-test EXCLUDE_FROM_ALL ../tests/test_amm_trace_subprocess.cpp)
+target_compile_options(amm-trace-subprocess-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(amm-trace-subprocess-test PRIVATE shadps4)
+target_compile_options(amm-trace-subprocess-test PRIVATE -flto)
+target_link_options(amm-trace-subprocess-test PRIVATE -flto)
 add_executable(wave-stats-test EXCLUDE_FROM_ALL ../tests/test_wave_stats.cpp)
 target_compile_options(wave-stats-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(wave-stats-test PRIVATE shadps4)

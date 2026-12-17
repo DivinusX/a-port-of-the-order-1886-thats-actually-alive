@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <memory>
 #include <span>
 #include <unordered_map>
 
@@ -20,6 +21,10 @@ struct WindowSystemInfo;
 VK_DEFINE_HANDLE(VmaAllocator)
 
 namespace Vulkan {
+
+namespace AmmTrace {
+class Sampler;
+}
 
 class Instance {
 public:
@@ -591,6 +596,7 @@ private:
     vk::UniqueDebugUtilsMessengerEXT debug_callback{};
     std::string vendor_name;
     VmaAllocator allocator{};
+    std::unique_ptr<AmmTrace::Sampler> amm_trace; ///< PROJECT AMM-1 opt-in memory trace, null unless enabled
     vk::Queue present_queue;
     vk::Queue graphics_queue;
     vk::Queue sparse_queue;

@@ -16,6 +16,7 @@
 #include "video_core/amdgpu/ps4_msaa_default.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_amd_paths.h"
+#include "video_core/renderer_vulkan/vk_amm_trace.h"
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
@@ -211,6 +212,7 @@ Instance::Instance(const Frontend::WindowSystemInfo& window_info, s32 physical_d
 }
 
 Instance::~Instance() {
+    amm_trace.reset(); // join the sampler before the allocator it reads is destroyed
     ImGui::Core::Shutdown(GetDevice());
     vmaDestroyAllocator(allocator);
 }
@@ -821,6 +823,7 @@ bool Instance::CreateDevice() {
     }
 
     CreateAllocator();
+    amm_trace = AmmTrace::StartSampler(allocator);
     return true;
 }
 

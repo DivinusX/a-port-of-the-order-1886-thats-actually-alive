@@ -27,6 +27,7 @@
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/texture_cache/texture_cache.h"
+#include "video_core/renderer_vulkan/vk_amm_trace.h"
 
 #include <vk_mem_alloc.h>
 
@@ -1074,6 +1075,8 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
         .memoryTypeIndex = arena_memory_type_index,
     };
     const auto device_memory = Vulkan::Check(instance.GetDevice().allocateMemory(alloc_info));
+    Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().sparse_bytes, alloc_info.allocationSize);
+    Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().sparse_calls, 1);
 
     boost::container::small_vector<vk::BufferCopy, 8> copies;
     const auto staging =

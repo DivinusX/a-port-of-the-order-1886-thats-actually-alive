@@ -11,6 +11,7 @@
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
+#include "video_core/renderer_vulkan/vk_amm_trace.h"
 
 #include <vk_mem_alloc.h>
 
@@ -102,6 +103,12 @@ UniqueBuffer::~UniqueBuffer() {
 
 void UniqueBuffer::Destroy() {
     if (allocation) {
+        if (Vulkan::AmmTrace::Enabled()) {
+            VmaAllocationInfo info{};
+            vmaGetAllocationInfo(allocator, allocation, &info);
+            Vulkan::AmmTrace::Sub(Vulkan::AmmTrace::Get().buf_bytes, info.size);
+            Vulkan::AmmTrace::Sub(Vulkan::AmmTrace::Get().buf_count, 1);
+        }
         vmaDestroyBuffer(allocator, buffer, allocation);
     } else if (buffer) {
         device.destroyBuffer(buffer);
@@ -132,6 +139,7 @@ void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
         VkResult result = vmaCreateBuffer(allocator, &buffer_ci_unsafe, &alloc_ci, &unsafe_buffer,
                                           &allocation, out_alloc_info);
         if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().buf_oom_retries, 1);
             alloc_ci.flags &= ~VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT;
             LOG_WARNING(Render_Vulkan, "Allocating buffer of size {} bytes over budget.",
                         buffer_ci.size);
@@ -141,6 +149,12 @@ void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
         ASSERT_MSG(result == VK_SUCCESS, "Failed allocating buffer with error {}",
                    vk::to_string(vk::Result{result}));
         buffer = vk::Buffer{unsafe_buffer};
+        if (Vulkan::AmmTrace::Enabled()) {
+            VmaAllocationInfo info{};
+            vmaGetAllocationInfo(allocator, allocation, &info);
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().buf_bytes, info.size);
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().buf_count, 1);
+        }
     } else {
         buffer_ci.flags |=
             vk::BufferCreateFlagBits::eSparseBinding | vk::BufferCreateFlagBits::eSparseResidency;

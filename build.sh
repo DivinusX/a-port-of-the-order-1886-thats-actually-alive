@@ -67,7 +67,7 @@ MINGW*|MSYS*)
                trophy-history audio-downmix speaker-settings cpu-check isa-emulate isa-stub tsc-clock
                png-decode framing-preview aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
                wave-stats pass-census frame-capture async-pipeline-cache
-               async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range)
+               async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range amm-trace amm-trace-subprocess)
         ninja -C out/gpu "${tests[@]/%/-test}"
         for test in "${tests[@]}"; do
             case $test in
