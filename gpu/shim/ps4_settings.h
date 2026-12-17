@@ -256,6 +256,9 @@ int ParseRequestedAspect(const std::string& settings_json);
 bool StoreLauncherString(const char* key, const char* value);
 /// PROJECT AUDIO speakers. Choices in F1 order: Auto, Stereo (2.0), Surround (5.1), Surround (7.1).
 /// Pure helpers, unit-tested in tests/test_order1886_speaker_settings.cpp.
+/// The F1 menu's tabs: 0 Graphics, 1 Mods, 2 Debugging, 3 Controls, 4 Audio. New tabs are
+/// appended so a saved menu_tab keeps its meaning.
+inline constexpr int MenuTabCount = 5;
 inline constexpr int SpeakerChoiceCount = 4;
 int SpeakerChoiceIndex(int speakers);        ///< 0..3; anything unknown is Auto (0)
 int SpeakersFromChoice(int index);           ///< 0 (Auto), 2, 6 or 8

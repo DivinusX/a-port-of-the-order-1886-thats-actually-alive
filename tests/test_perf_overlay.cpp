@@ -148,6 +148,20 @@ int main() {
     }
     Ps4Settings::Load();
     assert(!v.show_fps && v.overlay_corner == 1 && v.menu_tab == 0 && v.overlay_scale == 50);
+    // PROJECT AUDIO: Audio is the fifth tab (4), appended so saved tabs keep their numbers.
+    static_assert(Ps4Settings::MenuTabCount == 5);
+    {
+        std::ofstream out(path);
+        out << "menu_tab=4\n";
+    }
+    Ps4Settings::Load();
+    assert(v.menu_tab == 4);
+    {
+        std::ofstream out(path);
+        out << "menu_tab=5\n";
+    }
+    Ps4Settings::Load();
+    assert(v.menu_tab == 0);
     {
         std::ofstream out(path);
         out << "presentation_filter=fsr1\nfsr1=0\nrcas=1\nupscaler=fsr4\nobject_motion=1\n";

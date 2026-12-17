@@ -79,10 +79,11 @@ std::atomic<s64> notice_until{0}; // steady_clock milliseconds
 // still open (SaveChangedSettings, window thread).
 std::atomic<bool> dirty{false};
 int requested_tab = -1; // switch on the next frame (L1/R1, Q/E, menu opened)
-int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods, 2 Debugging, 3 Controls
-// Controls (NM-5A) is appended so the existing tabs keep their numbers (menu_tab).
-constexpr int TabCount = 4;
-const char* const TabNames[TabCount] = {"Graphics", "Mods", "Debugging", "Controls"};
+int active_tab = 0;     // the tab being drawn; 0 Graphics, 1 Mods, 2 Debugging, 3 Controls, 4 Audio
+// Controls (NM-5A) and Audio (PROJECT AUDIO) are appended so the existing tabs keep their
+// numbers (menu_tab).
+constexpr int TabCount = Ps4Settings::MenuTabCount;
+const char* const TabNames[TabCount] = {"Graphics", "Mods", "Debugging", "Controls", "Audio"};
 // The game's text dialog (SetTextEntry), guarded by imgui_mutex.
 bool text_entry_active = false;
 std::string text_entry_prompt, text_entry_text;
@@ -1511,6 +1512,44 @@ std::vector<Row> Rows() {
 }
 } // namespace Controls
 
+// PROJECT AUDIO: the Audio tab (4).
+std::vector<Row> BuildAudioRows() {
+    auto& s = Ps4Settings::Get();
+    std::vector<Row> rows;
+    // PROJECT AUDIO: speakers. Requested (the launcher's settings.json, shared with the launcher's
+    // Game > Audio setting) and effective (this session's layout and what the game was told) are
+    // shown apart; a different request is restart-required, never applied live.
+    {
+        const int requested = s.launcher_speakers.load();
+        const int startup = s.startup_speakers;
+        std::vector<std::string> labels;
+        for (int i = 0; i < Ps4Settings::SpeakerChoiceCount; ++i) {
+            labels.push_back(Ps4Settings::SpeakerLayoutLabel(Ps4Settings::SpeakersFromChoice(i)));
+        }
+        // The runtime stores channels before speakers (release), so read speakers first.
+        const int told = s.audio_game_speakers.load(std::memory_order_acquire);
+        const int channels = s.audio_device_channels.load(std::memory_order_relaxed);
+        std::string note = Ps4Settings::SpeakerStatusNote(requested, startup, told, channels);
+        if (requested < 0) {
+            note += " Not available here: the launcher's settings file has no speaker setting yet. "
+                    "Set it in the launcher (Game > Audio).";
+        }
+        rows.push_back({"Output", "Speakers", Kind::Choice, labels,
+                        Ps4Settings::SpeakerChoiceIndex(requested >= 0 ? requested : startup), requested >= 0,
+                        "Speakers",
+                        "If dialogue sounds distant or echoey, select Stereo. Restart the game to apply "
+                        "changes: quit and start it again from the launcher. Auto mixes for the speaker "
+                        "layout your output device reports; Stereo, 5.1 and 7.1 tell the game that "
+                        "layout whatever the device reports. The launcher's Game page carries the same "
+                        "setting.",
+                        note, ApplySpeakers});
+        if (Ps4Settings::SpeakerRestartPending(requested, startup)) {
+            rows.back().badge = "Restart";
+        }
+    }
+    return rows;
+}
+
 std::vector<Row> BuildRows(int tab) {
     if (tab == 1) {
         return BuildModsRows();
@@ -1520,6 +1559,9 @@ std::vector<Row> BuildRows(int tab) {
     }
     if (tab == 3) {
         return Controls::Rows();
+    }
+    if (tab == 4) {
+        return BuildAudioRows();
     }
     auto& s = Ps4Settings::Get();
     std::vector<Row> rows;
@@ -1744,38 +1786,6 @@ std::vector<Row> BuildRows(int tab) {
                     "FPS counter", "The performance card in a corner of the screen: frame rate, frame "
                     "time, GPU and CPU load and temperature, memory. F9 also shows or hides it.",
                     "", [](int index) { Ps4Settings::Get().show_fps = index == 1; }});
-
-    // PROJECT AUDIO: speakers. Requested (the launcher's settings.json, shared with the launcher's
-    // Game > Audio setting) and effective (this session's layout and what the game was told) are
-    // shown apart; a different request is restart-required, never applied live.
-    {
-        const int requested = s.launcher_speakers.load();
-        const int startup = s.startup_speakers;
-        std::vector<std::string> labels;
-        for (int i = 0; i < Ps4Settings::SpeakerChoiceCount; ++i) {
-            labels.push_back(Ps4Settings::SpeakerLayoutLabel(Ps4Settings::SpeakersFromChoice(i)));
-        }
-        // The runtime stores channels before speakers (release), so read speakers first.
-        const int told = s.audio_game_speakers.load(std::memory_order_acquire);
-        const int channels = s.audio_device_channels.load(std::memory_order_relaxed);
-        std::string note = Ps4Settings::SpeakerStatusNote(requested, startup, told, channels);
-        if (requested < 0) {
-            note += " Not available here: the launcher's settings file has no speaker setting yet. "
-                    "Set it in the launcher (Game > Audio).";
-        }
-        rows.push_back({"Audio", "Speakers", Kind::Choice, labels,
-                        Ps4Settings::SpeakerChoiceIndex(requested >= 0 ? requested : startup), requested >= 0,
-                        "Speakers",
-                        "If dialogue sounds distant or echoey, select Stereo. Restart the game to apply "
-                        "changes: quit and start it again from the launcher. Auto mixes for the speaker "
-                        "layout your output device reports; Stereo, 5.1 and 7.1 tell the game that "
-                        "layout whatever the device reports. The launcher's Game page carries the same "
-                        "setting.",
-                        note, ApplySpeakers});
-        if (Ps4Settings::SpeakerRestartPending(requested, startup)) {
-            rows.back().badge = "Restart";
-        }
-    }
 
     // Quality: everything here changes right away except the render resolution of the Steam
     // Deck preset, which the launcher applies at the next start.
@@ -2060,7 +2070,10 @@ void Draw() {
     for (unsigned m = Ps4Settings::Get().cheat_mask.load(std::memory_order_relaxed); m; m &= m - 1) {
         ++active_mods;
     }
-    const float pill_h = 50.0f * s, pill_w = 196.0f * s, pill_pad = 5.0f * s;
+    // Five tabs fit at 196 each from 16:10 up; a narrower window (4:3) shrinks the pills so
+    // the E key cap stays inside the panel.
+    const float pill_h = 50.0f * s, pill_pad = 5.0f * s;
+    const float pill_w = std::min(196.0f * s, (p1.x - p0.x - 420.0f * s - 90.0f * s - pill_pad * 2) / TabCount);
     const float tabs_w = pill_w * TabCount + pill_pad * 2;
     const float tabs_x = std::max(p0.x + 420.0f * s, (p0.x + p1.x - tabs_w) * 0.5f);
     const float tabs_y = p0.y + (bar - pill_h - pill_pad * 2) * 0.5f;
@@ -2153,6 +2166,22 @@ void Draw() {
         const char* body = "Sensitivity, aiming sensitivity, inversion and Aim Assist change the moment you set them and "
                            "are kept when you close this menu. Only switching on the native camera in a game "
                            "that started in legacy mode waits for the next start.";
+        const float wrap = list_w - 84.0f * s;
+        const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
+        const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
+        const ImVec2 a(left, top), b(left + list_w, top + bh);
+        dl->AddRectFilled(a, b, GoodSoft, 12.0f * s);
+        dl->AddRect(a, b, (Good & 0x00ffffffu) | 0x66000000u, 12.0f * s);
+        Text(dl, 24.0f * s, ImVec2(a.x + 42.0f * s, a.y + 16.0f * s), Ink, head);
+        Text(dl, 21.0f * s, ImVec2(a.x + 42.0f * s, a.y + 48.0f * s), Muted, body, wrap);
+        top = b.y + 26.0f * s;
+    }
+
+    // Audio (PROJECT AUDIO): the speaker layout is chosen when the game starts.
+    if (active_tab == 4) {
+        const char* head = "Applies at the next start";
+        const char* body = "If dialogue sounds distant or echoey, select Stereo. Your choice is saved at once and "
+                           "shared with the launcher; quit and start the game again from the launcher to apply it.";
         const float wrap = list_w - 84.0f * s;
         const float body_h = ImGui::GetFont()->CalcTextSizeA(21.0f * s, FLT_MAX, wrap, body).y;
         const float bh = std::max(64.0f * s, 34.0f * s + body_h + 30.0f * s);
@@ -2456,6 +2485,7 @@ void Draw() {
     Text(dl, 19.0f * s, ImVec2(p0.x + 40.0f * s, hy + 7.0f * s), Dim,
                    active_tab == 1 ? "Mods are saved as soon as you switch them."
           : active_tab == 2 ? "Debugging buttons act at once; nothing here is saved."
+          : active_tab == 4 ? "Speakers is saved at once and applies at the next start."
                             : "Settings are saved when you close the menu.");
     struct Hint { const char* label; const char* keys[2]; };
     const Hint hints[] = {{"Choose", {"\xe2\x96\xb2", "\xe2\x96\xbc"}}, {"Change", {"\xe2\x97\x80", "\xe2\x96\xb6"}},
