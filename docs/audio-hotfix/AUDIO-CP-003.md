@@ -35,3 +35,21 @@ Preflight (headless, no window, no game): the worker snapshot verifies the runti
 2. The candidate links the **system FFmpeg 8** (`libav*.so.6x`), while the release bundles FFmpeg 6
    (`.so.60`). Video/MP3 decode tests pass. A/B/C all use the same candidate binaries, so the
    comparison is internally consistent. A Windows/CI package removes both deviations.
+
+## Session log
+
+### Condition A: HiFi 2.0, Speakers Auto (2026-12-17, 03:23 to 03:40, owner present)
+- Automated: the launch added `"speaker_layout": "auto"` to the kit's settings.json; a diff shows no other key changed. Boot log: `audio backend pulseaudio`; `port 0 opened (type 0, 8 ch, ... downmixed to stereo; device 2 ch, game told 2 speakers)`. The first runtime (PID 45865) exited and the owner started a second (PID 46388, 03:24:57) with the same result. `/proc/46388/maps` shows the candidate `libps4gpu.so` (`2119e08b…`).
+- Owner: launched by clicking Play (no auto-start). In Evidence, dialogue was **clear and normal**, and music, effects and sync were normal.
+- F1: the owner first reported "F1 has no Audio settings". The row was inside Graphics, under an AUDIO heading between Overlay and Quality, and was found after scrolling. Screenshot (game window only, 2560×1440): `~/Games/order1886-audio-cp003/_evidence/f1-A-graphics-speakers-auto.png`. It shows Auto (default), no Restart badge, no clipping. The first capture attempt grabbed the terminal and was deleted unkept.
+- Defect noted (pre-existing behaviour, not changed): the description card follows the keyboard/controller focus (Game frame rate), not the mouse-hovered row.
+
+### Owner request: a dedicated Audio tab
+The owner asked for "a new tab for audio". Implemented in `2a764cd` (supersedes D-placement in CP-002):
+F1 tabs are now Graphics / Mods / Debugging / Controls / **Audio**. Audio is appended as tab 4, so a
+saved `menu_tab` keeps its meaning, and `Ps4Settings::MenuTabCount = 5` is shared with the runtime.ini
+parser (red→green: `perf-overlay-test` asserts `menu_tab=4` loads and `5` falls back to 0). The tab
+has a banner ("Applies at the next start…") and its own footer. The pills shrink only when five no longer
+fit (4:3). `bash build.sh --test` exit 0, `perf-overlay-test` exit 0, Python speaker tests 16 OK.
+New `libps4gpu.so` sha256 `1354cf04730714d983b9df5144f7f1f9dcfddd09d307c67b9fdc88e17d96ae3c`;
+runtime unchanged (`738b7f87…`). The kit still holds the old library until the owner quits the game.
