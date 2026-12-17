@@ -1,5 +1,5 @@
 # CURRENT_TASK — PROJECT AUDIO
-At **AUDIO-CP-003** (AUDIO-CP-003.md): Linux physical qualification done with the owner. A/B/C: Auto on HiFi 7+1 reproduced
-distant voices; Stereo on the same output fixed them; HiFi 2.0 Auto normal. F1 moved to its own Audio tab (owner request, 2a764cd).
-Awaiting supervisor review. Proposed next: Windows qualification gate (separate, not touching PROJECT AMM), then release decision.
-Not authorised: push/merge/tag/release, global audio config changes.
+Release v0.2.79 — Audio & Interface Update (owner decision 2026-12-17: v0.2.78.1 is not updater-compatible;
+PROJECT AMM moves to v0.2.80). Branch release/v0.2.79 = hotfix/voice-regression-v0278 + release commit.
+Pre-tag CI dry run (Windows package + Linux package workflows) -> tag v0.2.79 -> gated draft -> OWNER approves.
+Agents never approve the release environment. Not done by agents: merge to main, approval.

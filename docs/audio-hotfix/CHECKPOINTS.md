@@ -7,3 +7,4 @@
 - AUDIO-CP-003 2026-12-17 03:50: B reproduced (Auto, told 8: owner "voices distant"); C fixed (Stereo forced on 8ch: owner "worked fine"). Game running (PID 50385, condition C). Next: F1 C screenshot, launcher Stereo screenshot, multi-setting persistence, return to Auto.
 - AUDIO-CP-003 2026-12-17 03:55: Auto removes override (told 8, no env); multi-setting persistence OK; F1->launcher Stereo shown in open launcher. Game closed; launcher PID 45752 open; kit settings speaker_layout=stereo. Missing: Restart-badge shot, C-session F1 shot.
 - AUDIO-CP-003 2026-12-17 04:00: Restart badge captured (f1-E), no auto restart; owner state authenticated unchanged; STOP GATE.
+- 2026-12-17 04:30: commits 24af286, a1595fb, 3e740ef; full suite 796 run, no new failures; release commit for v0.2.79 next.

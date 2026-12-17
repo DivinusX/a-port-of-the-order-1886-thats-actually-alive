@@ -79,7 +79,7 @@ contributor credit.
   fallback, Vert+ FOV, UI band/glyph fixes, F1 menu, Xbox prompts) fail loudly if a future merge
   drops them, plus a persistent `docs/verification/COMMUNITY_CONTRIBUTIONS.md` ledger.
 
-## Phase IV — Adaptive Memory Management (proposed v0.2.79) — Research
+## Phase IV — Adaptive Memory Management (proposed v0.2.80) — Research
 
 - Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
 - Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
@@ -87,7 +87,7 @@ contributor credit.
 - Benchmark sustained gameplay and memory-constrained configurations on both platforms.
 - Publish measured results only after comparable validation.
 
-## Phase V — Performance & Frame Pacing (proposed v0.2.80+) — Planned
+## Phase V — Performance & Frame Pacing (proposed v0.2.81+) — Planned
 
 Stuttering investigation is an early engineering priority and may proceed alongside memory research;
 the version targets describe proposed release sequencing, not a fixed investigation order.

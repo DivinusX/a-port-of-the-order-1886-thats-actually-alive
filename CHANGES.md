@@ -2,6 +2,15 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.79 — Audio & Interface Update — December 17, 2026 (Windows and Linux)
+
+- **Speakers setting (Auto / Stereo / 5.1 / 7.1):** fixes distant, echoey dialogue when the sound output reports 5.1 or 7.1 but only stereo speakers are heard. Auto (default) keeps the device's layout; Stereo, 5.1 and 7.1 tell the game that layout. One shared setting in the launcher (Game → Audio) and F1 (new Audio tab), applied on the next launch; F1 shows the requested and running layout, the speaker count the game was told, the device's channels and a Restart marker. Audio engine, mixing and downmix unchanged.
+- **New F1 menu design:** flat charcoal, ivory and antique-brass styling, Cinzel title and headings (SIL OFL), the game's emblem taken at launch from the player's own game files (not shipped), flat tabs; all settings, bindings, persistence and the Cinematic framing comparison unchanged.
+- **Device-aware F1 prompts:** keyboard keys, PlayStation symbols (DualShock 4/DualSense) or Xbox letters follow the last meaningful input; connection alone or stick drift does not switch them.
+- **Unchanged:** updater (`order1886-update-2`), runtime ABI, prepared format, shader cache, saves, controls, launcher layout, mouse modes, framing, FSR 1/3.1/4 and DLSS providers.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): automated suites; Speakers verified by ear in *Evidence* (7.1 profile: Auto distant, Stereo normal; stereo profile: Auto normal); F1 design reviewed at 2560×1440. Windows: native CI build, tests, package smoke and updater gates; native Windows gameplay not qualified; DLSS not runtime-tested. Other chapters, 5.1, real surround speakers and streaming not tested.
+- **Release notes:** [v0.2.79](docs/releases/v0.2.79.md)
+
 ## v0.2.78 — Campaign Progression & Widescreen Update — December 16, 2026 (Windows and Linux)
 
 - **True 16:9 — No Black Bars. No Zoom. Real Vert+ FOV (experimental):** restores PR #78 (Oreo81): the original horizontal field of view is kept and the vertical view extends to fill 16:9 — no zoom, stretching or horizontal cropping. All-or-nothing site patching; 16:9 images prepared by earlier versions are rebuilt once automatically. Verified on CUSA00785 v01.02; executable-specific.

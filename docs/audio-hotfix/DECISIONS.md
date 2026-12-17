@@ -13,3 +13,8 @@
 - D11 2026-12-17 (owner, CP-003): F1 speaker row moves to a dedicated Audio tab (appended as tab 4; MenuTabCount=5 shared with runtime.ini parser). Supersedes D10.
 - D12 2026-12-17: Screenshots only through a guard that requires the target process's window to be active before and after capture.
 - D13 2026-12-17: A/B/C result treated as establishing the cause at configuration level (told 8 on a stereo pair); per-channel content not captured.
+- D14 2026-12-17 (owner): F1 redesign "Victorian minimalism" ships with the audio feature; approved visually.
+- D15 2026-12-17: Emblem not redistributed (repo copy's rights unestablished); the launcher crops it from the player's own sce_sys/icon0.png (menu_emblem.png, ORDER1886_MENU_EMBLEM); text-only fallback.
+- D16 2026-12-17: Cinzel (SIL OFL 1.1) embedded for title/headings; licence in the shipped notices (with DejaVu, previously unlisted).
+- D17 2026-12-17: F1 prompts follow last meaningful input (keyboard/mouse, PS3/4/5 -> PlayStation, other pads -> Xbox); axis threshold 24000, mouse move >= 3 px.
+- D18 2026-12-17 (owner): ship as v0.2.79 (updater/workflow/receipt accept only vX.Y.Z); PROJECT AMM -> v0.2.80; README/ROADMAP renumbered.

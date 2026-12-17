@@ -1,4 +1,4 @@
 # PHASE2_STATUS
-Phase 2 (speaker configuration): implemented (97e7def, cc322c6, 8ac54e0), F1 Audio tab 2a764cd. Linux physical qualification
-done at AUDIO-CP-003: symptom reproduced (7.1 Auto, told 8) and corrected (Stereo, told 2) by owner listening on the same device.
-Open: Windows gate; other missions; 5.1; Sunshine with the candidate; genuine surround.
+Speakers setting (97e7def, cc322c6, 8ac54e0), F1 Audio tab (2a764cd): Linux qualified by ear at AUDIO-CP-003.
+v0.2.79 scope added by owner: F1 redesign (24af286 emblem+Cinzel, a1595fb presentation; owner approved visually),
+device-aware F1 prompts (3e740ef). Release commit on release/v0.2.79. Windows: CI only (native gameplay waived by owner).

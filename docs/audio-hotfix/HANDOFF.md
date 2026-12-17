@@ -14,3 +14,6 @@ CP-003: Linux qualification with owner. Kit ~/Games/order1886-audio-cp003 (copy 
 A/B/C on HiFi 2.0 / 7+1: told 8 -> owner "voices distant"; Stereo forced (told 2) -> fine. F1 now has an Audio tab (2a764cd, owner request).
 Screenshots: use the guarded capture (active window PID == target before and after); never spectacle -a alone.
 Next: Windows gate (separate; do not disturb PROJECT AMM). Not authorised: push/merge/tag/release.
+v0.2.79 (2026-12-17): owner widened scope to the F1 redesign + device-aware prompts; version v0.2.78.1 rejected by the updater regex
+(release.go:30), tag workflow and receipt script, so owner chose v0.2.79 and moved PROJECT AMM to v0.2.80. Releases are cut from
+release/<tag> branches (main lags; v0.2.78 is only on origin/release/v0.2.78). Tag push stages a draft; only the owner approves.
