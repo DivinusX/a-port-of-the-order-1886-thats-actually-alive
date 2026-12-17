@@ -84,3 +84,68 @@ which exact channel carries the direct voice (no channel capture was taken), and
 Two unguarded captures (`spectacle -a`) caught the active non-game window (the terminal, then a private
 third-party application). Both were deleted at once, unkept and unused. Since then every capture waits until
 KWin reports the target process's window as active, re-checks after capturing, and otherwise deletes the image unseen.
+
+### Restart badge and requested vs effective (03:40, runtime PID 53409, condition C relaunched)
+- Launch with Stereo: runtime env `ORDER1886_AUDIO_SPEAKERS=2`, `device 8 ch, game told 2 speakers`. F1 (guarded): `_evidence/f1-C-audio-tab-stereo-8ch.png`, Stereo (2.0), "mixes for 2 speakers (output device: 8 channels)", no badge.
+- Owner switched to Auto in the same session: `_evidence/f1-E-restart-badge-auto-pending.png`. It shows the **Restart** badge on the row and the card, the note "This session: Stereo (2.0) — … Quit and start the game again from the launcher to use Auto (default).", and the notice "Auto (default) saved…". The runtime PID was unchanged (**no automatic restart**); settings.json → `auto`.
+
+---
+
+## AUDIO-CP-003 result (stop gate)
+
+### Audio comparison (same device, build, save, settings and language; owner listening, Evidence)
+| | Card profile / sink | Speakers | Game told | Owner |
+|---|---|---|---|---|
+| A | HiFi 2.0 / 2 ch | Auto | 2 | clear, normal (music, effects, sync normal) |
+| B | HiFi 7+1 / 8 ch | Auto | 8 | **voices distant** |
+| C | HiFi 7+1 / 8 ch | Stereo | 2 | worked fine |
+
+Conclusion: on a stereo speaker pair, the distant-dialogue symptom follows **only** the speaker count the game is told.
+The new setting corrects it without touching the system profile. Cause established at configuration level; the exact
+channel carrying the direct voice was not captured.
+
+### Interface and persistence
+| Check | Result | Evidence |
+|---|---|---|
+| Launcher Game → Audio → Speakers, horizontal layout kept | pass | launcher-game-audio-after-F1.png |
+| F1 Audio tab (owner request), five tabs, no clipping | pass | f1-B, f1-C, f1-D, f1-E |
+| Requested vs effective + guest speakers / device channels | pass (8/8, 2/8, 2/2 in log and note) | boot logs, F1 shots |
+| Restart badge, no automatic restart | pass | f1-E, PID unchanged |
+| Keyboard/mouse/controller navigation of the row | owner: OK (condition A, old placement); tab switching Q/E used in B to E | owner |
+| Launch adds `speaker_layout` to an older settings.json, nothing else changes | pass | settings.00→01 diff |
+| F1 → settings.json → next launch (env 2) | pass | settings.02, launcher log 033355 |
+| F1 → open launcher shows it without reopening | pass | launcher-game-audio-after-F1.png |
+| Launcher → F1 | pass (each launch's F1 matched the launcher value) | f1-B/C/D |
+| Back to Auto removes the override | pass (no env var, told 8) | launches 033615/033643 |
+| Two F1 changes in one session (FPS counter + Speakers) both persist | pass | settings.03, runtime.ini |
+| settings.json mtime kept by F1 writes; runtime.ini import still works | pass (03:36:34 import of show_fps) | stat log |
+| Unrelated settings unchanged | pass (diffs list only the changed keys) | settings.* |
+| Launcher closed and reopened shows the value | **not done** (it was kept open; live refresh shown instead) | |
+
+### Protected features observed (not a full regression run)
+F1 opens and closes and keeps its settings; Graphics/Mods/Debugging/Controls tabs are present; the launcher, Chapter Select and
+Evidence play; music, effects and sync were normal (A). Not exercised in this gate: native/legacy mouse aiming, QTEs, 30 FPS,
+cinematic skip/fast-forward, Continue, HDR, FSR/DLSS switching. The changes do not touch these paths
+(diff `24bcafb..2a764cd`: overlay tab list, settings tab bound, test).
+
+### Not covered here
+"Siempre vigilante" and A Great Mind (only Evidence was reported); 5.1 profile; Sunshine/Moonlight with the candidate;
+genuine surround speakers (none available, so no surround qualification is claimed); other voice languages (all runs
+Español (Latinoamérica)).
+
+### Windows validation still required (separate gate, must not disturb PROJECT AMM)
+Windows build + `bash build.sh --test` incl. `perf-overlay` and `speaker-settings`; the release-style package (frozen worker,
+bundled FFmpeg 6); WASAPI device with 2 and 6/8 channels: told N, A/B/C by ear; F1 Audio tab at 16:9 and a 4:3/16:10 window
+(pill shrink path untested on screen); remove-then-rename write of settings.json while the launcher is open.
+
+### Build identities
+Kit `~/Games/order1886-audio-cp003`: runtime `bin/order1886-runtime.bin` sha256 `738b7f87…547989` (unchanged since CP-002),
+`bin/gpu/libps4gpu.so` `1354cf04…96ae3c` built from the tree committed as `2a764cd` (Linux, clang, system FFmpeg 8;
+`out/runtime-build.json` marks that build dirty because it ran before the commit). The previous library is in `_aside/`.
+Owner's install and `user/order1886`: authenticated unchanged after the session (`_aside/owner-source.sha256`).
+
+### Limitations
+- Kit deviations: worker from source; system FFmpeg 8 instead of the bundled FFmpeg 6 (see Test kit).
+- Two unguarded screenshot attempts caught other windows; both were deleted unseen-by-docs (see Screenshot safety).
+- The F1 help text says "quit and start again from the launcher", which is exactly what the owner did; F1 has no in-game restart.
+- Description card follows keyboard/controller focus, not mouse hover (pre-existing).

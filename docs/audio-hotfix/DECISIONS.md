@@ -10,3 +10,6 @@
 - D8 2026-12-17: Effective layout reported by runtime_audio.c via ps4gpu_audio_speakers (report only; mixing untouched).
 - D9 2026-12-17: StoreLauncherString refuses non-string values (prevents writing into the next key).
 - D10 2026-12-17: F1 row placed on the first tab under a new "Audio" heading between Overlay and Quality (no audio tab exists).
+- D11 2026-12-17 (owner, CP-003): F1 speaker row moves to a dedicated Audio tab (appended as tab 4; MenuTabCount=5 shared with runtime.ini parser). Supersedes D10.
+- D12 2026-12-17: Screenshots only through a guard that requires the target process's window to be active before and after capture.
+- D13 2026-12-17: A/B/C result treated as establishing the cause at configuration level (told 8 on a stereo pair); per-channel content not captured.

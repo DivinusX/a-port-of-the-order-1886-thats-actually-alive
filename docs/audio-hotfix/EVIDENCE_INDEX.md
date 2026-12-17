@@ -10,3 +10,4 @@
 - E9 Launcher env stripping: order1886.py:480-495 drops inherited ORDER1886_* not in DIAGNOSTIC_ENVIRONMENT (ORDER1886_AUDIO_SPEAKERS not listed, not set by launcher).
 - E10 CP-002 launcher preview: docs/audio-hotfix/evidence/launcher-game-audio.png (local, git-ignored; headless Chromium, stub bridge, real worker snapshot; no desktop, no owner data).
 - E11 CP-002 build: out/build-test.log (build.sh --test exit 0), out/runtime-build.json (runtime_sha256 738b7f87…), not committed.
+- E12 CP-003 kit and evidence: ~/Games/order1886-audio-cp003/_evidence/ (F1 shots f1-A/B/C/D/E, launcher-game-audio-after-F1.png, settings.00-03 and runtime.* snapshots); boot logs in its user/order1886/logs (083134 told 8, 083355 told 2, 083615/083643 told 8, latest told 2); _aside/ manifests and owner-source.sha256. Local only, not committed.

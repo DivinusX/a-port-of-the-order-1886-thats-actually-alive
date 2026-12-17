@@ -6,3 +6,5 @@ chapter transitions; checkpoint reload; Continue; Chapter Select. Configs: nativ
 voice languages available on CUSA00785. Pass = owner hears clear, correctly placed dialogue; buffers/decoding alone are not evidence.
 Protected invariants re-check if any code changes: F1 menu + persistence, mouse (native/legacy), controller, FPS patches, cinematic protections.
 CP-002 physical plan P1-P7: see AUDIO-CP-002.md "Physical validation plan".
+CP-003 (Linux, owner, Evidence): A 2.0/Auto/told 2 = clear; B 7+1/Auto/told 8 = distant; C 7+1/Stereo/told 2 = fine.
+Remaining: Siempre vigilante, A Great Mind, 5.1, Sunshine w/ candidate, surround hardware, 30 FPS, other voice languages, Windows (all of the above).

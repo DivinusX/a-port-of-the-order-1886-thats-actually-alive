@@ -10,3 +10,7 @@ CP-002: settings.json "speaker_layout" (auto|stereo|5.1|7.1) is the one value; l
 Launcher exports ORDER1886_AUDIO_SPEAKERS only for explicit layouts; launch adds a missing key to an existing settings.json.
 F1 shows requested vs effective (ps4gpu_audio_speakers report) + Restart badge. Build: deps env from ~/Projects/order1886-deps/install, CC=clang.
 Do not edit build.sh while build.sh is running (bash reads it incrementally).
+CP-003: Linux qualification with owner. Kit ~/Games/order1886-audio-cp003 (copy of v0.2.78 install + candidate runtime/library + source worker; worker binary in _aside).
+A/B/C on HiFi 2.0 / 7+1: told 8 -> owner "voices distant"; Stereo forced (told 2) -> fine. F1 now has an Audio tab (2a764cd, owner request).
+Screenshots: use the guarded capture (active window PID == target before and after); never spectacle -a alone.
+Next: Windows gate (separate; do not disturb PROJECT AMM). Not authorised: push/merge/tag/release.
