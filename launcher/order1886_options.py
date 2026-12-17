@@ -78,6 +78,16 @@ GAME_MENU_DESCRIPTION = ("Press F1 in game (or R3+L2 on a controller) to change 
 field("game_dir", "Game folder", "game", "directory", "", "Select your extracted game folder (any edition: CUSA00076, CUSA00035, CUSA00070, CUSA00100, CUSA00670 or CUSA00785). Original files remain unchanged.")
 field("game_language", "Game language", "game", "select", "follow", GAME_LANGUAGE_DESCRIPTION,
       [("follow", "Follow launcher language", "")] + [(value, label, "") for value, label, _ in GAME_LANGUAGES])
+# Speakers (PROJECT AUDIO): the speaker count the game is told to mix for. Auto keeps the output
+# device's layout (#69); an explicit layout reaches the runtime as ORDER1886_AUDIO_SPEAKERS. F1 >
+# Audio edits the same settings.json value, so both surfaces show one choice.
+SPEAKER_LAYOUT_DESCRIPTION = ("The speaker layout the game mixes for, applied on the next launch. Auto uses your "
+                              "output device's layout. If dialogue sounds distant or echoey, select Stereo: on a "
+                              "5.1 or 7.1 output the game puts voices on the centre speaker, which stereo speakers "
+                              "and headphones do not play. The in-game menu (F1) has the same setting.")
+field("speaker_layout", "Speakers", "game", "select", "auto", SPEAKER_LAYOUT_DESCRIPTION,
+      [("auto", "Auto (default)", ""), ("stereo", "Stereo (2.0)", ""),
+       ("5.1", "Surround (5.1)", ""), ("7.1", "Surround (7.1)", "")])
 field("runtime", "Runtime executable", "system", "file", "", "Leave empty to use the installation's verified Order runtime.")
 field("trophy_key", "Trophy key", "achievements", "secret", "",
       "Optional: your own console's trophy key, 32 hexadecimal digits, as shadPS4 uses it. With it the launcher decrypts trophy names and descriptions from your game's own files; hidden trophies stay hidden until earned. The key stays in this installation's settings and is never sent anywhere.")
@@ -268,7 +278,7 @@ field("update_channel", "Update channel", "system", "select", "preview",
 # launcher; they still get a place so a later qualification only flips availability.
 SECTION_ORDER = {
     "graphics": ["Display", "Image quality", "HDR", "Effects"],
-    "game": ["Game files", "Language", "Frame rate", "In-game tools", "DLC and mods", "Patches and cheats"],
+    "game": ["Game files", "Language", "Audio", "Frame rate", "In-game tools", "DLC and mods", "Patches and cheats"],
     "controls": ["Mouse", "Buttons"],
     "achievements": ["Achievements"],
     "system": ["Launcher", "Advanced"],
@@ -296,6 +306,7 @@ LAYOUT = {
     # Game
     "game_dir": ("game", "Game files", "Your extracted game folder."),
     "game_language": ("game", "Language", "Text and voices; the language must be in your game files."),
+    "speaker_layout": ("game", "Audio", "Choose Stereo if voices sound distant or echoey."),
     "frame_rate": ("game", "Frame rate", "30 FPS is native; higher rates are experimental."),
     "fps_cap": ("game", "Frame rate", "Upper limit for presented frames."),
     "frame_generation": ("game", "Frame rate", "Generated in-between frames."),

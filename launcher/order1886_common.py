@@ -95,6 +95,7 @@ def backend_command(values: dict, mode: str = "play", state: Path = STATE,
                  "--presentation-filter", values.get("presentation_filter", "fsr1"),
                  "--frame-rate", str(values.get("frame_rate", 30)),
                 "--aspect-ratio", values.get("aspect_ratio", "original"),
+                "--speaker-layout", values.get("speaker_layout", "auto"),
                 "--render-width", str(render_width(values)),
                 "--button-prompts", values.get("button_prompts", "playstation"),
                 "--system-language", str(language)]
@@ -248,6 +249,7 @@ def load_launch_settings(state: Path, saved: dict | None = None) -> dict:
         "fps_cap": saved.get("fps_cap", 120),
         "game_menu": game_menu_enabled(saved),
         "game_language": saved.get("game_language", "follow"),
+        "speaker_layout": saved.get("speaker_layout", "auto"),
         "automatic_updates": bool(saved.get("automatic_updates", False)),
         "update_channel": saved.get("update_channel", "preview"),
         "dlc_dir": saved.get("dlc_dir", ""),
@@ -258,6 +260,8 @@ def load_launch_settings(state: Path, saved: dict | None = None) -> dict:
         **{key: saved.get(key, default) for key, default in order1886.GRAPHICS_DEFAULTS.items()},
         **{key: bool(saved.get(key, True)) for key in order1886.post_effects.EFFECTS},
     }
+    if order1886.speaker_layout(values["speaker_layout"]) != values["speaker_layout"]:
+        values["speaker_layout"] = "auto"
     for key, allowed, default in (
         ("display_mode", ("windowed", "borderless", "fullscreen"), "borderless"),
         ("presentation_filter", order1886.PRESENTATION_FILTERS, "fsr1"),

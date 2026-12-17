@@ -603,6 +603,10 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
     # all-off launch sets no toggle file at all.
     env.update(effect_toggle_environment(user, effect_mask))
     env.update(validate_input_settings(runtime, settings, inherited))
+    # Speakers: only an explicit layout overrides the device's own (inherited values were stripped).
+    speakers = SPEAKER_LAYOUTS[speaker_layout(settings.get('speaker_layout', 'auto'))]
+    if speakers is not None:
+        env['ORDER1886_AUDIO_SPEAKERS'] = str(speakers)
     icon = user / 'window_icon.bmp'
     if icon.is_file():
         env['ORDER1886_WINDOW_ICON'] = str(icon)
@@ -776,6 +780,41 @@ def menu_frame_rate_import(text, values):
     return {key: value for key, value in settings.items() if values.get(key) != value}
 
 OUTPUT_RESOLUTIONS = ('automatic', '1280x720', '1920x1080', '2560x1440', '3840x2160')
+# Speakers (PROJECT AUDIO): the launcher's layout -> the speaker count the runtime reports to the
+# game (src/runtime_audio.c speakers_for() honours ORDER1886_AUDIO_SPEAKERS=2|6|8). Auto exports
+# nothing, so the runtime keeps reporting the host device's own layout (#69). settings.json holds
+# the value; F1 edits it in place (gpu/shim/ps4_settings.cpp), so it is not a runtime.ini key.
+SPEAKER_LAYOUTS = {'auto': None, 'stereo': 2, '5.1': 6, '7.1': 8}
+
+
+def speaker_layout(value):
+    """The saved layout, or 'auto' for anything the launcher does not offer."""
+    return value if isinstance(value, str) and value in SPEAKER_LAYOUTS else 'auto'
+
+
+def ensure_speaker_layout_setting(user, layout):
+    """Make settings.json hold a valid speaker_layout, so F1 can edit it in place.
+
+    F1 only replaces a value that exists (it never creates keys or files). An installation saved
+    by an older launcher has no key, so the launch adds the value it runs with. A missing or
+    unreadable file is left alone, and a valid value is not rewritten. True when written.
+    """
+    path = Path(user) / 'settings.json'
+    try:
+        saved = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(saved, dict) or speaker_layout(saved.get('speaker_layout')) == saved.get('speaker_layout'):
+        return False
+    saved['speaker_layout'] = speaker_layout(layout)
+    temporary = path.with_suffix('.tmp')
+    try:
+        temporary.write_text(json.dumps(saved, indent=2) + '\n', encoding='utf-8')
+        os.replace(temporary, path)
+    except OSError:
+        # Not fatal: the launch still applies the layout; only F1 cannot edit it this session.
+        return False
+    return True
 # Launcher key -> default. Booleans arrive as bool from settings.json and as 0/1 from the CLI.
 GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotropy': 1, 'frames_queued': 1,
                      'overlay_frametime': True, 'overlay_gpu': False, 'overlay_cpu': False,
@@ -1093,6 +1132,9 @@ def argument_parser():
                         help='Presentation frame cap: throttles the present thread only, never the engine rate')
     parser.add_argument('--aspect-ratio', choices=['original', '16:9'], default='original',
                         help='Experimental full-screen 16:9 or original cinematic aspect; requires restart')
+    parser.add_argument('--speaker-layout', type=speaker_layout, default='auto',
+                        help='Speakers reported to the game: auto (the output device\'s layout), stereo, '
+                             '5.1 or 7.1; anything else means auto')
     parser.add_argument('--render-width', type=resolution.validate_width, default=resolution.NATIVE_WIDTH,
                         help='Experimental render width (multiple of 16, 1280-4880, 4192 with 16:9); 1920 is the original size')
     parser.add_argument('--vsync', type=int, choices=[0, 1], default=1)
@@ -1244,6 +1286,8 @@ def main(argv=None):
                 raise ValueError(f'{timing.FEATURES[args.frame_rate]} requires a verified prepared timing recipe')
             if args.prepare_only:
                 return 0
+            # F1 edits speaker_layout in place, so settings.json must hold the key (PROJECT AUDIO).
+            ensure_speaker_layout_setting(user, args.speaker_layout)
             write_runtime_config(user, vars(args))
             # Use the supplied official emblem for the runtime window as well.
             try:
@@ -1323,6 +1367,7 @@ def main(argv=None):
                                     'fps_limit': timing_values['fps_limit'],
                                     'aspect_ratio': args.aspect_ratio, 'render_width': args.render_width,
                                     'system_language': args.system_language,
+                                    'speaker_layout': args.speaker_layout,
                                     **graphics_settings(vars(args))}}
             write_json(logs / 'last-run.json', report)
             emit_status(f'Log: {log}', fallback=diagnostic_log)
