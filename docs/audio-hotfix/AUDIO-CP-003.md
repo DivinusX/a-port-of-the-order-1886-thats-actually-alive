@@ -70,3 +70,17 @@ distant dialogue into normal dialogue, and the 2-channel profile (A) is also nor
 T1′ result: **the cause is the speaker layout reported to the game** (the game mixes for 7.1 and the channels beyond
 front L/R do not reach a stereo pair). It is not a v0.2.78 code regression. What these runs do **not** show:
 which exact channel carries the direct voice (no channel capture was taken), and behaviour on genuine surround speakers.
+
+### Return to Auto and persistence (03:36 to 03:38)
+- Owner, in one F1 session: FPS counter **On** (Graphics) and Speakers back to **Auto**. Both persisted. At the next launch the launcher imported `show_fps` from runtime.ini (settings.json `show_fps: true`, written 03:36:34), and `speaker_layout` was `auto`. No other key changed (diff against `settings.02`).
+- Launches 03:36:15 and 03:36:42: backend `--speaker-layout auto`, **no** `ORDER1886_AUDIO_SPEAKERS` in the runtime environment, `device 8 ch, game told 8 speakers`. **Returning to Auto removes the override.**
+- F1 screenshot of that session (guarded): `_evidence/f1-D-audio-tab-auto-after-return.png` (Auto, 8/8, no badge).
+- Owner then set Stereo in F1 again and quit. settings.json → `stereo`, mtime kept (03:36:34); runtime.ini written 03:37:41 (`show_fps=1` kept).
+- **F1 → launcher without a restart of the launcher:** the open launcher (PID 45752, started 03:23) shows Game → Audio → Speakers = **Stereo (2.0)**. Guarded capture of the launcher window only: `_evidence/launcher-game-audio-after-F1.png` (1410×978). The existing horizontal launcher layout is unchanged: the Audio section sits between Language and Frame rate.
+- Game language (text and voices) for every run: **Español (Latinoamérica)**.
+- Not captured: an F1 shot with the **Restart** badge visible (the game was already closed).
+
+### Screenshot safety
+Two unguarded captures (`spectacle -a`) caught the active non-game window (the terminal, then a private
+third-party application). Both were deleted at once, unkept and unused. Since then every capture waits until
+KWin reports the target process's window as active, re-checks after capturing, and otherwise deletes the image unseen.
