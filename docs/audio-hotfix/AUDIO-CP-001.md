@@ -59,7 +59,7 @@ Mind. **The English name of "Siempre vigilante" is not in the repo and is unveri
 
 ## 5. Linux audio stack [V] (read-only: wpctl, pactl, amixer, WirePlumber state)
 
-- PipeWire 1.6.12, WirePlumber 0.5.21, SDL3 3.4.22, alsa-ucm-conf 1.2.16.1. Runtime backend: SDL3 → PipeWire.
+- PipeWire 1.6.12, WirePlumber 0.5.21, SDL3 3.4.22, alsa-ucm-conf 1.2.16.1. Runtime backend: SDL3 `pulseaudio` driver (boot log "audio backend pulseaudio") → pipewire-pulse → PipeWire. *(Corrected in CP-001a; first draft said native PipeWire.)*
 - Default sink: `alsa_output.usb-Generic_USB_Audio-00.HiFi_7_1__Speaker__sink` ("USB Audio
   Speakers", motherboard USB codec). UCM profile **HiFi 7+1**, 8 ch, positions
   `[FL FR RL RR FC LFE SL SR]`, s16/48 kHz.
@@ -134,7 +134,7 @@ Commits: `7b35d42`, `79db21f`, `1e2661d` (pacing; unrelated).
 - **T1 (owner, 2 minutes, discriminating):** same save, Evidence opening Council dialogue. Run (a)
   with the current HiFi 7+1 profile, then (b) with the card switched to HiFi 2.0 in the KDE sound
   settings (the owner's own action; the agent will not touch it) **or** the runtime started with
-  `ORDER1886_AUDIO_SPEAKERS=2` (propagation through the Go launcher still to be checked). The log must
+  `ORDER1886_AUDIO_SPEAKERS=2` (**does not work through the launcher**: `order1886.py:495` strips inherited `ORDER1886_*` not in `DIAGNOSTIC_ENVIRONMENT`; see CP-001a). The log must
   show `game told 2 speakers`. Prediction under H1: dialogue is clear in (b).
 - **T2 (agent, isolated save copy and state dir, after authorisation):** Chapter Select → Evidence
   with `ORDER1886_AUDIO_DUMP=<dir>/dump` and `ORDER1886_AUDIO_SPEAKERS` set to 8, 6 and 2. Compute
@@ -159,3 +159,63 @@ Worktree `~/Projects/order1886-audio-hotfix`, branch `hotfix/voice-regression-v0
 
 All recovery documents are in this folder. **Recommended next authorised action:** T0 and T1. Both
 are owner actions with no code change and no agent-launched gameplay.
+
+## CP-001a — Live positive control (2026-12-17 ~02:37 local) [V]
+
+The owner streamed v0.2.78 from CachyOS to a Windows Moonlight client through Sunshine and reported
+**all voices clear and normal** [O]. Read-only inspection, done while the session was running; nothing
+was stopped or changed:
+
+- Runtime pid 28831, started 02:36:58. It is the same authenticated binary and install as §3.
+- Boot log `20261217T073659.087436Z` (and `…073511…`): `audio backend pulseaudio`,
+  `audio port 0 opened (type 0, 8 ch, float, 1024 frames, downmixed to stereo; device 2 ch, game told 2 speakers)`,
+  `port state queried: 2 output channels`.
+- Default sink: `sink-sunshine-stereo` (`support.null-audio-sink`, 2 ch, `[FL FR]`). Sunshine has
+  also created `sink-sunshine-surround51` (6 ch, `[FL FR FC LFE RL RR]`) and `sink-sunshine-surround71`
+  (8 ch), but neither is the default.
+- Routing: the SDL stream has `output_FL/FR → sink-sunshine-stereo`. The `sunshine` capture stream
+  reads that sink's `monitor_FL/FR`.
+
+| | Failing (local, 07:10–07:25Z) | Working (Sunshine, 07:35–07:37Z) |
+|---|---|---|
+| Build | v0.2.78 8ced7cf | same |
+| Sink | USB codec, UCM HiFi 5+1 / 7+1 | Sunshine null sink, stereo |
+| Device ch / game told | 6/6, 8/8 | 2/2 |
+| Runtime fold-down (C → L/R at −3 dB) | off | **on** |
+| Game's FC routed to | codec centre output | folded into L/R |
+| Listening device | owner's local speakers | Moonlight client on Windows |
+
+**Assessment.** This **strengthens** H1 a lot, but it is **correlation, not proof of cause.** Two
+variables changed together: the reported speaker count / fold-down path, and the physical listening
+device. Ruled out by this control: the build, game data, voice assets, decoder, Wwise streaming and
+save/chapter content (same binary, voices fine). That covers H7 and most of H5. What remains is
+"dialogue sits on a centre channel the local speakers don't reproduce". Two tests would make it
+proof, and both keep the local speakers:
+- **T1′:** local USB card on **HiFi 2.0**, same chapter. The log must read `game told 2`. The
+  prediction is clear voices. Then switch back to 7+1 and confirm the failure returns.
+- **T2:** the pre-SDL `ORDER1886_AUDIO_DUMP` at 8 vs 2 speakers, measuring C-channel energy on
+  dialogue lines. This needs the variable to reach the runtime: an isolated run through
+  `tools/order1886_graphics_probe.py --env`, or a one-line diagnostic allow-list entry.
+
+**Smallest reliable solution (recommendation, not implemented).** Expose the override that already
+exists in the runtime (`ORDER1886_AUDIO_SPEAKERS`, `speakers_for()` L120) as a launcher setting.
+**No runtime C change is needed.**
+1. `order1886.py`: a `speaker_layout` setting with values `auto` (default) | `2` | `6` | `8`,
+   validated like `system_language`. Set `ORDER1886_AUDIO_SPEAKERS` only when it isn't `auto`, so
+   Auto keeps today's #69 behaviour for real 5.1/7.1 owners.
+2. Launcher UI (`launcher-go/frontend`, settings save/load): "Speakers: Auto / Stereo / 5.1 / 7.1",
+   with a hint: "Choose Stereo if voices sound distant or echoey on a surround output profile."
+3. Tests: env-contract (`tests/test_order1886_environment_contract.py` expects every runtime
+   `ORDER1886_*` to be produced by the launcher), launcher env mapping, and frontend settings round-trip.
+4. Behaviour check (source-verified): forced Stereo on an 8-ch sink means the game mixes L/R only,
+   dialogue ends up in FL/FR, and C/surrounds stay silent. Forced 5.1/7.1 on a stereo sink means the
+   existing fold-down keeps C. Neither path needs new mixing code.
+
+Alternatives rejected: changing Auto to always stereo (it silently regresses #69 surround owners);
+a runtime-side centre-to-front bleed (that is a mixing change, and it would double dialogue on real
+5.1 systems); editing the owner's WirePlumber profile (global config, not a product fix).
+Optional and separate: a one-line log/F1 hint when `game told 6|8 speakers`.
+
+Open for the supervisor: whether to also offer the setting in the F1 menu (protected area; the port
+is opened at boot, so a live change would need a restart either way), and whether a release-notes FAQ
+is enough while the option ships.
