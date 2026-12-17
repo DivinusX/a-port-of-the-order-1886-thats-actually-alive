@@ -259,6 +259,26 @@ bool StoreLauncherString(const char* key, const char* value);
 /// The F1 menu's tabs: 0 Graphics, 1 Mods, 2 Debugging, 3 Controls, 4 Audio. New tabs are
 /// appended so a saved menu_tab keeps its meaning.
 inline constexpr int MenuTabCount = 5;
+
+/// v0.2.78.1: the F1 menu draws its key prompts for the last meaningful input. Labels name the
+/// bindings the menu already has (Q/E or L1/R1 tabs, arrows or D-pad, Esc or east button to close,
+/// Tab or north button for the framing comparison); nothing here changes them.
+enum MenuPromptStyle { PromptKeyboard = 0, PromptPlayStation = 1, PromptXbox = 2 };
+enum MenuPromptAction { PromptTabPrev, PromptTabNext, PromptUp, PromptDown, PromptLeft, PromptRight,
+                        PromptClose, PromptCompare, PromptActionCount };
+inline const char* MenuPrompt(int style, int action) {
+    static const char* const labels[3][PromptActionCount] = {
+        {"Q", "E", "\xe2\x96\xb2", "\xe2\x96\xbc", "\xe2\x97\x80", "\xe2\x96\xb6", "Esc", "Tab"},
+        {"L1", "R1", "\xe2\x96\xb2", "\xe2\x96\xbc", "\xe2\x97\x80", "\xe2\x96\xb6", "\xe2\x97\x8b", "\xe2\x96\xb3"},
+        {"LB", "RB", "\xe2\x96\xb2", "\xe2\x96\xbc", "\xe2\x97\x80", "\xe2\x96\xb6", "B", "Y"},
+    };
+    const int s = style == PromptPlayStation || style == PromptXbox ? style : PromptKeyboard;
+    return action >= 0 && action < PromptActionCount ? labels[s][action] : "";
+}
+/// A stick or trigger counts as input only when pushed well past drift (about three quarters).
+inline bool MeaningfulAxis(int value) {
+    return value >= 24000 || value <= -24000;
+}
 inline constexpr int SpeakerChoiceCount = 4;
 int SpeakerChoiceIndex(int speakers);        ///< 0..3; anything unknown is Auto (0)
 int SpeakersFromChoice(int index);           ///< 0 (Auto), 2, 6 or 8

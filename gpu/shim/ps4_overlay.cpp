@@ -131,6 +131,43 @@ ImTextureData* framing_textures[2] = {};
 ImTextureData* emblem_texture = nullptr;
 bool emblem_tried = false;
 ImFont* display_font = nullptr; // Cinzel; null falls back to the default font
+// F1 key prompts follow the last meaningful input (Ps4Settings::MenuPromptStyle), guarded by
+// imgui_mutex. A connected controller alone changes nothing; stick drift never does.
+int prompt_style = Ps4Settings::PromptKeyboard;
+int PadPromptStyle(SDL_JoystickID id) {
+    switch (SDL_GetGamepadTypeForID(id)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+        return Ps4Settings::PromptPlayStation;
+    default:
+        return Ps4Settings::PromptXbox; // Xbox and every other standard layout name A/B/X/Y
+    }
+}
+void NotePromptInput(const SDL_Event& event) {
+    switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+        prompt_style = Ps4Settings::PromptKeyboard;
+        break;
+    case SDL_EVENT_MOUSE_MOTION:
+        if (std::abs(event.motion.xrel) + std::abs(event.motion.yrel) >= 3.0f) {
+            prompt_style = Ps4Settings::PromptKeyboard;
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        prompt_style = PadPromptStyle(event.gbutton.which);
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (Ps4Settings::MeaningfulAxis(event.gaxis.value)) {
+            prompt_style = PadPromptStyle(event.gaxis.which);
+        }
+        break;
+    default:
+        break;
+    }
+}
 bool framing_wanted = false, framing_failed = false, framing_compare = false;
 float base_scale = 1.0f;
 
@@ -2164,9 +2201,9 @@ void Draw() {
     }
     {
         ImVec2 q(first_tab_x - 34.0f * s - 18.0f * s, tab_mid - 15.0f * s);
-        KeyCap(dl, s, q, "Q", 30.0f);
+        KeyCap(dl, s, q, Ps4Settings::MenuPrompt(prompt_style, Ps4Settings::PromptTabPrev), 30.0f);
         ImVec2 e(tx - tab_gap + 18.0f * s, q.y);
-        KeyCap(dl, s, e, "E", 30.0f);
+        KeyCap(dl, s, e, Ps4Settings::MenuPrompt(prompt_style, Ps4Settings::PromptTabNext), 30.0f);
     }
     dl->AddLine(ImVec2(p0.x + 24.0f * s, p0.y + bar), ImVec2(p1.x - 24.0f * s, p0.y + bar), Line);
 
@@ -2448,7 +2485,9 @@ void Draw() {
         // and whether a restart is needed. Pictures are uploaded once (UpdateFramingTextures).
         framing_wanted = true;
         dy += 22.0f * s;
-        const char* toggle = framing_compare ? "Single view (Tab or Triangle/Y)" : "View comparison (Tab or Triangle/Y)";
+        const std::string toggle_text = std::string(framing_compare ? "Single view (" : "View comparison (") +
+                                        Ps4Settings::MenuPrompt(prompt_style, Ps4Settings::PromptCompare) + ")";
+        const char* toggle = toggle_text.c_str();
         const ImVec2 ca(da.x + pad, dy);
         const float cw = Chip(dl, s, ca, toggle, 0);
         const ImVec2 cb(ca.x + cw, ca.y + TextSize(17.0f * s, toggle).y + 8.0f * s);
@@ -2498,14 +2537,22 @@ void Draw() {
           : active_tab == 2 ? "Debugging buttons act at once; nothing here is saved."
           : active_tab == 4 ? "Speakers is saved at once and applies at the next start."
                             : "Settings are saved when you close the menu.");
+    // Key prompts for the last meaningful input: keyboard keys, PlayStation or Xbox buttons.
+    using Ps4Settings::MenuPrompt;
     struct Hint { const char* label; const char* keys[2]; };
-    const Hint hints[] = {{"Choose", {"\xe2\x96\xb2", "\xe2\x96\xbc"}}, {"Change", {"\xe2\x97\x80", "\xe2\x96\xb6"}},
-                          {"Close", {"F1", "Esc"}}};
+    const bool keyboard = prompt_style == Ps4Settings::PromptKeyboard;
+    const Hint hints[] = {
+        {"Choose", {MenuPrompt(prompt_style, Ps4Settings::PromptUp), MenuPrompt(prompt_style, Ps4Settings::PromptDown)}},
+        {"Change", {MenuPrompt(prompt_style, Ps4Settings::PromptLeft), MenuPrompt(prompt_style, Ps4Settings::PromptRight)}},
+        {"Close", {keyboard ? "F1" : MenuPrompt(prompt_style, Ps4Settings::PromptClose),
+                   keyboard ? MenuPrompt(prompt_style, Ps4Settings::PromptClose) : nullptr}}};
     float width = 0.0f;
     for (const Hint& h : hints) {
         width += TextSize(21.0f * s, h.label).x + 12.0f * s;
         for (const char* k : h.keys) {
-            width += std::max(TextSize(20.0f * s, k).x + 18.0f * s, 34.0f * s) + 6.0f * s;
+            if (k) {
+                width += std::max(TextSize(20.0f * s, k).x + 18.0f * s, 34.0f * s) + 6.0f * s;
+            }
         }
         width += 26.0f * s;
     }
@@ -2513,8 +2560,11 @@ void Draw() {
     for (const Hint& h : hints) {
         Text(dl, 21.0f * s, ImVec2(hp.x, hp.y + 5.0f * s), Muted, h.label);
         hp.x += TextSize(21.0f * s, h.label).x + 12.0f * s;
-        KeyCap(dl, s, hp, h.keys[0]);
-        KeyCap(dl, s, hp, h.keys[1]);
+        for (const char* k : h.keys) {
+            if (k) {
+                KeyCap(dl, s, hp, k);
+            }
+        }
         hp.x += 26.0f * s;
     }
 
@@ -2835,6 +2885,7 @@ bool HandleEvent(const SDL_Event& event) {
     if (choice_active && !menu_open) {
         return HandleChoiceEvent(event);
     }
+    NotePromptInput(event);
     ImGuiIO& io = ImGui::GetIO();
     const bool is_open = menu_open;
     const bool settings_menu_enabled = SettingsMenuEnabled();

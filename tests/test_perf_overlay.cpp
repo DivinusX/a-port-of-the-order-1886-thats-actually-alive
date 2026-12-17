@@ -148,6 +148,28 @@ int main() {
     }
     Ps4Settings::Load();
     assert(!v.show_fps && v.overlay_corner == 1 && v.menu_tab == 0 && v.overlay_scale == 50);
+    // v0.2.78.1: F1 prompts follow the last meaningful input (keyboard/mouse, PlayStation, Xbox).
+    {
+        using namespace Ps4Settings;
+        assert(std::string(MenuPrompt(PromptKeyboard, PromptTabPrev)) == "Q");
+        assert(std::string(MenuPrompt(PromptKeyboard, PromptTabNext)) == "E");
+        assert(std::string(MenuPrompt(PromptKeyboard, PromptClose)) == "Esc");
+        assert(std::string(MenuPrompt(PromptKeyboard, PromptCompare)) == "Tab");
+        assert(std::string(MenuPrompt(PromptPlayStation, PromptTabPrev)) == "L1");
+        assert(std::string(MenuPrompt(PromptPlayStation, PromptTabNext)) == "R1");
+        assert(std::string(MenuPrompt(PromptPlayStation, PromptClose)) == "\xe2\x97\x8b");   // Circle
+        assert(std::string(MenuPrompt(PromptPlayStation, PromptCompare)) == "\xe2\x96\xb3"); // Triangle
+        assert(std::string(MenuPrompt(PromptXbox, PromptTabPrev)) == "LB");
+        assert(std::string(MenuPrompt(PromptXbox, PromptTabNext)) == "RB");
+        assert(std::string(MenuPrompt(PromptXbox, PromptClose)) == "B");
+        assert(std::string(MenuPrompt(PromptXbox, PromptCompare)) == "Y");
+        assert(std::string(MenuPrompt(PromptXbox, PromptUp)) == std::string(MenuPrompt(PromptKeyboard, PromptUp)));
+        assert(std::string(MenuPrompt(7, PromptClose)) == "Esc"); // unknown style: keyboard
+        // Stick drift never switches the prompts; a deliberate push does.
+        assert(!MeaningfulAxis(0) && !MeaningfulAxis(8000) && !MeaningfulAxis(-20000));
+        assert(MeaningfulAxis(26000) && MeaningfulAxis(-32768));
+    }
+
     // PROJECT AUDIO: Audio is the fifth tab (4), appended so saved tabs keep their numbers.
     static_assert(Ps4Settings::MenuTabCount == 5);
     {
