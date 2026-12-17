@@ -59,7 +59,9 @@ int main() {
     assert(forced.pressure == 3600_MB / 100 * 85);
     assert(forced.critical == 3600_MB / 100 * 95);
 
-    // 5. GC pass age window shrinks (never grows) as pressure rises.
+    // 5. GC pass age window shrinks (never grows) as pressure rises, and (PROP-01: gc_tick now
+    //    advances once per guest flip, 30-120 FPS) gives >=120 / >=30 frames of grace below
+    //    critical so active textures are not churned; critical keeps a 2-frame window.
     const auto normal = SelectTextureCacheGcPass(false, false, 500);
     const auto pressured = SelectTextureCacheGcPass(true, false, 500);
     const auto critical = SelectTextureCacheGcPass(true, true, 500);
@@ -68,6 +70,8 @@ int main() {
     assert(critical.ticks_to_destroy == 2);
     assert(critical.max_deletions > pressured.max_deletions);
     assert(pressured.max_deletions > normal.max_deletions);
+    assert(normal.ticks_to_destroy >= 120);
+    assert(pressured.ticks_to_destroy >= 30);
 
     // Clamps safely when gc_tick is tiny.
     const auto early = SelectTextureCacheGcPass(false, false, 1);
@@ -91,6 +95,41 @@ int main() {
         }
     }
     assert(fallback_steps == 2);
+
+    // 7. Simulated flip cadence with 65 submits/frame steps exactly once per flip, for 300 flips.
+    FrameCadence fps_cadence{};
+    u64 frame_steps = 0;
+    for (u64 f = 1; f <= 300; ++f) {
+        for (int sub = 0; sub < 65; ++sub) {
+            if (fps_cadence.Step(f)) {
+                ++frame_steps;
+            }
+        }
+    }
+    assert(frame_steps == 300);
+
+    // 8. AdvanceFrameClock (the GC gc_tick and staging frame clocks): on a cadence step the clock
+    //    advances by the flips elapsed since the previous step (no missed age when several flips
+    //    pass between steps), by exactly 1 on a submission-fallback step (counter unchanged:
+    //    loading/menus), and never runs backwards or double-counts flips after fallback steps.
+    u64 clock = 0, last = 0;
+    AdvanceFrameClock(clock, last, 1);
+    assert(clock == 1 && last == 1);
+    AdvanceFrameClock(clock, last, 4); // three flips elapsed between two steps
+    assert(clock == 4 && last == 4);
+    AdvanceFrameClock(clock, last, 4); // fallback step: no flip since
+    AdvanceFrameClock(clock, last, 4);
+    assert(clock == 6 && last == 4);
+    AdvanceFrameClock(clock, last, 5); // the next flip still advances the clock (no catch-up stall)
+    assert(clock == 7 && last == 5);
+    AdvanceFrameClock(clock, last, 3); // a stale (lower) counter value never moves it backwards
+    assert(clock == 8 && last == 5);
+    // A first step after a long uncounted stretch advances by the real elapsed flips only once.
+    u64 c2 = 10, l2 = 0;
+    AdvanceFrameClock(c2, l2, 1000);
+    assert(c2 == 1010 && l2 == 1000);
+    AdvanceFrameClock(c2, l2, 1000);
+    assert(c2 == 1011);
 
     std::puts("texture-cache-budget-test: OK");
     return 0;

@@ -319,7 +319,8 @@ private:
     static void RunTextureTask(void* rasterizer);
     static void JoinBindHelper(void* rasterizer);
 
-    /// Display pass: counts the frame (Ps4Stats::gpu_frames) and, with ORDER1886_BUFFER_STATS, the lag.
+    /// Display pass: reads the frame number (Ps4Stats::gpu_frames, written once per guest flip by
+    /// VideoOutDriver::SubmitFlipInternal) and, with ORDER1886_BUFFER_STATS, records the lag.
     void NoteFrameStart();
     /// ORDER1886_GPU_PROFILE: a timestamp where a render pass starts (vk_gpu_profiler.h).
     void MarkPass(const GraphicsPipeline* pipeline, const RenderState& state);

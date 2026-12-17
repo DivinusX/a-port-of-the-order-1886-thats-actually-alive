@@ -4588,7 +4588,9 @@ void Rasterizer::NoteFrameStart() {
     if (auto* profiler = GpuProfiler::Get()) {
         profiler->BeginFrame();
     }
-    const u64 frame = Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed) + 1;
+    // PROP-01: VideoOutDriver::SubmitFlipInternal is the only gpu_frames writer (one per guest flip);
+    // this display-pass hook only reads it, so enabling CameraMotion cannot double-count frames.
+    const u64 frame = Ps4Stats::gpu_frames.load(std::memory_order_relaxed) + 1;
     // ORDER1886_BUFFER_STATS=1: how many earlier frames the GPU has not finished when the GPU thread
     // starts a frame — the lag that decides whether guest memory can be read in place.
     static const bool stats = [] {

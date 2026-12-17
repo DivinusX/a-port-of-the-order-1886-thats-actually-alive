@@ -67,7 +67,7 @@ MINGW*|MSYS*)
                trophy-history audio-downmix speaker-settings cpu-check isa-emulate isa-stub tsc-clock
                png-decode framing-preview aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
                wave-stats pass-census frame-capture async-pipeline-cache
-               async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range amm-trace amm-trace-subprocess)
+               async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget staging-pool-policy draw-pipe-flip-ownership image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range amm-trace amm-trace-subprocess)
         ninja -C out/gpu "${tests[@]/%/-test}"
         for test in "${tests[@]}"; do
             case $test in
@@ -164,7 +164,7 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test image-rejection-test draw-pipe-copies-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
     out/gpu/spirv-stage-builtins-test
@@ -176,11 +176,13 @@ if [[ ${1:-} == --test ]]; then
     for mode in 0 1 2 3 999; do ORDER1886_READBACKS=$mode out/gpu/selective-readbacks-test; done
     out/gpu/htile-metadata-test
     out/gpu/draw-pipe-copies-test
+    out/gpu/draw-pipe-flip-ownership-test
     out/gpu/vk-device-loss-test
     out/gpu/vk-acquire-lifecycle-test
     out/gpu/vk-gds-range-test
     out/gpu/framing-preview-test
     out/gpu/texture-cache-budget-test
+    out/gpu/staging-pool-policy-test
     out/gpu/blob-index-test
     out/gpu/artifact-capture-test
     out/gpu/image-rejection-test

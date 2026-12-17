@@ -815,6 +815,12 @@ bool VideoOutDriver::SubmitFlip(VideoOutPort* port, s32 index, s64 flip_arg,
 }
 
 void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_arg, bool is_eop) {
+    // PROP-01: the resource-age frame clock advances exactly once per guest flip (real or blank,
+    // index -1), always on the GPU command side (EOP: stage B task; CPU flip: Liverpool command after
+    // the draw-pipe drain). Host-only repaints (DrawLastFrame, DrawBlankFrame on the present thread),
+    // swapchain recreation, skipped/failed presents and a minimized window never advance it.
+    // Age only: GPU completion stays the timeline semaphore's job.
+    Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed);
     Vulkan::Frame* frame;
     if (index == -1) {
         frame = presenter->PrepareBlankFrame(false);

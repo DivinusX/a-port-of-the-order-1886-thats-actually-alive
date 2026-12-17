@@ -453,6 +453,24 @@ add_executable(draw-pipe-copies-test EXCLUDE_FROM_ALL ../tests/test_draw_pipe_co
 target_compile_options(draw-pipe-copies-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(draw-pipe-copies-test PRIVATE shim shadps4)
 target_link_libraries(draw-pipe-copies-test PRIVATE ps4gpu)
+# PROP-01: flip-path frame maintenance (PrepareFrame/PrepareBlankFrame(false) -> RunGarbageCollector +
+# Runtime::TickFrame) never overlaps a draw-pipe packet using the same caches.
+# Windows links the real runtime (as missing-imports-test does); the stubs are Linux-only.
+if (WIN32)
+    add_executable(draw-pipe-flip-ownership-test EXCLUDE_FROM_ALL ../tests/test_draw_pipe_flip_ownership.cpp
+        ${PS4_RUNTIME} ../src/compat_win.c)
+    target_compile_definitions(draw-pipe-flip-ownership-test PRIVATE ORDER1886_RUNTIME=1)
+    target_compile_options(draw-pipe-flip-ownership-test PRIVATE -UNDEBUG -Wall -Wextra -Werror
+        $<$<COMPILE_LANGUAGE:CXX>:-include ${CMAKE_CURRENT_SOURCE_DIR}/shim/ps4_win_compat.h>)
+    target_include_directories(draw-pipe-flip-ownership-test PRIVATE .. ../src shim shadps4)
+    target_link_libraries(draw-pipe-flip-ownership-test PRIVATE ps4gpu atrac9 onecore bcrypt ws2_32 -pthread)
+    target_link_options(draw-pipe-flip-ownership-test PRIVATE -Wl,--disable-high-entropy-va "SHELL:-Xlinker --stack -Xlinker 16777216,16777216")
+else()
+    add_executable(draw-pipe-flip-ownership-test EXCLUDE_FROM_ALL ../tests/test_draw_pipe_flip_ownership.cpp ../tests/test_gpu_runtime_stubs.cpp)
+    target_compile_options(draw-pipe-flip-ownership-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+    target_include_directories(draw-pipe-flip-ownership-test PRIVATE shim shadps4)
+    target_link_libraries(draw-pipe-flip-ownership-test PRIVATE ps4gpu)
+endif()
 # Pkg-1A (G6-F01/F07/F02): device-loss classification and the swapchain recreation lock.
 add_executable(vk-device-loss-test EXCLUDE_FROM_ALL ../tests/test_vk_device_loss.cpp)
 target_compile_options(vk-device-loss-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
@@ -614,6 +632,9 @@ target_link_libraries(htile-expand-test PRIVATE -pthread)
 add_executable(texture-cache-budget-test EXCLUDE_FROM_ALL ../tests/test_texture_cache_budget.cpp)
 target_compile_options(texture-cache-budget-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(texture-cache-budget-test PRIVATE shadps4)
+add_executable(staging-pool-policy-test EXCLUDE_FROM_ALL ../tests/test_staging_pool_policy.cpp)
+target_compile_options(staging-pool-policy-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(staging-pool-policy-test PRIVATE shadps4)
 add_executable(blob-index-test EXCLUDE_FROM_ALL
     ../tests/test_blob_index.cpp
     shadps4/video_core/cache_storage.cpp

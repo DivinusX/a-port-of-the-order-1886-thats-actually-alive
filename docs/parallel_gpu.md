@@ -89,8 +89,12 @@ Findings, in the order they were fixed:
    which keeps the fix for UI flicker (the guest reused buffers before deferred copies ran).
 2. Copies then ran at 0.2–0.4 GB/s per thread, almost all in the kernel: the first CPU access
    to a new staging block makes the kernel allocate and clear it (~2 ms per 16 MiB), and the
-   staging pool freed blocks after 3 s idle, between streaming bursts. It now keeps 512 MiB
-   (`ORDER1886_STAGING_KEEP_MB`), frees the rest after 30 s and populates 128 MiB at startup.
+   staging pool freed blocks after 3 s idle, between streaming bursts. It populates 128 MiB at
+   startup and now retains per memory type and memory-pressure tier (`staging_pool_policy.h`,
+   v0.2.80): the upload ring keeps 8 blocks (128 MiB), readback buffers survive 3000 frames idle,
+   at most 4 large buffers are freed per frame, and nothing the GPU may still use is freed.
+   `ORDER1886_STAGING_KEEP_MB` sets the ring floor; `ORDER1886_STAGING_ADAPTIVE=0` restores the
+   previous retention (512 MiB rings, 3000-frame idle frees, no caps).
 3. Write faults: a 256 KiB unprotect window (`ORDER1886_FAULT_WINDOW`) halves them again.
    `ORDER1886_UFFD=1` tracks writes with userfaultfd write-protection instead of mprotect (no
    address-space write lock, no mapping splits); read protection for readbacks still uses

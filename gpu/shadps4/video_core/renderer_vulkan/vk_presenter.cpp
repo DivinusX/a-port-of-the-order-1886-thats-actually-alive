@@ -825,6 +825,12 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
             }
         }
     }
+    // PROP-01: per-flip resource maintenance (texture GC + staging trims) so idle Title, loading and
+    // pause screens still age caches without OnSubmit traffic. Same thread and ownership as
+    // Rasterizer::OnSubmit (R-1, tests/test_draw_pipe_flip_ownership.cpp); every release stays
+    // gated on Scheduler::IsFree / deferred ops.
+    texture_cache.RunGarbageCollector();
+    runtime.TickFrame();
     return frame;
 }
 
@@ -898,6 +904,12 @@ Frame* Presenter::PrepareBlankFrame(bool present_thread) {
     frame->ready_tick = scheduler.CurrentTick();
     SubmitInfo info{};
     scheduler.Flush(info);
+    if (!present_thread) {
+        // PROP-01: guest blank flip (GPU command side); the present thread's host-only blank
+        // frames (DrawBlankFrame) never run cache maintenance.
+        texture_cache.RunGarbageCollector();
+        runtime.TickFrame();
+    }
     return frame;
 }
 

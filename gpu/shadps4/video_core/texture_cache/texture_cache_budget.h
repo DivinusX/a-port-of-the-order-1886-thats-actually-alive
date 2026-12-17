@@ -92,7 +92,10 @@ inline TextureCacheGcThresholds RefineTextureCacheGcThresholds(TextureCacheGcThr
 /// Selects LRU age window and deletion cap for a GC pass. Age shrinks as pressure increases so
 /// recently-streamed textures can still be evicted before VRAM is exhausted.
 inline TextureCacheGcPass SelectTextureCacheGcPass(bool pressured, bool aggressive, u64 gc_tick) {
-    const u64 min_age = aggressive ? 2 : pressured ? 8 : 16;
+    // PROP-01: gc_tick advances once per guest flip (30-120 FPS), so 120 ticks give ~1-4 s grace at
+    // the trigger threshold and 30 ticks (~0.25-1 s) under pressure to avoid streaming churn, while
+    // critical reclamation keeps a 2-frame window.
+    const u64 min_age = aggressive ? 2 : pressured ? 30 : 120;
     const size_t max_deletions = aggressive ? 64 : pressured ? 24 : 10;
     return {
         .ticks_to_destroy = std::min(min_age, gc_tick),

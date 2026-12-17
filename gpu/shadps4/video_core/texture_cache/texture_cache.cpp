@@ -25,6 +25,7 @@
 #include "video_core/texture_cache/host_compatibility.h"
 #include "video_core/texture_cache/texture_cache.h"
 #include "video_core/texture_cache/tile_manager.h"
+#include "video_core/renderer_vulkan/vk_amm_trace.h"
 
 namespace VideoCore {
 
@@ -1603,6 +1604,9 @@ u64 TextureCache::EvictImages(bool pressured, u64 ticks_to_destroy, size_t max_d
         const bool tiled = image.info.IsTiled();
         if (tiled && download) {
             // This is a workaround for now. We can't handle non-linear image downloads.
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().gc_pinned_tiled_skips, 1);
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().gc_pinned_tiled_skip_bytes,
+                                  image.info.guest_size);
             return false;
         }
         if (download && !pressured) {
@@ -1617,6 +1621,7 @@ u64 TextureCache::EvictImages(bool pressured, u64 ticks_to_destroy, size_t max_d
             ++gc_downloads;
         }
         ++gc_evictions;
+        Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().gc_evictions, 1);
         ++evicted;
         FreeImage(image_id);
         return false;
@@ -1641,14 +1646,18 @@ u64 TextureCache::ReclaimMemory() {
 void TextureCache::GarbageCollectImages() {
     Ps4Stats::Timer gc_timer{Ps4Stats::t_gc};
     if (instance.CanReportMemoryUsage()) {
+        const u64 budget_start = Vulkan::AmmTrace::NowNs();
         const auto status = instance.GetDeviceMemoryUsageAndBudget();
+        Vulkan::AmmTrace::AddElapsed(Vulkan::AmmTrace::Get().rc_gc_budget_ns, budget_start);
         total_used_memory = status.usage;
         UpdateGcThresholds(status.budget);
     }
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
+    const u64 lock_start = Vulkan::AmmTrace::NowNs();
     std::scoped_lock lock{mutex};
+    Vulkan::AmmTrace::AddElapsed(Vulkan::AmmTrace::Get().rc_gc_lock_ns, lock_start);
     const bool pressured = total_used_memory >= pressure_gc_memory;
     const auto pass1 = SelectTextureCacheGcPass(pressured, false, gc_tick);
     EvictImages(pressured, pass1.ticks_to_destroy, pass1.max_deletions);
@@ -1711,15 +1720,21 @@ void TextureCache::RunGarbageCollector() {
     // Command processor submissions run 65-80 times per frame: advance GC once per GPU frame
     // (with a submission fallback) so LRU ages represent real frames and driver budget queries
     // run ~60/s rather than ~9,000/s (#71). Critical pressure still runs immediately.
-    const bool frame_step = gc_cadence.Step(Ps4Stats::gpu_frames.load(std::memory_order_relaxed));
+    const u64 gpu_frame = Ps4Stats::gpu_frames.load(std::memory_order_relaxed);
+    const bool frame_step = gc_cadence.Step(gpu_frame);
     const bool critical_pending = critical_gc_memory != 0 && total_used_memory >= critical_gc_memory;
     if (!frame_step && !critical_pending) {
         return;
     }
+    const u64 rc_start = Vulkan::AmmTrace::NowNs();
     SCOPE_EXIT {
         if (frame_step) {
-            ++gc_tick;
+            VideoCore::AdvanceFrameClock(gc_tick, last_gc_gpu_frame, gpu_frame);
+            Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().gc_steps, 1);
         }
+        Vulkan::AmmTrace::Add(Vulkan::AmmTrace::Get().rc_gc_calls, 1);
+        Vulkan::AmmTrace::AddElapsed(Vulkan::AmmTrace::Get().rc_gc_ns, rc_start,
+                                     &Vulkan::AmmTrace::Get().rc_gc_max_ns);
     };
 
     GarbageCollectImages();

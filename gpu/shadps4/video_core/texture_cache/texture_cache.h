@@ -462,6 +462,7 @@ private:
     u64 pressure_gc_samplers = 0;
     u64 critical_gc_samplers = 0;
     u64 gc_tick = 0;
+    u64 last_gc_gpu_frame = 0; ///< Ps4Stats::gpu_frames at the previous GC step (AdvanceFrameClock)
     VideoCore::FrameCadence gc_cadence{};
     Common::LeastRecentlyUsedCache<ImageId, u64> lru_cache;
     Common::LeastRecentlyUsedCache<u64, u64> sampler_lru_cache;

@@ -5,11 +5,13 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "common/types.h"
 #include "video_core/buffer_cache/buffer.h"
 #include "video_core/frame_cadence.h"
+#include "video_core/renderer_vulkan/staging_pool_policy.h"
 
 namespace Vulkan {
 
@@ -74,8 +76,8 @@ private:
                                      VideoCore::MemoryType type);
     StagingBufferRef RequestLarge(u64 size, VideoCore::MemoryType type, bool deferred);
 
-    void TrimRing(Ring& ring);
-    void TrimLarge(std::vector<LargeBuffer>& cache);
+    void TrimRing(Ring& ring, const StagingTypePolicy& policy);
+    void TrimLarge(std::vector<LargeBuffer>& cache, const StagingTypePolicy& policy);
 
     void PublishStats() const;
 
@@ -83,9 +85,13 @@ private:
     Scheduler& scheduler;
 
     std::array<Ring, NUM_TYPES> rings;
-    u64 keep_blocks = 0; ///< ring blocks never trimmed
+    std::optional<size_t> keep_blocks_override; ///< ORDER1886_STAGING_KEEP_MB (lowers the keep floor)
+    u64 forced_budget_bytes = 0;                ///< ORDER1886_GC_BUDGET_MB
+    StagingPressureTracker pressure_tracker{};  ///< PROP-02 Normal/Elevated/Critical tier
+    bool adaptive = true; ///< ORDER1886_STAGING_ADAPTIVE=0: PROP-01 retention (LegacyStagingPolicy)
     std::array<std::vector<LargeBuffer>, NUM_TYPES> large_caches;
     u64 frame = 0;
+    u64 last_gpu_frame = 0; ///< Ps4Stats::gpu_frames at the previous trim step (AdvanceFrameClock)
     VideoCore::FrameCadence trim_cadence{};
 };
 
