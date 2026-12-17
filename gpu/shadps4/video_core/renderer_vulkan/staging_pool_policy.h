@@ -47,7 +47,6 @@ struct StagingBudgetInput {
     u64 dev_staging_bytes{};
     u64 forced_budget{};
     bool can_report_memory_usage{};
-    bool is_integrated{};
 };
 
 struct StagingPressureTracker {

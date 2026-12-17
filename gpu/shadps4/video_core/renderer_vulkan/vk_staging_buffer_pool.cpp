@@ -253,7 +253,6 @@ void StagingBufferPool::TickFrame() {
         .dev_staging_bytes = dev_staging_bytes,
         .forced_budget = forced_budget_bytes,
         .can_report_memory_usage = instance.CanReportMemoryUsage(),
-        .is_integrated = instance.IsIntegrated(),
     };
     if (budget_input.can_report_memory_usage) {
         const u64 budget_start = AmmTrace::NowNs();

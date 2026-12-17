@@ -5,7 +5,7 @@
 // cached counters under a read lock, but when >= 30 allocator operations happened since the last driver
 // budget fetch it refetches first (write lock + vkGetPhysicalDeviceMemoryProperties2). The cache expiry is
 // operation-counted, so sampling adds at most one budget query per second and never makes the budget
-// seen by WITHIN_BUDGET allocations older (accepted observer effect, docs/amm/DECISIONS.md). The deep reader (vmaBuildStatsString, walks every block under VMA's locks) runs only
+// seen by WITHIN_BUDGET allocations older (accepted observer effect). The deep reader (vmaBuildStatsString, walks every block under VMA's locks) runs only
 // when the owner creates "<trace>.mark".
 
 #include <array>

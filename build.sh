@@ -164,7 +164,7 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test amm-trace-test amm-trace-subprocess-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
     out/gpu/spirv-stage-builtins-test
@@ -183,6 +183,8 @@ if [[ ${1:-} == --test ]]; then
     out/gpu/framing-preview-test
     out/gpu/texture-cache-budget-test
     out/gpu/staging-pool-policy-test
+    out/gpu/amm-trace-test
+    out/gpu/amm-trace-subprocess-test
     out/gpu/blob-index-test
     out/gpu/artifact-capture-test
     out/gpu/image-rejection-test

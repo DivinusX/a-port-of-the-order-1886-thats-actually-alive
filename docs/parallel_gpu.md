@@ -94,7 +94,10 @@ Findings, in the order they were fixed:
    v0.2.80): the upload ring keeps 8 blocks (128 MiB), readback buffers survive 3000 frames idle,
    at most 4 large buffers are freed per frame, and nothing the GPU may still use is freed.
    `ORDER1886_STAGING_KEEP_MB` sets the ring floor; `ORDER1886_STAGING_ADAPTIVE=0` restores the
-   previous retention (512 MiB rings, 3000-frame idle frees, no caps).
+   previous retention (512 MiB rings, 3000-frame idle frees, no caps). Opt-in diagnostics, off by
+   default: `ORDER1886_AMM_TRACE=<new .csv>` samples GPU/VMA/staging memory and reclamation cost
+   once per second (write `<csv>.mark` for a deep VMA snapshot); `ORDER1886_STAGING_LOG=<.csv>`
+   logs every staging-buffer create, reuse and release.
 3. Write faults: a 256 KiB unprotect window (`ORDER1886_FAULT_WINDOW`) halves them again.
    `ORDER1886_UFFD=1` tracks writes with userfaultfd write-protection instead of mprotect (no
    address-space write lock, no mapping splits); read protection for readbacks still uses

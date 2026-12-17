@@ -3,7 +3,7 @@
 // PROJECT AMM-1 opt-in memory trace (ORDER1886_AMM_TRACE=<new csv path>). Observation only: nothing here
 // changes allocation, GC, staging or submission behaviour. Unset, empty or "0" disables it completely: the
 // enable flag is a constant read once at static initialisation, counter helpers return before touching an
-// atomic, and no sampler, thread or file exists. Design notes: docs/amm/AMM1_INSTRUMENTATION.md.
+// atomic, and no sampler, thread or file exists. Usage: docs/parallel_gpu.md.
 #pragma once
 
 #include <atomic>

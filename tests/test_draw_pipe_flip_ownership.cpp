@@ -4,7 +4,7 @@
 // pool's TrimRing/TrimLarge) must never run while the draw recording thread (stage B) is
 // inside a packet that uses the same caches (StagingBufferPool::Request from BufferCache).
 //
-// Production paths (docs/research/pkg-2/PROP01_R1_CONCURRENCY_AUDIT.md):
+// Production paths (PROP-01 R-1 concurrency audit, research/amm-v0279 history):
 //   CPU flip  sceVideoOutSubmitFlip (guest thread) -> VideoOutDriver::SubmitFlip ->
 //             Liverpool::SendCommand (always queues) -> Liverpool::ProcessCommands on the GPU
 //             command thread (stage A), which drains the draw pipe (ReasonCommands) before
