@@ -53,3 +53,20 @@ has a banner ("Applies at the next start…") and its own footer. The pills shri
 fit (4:3). `bash build.sh --test` exit 0, `perf-overlay-test` exit 0, Python speaker tests 16 OK.
 New `libps4gpu.so` sha256 `1354cf04730714d983b9df5144f7f1f9dcfddd09d307c67b9fdc88e17d96ae3c`;
 runtime unchanged (`738b7f87…`). The kit still holds the old library until the owner quits the game.
+
+### Condition B: HiFi 7+1, Speakers Auto (03:31:34, runtime PID 49307)
+- Automated: the default sink was `alsa_output.usb-Generic_USB_Audio-00.HiFi_7_1__Speaker__sink`, s32le 8ch (FL FR FC LFE RL RR SL SR). Boot log `20261217T083134…`: `port 0 opened (… device 8 ch, game told 8 speakers)`. The runtime had no `ORDER1886_AUDIO_*` variable, and its maps show the library `1354cf04…`.
+- F1 screenshot (guarded capture; active window = runtime PID before and after; 2560×1440): `_evidence/f1-B-audio-tab-auto-8ch.png`. It shows the Audio tab (five tabs, Q/E caps, no clipping), the banner, Speakers = Auto (default) with no badge, the note "the game mixes for 8 speakers (output device: 8 channels)", and the tab footer.
+- Owner: **voices distant** in Evidence. **The reported symptom reproduced under control.**
+- The owner then selected Stereo (2.0) in F1. settings.json → `"speaker_layout": "stereo"`; diff against the initial file shows only that key. mtime kept at 03:23:43 as designed. The owner closed the window (launcher log: "closed by user", backend exit 0) and pressed Play again in the still-open launcher. F1 has no in-game restart (`runtime_restart` is declared in the overlay, never called).
+
+### Condition C: HiFi 7+1, Speakers Stereo (03:33:55, runtime PID 50385)
+- Automated: backend command `--speaker-layout stereo`; the runtime environment has `ORDER1886_AUDIO_SPEAKERS=2`. Boot log `20261217T083355…`: `port 0 opened (… device 8 ch, game told 2 speakers)`. Same device, build, save and settings as B. runtime.ini content is unchanged apart from ordering and the launcher's one-time `menu_settings` marker (pre-existing behaviour, line 906).
+- Owner: **Evidence worked fine** (dialogue normal).
+
+### What A/B/C establish
+On the owner's stereo speaker pair, switching only what the game is told (8 → 2 speakers, same 8-channel output) turns
+distant dialogue into normal dialogue, and the 2-channel profile (A) is also normal. This is the controlled
+T1′ result: **the cause is the speaker layout reported to the game** (the game mixes for 7.1 and the channels beyond
+front L/R do not reach a stereo pair). It is not a v0.2.78 code regression. What these runs do **not** show:
+which exact channel carries the direct voice (no channel capture was taken), and behaviour on genuine surround speakers.
