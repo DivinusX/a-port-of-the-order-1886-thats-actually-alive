@@ -1,6 +1,6 @@
 # Development Roadmap — The Order: 1886: Actually Alive
 
-Updated December 15, 2026. The long-term engineering plan. The README carries the summary; this document holds the detailed
+Updated December 17, 2026. The long-term engineering plan. The README carries the summary; this document holds the detailed
 objectives. Priorities, version targets and features may evolve with feasibility, performance,
 stability and testing. No fixed release dates are announced.
 
@@ -57,14 +57,31 @@ and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-a
 
 ## Phase V — Performance & Frame Pacing (proposed v0.2.80+) — Planned
 
-Stuttering investigation is an early engineering priority and may proceed alongside memory research;
-the version targets describe proposed release sequencing, not a fixed investigation order.
+**Priority: High.** Owner-approved engineering sequence: complete and validate Adaptive Memory
+Management (AMM) first, then investigate and resolve gameplay stuttering, and only then advance
+PROJECT SMOOTH. Do not start the next workstream until the preceding one has been validated and
+consolidated. Windows is the primary performance investigation platform (RTX 5050 Laptop, 6 GB VRAM);
+Linux is reserved for final cross-platform validation. Version targets remain provisional.
+
+### Phase V-A — Stuttering investigation and resolution — High priority
 
 - Identify CPU/GPU stalls, shader and pipeline compilation delays, synchronization and streaming costs.
 - Measure frametime distributions, P99, 1% lows and cold versus warm cache behavior.
 - Prioritize consistent frame delivery over isolated peak FPS.
 - Validate improvements across representative hardware and demanding scenes without reducing fidelity.
 - Preserve stability and avoid unverified performance promises.
+
+### Phase V-B — PROJECT SMOOTH — High priority, queued after stuttering resolution
+
+- Assess and improve sustained frame pacing and consistency using measured cold/warm-cache baselines.
+- Audit and build on existing shader-cache and pipeline replay infrastructure (issue #17), including
+  unresolved pipeline replay limitations where evidence warrants investigation.
+- Evaluate hardware-aware shader and pipeline preparation before gameplay, persistent cache reuse,
+  and controlled compilation budgets. Use VODKA's preparation approach as architectural research,
+  not a direct implementation transplant; preserve compatibility with the native Vulkan renderer.
+- Validate improvements with comparable A/B metrics and actual gameplay; no universal stutter-free
+  guarantee or committed release date.
+- Begin only after Phase V-A is complete; no new work is authorized while AMM remains in progress.
 
 ## Parallel research — no committed release version
 
