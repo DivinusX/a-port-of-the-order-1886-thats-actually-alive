@@ -164,7 +164,7 @@ std::string SelfPath() {
     const DWORD n = GetModuleFileNameA(nullptr, buf, sizeof(buf));
     return std::string(buf, n);
 #else
-    return fs::read_link("/proc/self/exe").string();
+    return fs::read_symlink("/proc/self/exe").string();
 #endif
 }
 
