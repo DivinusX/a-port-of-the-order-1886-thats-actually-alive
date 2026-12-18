@@ -2,6 +2,16 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.80 — Adaptive Memory Management Update — (release date TBD) (Windows and Linux)
+
+- **Adaptive staging memory:** the staging-buffer pool that moves data between CPU and GPU no longer only grows during a session. Idle buffers are released in small, bounded steps, the upload ring keeps a minimum reserve, and how much is kept follows the memory pressure the driver reports.
+- **Frame-paced memory housekeeping:** reclamation ticks once per presented frame, so it keeps working in menus, loading screens and while the F1 menu is open.
+- **Measured (results vary by GPU, driver and scene):** Windows — staging memory kept after repeated loads about 1.1 GB → 300–350 MB (Puppet Queen, Under Siege). Linux (RX 9070 XT/RADV) — peak process VRAM about 135–180 MB lower; flat during 10 minutes with F1 open, where v0.2.79 grew about 330 MB and kept it.
+- **Not a frame-rate or stuttering fix; no exact performance parity claimed:** Linux matched pairs vs v0.2.79 measured about −2.6 % average FPS standing still and about +10 % hitch frequency on the move, both inside the pre-set acceptance limits, causes not identified; Windows pairs measured +1–3.5 %, within spread. Pre-existing periodic hitches remain. Short 10–20 ms stalls can occur on Linux in the first seconds after a load (driver memory free). Linux pacing was measured headless; desktop compositors and VRR not measured separately.
+- **Unchanged:** updater (`order1886-update-2`), runtime ABI, prepared format, shader cache, saves, launcher, F1 menu, Native/Legacy mouse, controller support, Speakers/audio, framing, cinematic and QTE protections, PlayGo, FSR 1/3.1/4 and DLSS providers. Experimental local multiplayer remains excluded.
+- **Validated:** Windows (native): Vulkan validation + synchronization validation 0 messages; memory, reclamation, loading, minimize/restore and rollback gates; maintainer 10/10 protected-feature check via the official launcher. Linux (CachyOS, RX 9070 XT/RADV): validation messages identical to v0.2.79; maintainer 10/10 via the official launcher; 4 matched performance pairs within acceptance bounds. Full native suites on both; release packages built by CI. DLSS not runtime-tested.
+- **Release notes:** [v0.2.80](docs/releases/v0.2.80.md)
+
 ## v0.2.79 — Audio & Interface Update — December 17, 2026 (Windows and Linux)
 
 - **Speakers setting (Auto / Stereo / 5.1 / 7.1):** fixes distant, echoey dialogue when the sound output reports 5.1 or 7.1 but only stereo speakers are heard. Auto (default) keeps the device's layout; Stereo, 5.1 and 7.1 tell the game that layout. One shared setting in the launcher (Game → Audio) and F1 (new Audio tab), applied on the next launch; F1 shows the requested and running layout, the speaker count the game was told, the device's channels and a Restart marker. Audio engine, mixing and downmix unchanged.

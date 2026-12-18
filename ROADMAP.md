@@ -79,7 +79,7 @@ contributor credit.
   fallback, Vert+ FOV, UI band/glyph fixes, F1 menu, Xbox prompts) fail loudly if a future merge
   drops them, plus a persistent `docs/verification/COMMUNITY_CONTRIBUTIONS.md` ledger.
 
-## Phase IV — Adaptive Memory Management (proposed v0.2.80) — Research
+## Phase IV — Adaptive Memory Management (v0.2.80) — Release candidate
 
 - Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
 - Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
