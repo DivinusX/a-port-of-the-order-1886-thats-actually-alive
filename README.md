@@ -5,29 +5,27 @@
 
 ## Development Roadmap
 
-The long-term plan for Actually Alive. Targets are provisional; full objectives and validation
-requirements are in [ROADMAP.md](ROADMAP.md).
+The long-term plan for Actually Alive. Targets are provisional; full objectives, evidence and validation requirements are in [ROADMAP.md](ROADMAP.md).
 
 | Phase | Milestone | Target | Status |
 | --- | --- | --- | --- |
-| I | Performance, Runtime Stability & Vulkan Synchronization | v0.2.72–v0.2.76 | Released |
-| II | Native PC Mouse Experience | v0.2.77 | Linux qualified · Windows pending |
-| III | PlayGo & Game Progression | v0.2.78 | Planned |
-| IV | Adaptive Memory Management | v0.2.79 | Research |
-| V | Performance & Frame Pacing | v0.2.80+ | Planned |
-| VI | **Next-Generation Rendering Architecture — Renderer 2.0** | v0.3.0 | Flagship goal |
-| VII | Local Co-op — Split-Screen Multiplayer | — | Long-term · experimental |
+| I | Performance, Runtime Stability & Vulkan Synchronization (PKG-1/PKG-2) | v0.2.72–v0.2.76 | Released |
+| II | PROJECT NATIVE MOUSE — Native PC Mouse Experience | v0.2.77 | Released |
+| III | Campaign Progression, Widescreen, Audio & Interface | v0.2.78–v0.2.79 | Released |
+| IV | PROJECT AMM — Adaptive Memory Management | v0.2.80 | Windows preview published · stable qualification pending |
+| V | PROJECT SMOOTH — Stuttering Resolution | v0.2.80 | Windows research validated · combined qualification pending |
+| VI | PROJECT CLARITY — Rendering Correctness & Visual Integrity | Proposed v0.2.81 | Next investigation |
+| VII | PROJECT VELOCITY — CPU/GPU Performance | Proposed v0.2.82+ | Planned |
+| VIII | **Next-Generation Rendering Architecture — Renderer 2.0** | Proposed v0.3.0 | Flagship goal |
+| IX | Local Co-op — Split-Screen Multiplayer | — | Long-term · experimental |
 
-**Near-term priorities:** finish native mouse release verification, investigate chapter-loading
-and progression issues, reduce avoidable memory pressure, and prioritize consistent frametimes
-and stuttering investigation.
+**Near-term priorities:** qualify the combined AMM + SMOOTH stable candidate, then investigate black-frame flicker, facial artifacts, geometry/texture flickering and lighting/shadow stability in PROJECT CLARITY. Windows is the primary investigation platform; Linux is the final cross-platform validation target.
 
-**Parallel research:** temporal upscaling and image quality (DLSS/FSR super resolution), and
-cinematic control and quality-of-life improvements. No release version is committed for these tracks.
+**Current stable baseline:** v0.2.79. The Windows-only [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) is a manual-download experimental AMM build, not a stable update. The combined v0.2.80 release is not yet published; its Linux performance gate remains unresolved.
 
-**Ongoing compatibility and visual correctness:** facial rendering artifacts ([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)),
-NVIDIA Pascal, Intel Arc and integrated graphics remain distinct validation targets. The hardware
-warning above remains in effect.
+**Parallel research:** PROJECT TSR (temporal upscaling and image quality), cinematic control and quality-of-life improvements. No release version is committed for these tracks.
+
+**Ongoing compatibility:** NVIDIA Pascal, Intel Arc and integrated graphics remain distinct validation targets. The hardware warning above remains in effect. CLARITY includes facial rendering ([#27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)), black-frame/lighting artifacts ([#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67)), geometry/texture flicker ([#117](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/117), [#64](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/64)) and visual pop-in ([#61](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/61), [#125](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/125)).
 
 **Renderer 2.0:** architectural research into dependency-aware parallel command preparation,
 reduced serial CPU-side submission bottlenecks and better rendering scalability. Stable native
@@ -140,6 +138,12 @@ Every release has a full write-up in [CHANGES.md](CHANGES.md), with evidence in
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| **v0.2.80** | Upcoming (not released) | **Adaptive Memory & Smoothness Update — PROJECT AMM + PROJECT SMOOTH.** Planned combined stable release: adaptive staging memory reclamation and improved warm-cache shader/pipeline reuse. Windows research shows lower memory use and fewer recompilation hitches; final combined qualification and Linux release decision pending. Cold-cache stutter and visual artifacts are not claimed fixed. |
+| **v0.2.80-go-preview.1** | Dec 19, 2026 | **Windows experimental AMM preview** (manual download only, no automatic update). Matched RTX 5050 Laptop (8 GiB) tests: post-reload dedicated + shared GPU memory −576–800 MiB; private memory −587–809 MiB. Linux not included because its CI performance gate failed. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1)). |
+| **v0.2.79** | Dec 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Audio & Interface Update**: Speakers layout selection (Auto/Stereo/5.1/7.1), redesigned F1 menu, and device-aware input prompts. Linux owner-tested audio and interface; Windows CI/package gates, native gameplay not qualified in this release. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79)). |
+| **v0.2.78** | Dec 16, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Campaign Progression & Widescreen Update**: experimental 16:9 Vert+ (CUSA00785 v01.02), PlayGo metadata validation, Native Mouse chapter selection fix. #40 and #118 remain open pending reporter feedback. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78)). |
+| **v0.2.77** | Dec 15, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Native PC Mouse Input Update**: direct camera input, independent ADS sensitivity, menu pointer, capture recovery, Native/Legacy selection (Legacy default), and Infinite Throwables. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.77)). |
+| **v0.2.76** | Dec 11, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Vulkan Stability Update (PKG-2)**: bounded GDS clear at high render widths, depth and attachment synchronization, per-image acquire fences, hardened acquire lifecycle and LTO verification. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.76)). |
 | **v0.2.75** | Dec 9, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Vulkan Stability, Shader Correctness & Settings Persistence Update**: device-loss breadcrumbs and clean exit 23 in semaphore waits and swapchain paths, swapchain recreation under the submit lock, invalid vertex-stage SPIR-V `Flat` decorations removed, stage-gated `subgroupSize=64`, shader cache version 18 (older caches rebuilt once), F1 changes kept on fresh installs and runtime-owned settings kept across Play. Linux validated on an RX 9070 XT (cache migration under Vulkan validation, tarball upgrade from v0.2.74, F1 persistence across restart); frame pacing and memory equal to v0.2.74. Linux upgrades by extracting the tarball over the existing folder ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.75)). |
 | **v0.2.74** | Dec 8, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Cheat Stability Hotfix**: no more crash to desktop when firing with Infinite Health enabled (#104); Enemy One-Hit Kill gets the same guard; nothing changes with cheats off ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.74)). |
 | **v0.2.73** | Dec 7, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Windows Facial Rendering & Visual Stability Update**: reduced intermittent black facial artifacts in some Windows cinematics (#27 still open; Linux unchanged) and a new F1 Debugging tab with F7/F8/F10 local captures; v0.2.72 performance preserved ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.73)). |
