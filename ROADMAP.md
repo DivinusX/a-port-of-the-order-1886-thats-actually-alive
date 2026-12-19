@@ -1,6 +1,6 @@
 # Development Roadmap — The Order: 1886: Actually Alive
 
-Updated December 17, 2026. The long-term engineering plan. The README carries the summary; this document holds the detailed
+Updated December 19, 2026. The long-term engineering plan. The README carries the summary; this document holds the detailed
 objectives. Priorities, version targets and features may evolve with feasibility, performance,
 stability and testing. No fixed release dates are announced.
 
@@ -25,94 +25,71 @@ still stutter. No promise of sustained 60 FPS.
 Subsequent releases through v0.2.76 continued runtime stability and Vulkan synchronization work.
 See the [published release history](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases) for shipped changes.
 
-## Phase II — Native PC Mouse Experience (v0.2.77) — Final qualification
+## Phase II — PROJECT NATIVE MOUSE: Native PC Mouse Experience (v0.2.77) — Released
 
-Native mouse input is the focus of the next release. Linux functional qualification is complete;
-Windows release verification is pending. This milestone is not yet a published release.
+- Direct native mouse camera input as an alternative to Legacy controller-stick emulation.
+- Independent look and ADS sensitivity, configurable aim assist, menu pointer and input switching.
+- Preserve QTEs, cinematics, settings and launcher behavior; special interaction routes remain subject to validation.
+- Windows and Linux release qualification completed for this milestone.
 
-- Native mouse camera input rather than controller-stick emulation in Native mode.
-- Independent look and ADS sensitivity, configurable aim assist and Legacy mode compatibility.
-- Mouse capture recovery, menu interaction and switching between controller and keyboard/mouse.
-- Preserve gameplay progression, QTEs, cinematics, saved settings and the original launcher.
-- Complete cross-platform release verification before publication.
+Related community requests: [#34](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/34) and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/109). [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.77).
 
-Related community requests: [#34](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/34)
-and [#109](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/109).
+## Phase III — Campaign Progression, Widescreen, Audio & Interface (v0.2.78–v0.2.79) — Released
 
-## Phase III — PlayGo & Game Progression (proposed v0.2.78) — Planned
+- v0.2.78: PlayGo metadata validation and serialized calls, Native Mouse chapter selection fix, and experimental 16:9 Vert+ framing without horizontal cropping. Chapter-loading reports [#40](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/40) and [#118](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/118) remain open pending reporter confirmation.
+- v0.2.79: shared Speakers layout option (Auto / Stereo / 5.1 / 7.1), redesigned F1 interface and input-aware button prompts. Surround device coverage and native Windows gameplay qualification had limitations documented in the release notes.
 
-- Investigate chapter-loading and progression failures across supported game editions.
-- Validate PlayGo metadata handling and fully installed local game layouts.
-- Preserve legitimate chunk validation, saves, checkpoints and existing compatibility.
-- Reproduce reported failures and validate targeted fixes before release.
-- Related report: [#40](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/40).
+[v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) · [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79). v0.2.79 remains the latest stable baseline at this roadmap update.
 
-## Phase IV — Adaptive Memory Management (proposed v0.2.79) — Research
+## Phase IV — PROJECT AMM: Adaptive Memory Management (v0.2.80) — Release preparation
 
-- Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
-- Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
-- Reduce avoidable memory pressure without sacrificing fidelity or introducing GPU hazards.
-- Benchmark sustained gameplay and memory-constrained configurations on both platforms.
-- Publish measured results only after comparable validation.
+Staging memory follows demand, idle buffers are reclaimed in bounded steps, and housekeeping runs at frame cadence, including during menus and loading. The Windows-only experimental [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) is publicly available as a manual download, not an automatic stable update.
 
-## Phase V — Performance & Frame Pacing (proposed v0.2.80+) — Planned
+- Windows RTX 5050 Laptop (8 GiB), three matched pairs: GPU dedicated + shared memory after reload fell by 576–800 MiB; process private memory fell by 587–809 MiB. Average FPS changes were +0.1% stationary and −1.7% on the route; no parity or universal savings claimed.
+- Linux: memory savings reproduced; matched CI route average FPS was −5.8%, failing the pre-registered −5% release threshold. Further investigation estimated −3.1% with substantial uncertainty, and the proposed texture-eviction mechanism was contradicted. Cause remains unresolved; competing workloads were documented in later experiments but are not established as the cause of the CI result.
+- The stable combined candidate requires qualification and a documented Linux release decision. The preview is not evidence of a Linux release pass.
 
-**Priority: High.** Owner-approved engineering sequence: complete and validate Adaptive Memory
-Management (AMM) first, then investigate and resolve gameplay stuttering, and only then advance
-PROJECT SMOOTH. Do not start the next workstream until the preceding one has been validated and
-consolidated. Windows is the primary performance investigation platform (RTX 5050 Laptop, 6 GB VRAM);
-Linux is reserved for final cross-platform validation. Version targets remain provisional.
+## Phase V — PROJECT SMOOTH: Stuttering Resolution (v0.2.80) — Release preparation
 
-### Phase V-A — Stuttering investigation and resolution — High priority
+Windows research identified a repeat-session shader compilation mechanism: conservative replay rules refused 402 of 713 cached SRT-fallback pipelines in the test cache. With Enhanced Replay enabled, all 713 were accepted; repeated warm-cache tests eliminated the observed compilation-related gameplay bursts.
 
-- Identify CPU/GPU stalls, shader and pipeline compilation delays, synchronization and streaming costs.
-- Measure frametime distributions, P99, 1% lows and cold versus warm cache behavior.
-- Prioritize consistent frame delivery over isolated peak FPS.
-- Validate improvements across representative hardware and demanding scenes without reducing fidelity.
-- Preserve stability and avoid unverified performance promises.
+- One controlled diagnostic comparison on RTX 5050 Laptop: shader translations 493 → 11 (−97.8%); measured gameplay hitches 23 → 0; route average FPS 49.75 → 54.02; route p99 frame time 53.97 → 26.36 ms. These are scenario-specific results, not a guarantee of all-game or all-hardware gains.
+- Two additional alternating ON/OFF pairs reproduced zero route and initial-settle hitches with replay enabled; startup warm-up takes several seconds longer. A host slowdown affected one pair and stationary throughput is not fully characterized.
+- The owner reported PASS for newspaper/photo/lantern/weapon prompts, textures, QTE, F1, Native Mouse and restart. Final runtime log confirmation and combined AMM + SMOOTH release qualification remain required.
+- Cold-cache compilation, periodic Linux hitching and intermittent black frames are separate open problems. Linux replay has historical performance trade-offs; a global default change is not yet qualified.
+- Preserve visual correctness, existing controls, settings, providers, saves, synchronization protections and updater compatibility. Windows first, Linux final; do not claim a stutter-free game or release before the gates are resolved.
 
-### Phase V-B — PROJECT SMOOTH — High priority, queued after stuttering resolution
+## Phase VI — PROJECT CLARITY: Rendering Correctness & Visual Integrity (proposed v0.2.81) — Next priority / investigation
 
-- Assess and improve sustained frame pacing and consistency using measured cold/warm-cache baselines.
-- Audit and build on existing shader-cache and pipeline replay infrastructure (issue #17), including
-  unresolved pipeline replay limitations where evidence warrants investigation.
-- Evaluate hardware-aware shader and pipeline preparation before gameplay, persistent cache reuse,
-  and controlled compilation budgets. Use VODKA's preparation approach as architectural research,
-  not a direct implementation transplant; preserve compatibility with the native Vulkan renderer.
-- Validate improvements with comparable A/B metrics and actual gameplay; no universal stutter-free
-  guarantee or committed release date.
-- Begin only after Phase V-A is complete; no new work is authorized while AMM remains in progress.
+Four distinct investigation tracks; symptom similarity is not proof of a common cause. Start with reproducible evidence and protect AMM, SMOOTH and already qualified rendering behavior.
+
+| Track | Scope | Community evidence |
+| --- | --- | --- |
+| CLARITY-01 | Full-scene black frames, intermittent lighting loss and presentation correctness | [#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67); owner capture with FSR 1 |
+| CLARITY-02 | Intermittent black facial spots during cinematics, close-ups and outdoor lighting; depth/precision and lighting-pass correctness | [#27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27) |
+| CLARITY-03 | Geometry and texture flicker, z-fighting, missing models and pop-in; distinguish rendering defects from first-use shader compilation | [#117](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/117), [#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67), [#64](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/64), [#61](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/61), [#125](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/125); related [#91](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/91) |
+| CLARITY-04 | Intermittent shadows, lighting and effects; preserve existing qualified shadow fixes | [#64](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/64), [#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67) |
+
+Investigate on Windows first, validate on Linux last. Use targeted reproductions, frame-by-frame evidence and controlled A/B tests; verify fixes across affected scenes and preserve fidelity. No issue is declared resolved by this roadmap. NVIDIA Pascal and Intel/iGPU compatibility remain separately scoped.
+
+## Phase VII — PROJECT VELOCITY: CPU/GPU Performance (proposed v0.2.82+) — Planned
+
+After CLARITY, profile real CPU/GPU bottlenecks, command preparation, draw submission, resource transfers, shader execution and avoidable waits. Improve sustained FPS and frame pacing without lowering visual quality or reverting correctness protections. Start with the RTX 5050 Laptop (8 GiB dedicated VRAM), then qualify on Linux. No fixed performance gains or dates.
 
 ## Parallel research — no committed release version
 
-### Temporal Upscaling & Image Quality
+### PROJECT TSR — Temporal Upscaling & Image Quality — Ongoing research
 
-Investigate genuine temporal super resolution, internal render scaling and quality modes for
+Existing DLSS and FSR provider integration is distinct from full temporal super-resolution qualification. Investigate genuine temporal super resolution, internal render scaling and quality modes for
 DLSS and FSR where technically feasible. Validate motion vectors, depth, jitter, exposure,
 temporal history and image quality before claiming support. Existing antialiasing or provider
 integration does not by itself establish true low-resolution temporal upscaling.
 
-### Cinematic Control & Quality of Life
+### Cinematic Control & Quality of Life — Research
 
 Investigate safe cinematic skipping, fast-forward and checkpoint navigation. Preserve story events,
 scripted transitions, interactive sequences, QTEs, streaming, audio and save integrity.
 These are research objectives, not features promised for an upcoming release.
-
-## Cross-cutting — Facial Rendering & Visual Stability — Open
-
-Resolve intermittent flickering black spots on the main playable character's face
-([Issue #27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)).
-
-Objectives:
-- Investigate and resolve Issue #27.
-- Correct the intermittent flickering black spots on the character's face.
-- Investigate depth and shader-precision discrepancies.
-- Improve rendering correctness across NVIDIA and AMD GPUs.
-- Prevent regressions on carpets, windows, shadows and other surfaces.
-- Preserve all accepted performance optimizations and original fidelity.
-
-Not resolved yet; the artifact is not claimed to affect only the main character on every
-configuration.
 
 ## Cross-cutting — Expanded GPU Compatibility — Planned
 
@@ -141,7 +118,7 @@ Do not assume missing capabilities can always be emulated efficiently; do not pr
 every Intel GPU or every GTX 10 configuration. The existing hardware compatibility warning stays
 until actual testing justifies updating it.
 
-## Phase VI — Next-Generation Rendering Architecture: Renderer 2.0 (proposed v0.3.0) — Flagship
+## Phase VIII — Next-Generation Rendering Architecture: Renderer 2.0 (proposed v0.3.0) — Flagship
 
 The most ambitious initiative: an architectural evolution to overcome the serial CPU-side
 submission bottleneck and improve scalability, not another set of incremental tweaks.
@@ -162,7 +139,7 @@ isolated experimental prototype → concurrency & memory correctness validation 
 scalability benchmarking → cross-platform gameplay validation → production integration only if
 justified by evidence. Research-driven; no guaranteed gains or dates.
 
-## Phase VII — Local Co-op: Split-Screen Multiplayer — Long-term (experimental)
+## Phase IX — Local Co-op: Split-Screen Multiplayer — Long-term (experimental)
 
 An early experimental split-screen implementation already exists (independent camera perspectives
 in the same world). Long-term goal: a fully playable two-player local co-op campaign.
