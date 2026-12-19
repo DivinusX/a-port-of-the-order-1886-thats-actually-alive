@@ -30,6 +30,7 @@ ASSETS = BUNDLE / "launcher" / "order1886"
 sys.path.insert(0, str(BUNDLE))
 from launcher.order1886_lang import LANGUAGES, translate
 STATE = ROOT / "user" / "order1886"
+REPLAY_MIGRATION = "replay_srt_fallback_v0280"
 # Page order adapted from mateussmeneses/theorder1886-port, GPL-2.0-or-later.
 # Reference: 7822ee56c2169f15ecde5d80f39e96143a252464, launcher/port_launcher_win.py.
 
@@ -225,6 +226,11 @@ def load_launch_settings(state: Path, saved: dict | None = None) -> dict:
     import order1886
     if saved is None:
         saved = read_settings(state / "settings.json")
+    if sys.platform == "win32" and not saved.get(REPLAY_MIGRATION):
+        # v0.2.80 turns Enhanced replay on for Windows. Earlier launchers saved every key, so a stored
+        # false is the old default rather than a choice: convert it once. The marker is saved with the
+        # next settings change, so a later explicit Off is kept.
+        saved = {**saved, "replay_srt_fallback": True, REPLAY_MIGRATION: True}
     values = {
         **saved,
         "game_dir": str(saved.get("game_dir", order1886.default_game_dir())),

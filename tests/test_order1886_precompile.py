@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import sys
 import threading
 import unittest
 from unittest.mock import patch
@@ -42,8 +43,10 @@ class ReplayEnvironmentTests(unittest.TestCase):
         return order1886.runtime_environment(self.runtime, self.state, settings,
                                              inherited if inherited is not None else {})
 
-    def test_default_policy_stays_conservative(self):
-        self.assertEqual(self.env({})['ORDER1886_REPLAY_SRT_FALLBACK'], '0')
+    def test_default_is_on_for_windows_only(self):
+        # v0.2.80: Windows qualified the replay (SR-2/SR-3 + owner glyph check); Linux stays opt-in.
+        self.assertEqual(self.env({})['ORDER1886_REPLAY_SRT_FALLBACK'],
+                         '1' if sys.platform == 'win32' else '0')
 
     def test_persisted_setting_reaches_the_runtime(self):
         self.assertEqual(self.env({'replay_srt_fallback': True})['ORDER1886_REPLAY_SRT_FALLBACK'], '1')
@@ -52,6 +55,39 @@ class ReplayEnvironmentTests(unittest.TestCase):
         env = self.env({'replay_srt_fallback': False},
                        {'ORDER1886_REPLAY_SRT_FALLBACK': '1'})
         self.assertEqual(env['ORDER1886_REPLAY_SRT_FALLBACK'], '1')
+
+
+class ReplayMigrationTests(unittest.TestCase):
+    """v0.2.80 turns a stored pre-v0.2.80 false into On once on Windows; a later explicit Off stays."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.state = Path(self.temp.name) / 'user'
+        self.state.mkdir()
+        self.settings = self.state / 'settings.json'
+        self.settings.write_text(json.dumps({'replay_srt_fallback': False, 'vsync': True}))
+
+    def stored(self):
+        return json.loads(self.settings.read_text())
+
+    @patch('sys.platform', 'win32')
+    def test_old_stored_false_becomes_on_and_is_marked_on_next_save(self):
+        self.assertTrue(common.load_launch_settings(self.state)['replay_srt_fallback'])
+        worker.Worker(self.state, worker.PROJECT_ROOT).dispatch('settings.set', {'values': {'vsync': False}})
+        self.assertTrue(self.stored()['replay_srt_fallback'])
+        self.assertTrue(self.stored()[common.REPLAY_MIGRATION])
+
+    @patch('sys.platform', 'win32')
+    def test_explicit_off_after_upgrade_is_kept(self):
+        app = worker.Worker(self.state, worker.PROJECT_ROOT)
+        app.dispatch('settings.set', {'values': {'replay_srt_fallback': False}})
+        self.assertFalse(self.stored()['replay_srt_fallback'])
+        self.assertFalse(common.load_launch_settings(self.state)['replay_srt_fallback'])
+
+    @patch('sys.platform', 'linux')
+    def test_linux_keeps_the_stored_value(self):
+        self.assertFalse(common.load_launch_settings(self.state)['replay_srt_fallback'])
 
 
 class PrecompileCommandTests(unittest.TestCase):

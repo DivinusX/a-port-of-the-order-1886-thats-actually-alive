@@ -580,7 +580,8 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
     # switch. A value the player set in the launcher's own environment wins, so a deliberate
     # diagnostic override is never silently replaced by the persisted setting.
     if 'ORDER1886_REPLAY_SRT_FALLBACK' not in (os.environ if inherited is None else inherited):
-        env['ORDER1886_REPLAY_SRT_FALLBACK'] = '1' if settings.get('replay_srt_fallback', False) else '0'
+        env['ORDER1886_REPLAY_SRT_FALLBACK'] = '1' if settings.get(
+            'replay_srt_fallback', GRAPHICS_DEFAULTS['replay_srt_fallback']) else '0'
     # A build with different renderer code must never replay another build's
     # persistent shader data. Keep older build caches available for rollback.
     cache_abi = SHADER_CACHE_ABI
@@ -880,7 +881,10 @@ GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotro
                      'overlay_frametime': True, 'overlay_gpu': False, 'overlay_cpu': False,
                      'overlay_memory': False, 'async_shaders': True, 'background_warmup': False,
                      'parallel_warmup': False, 'speculative_readbacks': False,
-                     'replay_srt_fallback': False,
+                     # Enhanced replay (v0.2.80, PROJECT SMOOTH): on by default on Windows, where it
+                     # removed the warm-restart compile burst (SR-2/SR-3) and passed the prompt-glyph
+                     # check; Linux stays opt-in until its Ch. VI 60 FPS trade-off (#71) is requalified.
+                     'replay_srt_fallback': sys.platform == 'win32',
                      'sun_sync': 1, 'htile_expand': True,
                      # HDR10 output (#66): on/off applies at the next launch; paper white and peak
                      # (nits) and the highlight start (percent of SDR white) the runtime reads live.
