@@ -2,6 +2,43 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
+## v0.2.80 — Adaptive Memory & Smoothness Update — Upcoming / not released
+
+Planned stable combination of PROJECT AMM and PROJECT SMOOTH. Final integrated build, platform qualification, replay policy and release authorization remain pending. See [ROADMAP.md](ROADMAP.md) for current evidence and restrictions.
+
+- AMM: adaptive CPU-to-GPU staging buffer retention, bounded reclamation and frame-paced housekeeping.
+- SMOOTH: reuse of cached SRT-fallback pipelines to reduce repeat-session shader translations and associated hitches. The Windows diagnostic comparison measured 493 → 11 translations and 23 → 0 gameplay hitches in the tested warm-cache scenario, with a longer startup warm-up. These are research results, not measurements of the final combined package.
+- Linux performance qualification is unresolved; no stable release or universal performance improvement claimed. Cold-cache compilation and visual defects remain open; PROJECT CLARITY is the next planned investigation.
+
+## v0.2.80-go-preview.1 — Adaptive Memory Management (Windows experimental preview) — December 19, 2026
+
+- Manual-download Windows-only AMM preview; excluded from automatic updater delivery. v0.2.79 remains the stable baseline.
+- RTX 5050 Laptop (8 GiB), three matched pairs: post-reload dedicated + shared GPU memory −576–800 MiB; process private memory −587–809 MiB. Mean stationary FPS +0.1%, route −1.7%. These results are specific to the tested configuration; no stutter fix or parity is claimed by AMM alone.
+- Linux CI candidate route FPS −5.8%, beyond the preset release gate. Linux was not distributed.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1).
+
+## v0.2.79 — Audio & Interface Update — December 17, 2026 (Windows and Linux)
+
+- **Speakers setting (Auto / Stereo / 5.1 / 7.1):** fixes distant, echoey dialogue when the sound output reports 5.1 or 7.1 but only stereo speakers are heard. Auto (default) keeps the device's layout; Stereo, 5.1 and 7.1 tell the game that layout. One shared setting in the launcher (Game → Audio) and F1 (new Audio tab), applied on the next launch; F1 shows the requested and running layout, the speaker count the game was told, the device's channels and a Restart marker. Audio engine, mixing and downmix unchanged.
+- **New F1 menu design:** flat charcoal, ivory and antique-brass styling, Cinzel title and headings (SIL OFL), the game's emblem taken at launch from the player's own game files (not shipped), flat tabs; all settings, bindings, persistence and the Cinematic framing comparison unchanged.
+- **Device-aware F1 prompts:** keyboard keys, PlayStation symbols (DualShock 4/DualSense) or Xbox letters follow the last meaningful input; connection alone or stick drift does not switch them.
+- **Unchanged:** updater (`order1886-update-2`), runtime ABI, prepared format, shader cache, saves, controls, launcher layout, mouse modes, framing, FSR 1/3.1/4 and DLSS providers.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): automated suites; Speakers verified by ear in *Evidence* (7.1 profile: Auto distant, Stereo normal; stereo profile: Auto normal); F1 design reviewed at 2560×1440; device-aware prompts unit-tested only (not physically verified). Windows: native CI build, tests, package smoke and updater gates; native Windows gameplay not qualified; DLSS not runtime-tested. Other chapters, 5.1, real surround speakers and streaming not tested.
+- **Release notes:** [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79)
+
+## v0.2.78 — Campaign Progression & Widescreen Update — December 16, 2026 (Windows and Linux)
+
+- **True 16:9 — No Black Bars. No Zoom. Real Vert+ FOV (experimental):** restores PR #78 (Oreo81): the original horizontal field of view is kept and the vertical view extends to fill 16:9 — no zoom, stretching or horizontal cropping. All-or-nothing site patching; 16:9 images prepared by earlier versions are rebuilt once automatically. Verified on CUSA00785 v01.02; executable-specific.
+- **Framing choice and previews:** Original cinematic aspect (default) or 16:9 Vert+ in the launcher (Graphics → Display → Framing) and F1 (Cinematic framing), restart to apply, with requested/running state; preview and **View comparison** in both, from real gameplay captures.
+- **Campaign progression (Issue #40):** PlayGo metadata validated from `playgo-chunk.dat` with an `archivemap.bin` fallback, fail-closed parsing, consistent content readiness and serialized PlayGo calls; boot log `PlayGo initialized; N chunks (…)`. #40 and #118 stay open pending reporter confirmation.
+- **Native Mouse Chapter Select:** a left click selects any mission right after the menu opens (previously only the first until the chapter changed).
+- **Contextual cinematic fill:** the F1 "Cinematic picture fills the window" option shows only while Original framing runs.
+- **Security maintenance:** frontend build tool vite 7.3.8 (GHSA-p4f5-76q4-ffq7); build-time only, not shipped.
+- **Unchanged:** updater (`order1886-update-2`), runtime ABI, prepared format, shader cache, saves, controls, launcher layout, FSR 1/3.1/4 and DLSS providers.
+- **Validated:** Linux (CachyOS, RX 9070 XT/RADV): automated suites, maintainer physical qualification, portable package smoke. Windows: native CI build, tests, package smoke and updater gates; gameplay checked by the maintainer under Wine only (maintainer-reported, not corroborated by recorded logs) — native Windows gameplay not qualified; DLSS not runtime-tested on NVIDIA. FSR 3.1/4 run at native resolution (no resolution-scaling presets).
+- **Credits:** Oreo81 (PR #78), saxons-kicks (`theorder1886-port`), illusion (01.02 patches), kevnician (#40 analysis), DivinusX.
+- **Release notes:** [v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78)
+
 ## v0.2.77 — Native PC Mouse Input Update — December 15, 2026 (Windows and Linux)
 
 - **Native Mouse Input (research/native-pc-mouse, Issues #34 and #109):** mouse movement drives the gameplay camera directly instead of emulating the right stick, gated on the game's own camera-ownership states. Covered and uncovered weapon aiming, ADS entry/release blends, grenade aiming and Blacksight keep their documented behaviors; the F1 ADS multiplier applies to the native contribution on the conventional aim route only. Off by default; selected in the launcher Controls page or F1 → Controls (restart applies the mode).
