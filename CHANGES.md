@@ -2,7 +2,14 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
-## v0.2.80 — Adaptive Memory & Smoothness Update — (release date TBD) (Windows and Linux)
+## v0.2.81 — Native Mouse Compatibility Hotfix — December 20, 2026 (Windows and Linux)
+
+- **Native Mouse in scripted camera views (#121):** the mouse now steers the view in Tesla's scoped-rifle tutorial (Chapter II *Amongst Equals*, Scene 2) and the TS-28 monocular (Chapter III *Inequalities*, Scene 6) in **Native** mode, where previously only the controller did; direct native camera control resumes automatically when the view ends. In these two measured states the mouse is carried through the game's own view-steering path (sensitivity and invert respected); normal gameplay keeps the true Native Mouse 1:1 path unchanged, including ADS, Aim Assist, menu pointer and controller switching.
+- **Validated:** Windows — owner physical validation through the normal launcher **15/15 PASS, 0 FAIL** (both fixed sequences, magnified scope, interactive cinematics, mouse-driven + conventional QTEs, ADS, Aim Assist, F1, controller, persistence, shutdown) and the full automated suite on the release source (input regressions incl. 62/62 mutants, native build checks). Linux — CI build, native checks and package smoke; **physical Linux validation waived** (not passed).
+- **Unchanged:** everything else in v0.2.80 — AMM, SMOOTH, updater (`order1886-update-2`), runtime ABI, prepared/shader-cache/save formats, F1/F9, launcher, audio, framing, glyphs, cheats, FSR/DLSS, Vulkan stability. Experimental local multiplayer remains excluded.
+- **Release notes:** [v0.2.81](docs/releases/v0.2.81.md)
+
+## v0.2.80 — Adaptive Memory & Smoothness Update — December 20, 2026 (Windows and Linux)
 
 - **PROJECT SMOOTH — full warm-cache shader replay:** cached pipelines from earlier sessions are now replayed in full at start-up, including the variants the conservative policy used to skip (#79). The launcher setting is now named *Enhanced Replay — PROJECT SMOOTH*. Windows: on by default; earlier saved settings are switched on once and a later Off is kept. Linux: still opt-in, saved choices unchanged (#71 trade-off). Measured on Windows (RTX 5050 Laptop, warm cache, two matched pairs vs v0.2.79): compile freezes after loading and on the route 8–12 → 0, route average FPS +14.6 %, route p99 −28 to −45 %; start-up preparation about 13–14 s instead of 6–8 s.
 - **PROJECT AMM — adaptive staging memory:** idle staging buffers are released in small, bounded steps paced by presented frames (also in menus and F1); the upload ring keeps a reserve; retention follows driver memory pressure. Windows fresh cache: about 465 MiB less process memory after a reload; warm cache with full replay: GPU memory 105–668 MiB lower but process memory −551 to +262 MiB. No universal saving is claimed.

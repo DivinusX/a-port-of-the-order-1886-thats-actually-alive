@@ -29,6 +29,8 @@ See the [published release history](https://github.com/DivinusX/a-port-of-the-or
 
 v0.2.77 was published on December 15, 2026 with native mouse input for both platforms.
 Linux and Windows native functional qualification are complete.
+v0.2.81 (December 20, 2026) — Native Mouse compatibility hotfix: mouse control in Tesla's scoped
+rifle tutorial and the TS-28 monocular scripted camera views (#121).
 
 - Native mouse camera input rather than controller-stick emulation in Native mode.
 - Independent look and ADS sensitivity, configurable aim assist and Legacy mode compatibility.
@@ -79,7 +81,7 @@ contributor credit.
   fallback, Vert+ FOV, UI band/glyph fixes, F1 menu, Xbox prompts) fail loudly if a future merge
   drops them, plus a persistent `docs/verification/COMMUNITY_CONTRIBUTIONS.md` ledger.
 
-## Phase IV — Adaptive Memory Management (v0.2.80) — Release candidate
+## Phase IV — Adaptive Memory Management (v0.2.80) — Released (Dec 20, 2026)
 
 - Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
 - Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
