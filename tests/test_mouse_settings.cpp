@@ -211,6 +211,9 @@ void TestConcurrentAccess() {
     auto& v = Ps4Settings::Get();
     std::atomic<bool> stop{false};
     std::atomic<long> reads{0}, bad{0};
+    // Initial values before the reader starts: it must never see the previous test's settings.
+    v.mouse_sensitivity = 50;
+    v.mouse_ads_scale = 0.3f;
     std::thread reader([&] {
         while (!stop.load()) {
             const auto s = Ps4NativeMouse::Settings::From(v.mouse_sensitivity.load(), v.mouse_invert_y.load());
@@ -220,8 +223,7 @@ void TestConcurrentAccess() {
             reads.fetch_add(1);
         }
     });
-    v.mouse_sensitivity = 50;
-    v.mouse_ads_scale = 0.3f;
+    while (reads.load() == 0) std::this_thread::yield();
     for (int i = 0; i < 200000; ++i) {
         v.mouse_sensitivity = i % 2 ? 300 : 50;
         v.mouse_ads_scale = i % 2 ? 1.5f : 0.3f;
