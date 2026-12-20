@@ -28,7 +28,16 @@
 > **You need your own extracted PS4 copy of The Order: 1886.** No game executable, game files, firmware or saves are included. Actually Alive is an unofficial community project, not affiliated with Sony Interactive Entertainment or Ready at Dawn.
 
 > [!NOTE]
-> **Release status:** v0.2.79 remains the stable baseline at the time of this documentation update. The Windows-only [AMM experimental preview v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) is a separate manual download, excluded from automatic updates. The combined v0.2.80 AMM + SMOOTH release is in preparation; final qualification and the Linux release decision are pending.
+> **Latest stable release: [v0.2.80 — Adaptive Memory & Smoothness Update](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80)** · Windows and Linux. PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
+
+## Download & play
+
+| Windows | Linux |
+| :--- | :--- |
+| [Download Windows x86-64 ZIP](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-win-x86_64-v0.2.80.zip) | [Download Linux x86-64 tar.gz](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-linux-x86_64-v0.2.80.tar.gz) |
+| Existing installations can use the launcher's updater. | Update manually — no in-app updater. Keep your `user` folder. |
+
+Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time migration for existing installations; subsequent Off choices are respected). On Linux it is **opt-in** under **System → Advanced → Enhanced Replay — PROJECT SMOOTH**. First launch may rebuild the shader cache. [Release notes and compatibility limits](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
 
 ## The experience
 
@@ -51,15 +60,23 @@
 | **PKG-1 / PKG-2** | Runtime stability and Vulkan synchronization | Released through v0.2.76 |
 | **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77 |
 | **CAMPAIGN / INTERFACE** | PlayGo, widescreen, audio and interface | Released in v0.2.78–79 |
-| **AMM** | Adaptive Memory Management | Windows preview available; stable preparation |
-| **SMOOTH** | Stuttering Resolution | Windows research verified; integrated release pending |
-| **CLARITY** | Rendering Correctness & Visual Integrity | Next investigation |
+| **AMM** | Adaptive Memory Management | Released in v0.2.80 · Windows & Linux |
+| **SMOOTH** | Stuttering Resolution | Released in v0.2.80 · Windows default on / Linux opt-in |
+| **CLARITY** | Rendering Correctness & Visual Integrity | Active investigation |
 | **VELOCITY** | CPU / GPU throughput | Planned |
 | **RENDERER 2.0** | Next-generation architecture | Long-term flagship goal |
 
 [Read the full engineering roadmap →](ROADMAP.md)
 
-### Measured progress
+### Measured progress — v0.2.80
+
+<p align="center"><img src="docs/images/actually-alive-v0280-benchmark.svg" width="100%" alt="Windows v0.2.80 qualification: warm-cache compile freezes fell from 8–12 to zero in both tested pairs; average route FPS +14.6%, stationary +0.5%."></p>
+
+The combined Windows build was qualified against v0.2.79 on an RTX 5050 Laptop (8 GiB), Intel i5-13450HX, 32 GB RAM. On fresh cache, first-use compilation can still cause hitches. Warm-cache GPU memory was 105–668 MiB lower in the tested pairs; memory results vary with cache state. Linux shipped with maintainer acceptance of the earlier performance-gate failure, without new physical GPU qualification. [Full qualification and trade-offs](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
+
+<details>
+<summary>Earlier AMM and SMOOTH research benchmarks</summary>
+
 
 <p align="center"><img src="docs/images/actually-alive-performance.png" width="100%" alt="Windows research: AMM GPU dedicated plus shared memory reduced 576–800 MiB and private memory 587–809 MiB; SMOOTH translations 493 to 11 and gameplay hitches 23 to zero in one warm-cache diagnostic comparison"></p>
 
@@ -68,7 +85,9 @@
 | AMM | Three matched Windows preview pairs vs v0.2.79: dedicated + shared GPU memory **576–800 MiB lower** after reload and process private memory **587–809 MiB lower**. Mean route FPS −1.7%; no parity claim. |
 | SMOOTH | One warm-cache diagnostic comparison: shader translations **493 → 11 (−97.8%)**, gameplay hitches **23 → 0**, route p99 frame time **53.97 → 26.36 ms**. Longer startup warm-up; first-use compilation can still hitch. Two further alternating test pairs reproduced zero route and initial-settle hitches with replay on. |
 
-These are **separate research results**, not measurements of the final combined v0.2.80 package or universal performance guarantees. Linux AMM CI measured −5.8% route FPS against a −5% release threshold; later estimates remain uncertain. Linux replay policy and the stable release decision remain open. See [the preview report](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) and [technical roadmap](ROADMAP.md).
+These are **separate earlier research results**, not measurements of the final combined v0.2.80 package or universal performance guarantees. Linux AMM CI measured −5.8% route FPS against a −5% release threshold; later estimates remain uncertain. See [the preview report](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) and [technical roadmap](ROADMAP.md).
+
+</details>
 
 ## Gallery
 
@@ -133,7 +152,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
-| **v0.2.80** | Upcoming — not released | Adaptive Memory & Smoothness Update; stable qualification pending |
+| [**v0.2.80**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
 | [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) | Dec 19, 2026 | Windows-only experimental AMM preview, manual download |
 | [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79) | Dec 17, 2026 | Audio & Interface Update |
 | [v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) | Dec 16, 2026 | Campaign Progression & Widescreen Update |
@@ -145,7 +164,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 ## What's next
 
-**PROJECT CLARITY** focuses on rendering correctness before further raw performance work.
+**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility (NM-5) is being investigated separately; the rifle tutorial and monocular fixes are not included in v0.2.80.
 
 | Investigation | Open community evidence |
 | :--- | :--- |
@@ -154,7 +173,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 | Geometry and texture integrity | [#117](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/117), [#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67), [#64](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/64), [#61](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/61), [#125](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/125), [#91](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/91) |
 | Lighting and shadow stability | [#64](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/64), [#67](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/67) |
 
-PROJECT VELOCITY, PROJECT TSR, cinematic control, expanded GPU compatibility and Renderer 2.0 remain on the [roadmap](ROADMAP.md). Experimental local co-op is a long-term research goal and **is not available in public releases**. No feature dates or universal gains are promised.
+PROJECT VELOCITY, PROJECT F1 INTEGRITY, PROJECT TSR, cinematic control, expanded GPU compatibility and Renderer 2.0 remain on the [roadmap](ROADMAP.md). Experimental local co-op is a long-term research goal and **is not available in public releases**. No feature dates or universal gains are promised.
 
 ## Known limits & support
 
@@ -170,6 +189,10 @@ Please [open an issue](https://github.com/DivinusX/a-port-of-the-order-1886-that
 ## How the project works
 
 The original PS4 x86-64 executable runs through a compatibility runtime that reimplements the required system interfaces. The Vulkan video core translates GPU commands and shaders to SPIR-V. The launcher prepares a checked copy of the game executable, manages settings and sessions, and keeps original game files read-only during preparation.
+
+## Support the project
+
+Actually Alive is free. If you wish to support continued development, [voluntary donations via PayPal](https://www.paypal.me/javimanu) are welcome; every release, feature and update remains freely available.
 
 ## Credits & license
 
