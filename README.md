@@ -155,7 +155,8 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
-| [**v0.2.80**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
+| [**v0.2.81**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81) | Dec 20, 2026 (UTC) | **Native Mouse Compatibility Hotfix** — Tesla scoped rifle and TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)); Windows and Linux |
+| [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
 | [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) | Dec 19, 2026 | Windows-only experimental AMM preview, manual download |
 | [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79) | Dec 17, 2026 | Audio & Interface Update |
 | [v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) | Dec 16, 2026 | Campaign Progression & Widescreen Update |
@@ -167,7 +168,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 ## What's next
 
-**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility (NM-5) is being investigated separately; the rifle tutorial and monocular fixes are not included in v0.2.80.
+**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility is being investigated separately. v0.2.81 fixes the rifle tutorial and monocular; the Chapter IV library encounter reported in [#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121) remains open.
 
 | Investigation | Open community evidence |
 | :--- | :--- |
@@ -192,6 +193,10 @@ Please [open an issue](https://github.com/DivinusX/a-port-of-the-order-1886-that
 ## How the project works
 
 The original PS4 x86-64 executable runs through a compatibility runtime that reimplements the required system interfaces. The Vulkan video core translates GPU commands and shaders to SPIR-V. The launcher prepares a checked copy of the game executable, manages settings and sessions, and keeps original game files read-only during preparation.
+
+## Developer resources
+
+- [Native Mouse — architecture and implementation guide](docs/developer/native-mouse/README.md): direct angular input, camera ownership, specialized views, regression tests and known limitations. Includes source references pinned to v0.2.81 for developers adapting the design to their own projects.
 
 ## Support the project
 
