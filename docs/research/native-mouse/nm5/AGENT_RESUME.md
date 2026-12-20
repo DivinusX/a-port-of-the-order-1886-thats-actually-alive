@@ -1,11 +1,12 @@
 # NM-5 agent resume
 
-Resume point: **NM-CP-003 stop gate — correction implemented, kit staged, awaiting owner
-validation + supervisor review.** Do not implement further changes; any regression from the owner
-session is documented before another correction is attempted (brief §7).
-Key artifacts: fix commit `fd37a00dd3`; test/build logs `evidence\nm5c\
-suite-{RED,GREEN2}.log`, `build-test.log`; kit `C:\Games\order1886-nm5c-experimental`;
-owner checklist in this dir; NM-5B trace `evidence\nm5b\session-20261220T030929Z\`.
+Resume point: **NM-5D validation gate OPEN — 13/15 PASS, 0 FAIL; Tesla scoped-rifle tutorial
+(items: normal + magnified) pending owner completion.** When results arrive: re-seal kit logs into
+a new `evidence\nm5d\` dir, update `OWNER-VALIDATION-RESULTS.md`, final integrity pass
+(stable package still `d49b2a86…`, saves consistent), then bundle **NM-CP-004**. Do not rebuild or
+alter `fd37a00dd3` while the gate is open; any FAIL is documented before another correction.
+Key artifacts: kit `C:\Games\order1886-nm5c-experimental`; interim seal
+`evidence\nm5d\owner-interim-20261220T0407Z\`; session narrative in `evidence\nm5b\current-session.txt`.
 
 ## Identities
 - Repo worktree `C:\Projects\order1886-nm5` · branch `research/nm5-specialized-input` ·

@@ -49,8 +49,11 @@ own `user/order1886`; copies only. Do not disturb `order1886-v0280-rel`, `amm-*`
 `order1886-clarity` worktrees or their campaigns.
 
 ## Next authorized action
-Owner validation of the experimental kit (checklist items 1-15) + supervisor review at
-**NM-CP-003**. Linux qualification (NM-5D second leg) and any release integration await separate
+Owner finishes the two pending Tesla items (checklist 2 + magnified) in the SAME kit — no rebuild,
+no correction change, no restart of the investigation. Interim: **13/15 PASS, 0 FAIL**
+(`OWNER-VALIDATION-RESULTS.md`); logs sealed read-only at
+`evidence\nm5d\owner-interim-20261220T0407Z\` (SHA256SUMS verified). On results: final integrity
+pass + **NM-CP-004** bundle. Linux leg and any production integration still await separate
 authorization. No push/merge/tag/PR.
 
 ## Known limitations

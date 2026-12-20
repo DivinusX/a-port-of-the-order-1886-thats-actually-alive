@@ -5,7 +5,7 @@
 | NM-5A static architecture audit | **done (NM-CP-001)** — full input lifecycle, context matrix, hypothesis register, reproduction plan drafted | delivered to supervisor |
 | NM-5B focused runtime diagnosis | **done** — one session, both scenarios captured; H1 confirmed for R01+R02 (`NM5_RUNTIME_DIAGNOSIS.md`); awaiting NM-CP-002 review | root cause evidenced; correction NOT implemented |
 | NM-5C targeted correction | **implemented + automated-validated** — `guest_scripted_muted_camera()` hand-off (`fd37a00dd3`); experimental kit staged for owner validation | suite 62/62 mutants killed, build `--test` 74 checks; owner PASS gate pending |
-| NM-5D regression qualification | NOT STARTED — Windows first, Linux after | full matrix below, owner-verified |
+| NM-5D regression qualification | **interim: 13/15 PASS, 0 FAIL** (`OWNER-VALIDATION-RESULTS.md`); Tesla tutorial + magnified scope outstanding; gate open | Linux leg + final NM-CP-004 after Tesla items |
 
 ## NM-5D required checks (record results honestly, intervals not points)
 Per scenario + regression (brief §8/§9): Tesla rifle tutorial completion; scope movement and
