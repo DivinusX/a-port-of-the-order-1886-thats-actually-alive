@@ -1,0 +1,23 @@
+# NM-5 recovery checkpoints
+
+Pattern: `amm-recovery-checkpoint` skill (bundle + light evidence + manifests, raw evidence outside
+Git). Checkpoint records live in `C:\Projects\order1886-nm5-evidence\checkpoints\NM-CP-<n>\`.
+Cadence for NM-5B onward: every 10-15 min of active runtime work, before/after each build,
+before/after each owner session, before compaction or agent switch.
+
+| CP | UTC | Branch @ HEAD | Contents | Restore verify |
+|---|---|---|---|---|
+| NM-CP-000 | 2026-12-20T02:38Z | research/nm5-specialized-input @ `e5b64a4280f06ff010081f9c14a2d037028fc5c6` | worktree creation + ancestry proof + baseline history; files `initial-identity.txt`, `baseline-history.txt` (evidence root) | `git -C C:/Projects/order1886-nm5 rev-parse HEAD` |
+| NM-CP-001 | gate of NM-5A (this commit) | branch head after docs commits | NM-5A docs (this dir) + full branch bundle + MANIFEST/EVIDENCE hashes in `checkpoints/NM-CP-001/` (bundle SHA-256 recorded there, per pattern) | see commands below |
+
+## NM-CP-001 verification commands (raw, not RTK-condensed)
+```bash
+git -C C:/Projects/order1886-nm5 bundle verify C:/Projects/order1886-nm5-evidence/checkpoints/NM-CP-001/nm5-specialized-input.bundle
+sha256sum -c C:/Projects/order1886-nm5-evidence/checkpoints/NM-CP-001/MANIFEST.sha256
+git clone -n --no-hardlinks -b research/nm5-specialized-input <bundle> <tmp> && git -C <tmp> rev-parse HEAD
+```
+Restore identity must equal the branch HEAD named in the checkpoint record.
+
+## Never committed / never bundled
+Proprietary game files, original saves (`user/order1886`), credentials, diagnostic binaries,
+multi-hundred-MB raw captures, shader caches (referenced by path + hash instead).
