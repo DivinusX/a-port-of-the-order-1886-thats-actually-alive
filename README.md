@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest"><b>Download latest stable release</b></a> ·
+  <a href="https://divinusx.github.io/a-port-of-the-order-1886-thats-actually-alive/"><b>Project website</b></a> ·
   <a href="#getting-started">Installation</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CHANGES.md">Changelog</a> ·
