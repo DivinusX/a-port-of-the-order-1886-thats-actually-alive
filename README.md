@@ -12,16 +12,16 @@ The long-term plan for Actually Alive. Targets are provisional; full objectives,
 | I | Performance, Runtime Stability & Vulkan Synchronization (PKG-1/PKG-2) | v0.2.72–v0.2.76 | Released |
 | II | PROJECT NATIVE MOUSE — Native PC Mouse Experience | v0.2.77 | Released |
 | III | Campaign Progression, Widescreen, Audio & Interface | v0.2.78–v0.2.79 | Released |
-| IV | PROJECT AMM — Adaptive Memory Management | v0.2.80 | Windows preview published · stable qualification pending |
-| V | PROJECT SMOOTH — Stuttering Resolution | v0.2.80 | Windows research validated · combined qualification pending |
+| IV | PROJECT AMM — Adaptive Memory Management | v0.2.80 | Released · Linux performance not fully validated |
+| V | PROJECT SMOOTH — Stuttering Resolution | v0.2.80 | Released (warm-cache replay) · first-use compilation stutter open |
 | VI | PROJECT CLARITY — Rendering Correctness & Visual Integrity | Proposed v0.2.81 | Next investigation |
 | VII | PROJECT VELOCITY — CPU/GPU Performance | Proposed v0.2.82+ | Planned |
 | VIII | **Next-Generation Rendering Architecture — Renderer 2.0** | Proposed v0.3.0 | Flagship goal |
 | IX | Local Co-op — Split-Screen Multiplayer | — | Long-term · experimental |
 
-**Near-term priorities:** qualify the combined AMM + SMOOTH stable candidate, then investigate black-frame flicker, facial artifacts, geometry/texture flickering and lighting/shadow stability in PROJECT CLARITY. Windows is the primary investigation platform; Linux is the final cross-platform validation target.
+**Near-term priorities:** investigate black-frame flicker, facial artifacts, geometry/texture flickering and lighting/shadow stability in PROJECT CLARITY; the Linux AMM performance question from v0.2.80 stays open. Windows is the primary investigation platform; Linux is the final cross-platform validation target.
 
-**Current stable baseline:** v0.2.79. The Windows-only [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) is a manual-download experimental AMM build, not a stable update. The combined v0.2.80 release is not yet published; its Linux performance gate remains unresolved.
+**Current stable baseline:** [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) (Windows and Linux). Its Linux performance was not fully validated; see the release notes. The Windows-only [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) remains available as a historical experimental preview.
 
 **Parallel research:** PROJECT TSR (temporal upscaling and image quality), cinematic control and quality-of-life improvements. No release version is committed for these tracks.
 
@@ -138,7 +138,7 @@ Every release has a full write-up in [CHANGES.md](CHANGES.md), with evidence in
 
 | Version | Date | Highlights |
 | --- | --- | --- |
-| **v0.2.80** | Upcoming (not released) | **Adaptive Memory & Smoothness Update — PROJECT AMM + PROJECT SMOOTH.** Planned combined stable release: adaptive staging memory reclamation and improved warm-cache shader/pipeline reuse. Windows research shows lower memory use and fewer recompilation hitches; final combined qualification and Linux release decision pending. Cold-cache stutter and visual artifacts are not claimed fixed. |
+| **v0.2.80** | Dec 19, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Adaptive Memory & Smoothness Update — PROJECT AMM + PROJECT SMOOTH**: shader pipelines cached in earlier sessions are replayed in full (#79; *Enhanced Replay — PROJECT SMOOTH*, on by default on Windows, opt-in on Linux) — in Windows warm-cache tests the 8–12 compile freezes after loading and on the route dropped to zero and route FPS rose up to 14.6 %; idle staging GPU memory is released in bounded steps. First-use shader compilation still stutters; memory results depend on cache state; Linux performance not fully validated (accepted by the maintainer). ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80)). |
 | **v0.2.80-go-preview.1** | Dec 19, 2026 | **Windows experimental AMM preview** (manual download only, no automatic update). Matched RTX 5050 Laptop (8 GiB) tests: post-reload dedicated + shared GPU memory −576–800 MiB; private memory −587–809 MiB. Linux not included because its CI performance gate failed. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1)). |
 | **v0.2.79** | Dec 17, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Audio & Interface Update**: Speakers layout selection (Auto/Stereo/5.1/7.1), redesigned F1 menu, and device-aware input prompts. Linux owner-tested audio and interface; Windows CI/package gates, native gameplay not qualified in this release. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79)). |
 | **v0.2.78** | Dec 16, 2026 | 🪟 **Windows** + 🐧 **Linux**. **Campaign Progression & Widescreen Update**: experimental 16:9 Vert+ (CUSA00785 v01.02), PlayGo metadata validation, Native Mouse chapter selection fix. #40 and #118 remain open pending reporter feedback. ([release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78)). |

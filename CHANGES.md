@@ -2,13 +2,15 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
-## v0.2.80 — Adaptive Memory & Smoothness Update — Upcoming / not released
+## v0.2.80 — Adaptive Memory & Smoothness Update — December 19, 2026 (Windows and Linux)
 
-Planned stable combination of PROJECT AMM and PROJECT SMOOTH. Final integrated build, platform qualification, replay policy and release authorization remain pending. See [ROADMAP.md](ROADMAP.md) for current evidence and restrictions.
-
-- AMM: adaptive CPU-to-GPU staging buffer retention, bounded reclamation and frame-paced housekeeping.
-- SMOOTH: reuse of cached SRT-fallback pipelines to reduce repeat-session shader translations and associated hitches. The Windows diagnostic comparison measured 493 → 11 translations and 23 → 0 gameplay hitches in the tested warm-cache scenario, with a longer startup warm-up. These are research results, not measurements of the final combined package.
-- Linux performance qualification is unresolved; no stable release or universal performance improvement claimed. Cold-cache compilation and visual defects remain open; PROJECT CLARITY is the next planned investigation.
+- **PROJECT SMOOTH — full warm-cache shader replay:** cached pipelines from earlier sessions are now replayed in full at start-up, including the variants the conservative policy used to skip (#79). The launcher setting is now named *Enhanced Replay — PROJECT SMOOTH*. Windows: on by default; earlier saved settings are switched on once and a later Off is kept. Linux: still opt-in, saved choices unchanged (#71 trade-off). Measured on Windows (RTX 5050 Laptop, warm cache, two matched pairs vs v0.2.79): compile freezes after loading and on the route 8–12 → 0, route average FPS +14.6 %, route p99 −28 to −45 %; start-up preparation about 13–14 s instead of 6–8 s.
+- **PROJECT AMM — adaptive staging memory:** idle staging buffers are released in small, bounded steps paced by presented frames (also in menus and F1); the upload ring keeps a reserve; retention follows driver memory pressure. Windows fresh cache: about 465 MiB less process memory after a reload; warm cache with full replay: GPU memory 105–668 MiB lower but process memory −551 to +262 MiB. No universal saving is claimed.
+- **Accepted risks (owner waivers, gates stay failed):** Windows memory gate failed in one of two warm pairs (process memory +262 MiB); Linux performance gate failed (route −5.8 %, later −3.1 % [−8.1, +1.9], cause unknown) and this build had no physical Linux run.
+- **Not resolved:** first-use shader compilation stutter on a fresh cache; brief full-screen black frames (#67/#64/#117/#61); facial rendering artifacts; #125; intermittent pre-menu crash (also in v0.2.79).
+- **Unchanged:** updater (`order1886-update-2`; Windows only — Linux updates by extracting the archive and keeping the `user` folder), runtime ABI, prepared format, shader-cache format, saves, launcher and F1 menu, F9 overlay, Native/Legacy mouse, ADS, aim assist, controller support, glyphs, audio, framing (Original/16:9 Vert+), cheats, cinematic and QTE protections, FSR 1/3.1/4 and DLSS. Experimental local multiplayer remains excluded.
+- **Validated:** Windows — CI build, native and Python suites, package smoke, updater apply/rollback, pre-registered matched campaign vs v0.2.79, provider rendering, maintainer sessions through the official launcher. Linux — CI build (clang 18.1.3, LTO), native checks and package smoke only. Release record: [docs/verification/2026-12-19-v0.2.80-release.md](docs/verification/2026-12-19-v0.2.80-release.md).
+- **Release notes:** [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80)
 
 ## v0.2.80-go-preview.1 — Adaptive Memory Management (Windows experimental preview) — December 19, 2026
 
