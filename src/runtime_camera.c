@@ -482,6 +482,27 @@ static int guest_focus_zoom(uint64_t state, uint64_t input) {
     return (flags == 0x0cu || flags == 0x1cu) && focus_endpoint(a0);
 }
 
+/* NM-5C (NM-5B R01/R02, session-20261220T030929Z): scripted muted-camera views — Tesla's scoped
+ * rifle demo and the TS-28 monocular — keep calling the verified integrators with every
+ * input-response weight at zero, camera parameter exactly 0 and an empty (0x00) or restricted
+ * (0x10) input profile; the views are steered only through the game's own stick path (arrows moved
+ * the monocular 1.37 rad inside the rejected window). Hand the mouse to the stick here exactly as
+ * for Blacksight/focus. Everything unmeasured stays closed: any aim/cover/restricted-with-marker
+ * bit, a non-zero parameter, or a partially blended weight. b[2] is deliberately not a key: the
+ * trace cannot see it and the stick-steered conclusion does not depend on it.
+ * shortcut: cinematic/QTE mute states were not profiled; if one shows this exact signature the
+ * mouse behaves Legacy there (stick-fed, game-gated). Census in NM-5D owner checks decides
+ * whether a narrower key is needed. */
+static int guest_scripted_muted_camera(uint64_t state, uint64_t input) {
+    if (!state || !input) return 0;
+    float w[2], a0;
+    memcpy(w, (const void *)(uintptr_t)state, sizeof w);
+    memcpy(&a0, (const void *)(uintptr_t)(state + 0xa0), sizeof a0);
+    if (absf(w[0]) >= 0.0025f || absf(w[1]) >= 0.0025f || a0 != 0.0f) return 0;
+    const uint32_t flags = input_profile(input);
+    return flags == 0x00u || flags == 0x10u;
+}
+
 /* The hand-off lasts until the last Blacksight or focus/zoom camera update plus 0.1 s, so it ends with
  * the guest camera even if camera updates stop. */
 static int64_t now_us_camera(void) {
@@ -607,6 +628,7 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         const int allowed = look || ads || moving;
         const int blacksight = !allowed && guest_blacksight(state, input);
         const int focus = !allowed && !blacksight && guest_focus_zoom(state, input);
+        const int muted = !allowed && !blacksight && !focus && guest_scripted_muted_camera(state, input);
         /* NM-6-R3-C (CP-116) BUG-04: the guest also turns the focus/zoom camera from its stick during the
          * camera's entry and release blends (Legacy C2 recovery; acceptance session 20261215T030759Z:
          * ~0.4-0.5 s estimator wait on press, ~0.7 s unowned after the settled hand-off expires). A partial
@@ -648,7 +670,8 @@ __attribute__((sysv_abi)) void camera_hook(uint64_t ctl, uint64_t state, uint64_
         if (blacksight) stats.blacksight_frames++;
         if (focus) stats.focus_frames++;
         if (focus_blend) stats.focus_blend_frames++;
-        atomic_store_explicit(&stick_until_us, blacksight || focus || focus_blend ? now_us_camera() + 100000 : 0, memory_order_release);
+        if (muted) stats.muted_frames++;
+        atomic_store_explicit(&stick_until_us, blacksight || focus || focus_blend || muted ? now_us_camera() + 100000 : 0, memory_order_release);
         /* Settled aim scales by the ADS multiplier; a blend frame by the weight lerp the game
          * applies to its own stick step, so sensitivity moves continuously between endpoints. */
         const float ads_now = live_ads();

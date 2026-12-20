@@ -1278,6 +1278,58 @@ static void test_live_ads(void) {
     camera_reset_for_tests();
 }
 
+/* NM-5C (NM-5B R01/R02): scripted muted-camera views. The player camera keeps calling the
+ * verified integrators with every input-response weight at zero, camera parameter exactly 0 and
+ * an empty (Tesla's scoped-rifle demo) or restricted (TS-28 monocular) input profile; the view is
+ * steered only through the stick path (session-20261220T030929Z: 6782 + 3080 rejected frames,
+ * arrow steps moved the monocular 1.37 rad). Motion is taken and discarded and the mouse is
+ * handed to the stick, as for Blacksight. Unmeasured states (aim/cover bits, non-zero a0,
+ * partial weights, restricted-with-marker) stay closed; return to look/ADS applies at once. */
+static void test_scripted_muted_handoff(void) {
+    set_ads("0.5");
+    float p = 0;
+    camera_reset_for_tests();
+    tb[0x94 / 4] = 0; tb[0x98 / 4] = 0;
+    CHECK(!camera_mouse_to_stick(), "no hand-off at start");
+    static const uint32_t muted[] = {0x00, 0x10, 0x01, 0x02, 0x11, 0x13};
+    for (size_t j = 0; j < sizeof muted / sizeof *muted; ++j) {
+        const uint64_t before = camera_stats().muted_frames;
+        CHECK(tframe(7, 0, 0, 0.0f, muted[j], 1, &p) == 0 && p == 0, "muted %#x applies nothing", muted[j]);
+        CHECK(camera_mouse_to_stick(), "muted %#x hands the mouse to the stick", muted[j]);
+        CHECK(camera_stats().muted_frames == before + 1 && camera_stats().blacksight_frames == 0 &&
+                  camera_stats().focus_frames == 0, "muted %#x counted as muted only", muted[j]);
+    }
+    /* b[2] is never traced (instrument gap, NM-5B) and the stick-steered conclusion does not
+     * depend on it: a non-zero third weight must not break the hand-off. */
+    tframe(7, 0, 0, 0.0f, 0x00, 0, &p);
+    tb[2] = 1.0f; bridge_pending = 1;
+    float x2 = 0;
+    camera_hook(7, (uintptr_t)tb, (uintptr_t)tin, &x2, CAMERA_AXIS_YAW);
+    CHECK(x2 == 0.0f && camera_mouse_to_stick(), "third weight does not break the hand-off");
+    tb[2] = 0;
+    static const struct { float w0, w1, a0; uint32_t flags; } closed[] = {
+        {0, 1, 0.0f, 0x0c}, {0, 0, 0.0f, 0x2c}, {0, 0, 0.0f, 0x110}, {0, 0, 0.475f, 0x00},
+        {0.01f, 0, 0.0f, 0x00}, {0, 0.01f, 0.0f, 0x10}, {0, 0, 0.0f, 0x400}, {0, 0, 0.0f, 0x1c},
+    };
+    for (size_t j = 0; j < sizeof closed / sizeof *closed; ++j) {
+        CHECK(tframe(7, closed[j].w0, closed[j].w1, closed[j].a0, closed[j].flags, 1, &p) == 0 &&
+                  !camera_mouse_to_stick(), "closed case %zu stays a plain rejection", j);
+    }
+    camera_reset_for_tests();
+    tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p);
+    for (int k = 0; k < 4; ++k)
+        CHECK(tframe(7, 0, 0, 0.0f, 0x10, 1, &p) == 0, "monocular window frame %d applies nothing", k);
+    CHECK(camera_mouse_to_stick(), "hand-off active while the view holds");
+    sleep_ms(130);
+    CHECK(!camera_mouse_to_stick(), "hand-off expires 0.1 s after the last muted update");
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f && !camera_mouse_to_stick(),
+          "settled look after the view: applied 1x, hand-off cleared");
+    CHECK(tframe(7, 0, 1, AIM_A0, 0x2c, 1, &p) == 0.005f, "ADS right after the view still applies");
+    tframe(7, 0, 0, 0.0f, 0x00, 1, &p);
+    CHECK(tframe(7, 1, 0, LOOK_A0, 0x0c, 1, &p) == 0.01f && !camera_mouse_to_stick(),
+          "look after a single muted frame re-applies without residue");
+}
+
 /* Activation is an exact developer value; anything else keeps the legacy path. */
 static void test_activation_modes(void) {
     set_config("runtime-camera-test-missing.ini"); /* no saved choice: the variable alone decides */
@@ -1308,6 +1360,7 @@ int main(void) {
     test_blacksight();
     test_focus_zoom_handoff();
     test_focus_blend_protections();
+    test_scripted_muted_handoff();
     test_native_idle();
     test_stick_ownership();
     test_moving_weapon_entry();

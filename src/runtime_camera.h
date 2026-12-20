@@ -87,8 +87,9 @@ __attribute__((sysv_abi))
 #endif
 void camera_look_action_hook(uint64_t action, uint64_t mapper, float *xmm0);
 
-/* Counters for diagnostics and tests. */
-typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames, look_action_frames; } CameraStats;
+/* Counters for diagnostics and tests. muted_frames (NM-5C): scripted muted-camera hand-off
+ * frames (zero response weights, a0 = 0, empty/restricted profile). */
+typedef struct { uint64_t yaw_calls, pitch_calls, applied, discarded_gate, pitch_orphans, transition_applied, blacksight_frames, focus_frames, focus_blend_frames, look_action_frames, muted_frames; } CameraStats;
 CameraStats camera_stats(void);
 void camera_reset_for_tests(void);
 
