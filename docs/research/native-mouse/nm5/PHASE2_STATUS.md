@@ -4,7 +4,7 @@
 |---|---|---|
 | NM-5A static architecture audit | **done (NM-CP-001)** — full input lifecycle, context matrix, hypothesis register, reproduction plan drafted | delivered to supervisor |
 | NM-5B focused runtime diagnosis | **done** — one session, both scenarios captured; H1 confirmed for R01+R02 (`NM5_RUNTIME_DIAGNOSIS.md`); awaiting NM-CP-002 review | root cause evidenced; correction NOT implemented |
-| NM-5C targeted correction | NOT STARTED — needs separate authorization; preference order per brief §7 (native support > local adapter > owner-approved Legacy fallback; never silent stick emulation) | RED/GREEN TDD + mutants in `tests/run_input_regressions.sh` before any kit |
+| NM-5C targeted correction | **implemented + automated-validated** — `guest_scripted_muted_camera()` hand-off (`fd37a00dd3`); experimental kit staged for owner validation | suite 62/62 mutants killed, build `--test` 74 checks; owner PASS gate pending |
 | NM-5D regression qualification | NOT STARTED — Windows first, Linux after | full matrix below, owner-verified |
 
 ## NM-5D required checks (record results honestly, intervals not points)
@@ -41,6 +41,25 @@ spot checks only if a change could touch them (expected: none — input-only sco
   distinguishable; a diagnostic-only extension requires supervisor sign-off after first-pass data.
 - Analyzer: `tools/nm5_trace_analyze.py` (selftest OK; decodes flags/pad/a0 profiles + drain/hand-off
   classification).
+
+## NM-5C implementation record (2026-12-20T03:25-03:50Z)
+- TDD: RED first (`suite-RED.log`: 14 failures, all in the new hand-off assertions) → GREEN
+  (`suite-GREEN2.log`: `runtime_camera: all checks passed`, suite exit 0, **62/62 mutants killed**
+  incl. 4 new: muted-handoff-lost, muted-any-flags, muted-weights-ignored,
+  muted-parameter-ignored). Commit `fd37a00dd3`.
+- `build.sh --test` on Windows (MSYS2 clang64): exit 0, **74 native checks passed**; runtime
+  `a410d8348544a741a6ee83d16ccde4afc9d177a1e9c100e5cc7e4f78b325e966`.
+- Host deviations (not repo changes): local clang64 lacks the CI's `clock_gettime64` shim → test
+  links use `-lwinpthread` wrapper; `cmp` missing → shim — both under
+  `C:\Projects\order1886-nm5-evidence\nm5c\`, evidence-side only.
+- Experimental kit: `C:\Games\order1886-nm5c-experimental\The Order 1886\` — stable v0.2.80 package
+  copy (launcher/worker/DLLs byte-identical) with the rebuilt runtime + sidecar; own copied
+  `user/` (saves from the relq session, warm cache). Installed stable package untouched
+  (`bin\order1886-runtime.exe` still `d49b2a86…`). Owner runs it through its local launcher
+  (Controls → Native); no updater/publish. Checklist: `OWNER-VALIDATION-CHECKLIST.md`.
+- Residual cinematic/QTE risk: the predicate keys on weights-0 + a0=0 + flags {0x00,0x10}; an
+  unprofiled cinematic/QTE state with the same signature would hand the mouse to the stick
+  (Legacy-equivalent, game-gated). Owner items 7-9 decide; `shortcut:` note marks it.
 
 ## Phase log
 - 2026-12-20 02:34-03:05Z — environment verified (OMP 19.4.11; Superpowers 7.1.0 and Ponytail 5.4.0

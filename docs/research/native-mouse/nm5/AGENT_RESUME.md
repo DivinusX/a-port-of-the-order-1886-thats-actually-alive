@@ -1,9 +1,11 @@
 # NM-5 agent resume
 
-Resume point: **NM-CP-002 stop gate — awaiting ChatGPT supervisor review of NM-5B.**
-NM-5A and NM-5B are done; do not start NM-5C/5D without separate authorization (brief §12).
-Evidence session dir: `C:\Projects\order1886-nm5-evidence\nm5b\session-20261220T030929Z`
-(trace-native.bin + native.log + run.json), partial seal `nm5b/r01-trace-partial.bin`.
+Resume point: **NM-CP-003 stop gate — correction implemented, kit staged, awaiting owner
+validation + supervisor review.** Do not implement further changes; any regression from the owner
+session is documented before another correction is attempted (brief §7).
+Key artifacts: fix commit `fd37a00dd3`; test/build logs `evidence\nm5c\
+suite-{RED,GREEN2}.log`, `build-test.log`; kit `C:\Games\order1886-nm5c-experimental`;
+owner checklist in this dir; NM-5B trace `evidence\nm5b\session-20261220T030929Z\`.
 
 ## Identities
 - Repo worktree `C:\Projects\order1886-nm5` · branch `research/nm5-specialized-input` ·

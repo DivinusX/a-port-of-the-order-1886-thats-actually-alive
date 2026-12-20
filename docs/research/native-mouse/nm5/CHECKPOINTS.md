@@ -10,6 +10,7 @@ before/after each owner session, before compaction or agent switch.
 | NM-CP-000 | 2026-12-20T02:38Z | research/nm5-specialized-input @ `e5b64a4280f06ff010081f9c14a2d037028fc5c6` | worktree creation + ancestry proof + baseline history; files `initial-identity.txt`, `baseline-history.txt` (evidence root) | `git -C C:/Projects/order1886-nm5 rev-parse HEAD` |
 | NM-CP-001 | gate of NM-5A (this commit) | branch head after docs commits | NM-5A docs (this dir) + full branch bundle + MANIFEST/EVIDENCE hashes in `checkpoints/NM-CP-001/` (bundle SHA-256 recorded there, per pattern) | see commands below |
 | NM-CP-002 | gate of NM-5B | branch head after diagnosis docs | diagnosis + updated matrix/status/handoff; evidence `nm5b/` (stage identity, session dir incl. final trace, sealed copies); bundle + MANIFEST in `checkpoints/NM-CP-002/` | same commands, NM-CP-002 dir |
+| NM-CP-003 | gate of NM-5C | branch head after fix `fd37a00dd3` + docs | fix + tests + gates docs; evidence `nm5c/` (RED/GREEN suite logs, build log, new-binary hashes, kit identity); bundle + MANIFEST in `checkpoints/NM-CP-003/` | same commands, NM-CP-003 dir |
 
 ## NM-CP-001 verification commands (raw, not RTK-condensed)
 ```bash

@@ -19,10 +19,15 @@ names its source lines in baseline `e5b64a42`.
   invalid faulted launch) through the verified v0.2.80 package with existing tracing only.**
 - Rejected: H3 as primary (hooks fire throughout), H4, H7, H8; H5 unnecessary for the reports;
   H6 not observed at scope exit. Residual: b[2] never recorded (immaterial to the gates).
-- Proposed NM-5C correction (NOT implemented): a `guest_scripted_muted_camera()` hand-off predicate
-  reusing `camera_mouse_to_stick`/CP-111, keyed on the measured profile — stick is the views' own
-  input path; true-native is not applicable (no host-visible native channel). Pre-register a
-  profile census for cinematics/QTE before coding (same-profile risk in the diagnosis §risks).
+- NM-5C **implemented** (`fd37a00dd3`, authorized direct implementation without census):
+  `guest_scripted_muted_camera()` (weights 0, a0=0, profile {0x00,0x10}) asserts the existing
+  `camera_mouse_to_stick()` hand-off with 0.1 s expiry + CP-111; owner explicitly accepted
+  context-specific mouse→stick for these views; normal gameplay keeps true Native. RED-first tests
+  + 4 mutants; suite exit 0 (62/62 killed); `build.sh --test` exit 0 (74 native checks).
+- Experimental Windows kit staged: `C:\Games\order1886-nm5c-experimental\The Order 1886\`
+  (stable package copy + rebuilt runtime `a410d834…`; launcher/F1/worker untouched; copied saves;
+  no updater, no publish). Owner validation per `OWNER-VALIDATION-CHECKLIST.md` (15 items,
+  Windows-first). Cinematic/QTE same-signature risk flagged (items 7-9).
 
 ## Workspace / identity
 - Worktree `C:\Projects\order1886-nm5`, branch `research/nm5-specialized-input`,
@@ -44,8 +49,9 @@ own `user/order1886`; copies only. Do not disturb `order1886-v0280-rel`, `amm-*`
 `order1886-clarity` worktrees or their campaigns.
 
 ## Next authorized action
-**None beyond NM-CP-002 sealing/reporting.** NM-5C (implementation) needs its own authorization;
-so does any similar-context expansion. No push/merge/tag/PR ever without owner authorization.
+Owner validation of the experimental kit (checklist items 1-15) + supervisor review at
+**NM-CP-003**. Linux qualification (NM-5D second leg) and any release integration await separate
+authorization. No push/merge/tag/PR.
 
 ## Known limitations
 - Original Linux raw evidence `$E` (~/Projects/order1886-native-mouse-evidence) not present on
