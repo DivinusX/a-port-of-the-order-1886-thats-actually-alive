@@ -35,10 +35,9 @@ shares the identical, independently PASSed monocular mechanism and has unit/muta
 - Session 2 (`…040454Z-boot.log`, QTE leg) and session 1 (`…035350Z-boot.log`) closed with normal
   shutdown stats; no faults recorded; `automatic_updates=false` preserved.
 
-## Outstanding before gate close
-1. Owner completes checklist item 2 (Tesla tutorial, normal + magnified) in the same kit — save
-   state preserved; no rebuild, no scene resets, no correction changes.
-2. On arrival: re-seal the additional logs, itemize results against the checklist, run the final
-   integrity pass, then cut **NM-CP-004** (bundle + manifest) and hand the results-gate report.
+## Gate closure
+NM-CP-004 sealed 2026-12-20T04:13:33Z: bundle verified, clone restores `38b4c25a0d`, seals match,
+savedata equal to source, stable package untouched. Windows validation **PASS**. Linux physical
+validation remains **WAIVED, not passed** (supervisor decision for the v0.2.81 hotfix).
 
 Protected systems unchanged: no production edits since `fd37a00dd3`; stable package untouched.
