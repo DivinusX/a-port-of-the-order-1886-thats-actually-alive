@@ -22,6 +22,7 @@
   <a href="#getting-started">Installation</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CHANGES.md">Changelog</a> ·
+  <a href="docs/developer/native-mouse/README.md">Developer guide</a> ·
   <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues">Report a problem</a>
 </p>
 
@@ -31,13 +32,13 @@
 > **You need your own extracted PS4 copy of The Order: 1886.** No game executable, game files, firmware or saves are included. Actually Alive is an unofficial community project, not affiliated with Sony Interactive Entertainment or Ready at Dawn.
 
 > [!NOTE]
-> **Latest stable release: [v0.2.80 — Adaptive Memory & Smoothness Update](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80)** · Windows and Linux. PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
+> **Latest stable release: [v0.2.81 — Native Mouse Compatibility Hotfix](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81)** · Windows and Linux. Adds mouse support for Tesla's scoped rifle and the TS-28 monocular. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
 
 ## Download & play
 
 | Windows | Linux |
 | :--- | :--- |
-| [Download Windows x86-64 ZIP](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-win-x86_64-v0.2.80.zip) | [Download Linux x86-64 tar.gz](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-linux-x86_64-v0.2.80.tar.gz) |
+| [Latest Windows release — select x86-64 ZIP](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest) | [Latest Linux release — select x86-64 tar.gz](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest) |
 | Existing installations can use the launcher's updater. | Update manually — no in-app updater. Keep your `user` folder. |
 
 Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time migration for existing installations; subsequent Off choices are respected). On Linux it is **opt-in** under **System → Advanced → Enhanced Replay — PROJECT SMOOTH**. First launch may rebuild the shader cache. [Release notes and compatibility limits](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
@@ -61,7 +62,7 @@ Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time mig
 | Project | Focus | Status |
 | :--- | :--- | :--- |
 | **PKG-1 / PKG-2** | Runtime stability and Vulkan synchronization | Released through v0.2.76 |
-| **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77 |
+| **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77; specialized-view hotfix v0.2.81 |
 | **CAMPAIGN / INTERFACE** | PlayGo, widescreen, audio and interface | Released in v0.2.78–79 |
 | **AMM** | Adaptive Memory Management | Released in v0.2.80 · Windows & Linux |
 | **SMOOTH** | Stuttering Resolution | Released in v0.2.80 · Windows default on / Linux opt-in |
