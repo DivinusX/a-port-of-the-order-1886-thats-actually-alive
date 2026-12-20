@@ -79,7 +79,7 @@ contributor credit.
   fallback, Vert+ FOV, UI band/glyph fixes, F1 menu, Xbox prompts) fail loudly if a future merge
   drops them, plus a persistent `docs/verification/COMMUNITY_CONTRIBUTIONS.md` ledger.
 
-## Phase IV — Adaptive Memory Management (v0.2.80) — Released on Windows; Linux validation pending
+## Phase IV — Adaptive Memory Management (v0.2.80) — Release candidate
 
 - Profile GPU allocations, VRAM budgets, host memory and resource lifetime.
 - Investigate staging-buffer reuse, allocation pools, texture residency and safe reclamation.
@@ -89,8 +89,8 @@ contributor credit.
 
 ## Phase V — Performance & Frame Pacing (v0.2.80+) — In progress
 
-v0.2.80 ships the first stuttering-resolution result on Windows: full warm-cache shader-pipeline replay
-(Enhanced replay on by default), which removed warm-restart compile freezes in matched tests. Open: first-use
+v0.2.80 includes the first stuttering-resolution result: full warm-cache shader-pipeline replay (Enhanced
+replay on by default on Windows, opt-in on Linux), which removed warm-restart compile freezes in Windows matched tests. Open: first-use
 (cold-cache) compilation, Linux periodic hitches and the Linux replay trade-off (#71), black-frame reports
 (#67/#64/#117/#61), replay memory residency.
 
