@@ -1,8 +1,10 @@
+<h1 align="center">The Order: 1886 PC Port — Actually Alive</h1>
+
 <p align="center">
   <img src="docs/images/actually-alive-brand.png" alt="The Order: 1886 — Actually Alive, unofficial PC project" width="100%">
 </p>
 
-<p align="center"><b>A community-driven PC project for Windows and Linux.</b><br>
+<p align="center"><b>An unofficial community PC port of The Order: 1886 for Windows and Linux.</b><br>
   <sub>Preserving the original visual identity while improving playability, rendering and performance.</sub>
 </p>
 
