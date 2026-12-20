@@ -22,6 +22,7 @@
   <a href="#getting-started">Installation</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CHANGES.md">Changelog</a> ·
+  <a href="docs/developer/native-mouse/README.md">Developer guide</a> ·
   <a href="https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues">Report a problem</a>
 </p>
 
@@ -31,13 +32,13 @@
 > **You need your own extracted PS4 copy of The Order: 1886.** No game executable, game files, firmware or saves are included. Actually Alive is an unofficial community project, not affiliated with Sony Interactive Entertainment or Ready at Dawn.
 
 > [!NOTE]
-> **Latest stable release: [v0.2.80 — Adaptive Memory & Smoothness Update](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80)** · Windows and Linux. PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
+> **Latest stable release: [v0.2.81 — Native Mouse Compatibility Hotfix](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81)** · Windows and Linux. Adds mouse support for Tesla's scoped rifle and the TS-28 monocular. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
 
 ## Download & play
 
 | Windows | Linux |
 | :--- | :--- |
-| [Download Windows x86-64 ZIP](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-win-x86_64-v0.2.80.zip) | [Download Linux x86-64 tar.gz](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.80/order1886-linux-x86_64-v0.2.80.tar.gz) |
+| [Latest Windows release — select x86-64 ZIP](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest) | [Latest Linux release — select x86-64 tar.gz](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest) |
 | Existing installations can use the launcher's updater. | Update manually — no in-app updater. Keep your `user` folder. |
 
 Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time migration for existing installations; subsequent Off choices are respected). On Linux it is **opt-in** under **System → Advanced → Enhanced Replay — PROJECT SMOOTH**. First launch may rebuild the shader cache. [Release notes and compatibility limits](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
@@ -61,7 +62,7 @@ Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time mig
 | Project | Focus | Status |
 | :--- | :--- | :--- |
 | **PKG-1 / PKG-2** | Runtime stability and Vulkan synchronization | Released through v0.2.76 |
-| **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77 |
+| **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77; specialized-view hotfix v0.2.81 |
 | **CAMPAIGN / INTERFACE** | PlayGo, widescreen, audio and interface | Released in v0.2.78–79 |
 | **AMM** | Adaptive Memory Management | Released in v0.2.80 · Windows & Linux |
 | **SMOOTH** | Stuttering Resolution | Released in v0.2.80 · Windows default on / Linux opt-in |
@@ -155,7 +156,8 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
-| [**v0.2.80**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
+| [**v0.2.81**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81) | Dec 20, 2026 (UTC) | **Native Mouse Compatibility Hotfix** — Tesla scoped rifle and TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)); Windows and Linux |
+| [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
 | [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) | Dec 19, 2026 | Windows-only experimental AMM preview, manual download |
 | [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79) | Dec 17, 2026 | Audio & Interface Update |
 | [v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) | Dec 16, 2026 | Campaign Progression & Widescreen Update |
@@ -167,7 +169,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 ## What's next
 
-**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility (NM-5) is being investigated separately; the rifle tutorial and monocular fixes are not included in v0.2.80.
+**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility is being investigated separately. v0.2.81 fixes the rifle tutorial and monocular; the Chapter IV library encounter reported in [#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121) remains open.
 
 | Investigation | Open community evidence |
 | :--- | :--- |
@@ -192,6 +194,10 @@ Please [open an issue](https://github.com/DivinusX/a-port-of-the-order-1886-that
 ## How the project works
 
 The original PS4 x86-64 executable runs through a compatibility runtime that reimplements the required system interfaces. The Vulkan video core translates GPU commands and shaders to SPIR-V. The launcher prepares a checked copy of the game executable, manages settings and sessions, and keeps original game files read-only during preparation.
+
+## Developer resources
+
+- [Native Mouse — architecture and implementation guide](docs/developer/native-mouse/README.md): direct angular input, camera ownership, specialized views, regression tests and known limitations. Includes source references pinned to v0.2.81 for developers adapting the design to their own projects.
 
 ## Support the project
 
