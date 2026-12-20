@@ -2,17 +2,19 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
-## v0.2.80 — Adaptive Memory & Smoothness Update — Upcoming / not released
+## v0.2.80 — Adaptive Memory & Smoothness Update — December 20, 2026 (UTC, Windows and Linux)
 
-Planned stable combination of PROJECT AMM and PROJECT SMOOTH. Final integrated build, platform qualification, replay policy and release authorization remain pending. See [ROADMAP.md](ROADMAP.md) for current evidence and restrictions.
-
-- AMM: adaptive CPU-to-GPU staging buffer retention, bounded reclamation and frame-paced housekeeping.
-- SMOOTH: reuse of cached SRT-fallback pipelines to reduce repeat-session shader translations and associated hitches. The Windows diagnostic comparison measured 493 → 11 translations and 23 → 0 gameplay hitches in the tested warm-cache scenario, with a longer startup warm-up. These are research results, not measurements of the final combined package.
-- Linux performance qualification is unresolved; no stable release or universal performance improvement claimed. Cold-cache compilation and visual defects remain open; PROJECT CLARITY is the next planned investigation.
+- **PROJECT AMM:** adaptive staging-buffer retention, bounded idle reclamation and frame-paced housekeeping.
+- **PROJECT SMOOTH:** Enhanced Replay reuses cached SRT-fallback pipelines to reduce warm-cache compilation hitches. In matched Windows tests against v0.2.79, freezes fell from 8–12 to zero in both pairs, route average FPS rose 14.6%, and stationary FPS changed +0.5%. First-use compilation can still stutter.
+- Enhanced Replay defaults ON in Windows, including one-time migration for older installs; later explicit Off choices are respected. Linux remains opt-in through System → Advanced.
+- Windows in-app updater and rollback verified in CI. Linux manual update: keep the existing `user` directory. First launch may rebuild its shader cache.
+- Windows RTX 5050 Laptop (8 GiB) qualification passed smoothness, frame pacing and stability gates; GPU memory decreased in both warm pairs, with mixed private-memory results. The maintainer accepted the failed private-memory gate and the earlier Linux throughput gate (−5.8% route FPS); Linux CI passed but no new physical GPU qualification was performed. No universal performance or memory guarantee. See the complete release notes for limitations.
+- F1, Native Mouse, QTEs, saves, graphics providers and other existing features are preserved; experimental local co-op remains excluded. Brief black frames, facial artifacts, first-use hitches, and intermittent pre-menu crashes remain under investigation.
+- [Full release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
 
 ## v0.2.80-go-preview.1 — Adaptive Memory Management (Windows experimental preview) — December 19, 2026
 
-- Manual-download Windows-only AMM preview; excluded from automatic updater delivery. v0.2.79 remains the stable baseline.
+- Manual-download Windows-only AMM preview; excluded from automatic updater delivery. At preview publication v0.2.79 was the stable baseline.
 - RTX 5050 Laptop (8 GiB), three matched pairs: post-reload dedicated + shared GPU memory −576–800 MiB; process private memory −587–809 MiB. Mean stationary FPS +0.1%, route −1.7%. These results are specific to the tested configuration; no stutter fix or parity is claimed by AMM alone.
 - Linux CI candidate route FPS −5.8%, beyond the preset release gate. Linux was not distributed.
 - [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1).
