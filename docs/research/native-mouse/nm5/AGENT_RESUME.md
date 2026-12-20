@@ -1,12 +1,11 @@
 # NM-5 agent resume
 
-Resume point: **NM-5D validation gate OPEN — 13/15 PASS, 0 FAIL; Tesla scoped-rifle tutorial
-(items: normal + magnified) pending owner completion.** When results arrive: re-seal kit logs into
-a new `evidence\nm5d\` dir, update `OWNER-VALIDATION-RESULTS.md`, final integrity pass
-(stable package still `d49b2a86…`, saves consistent), then bundle **NM-CP-004**. Do not rebuild or
-alter `fd37a00dd3` while the gate is open; any FAIL is documented before another correction.
-Key artifacts: kit `C:\Games\order1886-nm5c-experimental`; interim seal
-`evidence\nm5d\owner-interim-20261220T0407Z\`; session narrative in `evidence\nm5b\current-session.txt`.
+Resume point: **v0.2.81 RELEASE PHASE.** Validation closed (15/15 PASS, 0 FAIL; NM-CP-004 sealed:
+bundle verified, restore identity `38b4c25a0d`). Release work happens in
+`C:\Projects\order1886-v0281` (branch `release/v0.2.81` from tag commit `b14fedc3`, merge of this
+research branch). Follow `docs/agents/release.md` step by step; agent must never approve the
+release-environment deployment; stop on any failed mandatory check. Post-publish: verify assets,
+latest-stable pointer, updater live test, docs consistency, then close Issue #121 with a link.
 
 ## Identities
 - Repo worktree `C:\Projects\order1886-nm5` · branch `research/nm5-specialized-input` ·

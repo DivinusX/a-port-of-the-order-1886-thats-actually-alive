@@ -48,13 +48,14 @@ Technical direct-runtime launches are **not** F1-through-launcher proof. Never w
 own `user/order1886`; copies only. Do not disturb `order1886-v0280-rel`, `amm-*`,
 `order1886-clarity` worktrees or their campaigns.
 
-## Next authorized action
-Owner finishes the two pending Tesla items (checklist 2 + magnified) in the SAME kit — no rebuild,
-no correction change, no restart of the investigation. Interim: **13/15 PASS, 0 FAIL**
-(`OWNER-VALIDATION-RESULTS.md`); logs sealed read-only at
-`evidence\nm5d\owner-interim-20261220T0407Z\` (SHA256SUMS verified). On results: final integrity
-pass + **NM-CP-004** bundle. Linux leg and any production integration still await separate
-authorization. No push/merge/tag/PR.
+## Next authorized action (v0.2.81 hotfix release)
+Owner + supervisor authorized publication (2026-12-20T04:10Z): finalize NM-CP-004 (done), integrate
+`fd37a00dd3` + tests + NM-5 docs onto `release/v0.2.81` from published v0.2.80 (`b14fedc3`), bump
+version, docs (README/CHANGES/ROADMAP/release notes, Issue #121), full automated gates both
+platforms via established CI, receipt + updater checks, tag + draft under the protected release
+environment, owner approves publication in the GitHub UI (agents never approve), post-publish
+verification, close #121. Linux physical validation stays waived; no new gameplay tests, campaigns
+or unrelated fixes; CLARITY untouched.
 
 ## Known limitations
 - Original Linux raw evidence `$E` (~/Projects/order1886-native-mouse-evidence) not present on

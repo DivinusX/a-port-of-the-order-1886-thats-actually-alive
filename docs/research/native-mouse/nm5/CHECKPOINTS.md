@@ -11,6 +11,7 @@ before/after each owner session, before compaction or agent switch.
 | NM-CP-001 | gate of NM-5A (this commit) | branch head after docs commits | NM-5A docs (this dir) + full branch bundle + MANIFEST/EVIDENCE hashes in `checkpoints/NM-CP-001/` (bundle SHA-256 recorded there, per pattern) | see commands below |
 | NM-CP-002 | gate of NM-5B | branch head after diagnosis docs | diagnosis + updated matrix/status/handoff; evidence `nm5b/` (stage identity, session dir incl. final trace, sealed copies); bundle + MANIFEST in `checkpoints/NM-CP-002/` | same commands, NM-CP-002 dir |
 | NM-CP-003 | gate of NM-5C | branch head after fix `fd37a00dd3` + docs | fix + tests + gates docs; evidence `nm5c/` (RED/GREEN suite logs, build log, new-binary hashes, kit identity); bundle + MANIFEST in `checkpoints/NM-CP-003/` | same commands, NM-CP-003 dir |
+| NM-CP-004 | gate of owner validation | branch head `38b4c25a0d` + final results | validation results 15/15 (Tesla items owner-verbal, classified); owner leg-1 seals (`owner-leg1-SHA256SUMS.txt`); bundle + MANIFEST in `checkpoints/NM-CP-004/`; clone restore verified | same commands, NM-CP-004 dir |
 
 ## NM-CP-001 verification commands (raw, not RTK-condensed)
 ```bash

@@ -1,10 +1,14 @@
-# NM-5D owner validation results — interim (leg 1)
+# NM-5D owner validation results — FINAL: 15/15 PASS, 0 FAIL
 
-Source: supervisor relay of owner observations, 2026-12-20T04:06Z. Kit:
-`C:\Games\order1886-nm5c-experimental\The Order 1886` (runtime `a410d834…`, source `5ef38e5d82`,
-clean sidecar). Gate remains OPEN: Tesla items outstanding. No FAILs.
+Sources: supervisor relay of owner observations, 2026-12-20T04:06Z (13 items) and owner/supervisor
+confirmation 2026-12-20T04:10Z (**15/15 PASS, 0 FAIL** incl. Tesla scoped rifle tutorial and
+magnified scope movement). Kit: `C:\Games\order1886-nm5c-experimental\The Order 1886`
+(runtime `a410d834…`, source `5ef38e5d82`, clean sidecar). Sealed at **NM-CP-004**.
 
-**Totals: 13 / 15 PASS, 0 FAIL, 2 pending** (checklist numbering in `OWNER-VALIDATION-CHECKLIST.md`).
+Evidence classification: legs 1–2 (13 items) are machine-sealed (`evidence\nm5d\
+owner-interim-20261220T0407Z`, boot logs through 04:04:54Z); the two Tesla items arrived as the
+owner's verbal report — no separate boot log was produced after the seal. Corroboration: the fix
+shares the identical, independently PASSed monocular mechanism and has unit/mutation coverage.
 
 ## Owner-reported results (observations, as relayed)
 | Checklist item | Result | Note |
@@ -21,8 +25,8 @@ clean sidecar). Gate remains OPEN: Tesla items outstanding. No FAILs.
 | 12 Menus | PASS | glyph correctness included in owner's list |
 | 13 F1 + persistence (launcher sync) | PASS | settings persistence explicitly called out |
 | 14 Save/checkpoint | PASS (implicit: two clean sessions, no corruption reported) | recorded as relayed |
-| **2 Tesla scoped rifle tutorial (R01)** | **PENDING** | normal scope + magnified movement |
-| 10 Native/Legacy switching | PASS per relayed "13/15, 0 FAIL" arithmetic; pending explicit line if supervisor wants it itemized | treated as passed under the 13/15 |
+| **2 Tesla scoped rifle tutorial (R01)** | **PASS — owner final report** | normal scope + magnified movement; verbal report, see classification above |
+| 10 Native/Legacy switching | PASS (per owner "15/15, 0 FAIL") | |
 | 15 Shutdown | PASS (both sessions exited cleanly) | |
 
 ## Machine-corroborated (sealed logs, `evidence/nm5d/owner-interim-20261220T0407Z/`, SHA256SUMS verified, read-only)
