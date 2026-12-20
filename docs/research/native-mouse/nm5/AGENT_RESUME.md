@@ -1,7 +1,9 @@
 # NM-5 agent resume
 
-Resume point: **NM-CP-001 stop gate — awaiting ChatGPT supervisor review of NM-5A.**
-Do not start NM-5B/5C/5D without separate authorization (brief §12).
+Resume point: **NM-CP-002 stop gate — awaiting ChatGPT supervisor review of NM-5B.**
+NM-5A and NM-5B are done; do not start NM-5C/5D without separate authorization (brief §12).
+Evidence session dir: `C:\Projects\order1886-nm5-evidence\nm5b\session-20261220T030929Z`
+(trace-native.bin + native.log + run.json), partial seal `nm5b/r01-trace-partial.bin`.
 
 ## Identities
 - Repo worktree `C:\Projects\order1886-nm5` · branch `research/nm5-specialized-input` ·

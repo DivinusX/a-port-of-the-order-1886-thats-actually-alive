@@ -3,7 +3,7 @@
 | Phase | Status | Gate |
 |---|---|---|
 | NM-5A static architecture audit | **done (NM-CP-001)** — full input lifecycle, context matrix, hypothesis register, reproduction plan drafted | delivered to supervisor |
-| NM-5B focused runtime diagnosis | **AUTHORIZED (NM-CP-001 review) — staged, awaiting owner presence** | after root-cause evidence per scenario |
+| NM-5B focused runtime diagnosis | **done** — one session, both scenarios captured; H1 confirmed for R01+R02 (`NM5_RUNTIME_DIAGNOSIS.md`); awaiting NM-CP-002 review | root cause evidenced; correction NOT implemented |
 | NM-5C targeted correction | NOT STARTED — needs separate authorization; preference order per brief §7 (native support > local adapter > owner-approved Legacy fallback; never silent stick emulation) | RED/GREEN TDD + mutants in `tests/run_input_regressions.sh` before any kit |
 | NM-5D regression qualification | NOT STARTED — Windows first, Linux after | full matrix below, owner-verified |
 

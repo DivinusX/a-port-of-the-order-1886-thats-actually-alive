@@ -8,15 +8,21 @@ records no RTK-condensed evidence). Verification-before-completion: every "confi
 names its source lines in baseline `e5b64a42`.
 
 ## State
-- NM-5A **static audit complete**: see `NM5_ARCHITECTURE_AUDIT.md`,
-  `NM5_CAMERA_CONTEXT_MATRIX.md`, `NM5_HYPOTHESIS_REGISTER.md`, proposed
-  `NM5_REPRODUCTION_PLAN.md`.
-- **No game was launched, no runtime change, no production code touched, nothing pushed.**
-- Central static finding: while the verified player-camera call sites keep firing with a profile no
-  gate admits, mouse motion is taken-and-discarded and the pad fallback is suppressed — a coherent
-  mechanism for both reports, **still a hypothesis until traced** (audit §2).
-- R01 (Tesla Essex M84 scope) and R02 (TS-28 Monocular) investigated independently: no shared-cause
-  evidence yet; discriminating observables listed in the matrix.
+- NM-5A static audit **done**; NM-5B runtime diagnosis **done** (supervisor-approved, single
+  session): `NM5_RUNTIME_DIAGNOSIS.md` — **H1 confirmed for BOTH scenarios**: in the scoped-rifle
+  tutorial and the TS-28 monocular the player camera keeps calling the verified integrators with
+  **all response weights zero** (`input+0x314` 0x00/0x10, a0=0), so every gate rejects, the
+  accumulator is taken-and-discarded per frame, and the pad fallback stays suppressed — while the
+  dedicated views are demonstrably **right-stick steered** (arrow steps and 1.37 rad committed yaw
+  inside the rejected windows). Shared mechanism, distinct signatures.
+- **No production code touched; nothing pushed; the game was launched once (plus one recorded
+  invalid faulted launch) through the verified v0.2.80 package with existing tracing only.**
+- Rejected: H3 as primary (hooks fire throughout), H4, H7, H8; H5 unnecessary for the reports;
+  H6 not observed at scope exit. Residual: b[2] never recorded (immaterial to the gates).
+- Proposed NM-5C correction (NOT implemented): a `guest_scripted_muted_camera()` hand-off predicate
+  reusing `camera_mouse_to_stick`/CP-111, keyed on the measured profile — stick is the views' own
+  input path; true-native is not applicable (no host-visible native channel). Pre-register a
+  profile census for cinematics/QTE before coding (same-profile risk in the diagnosis §risks).
 
 ## Workspace / identity
 - Worktree `C:\Projects\order1886-nm5`, branch `research/nm5-specialized-input`,
@@ -38,10 +44,8 @@ own `user/order1886`; copies only. Do not disturb `order1886-v0280-rel`, `amm-*`
 `order1886-clarity` worktrees or their campaigns.
 
 ## Next authorized action
-**None beyond documentation.** NM-5B (runtime diagnosis, incl. Phase-0 owner questions) requires
-explicit supervisor authorization; NM-5C a separate one. Do not expand similar-context work
-(§4 of the audit) without supervisor decision. No push/merge/tag/PR ever without owner
-authorization.
+**None beyond NM-CP-002 sealing/reporting.** NM-5C (implementation) needs its own authorization;
+so does any similar-context expansion. No push/merge/tag/PR ever without owner authorization.
 
 ## Known limitations
 - Original Linux raw evidence `$E` (~/Projects/order1886-native-mouse-evidence) not present on
