@@ -3,7 +3,7 @@
 | Phase | Status | Gate |
 |---|---|---|
 | NM-5A static architecture audit | **done (NM-CP-001)** — full input lifecycle, context matrix, hypothesis register, reproduction plan drafted | delivered to supervisor |
-| NM-5B focused runtime diagnosis | NOT STARTED — awaiting supervisor authorization | after root-cause evidence per scenario |
+| NM-5B focused runtime diagnosis | **AUTHORIZED (NM-CP-001 review) — staged, awaiting owner presence** | after root-cause evidence per scenario |
 | NM-5C targeted correction | NOT STARTED — needs separate authorization; preference order per brief §7 (native support > local adapter > owner-approved Legacy fallback; never silent stick emulation) | RED/GREEN TDD + mutants in `tests/run_input_regressions.sh` before any kit |
 | NM-5D regression qualification | NOT STARTED — Windows first, Linux after | full matrix below, owner-verified |
 
@@ -16,6 +16,31 @@ controller switching/drift; menu navigation (hover/click/scroll/right-click); F1
 persistence and launcher sync (through the **launcher**, not direct runtime); QTE + cinematic
 transitions; save/checkpoint progression; Alt-Tab capture restore; normal shutdown. AMM/SMOOTH
 spot checks only if a change could touch them (expected: none — input-only scope).
+
+## NM-5B staging (2026-12-20T03:04Z, evidence `nm5b/stage-identity.txt`)
+- Baseline reconciled: published **v0.2.80** tag `9f81c5b3` → commit `b14fedc35b0a43e30aea10b1d9f77670da164e8b`;
+  diff vs audit base `e5b64a42` is one test file (`tests/test_mouse_settings.cpp`) — product identical,
+  no rebasing of the research branch needed for diagnostics.
+- Verified package (no rebuild): `C:\Projects\v0280-relq-owner\The Order 1886`, runtime
+  `bin\order1886-runtime.exe` SHA-256 `d49b2a86…` == package-manifest `runtime_sha256`,
+  sidecar `runtime-build.json` (ABI `order1886-native-1`, source `1a0bc79d`, clean).
+- Game source: `C:\Users\jcipa\Downloads\Compressed\CUSA00785`.
+- Isolated state: `C:\Games\order1886-nm5-diag\state\order1886` (211 MB copy incl. prepared image
+  `6574cf5f…`, savedata copies, warm gpu cache seed). Originals never written.
+- Campaign guard: no `order1886-runtime` / launcher / python processes at 03:02Z; single session rule.
+- Run (one launch covers R01 then R02 via chapter select; native forced by launch option only):
+  `python tools/order1886_graphics_probe.py --game-dir C:\Users\jcipa\Downloads\Compressed\CUSA00785
+  --runtime "C:\Projects\v0280-relq-owner\The Order 1886\bin\order1886-runtime.exe"
+  --state-dir C:\Games\order1886-nm5-diag\state\order1886 --output-dir <evidence>/session-<ts>
+  --timeout 3600 --display-mode borderless --frame-rate 60 --aspect-ratio 16:9 --render-width 1920
+  --presentation-filter fsr1 --show-fps --no-frame-trace --cache-seed <state>/gpu
+  --env ORDER1886_NATIVE_MOUSE=1 --env ORDER1886_NATIVE_MOUSE_TRACE=<out>/trace-native.bin
+  --env ORDER1886_MENU_TRACE=1`
+- Existing instrumentation gap (documented before any change): trace omits blend `b[2]` (scope
+  weight) and the controller pointer; verdicts will state which hypotheses remain partially
+  distinguishable; a diagnostic-only extension requires supervisor sign-off after first-pass data.
+- Analyzer: `tools/nm5_trace_analyze.py` (selftest OK; decodes flags/pad/a0 profiles + drain/hand-off
+  classification).
 
 ## Phase log
 - 2026-12-20 02:34-03:05Z — environment verified (OMP 19.4.11; Superpowers 7.1.0 and Ponytail 5.4.0
