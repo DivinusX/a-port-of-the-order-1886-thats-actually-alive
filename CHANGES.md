@@ -2,6 +2,13 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
+## v0.2.81 — Native Mouse Compatibility Hotfix — December 20, 2026 (UTC, Windows and Linux)
+
+- Fixed mouse control in Native mode during Tesla's scoped-rifle tutorial and the TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)). These views use a measured hand-off to the original stick-steering path; direct native look resumes after exit.
+- Windows owner validation 15/15 PASS; native tests and 62/62 mutation checks passed. Linux CI checks passed; physical gameplay validation was waived.
+- Other v0.2.80 systems remain unchanged. The Chapter IV library encounter was subsequently reported as still affected; no fix for that sequence is claimed.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81) · [Developer guide](docs/developer/native-mouse/README.md).
+
 ## v0.2.80 — Adaptive Memory & Smoothness Update — December 20, 2026 (UTC, Windows and Linux)
 
 - **PROJECT AMM:** adaptive staging-buffer retention, bounded idle reclamation and frame-paced housekeeping.
