@@ -91,6 +91,25 @@ These are **separate research results**, not measurements of the final combined 
 
 <sub>Screen captures represent specific tested sessions, not guaranteed frame rates.</sub>
 
+## Experimental Research — Local Co-op
+
+An early internal split-screen prototype renders two independent camera perspectives in the same game world.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/split-screen-independent-cameras.png" width="100%" alt="Experimental horizontal split-screen with independent camera perspectives"></td>
+    <td width="50%"><img src="docs/images/split-screen-london-plaza.png" width="100%" alt="Experimental two-player split-screen gameplay in the London plaza"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Independent cameras</sub></td>
+    <td align="center"><sub>Local co-op prototype — London plaza</sub></td>
+  </tr>
+</table>
+
+<sub>Original test hardware: Linux · AMD Ryzen 9 9900X · Radeon RX 9070 XT. The captures show approximately 59–60 reported game FPS and 28–30 presented FPS, not native 60 FPS per player.</sub>
+
+> **Research preview only.** Local co-op is experimental and is not included in public releases, including v0.2.80. Full two-player campaign compatibility remains a long-term research goal.
+
 ## Getting started
 
 1. Download the correct **stable** Windows ZIP or Linux tarball from [Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/latest). Compare its SHA-256 with the provided checksum when available.
