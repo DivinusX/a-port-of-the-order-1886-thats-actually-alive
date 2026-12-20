@@ -39,25 +39,26 @@ Related community requests: [#34](https://github.com/DivinusX/a-port-of-the-orde
 - v0.2.78: PlayGo metadata validation and serialized calls, Native Mouse chapter selection fix, and experimental 16:9 Vert+ framing without horizontal cropping. Chapter-loading reports [#40](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/40) and [#118](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/118) remain open pending reporter confirmation.
 - v0.2.79: shared Speakers layout option (Auto / Stereo / 5.1 / 7.1), redesigned F1 interface and input-aware button prompts. Surround device coverage and native Windows gameplay qualification had limitations documented in the release notes.
 
-[v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) · [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79). v0.2.79 remains the latest stable baseline at this roadmap update.
+[v0.2.78](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.78) · [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79).
 
-## Phase IV — PROJECT AMM: Adaptive Memory Management (v0.2.80) — Release preparation
+## Phase IV — PROJECT AMM: Adaptive Memory Management (v0.2.80) — Released
 
-Staging memory follows demand, idle buffers are reclaimed in bounded steps, and housekeeping runs at frame cadence, including during menus and loading. The Windows-only experimental [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) is publicly available as a manual download, not an automatic stable update.
+Staging memory follows demand, idle buffers are reclaimed in bounded steps, and housekeeping runs at frame cadence, including during menus and loading. Released in [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) on Windows and Linux; the earlier Windows-only experimental [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) remains available as a historical preview.
 
-- Windows RTX 5050 Laptop (8 GiB), three matched pairs: GPU dedicated + shared memory after reload fell by 576–800 MiB; process private memory fell by 587–809 MiB. Average FPS changes were +0.1% stationary and −1.7% on the route; no parity or universal savings claimed.
+- v0.2.80-go-preview.1 (Windows RTX 5050 Laptop, 8 GiB), three matched pairs: GPU dedicated + shared memory after reload fell by 576–800 MiB; process private memory fell by 587–809 MiB. Average FPS changes were +0.1% stationary and −1.7% on the route; no parity or universal savings claimed.
 - Linux: memory savings reproduced; matched CI route average FPS was −5.8%, failing the pre-registered −5% release threshold. Further investigation estimated −3.1% with substantial uncertainty, and the proposed texture-eviction mechanism was contradicted. Cause remains unresolved; competing workloads were documented in later experiments but are not established as the cause of the CI result.
-- The stable combined candidate requires qualification and a documented Linux release decision. The preview is not evidence of a Linux release pass.
+- v0.2.80 stable (Windows, warm cache with full replay): GPU memory 105–668 MiB lower than v0.2.79, process memory −551 to +262 MiB; the memory gate failed in one of two warm pairs and the maintainer accepted that risk. The Linux performance gate was not passed; the maintainer accepted publishing without a physical Linux run of the integrated build. The Linux regression's cause remains open.
 
-## Phase V — PROJECT SMOOTH: Stuttering Resolution (v0.2.80) — Release preparation
+## Phase V — PROJECT SMOOTH: Stuttering Resolution (v0.2.80) — Released (warm-cache replay)
 
 Windows research identified a repeat-session shader compilation mechanism: conservative replay rules refused 402 of 713 cached SRT-fallback pipelines in the test cache. With Enhanced Replay enabled, all 713 were accepted; repeated warm-cache tests eliminated the observed compilation-related gameplay bursts.
 
 - One controlled diagnostic comparison on RTX 5050 Laptop: shader translations 493 → 11 (−97.8%); measured gameplay hitches 23 → 0; route average FPS 49.75 → 54.02; route p99 frame time 53.97 → 26.36 ms. These are scenario-specific results, not a guarantee of all-game or all-hardware gains.
 - Two additional alternating ON/OFF pairs reproduced zero route and initial-settle hitches with replay enabled; startup warm-up takes several seconds longer. A host slowdown affected one pair and stationary throughput is not fully characterized.
-- The owner reported PASS for newspaper/photo/lantern/weapon prompts, textures, QTE, F1, Native Mouse and restart. Final runtime log confirmation and combined AMM + SMOOTH release qualification remain required.
-- Cold-cache compilation, periodic Linux hitching and intermittent black frames are separate open problems. Linux replay has historical performance trade-offs; a global default change is not yet qualified.
-- Preserve visual correctness, existing controls, settings, providers, saves, synchronization protections and updater compatibility. Windows first, Linux final; do not claim a stutter-free game or release before the gates are resolved.
+- The owner reported PASS for newspaper/photo/lantern/weapon prompts, textures, QTE, F1, Native Mouse and restart.
+- v0.2.80 stable, pre-registered matched comparison vs v0.2.79 (RTX 5050 Laptop, two warm-cache pairs): compile freezes after loading and on the route 8–12 → 0, route average FPS +14.6 %, route p99 −28 to −45 %; start-up preparation about 13–14 s instead of 6–8 s. *Enhanced Replay — PROJECT SMOOTH* is on by default on Windows (one-time migration of the stored default; a later Off is kept) and stays opt-in on Linux (#71 trade-off), where it was not re-measured.
+- Cold-cache compilation, periodic Linux hitching and intermittent black frames are separate open problems; stuttering is reduced, not eliminated.
+- Preserve visual correctness, existing controls, settings, providers, saves, synchronization protections and updater compatibility. Windows first, Linux final; do not claim a stutter-free game.
 
 ## Phase VI — PROJECT CLARITY: Rendering Correctness & Visual Integrity (proposed v0.2.81) — Next priority / investigation
 
