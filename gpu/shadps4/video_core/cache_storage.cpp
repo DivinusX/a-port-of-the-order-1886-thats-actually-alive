@@ -153,11 +153,30 @@ void DataBase::Open() {
     const auto& game_info = Common::ElfInfo::Instance();
 
     using namespace Common::FS;
+    // Keep NbN per-invocation shader cache isolated per selector combination so
+    // stale pre-NbN shader blobs are never loaded and rollback to =0 reuses the
+    // untouched original cache directory.
+    const auto parse_env_default_on = [](const char* name) noexcept {
+        const char* s = std::getenv(name);
+        if (!s || s[0] == '\0') {
+            return true;
+        }
+        return !(s[0] == '0' || s[0] == 'n' || s[0] == 'N' || s[0] == 'f' || s[0] == 'F');
+    };
+    const bool vs1077_pi = parse_env_default_on("ORDER1886_VS1077_PER_INVOCATION");
+    const bool vs5c48_pi = parse_env_default_on("ORDER1886_VS5C48_PER_INVOCATION");
+    std::string cache_name{game_info.GameSerial()};
+    if (vs1077_pi) {
+        cache_name += "-vs1077pi";
+    }
+    if (vs5c48_pi) {
+        cache_name += "-vs5c48pi";
+    }
     if (EmulatorSettings.IsPipelineCacheArchived()) {
         mz_zip_zero_struct(&zip_ar);
 
         cache_path = GetUserPath(PathType::CacheDir) /
-                     std::filesystem::path{game_info.GameSerial()}.replace_extension(".zip");
+                     std::filesystem::path{cache_name}.replace_extension(".zip");
 
         if (!mz_zip_reader_init_file(&zip_ar, cache_path.string().c_str(),
                                      MZ_ZIP_FLAG_READ_ALLOW_WRITING) ||
@@ -168,7 +187,7 @@ void DataBase::Open() {
             mz_zip_writer_init_file(&zip_ar, cache_path.string().c_str(), 0);
         }
     } else {
-        cache_path = GetUserPath(PathType::CacheDir) / game_info.GameSerial();
+        cache_path = GetUserPath(PathType::CacheDir) / cache_name;
         if (!std::filesystem::exists(cache_path)) {
             std::filesystem::create_directories(cache_path);
         }

@@ -355,7 +355,8 @@ int main() {
     fs::create_directories(g_root);
     Common::FS::SetUserPath(Common::FS::PathType::CacheDir, g_root);
     Common::ElfInfo::Instance().game_serial = "TEST00001";
-    g_cache = g_root / "TEST00001";
+    // Default production NbN cache namespace (CLARITY-01A + CLARITY-01B).
+    g_cache = g_root / "TEST00001-vs1077pi-vs5c48pi";
 
     DataBase::Instance().Open();
     TestQueueBound(); // first: isolates the cumulative peak-depth counter

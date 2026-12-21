@@ -485,7 +485,10 @@ DIAGNOSTIC_ENVIRONMENT = frozenset({'ORDER1886_DIAG_RESOURCE_SHARPS', 'ORDER1886
                                     'ORDER1886_DIAG_SAVE',
                                     'ORDER1886_NATIVE_MOUSE', 'ORDER1886_NATIVE_MOUSE_ADS_SENSITIVITY',
                                     # Issue #79 A/B check: replay cached SRT-fallback shader variants.
-                                    'ORDER1886_REPLAY_SRT_FALLBACK'})
+                                    'ORDER1886_REPLAY_SRT_FALLBACK',
+                                    # PROJECT CLARITY Phase I (NbN) independent rollback switches (default ON in runtime).
+                                    'ORDER1886_VS1077_PER_INVOCATION',
+                                    'ORDER1886_VS5C48_PER_INVOCATION'})
 
 
 def runtime_process_environment(runtime, inherited=None):

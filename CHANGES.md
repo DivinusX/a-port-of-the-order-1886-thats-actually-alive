@@ -2,6 +2,15 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.82 — PROJECT CLARITY Phase I (Native by Necessity) — Release Candidate (December 21, 2026)
+
+- **CLARITY-01A — Atrium black-frame / black-geometry / shadow flickering fixed:** per-invocation lowering for GCN waterfall-loop `ReadFirstLane`/`ReadLane` in `VS 0x1077f760` (`SwStage::Vertex`). Enabled by default; independent rollback switch `ORDER1886_VS1077_PER_INVOCATION=0`; isolated cache suffix `-vs1077pi`.
+- **CLARITY-01B — Chapter IV chromatic / rainbow geometry explosions fixed:** per-invocation lowering for the three GCN waterfall loops in `VS 0x5c48f680` (`SwStage::Vertex`). Enabled by default; independent rollback switch `ORDER1886_VS5C48_PER_INVOCATION=0`; isolated cache suffix `-vs5c48pi`. Default cache namespace is `CUSA00785-vs1077pi-vs5c48pi`; original `CUSA00785` caches remain untouched.
+- **Native by Necessity (NbN) documentation:** added [`docs/NATIVE_BY_NECESSITY.md`](docs/NATIVE_BY_NECESSITY.md), [`docs/NATIVE_COMPATIBILITY_REGISTRY.md`](docs/NATIVE_COMPATIBILITY_REGISTRY.md) and [`docs/RENDERER_ARCHITECTURE_ATLAS.md`](docs/RENDERER_ARCHITECTURE_ATLAS.md).
+- **Qualification status:** release candidate prepared from `release/v0.2.81` with **only** the two validated NbN fixes ported (all research diagnostics, rejected experiments and `CLARITY-02` excluded). Windows (RTX 5050 Laptop): RC owner validation pending; research Arm A/B proved `VS 0x5c48f680` (`8` events / `2 GLOBAL` in `3.3 s` → `0` artifacts / `0 GLOBAL` in `9m25s`). Linux (RX 9070 XT): **not tested physically** on this host.
+- **Unchanged:** everything else in v0.2.81 — Native Mouse (incl. #121), AMM, SMOOTH, updater (`order1886-update-2`), runtime ABI, saves, F1/F9, launcher, audio, framing, glyphs, cheats, FSR/DLSS, Vulkan stability. Experimental local multiplayer remains excluded.
+- **Release notes:** [v0.2.82](docs/releases/v0.2.82.md)
+
 ## v0.2.81 — Native Mouse Compatibility Hotfix — December 20, 2026 (Windows and Linux)
 
 - **Native Mouse in scripted camera views (#121):** the mouse now steers the view in Tesla's scoped-rifle tutorial (Chapter II *Amongst Equals*, Scene 2) and the TS-28 monocular (Chapter III *Inequalities*, Scene 6) in **Native** mode, where previously only the controller did; direct native camera control resumes automatically when the view ends. In these two measured states the mouse is carried through the game's own view-steering path (sensitivity and invert respected); normal gameplay keeps the true Native Mouse 1:1 path unchanged, including ADS, Aim Assist, menu pointer and controller switching.
