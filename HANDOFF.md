@@ -1,5 +1,13 @@
 # Handoff
 
+## PROJECT CLARITY Phase I — `v0.2.82-rc` (`release/v0.2.82-rc`, pre-reboot `CLARITY-CP-113`)
+
+**Publication on HOLD.** Both validated *Native by Necessity* fixes (`CLARITY-01A` `VS 0x1077f760` and `CLARITY-01B` `VS 0x5c48f680`) are integrated default-ON with independent `=0` rollback switches and isolated cache namespace `CUSA00785-vs1077pi-vs5c48pi` (`order1886-runtime.exe` SHA-256 `5d1e3e5f2b4682a03ba394af9129fd175a9d500966a605568b9a7a762fda80c9`, `74/74` native checks PASS, both `.spv` shaders verified `spirv-val rc=0`, `Broadcast=0`).
+
+- **Controlled fault matrix (`CL-E83`..`CL-E85`, `CLARITY-CP-112`):** `5/5` runs reproduced the pre-existing guest fault (`read 0x000ffff7 @ 0xb5799a`, `#0 0x2d58fc`; `write 0x0 @ 0x95e2fa` Issue #83 in `CL-E83`) identically on `v0.2.82-rc` (NbN ON and OFF), published **`v0.2.81`**, and `v0.2.82-rc` with an earlier `12/19` save (`25FAC2EFDE3AE73E`). Zero regressions introduced by `v0.2.82-rc`; NbN fixes and save state exonerated.
+- **Next step after Windows reboot (`CL-E86`):** create a completely isolated `v0.2.82-rc` test directory (fresh user dir, empty shader & pipeline binary caches, fresh production settings, copy only owner `savedata`, F1 enabled, zero diagnostic overrides, auto-updates disabled) and run one clean-environment Atrium + Chapter IV cinematic qualification (plus warm-cache run if clean passes).
+- **Linux (`RX 9070 XT`):** not physically tested on this host.
+
 ## Native PC mouse research (Issue #109) — branch `research/native-pc-mouse`
 
 **NM-6-R3-E (CP-134): v0.2.77 STRICT NO-GO; LOOK gate identified; at the implementation gate.** look7

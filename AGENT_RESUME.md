@@ -1,3 +1,13 @@
+# AGENT_RESUME — `CL-E86` Pre-Reboot (`release/v0.2.82-rc`, `CLARITY-CP-113`)
+
+**Active task:** `CL-E86` — Clean Environment Qualification (**post-reboot**). Publication remains on **HOLD**.
+**Runtime:** `C:\Projects\order1886-v0282-rc\out\order1886-runtime.exe` (`5d1e3e5f2b4682a03ba394af9129fd175a9d500966a605568b9a7a762fda80c9`).
+**Checkpoints:** `CLARITY-CP-108` (RC build), `CP-109` (`CL-E83`), `CP-110` (`CL-E83R`), `CP-111` (`CL-E84` `v0.2.81` match), `CP-112` (`CL-E85` earlier-save match), `CP-113` (pre-reboot bundle).
+**Evidence dirs:** `C:\Projects\order1886-clarity-evidence\cl-e83-rc-validation`, `cl-e83r-warm-validation`, `cl-e84-ctrl-both-off`, `cl-e84-ctrl-v0281`, `cl-e85-save-discriminator` (includes `current-savedata-backup`).
+**After reboot:** see `CURRENT_TASK.md`. Create a brand-new isolated `v0.2.82-rc` test dir (fresh user dir, empty shader & pipeline caches, fresh production settings, copy only owner `savedata`, F1 on, zero `ORDER1886_VS*` or diagnostic overrides, auto-updates off). Do **not** touch original saves, existing caches, research kits, or installed `v0.2.81`.
+
+---
+
 # AGENT_RESUME — Native PC Mouse Input (Issue #109, NM-6-R3; v0.2.77 STRICT NO-GO)
 
 Read this first when resuming. Phase status: `PHASE2_STATUS.md`; details: `docs/research/native-mouse/`.
