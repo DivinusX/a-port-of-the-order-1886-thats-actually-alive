@@ -2,6 +2,16 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
+## v0.2.84 — Shader Cache Safety Hotfix — December 22, 2026 (UTC, Windows and Linux)
+
+- **The launcher could delete your own files while cleaning the shader cache.** In v0.2.83, *Clear shader cache* removed every folder whose name began with the game's ID and a dash, for example a backup copy, and everything inside a cache folder. It now deletes only files with the engine's own names, in the folders the engine can use.
+- **Recovery after a crash at start-up** sets aside the cache the crashed session really used, also when a rollback setting was changed since, and no longer deletes other `.crashed-` folders.
+- Shader cache seeds may contain only engine files, and neither imports nor exports write over existing files.
+- No engine or rendering change. The cache is rebuilt once only if the rebuilt runtime differs from v0.2.83's.
+- Known limitation: the engine itself still deletes loose files directly in its active cache folder after a graphics card or driver profile change. Keep backups outside that folder.
+- Linux: build, native tests, cache tests and package smoke passed in CI. Physical gameplay validation is still pending; this is an open check, not a known Linux defect.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.84).
+
 ## v0.2.83 — PROJECT CLARITY: Black Polygons on Character Skin — December 22, 2026 (UTC, Windows and Linux)
 
 - **Black polygons and holes on characters fixed on the tested system** (related: [#27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)). The NVIDIA driver decoded bone weights with two roundings of 1/255, so the depth and colour passes disagreed. The conversion is now exact in every shader. On by default; `ORDER1886_UNORM8_DECODE_N1=0` restores the v0.2.82 behaviour.
