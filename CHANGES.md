@@ -2,6 +2,21 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
+## v0.2.83 — PROJECT CLARITY: Black Polygons on Character Skin — December 22, 2026 (UTC, Windows and Linux)
+
+- **Black polygons and holes on characters fixed on the tested system** (related: [#27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)). The NVIDIA driver decoded bone weights with two roundings of 1/255, so the depth and colour passes disagreed. The conversion is now exact in every shader. On by default; `ORDER1886_UNORM8_DECODE_N1=0` restores the v0.2.82 behaviour.
+- **Launcher shader cache tools fixed (broken since v0.2.82):** *Clear shader cache*, the automatic set-aside of a cache that crashed at start-up, `--precompile` and shader cache seeds now use the engine's folder.
+- Measured on an RTX 5050 Laptop, driver 621.47, in the Chapter IV Lycan scene: skin pixels failing the depth test 5,039 → 0, holes of 12 pixels or more 57 → 0. Owner session without black polygons on Lycans, Galahad, Tesla and Agamemnon. Other GPUs are untested; #27 stays open until players confirm.
+- Linux: build, native tests, rollback, cache separation and package smoke passed in CI. Physical gameplay validation is still pending; this is an open check, not a known Linux defect.
+- First launch rebuilds the shader cache.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.83).
+
+## v0.2.82 — PROJECT CLARITY: Native by Necessity — December 21, 2026 (UTC, Windows and Linux)
+
+- Fixed Atrium black frames, black geometry and shadow flicker (CLARITY-01A) and the Chapter IV rainbow geometry (CLARITY-01B), both caused by cross-lane loops in two vertex shaders. On by default, each with its own rollback switch and shader cache folder.
+- Windows qualification on an RTX 5050 Laptop: 10m08s of clean-environment gameplay without crashes, native tests 74/74. Linux CI passed; physical gameplay validation is still pending, which is an open check, not a known Linux defect.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.82).
+
 ## v0.2.81 — Native Mouse Compatibility Hotfix — December 20, 2026 (UTC, Windows and Linux)
 
 - Fixed mouse control in Native mode during Tesla's scoped-rifle tutorial and the TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)). These views use a measured hand-off to the original stick-steering path; direct native look resumes after exit.

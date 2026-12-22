@@ -32,7 +32,7 @@
 > **You need your own extracted PS4 copy of The Order: 1886.** No game executable, game files, firmware or saves are included. Actually Alive is an unofficial community project, not affiliated with Sony Interactive Entertainment or Ready at Dawn.
 
 > [!NOTE]
-> **Latest stable release: [v0.2.81 — Native Mouse Compatibility Hotfix](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81)** · Windows and Linux. Adds mouse support for Tesla's scoped rifle and the TS-28 monocular. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
+> **Latest stable release: [v0.2.83 — PROJECT CLARITY: Black Polygons on Character Skin](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.83)** · Windows and Linux. Removes the black polygons and holes on characters on the tested NVIDIA system. Linux passed all automated checks; physical gameplay there is not validated yet. v0.2.82 fixed the Atrium flicker and the Chapter IV rainbow geometry. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
 
 ## Download & play
 
@@ -66,7 +66,7 @@ Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time mig
 | **CAMPAIGN / INTERFACE** | PlayGo, widescreen, audio and interface | Released in v0.2.78–79 |
 | **AMM** | Adaptive Memory Management | Released in v0.2.80 · Windows & Linux |
 | **SMOOTH** | Stuttering Resolution | Released in v0.2.80 · Windows default on / Linux opt-in |
-| **CLARITY** | Rendering Correctness & Visual Integrity | Active investigation |
+| **CLARITY** | Rendering Correctness & Visual Integrity | Phase I released in v0.2.82, character skin in v0.2.83; investigation continues |
 | **VELOCITY** | CPU / GPU throughput | Planned |
 | **RENDERER 2.0** | Next-generation architecture | Long-term flagship goal |
 
@@ -156,7 +156,9 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
-| [**v0.2.81**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81) | Dec 20, 2026 (UTC) | **Native Mouse Compatibility Hotfix** — Tesla scoped rifle and TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)); Windows and Linux |
+| [**v0.2.83**](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.83) | Dec 22, 2026 (UTC) | **PROJECT CLARITY: Black Polygons on Character Skin** — exact bone-weight decode (related [#27](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/27)) and repaired launcher shader cache tools; Windows and Linux (Linux: automated checks passed, gameplay not yet validated) |
+| [v0.2.82](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.82) | Dec 21, 2026 (UTC) | **PROJECT CLARITY: Native by Necessity** — Atrium black-frame and shadow flicker, Chapter IV rainbow geometry; Windows and Linux (Linux: automated checks passed, gameplay not yet validated) |
+| [v0.2.81](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.81) | Dec 20, 2026 (UTC) | **Native Mouse Compatibility Hotfix** — Tesla scoped rifle and TS-28 monocular ([#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121)); Windows and Linux |
 | [v0.2.80](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80) | Dec 20, 2026 (UTC) | **Adaptive Memory & Smoothness Update** — AMM + SMOOTH; Windows and Linux |
 | [v0.2.80-go-preview.1](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80-go-preview.1) | Dec 19, 2026 | Windows-only experimental AMM preview, manual download |
 | [v0.2.79](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.79) | Dec 17, 2026 | Audio & Interface Update |
