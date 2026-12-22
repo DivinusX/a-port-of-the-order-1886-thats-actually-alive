@@ -10,6 +10,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
@@ -214,6 +215,18 @@ class SeedImportTests(unittest.TestCase):
         self.assertEqual(receipts[0]['imported'], 3)  # keys, spv, profile
         self.assertEqual(
             (cache.title_cache_dir(fresh, 'CUSA00035') / 'g_0x1.key').read_bytes(), b'key')
+
+    def test_seed_from_other_shader_switches_is_not_replayed(self):
+        capture = cache.title_cache_dir(self.state, 'CUSA00035')
+        capture.mkdir(parents=True)
+        (capture / 'g_0x1.key').write_bytes(b'key')
+        cache.export_shader_cache_seed(capture, self.install / 'shader-cache' / 'CUSA00035',
+                                       'CUSA00035', log=lambda *_: None)
+        fresh = self.install / 'pkg2' / 'user' / 'order1886'
+        with patch.dict('os.environ', {'ORDER1886_UNORM8_DECODE_N1': '0'}):
+            receipts = cache.import_shader_cache_seeds(fresh, self.install, log=lambda *_: None)
+            self.assertIn('-unorm8n1', receipts[0]['skipped'])
+            self.assertFalse(cache.title_cache_dir(fresh, 'CUSA00035').exists())
 
     def test_seed_from_another_build_is_not_replayed(self):
         old = 'native-ps4-v1-' + 'a' * 24

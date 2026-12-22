@@ -19,6 +19,20 @@ import sys
 import time
 
 
+# Default-on shader switches; each adds a suffix to the engine's folder name so shaders built with
+# different settings never mix. Must match DataBase::Open in gpu/shadps4/video_core/cache_storage.cpp.
+_SHADER_SWITCHES = (('ORDER1886_VS1077_PER_INVOCATION', '-vs1077pi'),
+                    ('ORDER1886_VS5C48_PER_INVOCATION', '-vs5c48pi'),
+                    ('ORDER1886_UNORM8_DECODE_N1', '-unorm8n1'))
+
+
+def engine_cache_name(title_id, environ=None):
+    """The folder under 'cache' where the engine keeps this title's shaders and pipeline keys."""
+    environ = os.environ if environ is None else environ
+    return title_id + ''.join(suffix for name, suffix in _SHADER_SWITCHES
+                              if not environ.get(name, '').startswith(('0', 'n', 'N', 'f', 'F')))
+
+
 def _safe_stat(path):
     try:
         info = path.lstat()
@@ -64,6 +78,8 @@ def clear_shader_cache(state: Path) -> bool:
         for home in homes:
             for title_id in order1886.editions.TITLE_IDS:
                 removed |= _clear(state, home / 'cache' / title_id)
+                for cache in (home / 'cache').glob(f'{title_id}-*'):
+                    removed |= _clear(state, cache)
         return removed
 
 
@@ -103,8 +119,8 @@ def _abi(explicit=None):
 
 def title_cache_dir(state, title_id, abi=None):
     """Where the runtime keys this edition's pipeline cache (see order1886.py's
-    ORDER1886_GPU_USER_DIR); the engine adds 'cache/<TITLE_ID>' below it."""
-    return Path(state) / 'gpu' / _abi(abi) / 'cache' / title_id
+    ORDER1886_GPU_USER_DIR); the engine adds 'cache/<engine_cache_name>' below it."""
+    return Path(state) / 'gpu' / _abi(abi) / 'cache' / engine_cache_name(title_id)
 
 
 def ensure_cache_home(state, abi=None) -> Path:
@@ -208,7 +224,7 @@ def _sha256(path: Path) -> str:
 def export_shader_cache_seed(cache: Path, out: Path, title_id: str, log=print, abi=None) -> Path:
     """Bundle a captured cache directory as <out>/blobs + <out>/bundle.json.
 
-    Run against <state>/gpu/<abi>/cache/<TITLE_ID> after playing; the driver's
+    Run against <state>/gpu/<abi>/cache/<engine_cache_name> after playing; the driver's
     own binary files (*.bin, keyed by the capturing device) are left out — every
     other blob is engine-SPIR-V and pipeline keys, which replay on any device
     whose Shader::Profile matches (the runtime enforces that at load).
@@ -234,6 +250,7 @@ def export_shader_cache_seed(cache: Path, out: Path, title_id: str, log=print, a
     manifest = {
         'title_id': title_id,
         'shader_cache_abi': abi,
+        'cache_name': cache.name,
         'created_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'files': files,
     }
@@ -275,6 +292,9 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
             continue
         target = title_cache_dir(state, title_id, abi)
         _check_ancestors(target)
+        if manifest.get('cache_name', target.name) != target.name:
+            receipt['skipped'] = f"captured with other shader switches: {manifest['cache_name']}"
+            continue
         if (target / 'profile.bin').exists():
             receipt['skipped'] = 'cache already in use'
             continue
@@ -323,7 +343,7 @@ def prepare_cache_for_launch(state, install_root=None, log=print, *, abi=None):
 def main(argv=None):
     """Capture or install a seed bundle without the launcher:
 
-    export:  order1886_cache.py --export <state>/gpu/<abi>/cache/<TITLE_ID> \
+    export:  order1886_cache.py --export <state>/gpu/<abi>/cache/<engine_cache_name> \
                  --out <install>/shader-cache/<TITLE_ID>
     import:  order1886_cache.py --import --state <install>/user/order1886
     """

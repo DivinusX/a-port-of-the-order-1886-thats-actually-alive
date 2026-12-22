@@ -119,8 +119,9 @@ re-reads it about twice a second. Delete it to return to the defaults.
 SHADER CACHE AND SEEDS
 
 The game records every pipeline it compiles under
-user/order1886/gpu/native-ps4-v1/cache/<TITLE_ID>/ and replays that record
-while the game boots, so areas you have already visited do not stutter again.
+user/order1886/gpu/native-ps4-v1-<build>/cache/<TITLE_ID>-<shader fixes>/ (for
+example CUSA00785-vs1077pi-vs5c48pi-unorm8n1) and replays that record while
+the game boots, so areas you have already visited do not stutter again.
 Since v0.2.24 this folder really is inside the package: earlier Linux copies
 fell back to ~/.local/share/shadPS4. Since v0.2.28 that old folder is no
 longer copied in (it only holds caches from other builds); it is left
@@ -136,7 +137,7 @@ exactly as without it; a cache that already has real sessions is never
 overwritten. To make a bundle of your own:
 
   python3 scripts/order1886_cache.py --export \
-    user/order1886/gpu/native-ps4-v1/cache/CUSA00035 \
+    user/order1886/gpu/native-ps4-v1-<build>/cache/CUSA00035-vs1077pi-vs5c48pi-unorm8n1 \
     --out <someone-elses-package>/shader-cache/CUSA00035 \
     --title CUSA00035
 

@@ -113,6 +113,31 @@ class ShaderCacheTests(unittest.TestCase):
         self.assertTrue((gpu / f'{abi}-custom' / 'cache' / order1886.TITLE_ID /
                          'shader.bin').is_file())
 
+    def test_folder_name_follows_the_engine_switches(self):
+        # Same names as DataBase::Open in cache_storage.cpp (tests/test_blob_index.cpp).
+        name = self.cache_module.engine_cache_name
+        self.assertEqual(name('CUSA00785', {}), 'CUSA00785-vs1077pi-vs5c48pi-unorm8n1')
+        self.assertEqual(name('CUSA00785', {'ORDER1886_UNORM8_DECODE_N1': ''}),
+                         'CUSA00785-vs1077pi-vs5c48pi-unorm8n1')
+        self.assertEqual(name('CUSA00785', {'ORDER1886_UNORM8_DECODE_N1': '0'}),
+                         'CUSA00785-vs1077pi-vs5c48pi')
+        self.assertEqual(name('CUSA00785', {'ORDER1886_VS1077_PER_INVOCATION': 'off',
+                                            'ORDER1886_VS5C48_PER_INVOCATION': 'no',
+                                            'ORDER1886_UNORM8_DECODE_N1': 'False'}),
+                         'CUSA00785-vs1077pi')
+
+    def test_clear_removes_every_folder_the_engine_can_use(self):
+        other = self.cache.parent / 'CUSA99999-vs1077pi' / 'shader.bin'
+        folders = [self.cache.with_name(self.cache.name + suffix)
+                   for suffix in ('-vs1077pi-vs5c48pi', '-vs1077pi-vs5c48pi-unorm8n1')]
+        for path in (other, *(folder / 'g_0x1.key' for folder in folders)):
+            path.parent.mkdir()
+            path.write_bytes(b'blob')
+        shutil.rmtree(self.cache)
+        self.assertTrue(self.clear())
+        self.assertEqual([folder.exists() for folder in folders], [False, False])
+        self.assertTrue(other.is_file())
+
     def test_redirected_state_refuses_and_preserves_cache(self):
         alias = self.root / 'state-link'
         self.link_directory(alias, self.state)
@@ -206,8 +231,7 @@ class SeedBundleTests(unittest.TestCase):
         self.install = Path(self.temp.name) / 'The Order 1886'
         self.state = self.install / 'user' / 'order1886'
         self.state.mkdir(parents=True)
-        self.source = (self.state / 'gpu' / order1886.SHADER_CACHE_ABI / 'cache'
-                       / order1886.TITLE_ID)
+        self.source = self.target()
 
     def seed(self, abi=None, files=None):
         self.source.mkdir(parents=True, exist_ok=True)

@@ -1374,7 +1374,9 @@ def main(argv=None):
             mode = 'imports' if args.check_imports else 'precompile' if args.precompile else 'boot'
             if args.precompile:
                 # Nothing to replay is not a warm-up: say so instead of booting a game to idle.
-                cache_dir = Path(env['ORDER1886_GPU_USER_DIR']) / 'cache' / metadata['TITLE_ID']
+                import order1886_cache as shader_cache
+                cache_dir = (Path(env['ORDER1886_GPU_USER_DIR']) / 'cache' /
+                             shader_cache.engine_cache_name(metadata['TITLE_ID'], env))
                 cached = len(list(cache_dir.glob('*.key'))) if cache_dir.is_dir() else 0
                 if cached == 0:
                     emit_status('Shader cache is empty: play first so the game records pipelines '
