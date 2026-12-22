@@ -112,6 +112,19 @@ class CrashQuarantineTests(unittest.TestCase):
         self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
         self.assertTrue((self.cache / 'fresh.key').exists())
 
+    def test_the_crashed_sessions_folder_is_set_aside_after_a_switch_change(self):
+        with patch.dict('os.environ', {'ORDER1886_UNORM8_DECODE_N1': '0'}):
+            healthy = cache.title_cache_dir(self.state, 'CUSA00035')
+            healthy.mkdir()
+            (healthy / 'g_0x1.key').write_bytes(b'healthy')
+            self._last_run(_WARMUP_FAULT)
+            path = self.state / 'logs' / 'last-run.json'
+            path.write_text(json.dumps({**json.loads(path.read_text()), 'runtime_environment': {}}))
+            moved = cache.quarantine_crashed_cache(self.state, log=lambda *_: None)
+        self.assertEqual((moved / 'g_0x1.key').read_bytes(), b'key')
+        self.assertFalse(self.cache.exists())
+        self.assertEqual((healthy / 'g_0x1.key').read_bytes(), b'healthy')
+
     def test_windows_startup_assertion_only_retires_the_affected_build(self):
         old = 'native-ps4-v1-' + 'a' * 24
         new = 'native-ps4-v1-' + 'b' * 24

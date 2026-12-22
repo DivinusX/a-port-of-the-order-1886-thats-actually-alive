@@ -10,6 +10,7 @@ still decides whether the seed applies to the running GPU/driver; on a mismatch
 it rebuilds exactly as it does today.
 """
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -77,9 +78,10 @@ def clear_shader_cache(state: Path) -> bool:
         removed = False
         for home in homes:
             for title_id in order1886.editions.TITLE_IDS:
-                removed |= _clear(state, home / 'cache' / title_id)
-                for cache in (home / 'cache').glob(f'{title_id}-*'):
-                    removed |= _clear(state, cache)
+                # Exact names only: a player may keep a copy of the cache next to it.
+                for values in itertools.product(('', '0'), repeat=len(_SHADER_SWITCHES)):
+                    switches = {name: value for (name, _), value in zip(_SHADER_SWITCHES, values)}
+                    removed |= _clear(state, home / 'cache' / engine_cache_name(title_id, switches))
         return removed
 
 
@@ -117,10 +119,10 @@ def _abi(explicit=None):
     return order1886.SHADER_CACHE_ABI
 
 
-def title_cache_dir(state, title_id, abi=None):
+def title_cache_dir(state, title_id, abi=None, environ=None):
     """Where the runtime keys this edition's pipeline cache (see order1886.py's
     ORDER1886_GPU_USER_DIR); the engine adds 'cache/<engine_cache_name>' below it."""
-    return Path(state) / 'gpu' / _abi(abi) / 'cache' / engine_cache_name(title_id)
+    return Path(state) / 'gpu' / _abi(abi) / 'cache' / engine_cache_name(title_id, environ)
 
 
 def ensure_cache_home(state, abi=None) -> Path:
@@ -194,7 +196,8 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
         return None  # a different build's cache is not used on this launch
     if not isinstance(title_id, str) or not title_id.isalnum() or not _warmup_crash(report):
         return None
-    cache = title_cache_dir(state, title_id, abi)
+    # The switches of the session that crashed, which may differ from this launch.
+    cache = title_cache_dir(state, title_id, abi, report.get('runtime_environment'))
     _check_ancestors(cache)
     if not cache.is_dir():
         return None

@@ -138,6 +138,19 @@ class ShaderCacheTests(unittest.TestCase):
         self.assertEqual([folder.exists() for folder in folders], [False, False])
         self.assertTrue(other.is_file())
 
+    def test_clear_leaves_what_the_player_put_beside_the_cache(self):
+        folder = self.cache.with_name(self.cache.name + '-my backup')
+        folder.mkdir()
+        (folder / 'g_0x1.key').write_bytes(b'mine')
+        archive = self.cache.with_name(self.cache.name + '-backup.zip')
+        archive.write_bytes(b'mine')
+        engine = self.cache.with_name(self.cache.name + '-vs1077pi-vs5c48pi-unorm8n1')
+        engine.mkdir()
+        self.assertTrue(self.clear())
+        self.assertFalse(engine.exists() or self.cache.exists())
+        self.assertEqual((folder / 'g_0x1.key').read_bytes(), b'mine')
+        self.assertEqual(archive.read_bytes(), b'mine')
+
     def test_redirected_state_refuses_and_preserves_cache(self):
         alias = self.root / 'state-link'
         self.link_directory(alias, self.state)
