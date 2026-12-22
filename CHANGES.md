@@ -2,6 +2,18 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.84 — Shader Cache Safety Hotfix — December 22, 2026 (Windows and Linux)
+
+Launcher only (`scripts/order1886_cache.py`); no engine or rendering change.
+
+- ***Clear shader cache* deleted a player's own copies (v0.2.83):** it removed every `<TITLE_ID>-*` folder and everything inside a cache folder. It now visits the eight folder names the engine can create and deletes only files with the engine's own names.
+- **Start-up crash recovery moved the wrong cache** when a rollback switch had changed since the crash, and deleted every `<TITLE_ID>.crashed-*` folder. It now takes build, edition and switches from the crashed session's report, moves nothing without a complete one, and cleans only its own older folders, best effort.
+- **Shader cache seeds:** a bundle may contain only engine file names (a manipulated one could write outside the cache), is never placed in a folder that holds anything, and one broken bundle no longer stops the others. An export never writes over existing files.
+- **Links, locked files and unexpected entries** no longer stop the rest of a clean-up or a recovery.
+- **Shader cache:** kept if the rebuilt runtime is identical to v0.2.83's; otherwise rebuilt once.
+- **Known limitations:** the engine still deletes loose files directly in its active cache folder when the GPU profile changes; physical Linux gameplay validation is pending.
+- **Release notes:** [v0.2.84](docs/releases/v0.2.84.md)
+
 ## v0.2.83 — PROJECT CLARITY: Black Polygons on Character Skin — December 22, 2026 (Windows and Linux)
 
 - **CLARITY-02 — black polygons and holes on characters fixed (related: #27):** `UnpackUnorm4x8` is written out as byte extract, conversion and one `NoContraction` multiply by `0x3b808081`, in every shader that uses it. The tested NVIDIA driver compiled the packed instruction with two roundings of 1/255, so the depth and colour passes of skinned characters disagreed and the depth test cut holes. Enabled by default; independent rollback selector `ORDER1886_UNORM8_DECODE_N1=0`; isolated cache suffix `-unorm8n1`. Default cache namespace: `CUSA00785-vs1077pi-vs5c48pi-unorm8n1`; the first launch rebuilds the shader cache.
