@@ -14,6 +14,7 @@ import itertools
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import sys
@@ -25,6 +26,13 @@ import time
 _SHADER_SWITCHES = (('ORDER1886_VS1077_PER_INVOCATION', '-vs1077pi'),
                     ('ORDER1886_VS5C48_PER_INVOCATION', '-vs5c48pi'),
                     ('ORDER1886_UNORM8_DECODE_N1', '-unorm8n1'))
+
+
+# Every name the engine gives a file in a cache folder and in its driver binary folder
+# (vk_pipeline_serialization.cpp, cache_storage.cpp). Nothing else is ever deleted here.
+_ENGINE_FILE = re.compile(r'(0x[0-9a-f]{16}(_\d+)?\.(spv|meta)|[gc]_0x[0-9a-f]{16}\.key|profile\.bin)(\.tmp)?')
+_DRIVER_FOLDER = 'pipeline-binaries'
+_DRIVER_FILE = re.compile(r'[0-9a-f_]+\.bin(\.\d+\.\d+\.tmp)?')
 
 
 def engine_cache_name(title_id, environ=None):
@@ -75,13 +83,18 @@ def clear_shader_cache(state: Path) -> bool:
             suffix = home.name[len(abi) + 1:]
             if len(suffix) == 24 and all(ch in '0123456789abcdef' for ch in suffix):
                 homes.append(home)
-        removed = False
+        removed, errors = False, []
         for home in homes:
             for title_id in order1886.editions.TITLE_IDS:
                 # Exact names only: a player may keep a copy of the cache next to it.
                 for values in itertools.product(('', '0'), repeat=len(_SHADER_SWITCHES)):
                     switches = {name: value for (name, _), value in zip(_SHADER_SWITCHES, values)}
-                    removed |= _clear(state, home / 'cache' / engine_cache_name(title_id, switches))
+                    try:
+                        removed |= _clear(state, home / 'cache' / engine_cache_name(title_id, switches))
+                    except (OSError, ValueError) as error:
+                        errors.append(error)  # clear the other folders before reporting it
+        if errors:
+            raise errors[0]
         return removed
 
 
@@ -91,24 +104,37 @@ def _clear(state, cache):
     if resolved == state or not resolved.is_relative_to(state) or resolved != cache:
         raise ValueError(f'Refusing shader-cache path outside the selected state: {cache}')
     info = _safe_stat(cache)
-    if info is None:
+    if info is None or not stat.S_ISDIR(info.st_mode):
         return False
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f'Shader-cache path is not a directory: {cache}')
+    return _remove_engine_files(cache)
 
-    # Check the whole tree before deletion, including Windows junctions.
-    pending = [cache]
-    while pending:
-        with os.scandir(pending.pop()) as entries:
-            for entry in entries:
-                path = Path(entry.path)
-                info = _safe_stat(path)
-                if info is None:
-                    raise FileNotFoundError(f'Shader-cache entry disappeared: {path}')
-                if stat.S_ISDIR(info.st_mode):
-                    pending.append(path)
-    shutil.rmtree(resolved)
-    return True
+
+def _remove_engine_files(folder, names=_ENGINE_FILE):
+    """Delete what the engine wrote in `folder`; other files, folders and links stay.
+
+    The folder goes too once nothing is left in it. Returns whether anything was removed.
+    """
+    removed = False
+    with os.scandir(folder) as entries:
+        entries = list(entries)
+    for entry in entries:
+        try:
+            info = _safe_stat(Path(entry.path))
+        except ValueError:
+            continue  # a link is neither followed nor removed
+        if info is None:
+            continue
+        if stat.S_ISREG(info.st_mode) and names.fullmatch(entry.name):
+            os.unlink(entry.path)
+            removed = True
+        elif stat.S_ISDIR(info.st_mode) and names is _ENGINE_FILE and entry.name == _DRIVER_FOLDER:
+            removed |= _remove_engine_files(entry.path, _DRIVER_FILE)
+    try:
+        os.rmdir(folder)
+        removed = True
+    except OSError:
+        pass  # something of the player's is still in it
+    return removed
 
 
 def _abi(explicit=None):
@@ -181,14 +207,17 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
     """Set aside a pipeline cache whose replay crashed the previous boot.
 
     WarmUp replays every recorded pipeline before the first frame, so a single
-    entry the driver cannot rebuild can crash subsequent launches. Move only
-    the current build's affected title aside; keep the previous files for diagnosis.
+    entry the driver cannot rebuild can crash subsequent launches. Move only the
+    folder the crashed session used aside, as recorded in its report; without that
+    record nothing is moved. Keep the newest one for diagnosis.
     Returns the quarantine path or None.
     """
     state = Path(state).absolute()
     try:
         report = json.loads((state / 'logs' / 'last-run.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
+        return None
+    if not isinstance(report, dict):
         return None
     title_id = report.get('title_id')
     abi = _abi(abi)
@@ -197,22 +226,29 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
     if not isinstance(title_id, str) or not title_id.isalnum() or not _warmup_crash(report):
         return None
     # The switches of the session that crashed, which may differ from this launch.
-    cache = title_cache_dir(state, title_id, abi, report.get('runtime_environment'))
+    environ = report.get('runtime_environment')
+    if not isinstance(environ, dict):
+        return None
+    cache = title_cache_dir(state, title_id, abi, environ)
     _check_ancestors(cache)
     if not cache.is_dir():
         return None
     run = ''.join(ch for ch in str(report.get('started_utc') or 'last') if ch.isalnum())
     target = cache.with_name(f'{title_id}.crashed-{run}')
-    for old in cache.parent.glob(f'{title_id}.crashed-*'):
-        if old != target:
-            _check_ancestors(old)
-            if old.is_dir() and not old.is_symlink():
-                shutil.rmtree(old)
     if target.exists():
         return None  # this crash was already handled; the cache here is newer
     os.replace(cache, target)
     log(f'order1886 cache: the last boot crashed replaying the {title_id} pipeline cache; '
         f'moved it to {target.name} so this launch rebuilds it')
+    for old in cache.parent.glob(f'{title_id}.crashed-*'):
+        if old == target or not re.fullmatch(r'\d{8}T\d{6,12}Z', old.name.partition('.crashed-')[2]):
+            continue
+        try:
+            _check_ancestors(old)
+            if old.is_dir():
+                _remove_engine_files(old)
+        except (OSError, ValueError) as error:
+            log(f'order1886 cache: kept {old.name}: {error}')
     return target
 
 
@@ -238,15 +274,17 @@ def export_shader_cache_seed(cache: Path, out: Path, title_id: str, log=print, a
     abi = _abi(abi)
     blobs = out / 'blobs'
     if blobs.exists():
+        if not (out / 'bundle.json').is_file():
+            raise ValueError(f'{blobs} is not from an earlier export; choose another --out folder')
         shutil.rmtree(blobs)
     blobs.mkdir(parents=True)
     files = {}
     for entry in sorted(cache.iterdir()):
-        # *.bin are driver pipeline binaries keyed by the capturing driver; the
-        # profile is deliberately shipped: a matching device replays the seed on
-        # its very first boot, and on a mismatching one the engine's own
-        # CheckCacheProfile discards and rebuilds, exactly as with an empty cache.
-        if not entry.is_file() or (entry.suffix == '.bin' and entry.name != 'profile.bin'):
+        # Only engine files: driver pipeline binaries are keyed by the capturing driver, and
+        # a player's own files are not for sharing. The profile is deliberately shipped: a
+        # matching device replays the seed on its very first boot, and on a mismatching one the
+        # engine's own CheckCacheProfile discards and rebuilds, exactly as with an empty cache.
+        if not entry.is_file() or not _ENGINE_FILE.fullmatch(entry.name):
             continue
         shutil.copy2(entry, blobs / entry.name)
         files[entry.name] = _sha256(entry)
@@ -304,16 +342,20 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
         blobs = bundle / 'blobs'
         staged = target.with_name(target.name + '.importing')
         try:
+            if target.exists() and any(target.iterdir()):
+                raise ValueError('cache folder is not empty')
             if staged.exists():
                 shutil.rmtree(staged)
             staged.mkdir(parents=True)
             for name, digest in manifest['files'].items():
+                if not _ENGINE_FILE.fullmatch(name):
+                    raise ValueError(f'seed bundle names a file the engine does not write: {name}')
                 source = blobs / name
                 if not source.is_file() or _sha256(source) != digest:
                     raise ValueError(f'seed bundle blob failed verification: {title_id}/{name}')
                 shutil.copy2(source, staged / name)
             if target.exists():
-                shutil.rmtree(target)  # never: only an unprofiled partial dir lives here
+                target.rmdir()
             os.replace(staged, target)
             receipt['imported'] = len(manifest['files'])
             log(f'shader cache seed: imported {receipt["imported"]} blobs for {title_id}')

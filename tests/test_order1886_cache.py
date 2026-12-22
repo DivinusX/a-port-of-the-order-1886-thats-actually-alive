@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import shutil
@@ -22,7 +23,7 @@ class ShaderCacheTests(unittest.TestCase):
         self.state = self.root / 'state'
         self.cache = self.state / 'gpu' / order1886.SHADER_CACHE_ABI / 'cache' / order1886.TITLE_ID
         self.cache.mkdir(parents=True)
-        self.shader = self.cache / 'shader.bin'
+        self.shader = self.cache / '0x0000000000000001_0.spv'
         self.shader.write_bytes(b'cached shader')
 
     def clear(self, state=None):
@@ -50,9 +51,12 @@ class ShaderCacheTests(unittest.TestCase):
         for path in preserved:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'preserve me')
-        nested = self.cache / 'nested' / 'pipeline.bin'
-        nested.parent.mkdir()
-        nested.write_bytes(b'pipeline')
+        for name in ('0x0000000000000002.meta', 'g_0x0000000000000003.key', 'c_0x0000000000000004.key',
+                     'profile.bin', '0x0000000000000005_12.spv.tmp', 'pipeline-binaries/00ff.bin',
+                     'pipeline-binaries/00ff.bin.159425.3.tmp', 'pipeline-binaries/0000000000000001_00ff.bin'):
+            path = self.cache / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b'engine')
 
         self.assertTrue(self.clear())
         self.assertFalse(self.cache.exists())
@@ -60,7 +64,7 @@ class ShaderCacheTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b'preserve me', str(path))
 
     def test_removes_the_cache_of_every_edition(self):
-        other = self.cache.parent / 'CUSA00785' / 'shader.bin'
+        other = self.cache.parent / 'CUSA00785' / self.shader.name
         other.parent.mkdir()
         other.write_bytes(b'cached shader')
         self.assertTrue(self.clear())
@@ -84,8 +88,7 @@ class ShaderCacheTests(unittest.TestCase):
         self.assertEqual(self.shader.read_bytes(), b'cached shader')
 
     def test_holds_session_lock_through_deletion(self):
-        import shutil
-        original = shutil.rmtree
+        original = os.unlink
 
         def checked_remove(path, *args, **kwargs):
             with self.assertRaisesRegex(RuntimeError, 'already running|in use'):
@@ -93,8 +96,9 @@ class ShaderCacheTests(unittest.TestCase):
                     self.fail('Clearing released the session lock before deletion')
             return original(path, *args, **kwargs)
 
-        with patch.object(self.cache_module.shutil, 'rmtree', side_effect=checked_remove):
+        with patch.object(self.cache_module.os, 'unlink', side_effect=checked_remove) as unlink:
             self.assertTrue(self.clear())
+        self.assertTrue(unlink.called)
 
     def test_manual_clear_removes_build_caches_but_not_unrelated_gpu_data(self):
         gpu = self.state / 'gpu'
@@ -103,7 +107,7 @@ class ShaderCacheTests(unittest.TestCase):
             home = gpu / f'{abi}-{key}'
             cache = home / 'cache' / order1886.TITLE_ID
             cache.mkdir(parents=True)
-            (cache / 'shader.bin').write_bytes(b'shader')
+            (cache / self.shader.name).write_bytes(b'shader')
             (home / 'screenshot.png').write_bytes(b'image')
         self.assertTrue(self.clear())
         for key in ('a' * 24, 'b' * 24):
@@ -111,7 +115,7 @@ class ShaderCacheTests(unittest.TestCase):
             self.assertFalse((home / 'cache' / order1886.TITLE_ID).exists())
             self.assertEqual((home / 'screenshot.png').read_bytes(), b'image')
         self.assertTrue((gpu / f'{abi}-custom' / 'cache' / order1886.TITLE_ID /
-                         'shader.bin').is_file())
+                         self.shader.name).is_file())
 
     def test_folder_name_follows_the_engine_switches(self):
         # Same names as DataBase::Open in cache_storage.cpp (tests/test_blob_index.cpp).
@@ -130,7 +134,7 @@ class ShaderCacheTests(unittest.TestCase):
         other = self.cache.parent / 'CUSA99999-vs1077pi' / 'shader.bin'
         folders = [self.cache.with_name(self.cache.name + suffix)
                    for suffix in ('-vs1077pi-vs5c48pi', '-vs1077pi-vs5c48pi-unorm8n1')]
-        for path in (other, *(folder / 'g_0x1.key' for folder in folders)):
+        for path in (other, *(folder / 'g_0x0000000000000001.key' for folder in folders)):
             path.parent.mkdir()
             path.write_bytes(b'blob')
         shutil.rmtree(self.cache)
@@ -141,15 +145,46 @@ class ShaderCacheTests(unittest.TestCase):
     def test_clear_leaves_what_the_player_put_beside_the_cache(self):
         folder = self.cache.with_name(self.cache.name + '-my backup')
         folder.mkdir()
-        (folder / 'g_0x1.key').write_bytes(b'mine')
+        (folder / 'g_0x0000000000000001.key').write_bytes(b'mine')
         archive = self.cache.with_name(self.cache.name + '-backup.zip')
         archive.write_bytes(b'mine')
         engine = self.cache.with_name(self.cache.name + '-vs1077pi-vs5c48pi-unorm8n1')
         engine.mkdir()
         self.assertTrue(self.clear())
         self.assertFalse(engine.exists() or self.cache.exists())
-        self.assertEqual((folder / 'g_0x1.key').read_bytes(), b'mine')
+        self.assertEqual((folder / 'g_0x0000000000000001.key').read_bytes(), b'mine')
         self.assertEqual(archive.read_bytes(), b'mine')
+
+    def test_clear_leaves_what_the_player_put_inside_the_cache(self):
+        mine = [self.cache / name for name in (
+            'notes.txt', 'my shaders.key', 'backup.bin', 'copy of 0x0000000000000001_0.spv',
+            'backup/0x0000000000000001_0.spv', 'pipeline-binaries/readme.txt')]
+        for path in mine:
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b'mine')
+        driver = self.cache / 'pipeline-binaries' / '00ff.bin'
+        driver.write_bytes(b'engine')
+        self.assertTrue(self.clear())
+        self.assertFalse(self.shader.exists() or driver.exists())
+        for path in mine:
+            self.assertEqual(path.read_bytes(), b'mine', str(path))
+
+    def test_a_file_named_like_a_cache_folder_is_left_alone(self):
+        odd = self.cache.with_name(self.cache.name + '-vs1077pi')
+        odd.write_bytes(b'mine')
+        self.assertTrue(self.clear())
+        self.assertFalse(self.cache.exists())
+        self.assertEqual(odd.read_bytes(), b'mine')
+
+    def test_one_refused_folder_does_not_stop_the_others(self):
+        outside = self.root / 'other-drive'
+        outside.mkdir()
+        (outside / self.shader.name).write_bytes(b'elsewhere')
+        self.link_directory(self.cache.with_name(self.cache.name + '-vs1077pi-vs5c48pi-unorm8n1'), outside)
+        with self.assertRaisesRegex(ValueError, 'link|reparse|redirect'):
+            self.clear()
+        self.assertFalse(self.cache.exists())
+        self.assertEqual((outside / self.shader.name).read_bytes(), b'elsewhere')
 
     def test_redirected_state_refuses_and_preserves_cache(self):
         alias = self.root / 'state-link'
@@ -190,17 +225,19 @@ class ShaderCacheTests(unittest.TestCase):
         self.link_directory(self.cache, outside)
         with self.assertRaisesRegex(ValueError, 'link|reparse|redirect'):
             self.clear()
-        self.assertEqual((outside / 'shader.bin').read_bytes(), b'cached shader')
+        self.assertEqual((outside / self.shader.name).read_bytes(), b'cached shader')
 
-    def test_redirected_cache_entry_refuses_before_partial_deletion(self):
+    def test_link_inside_the_cache_is_neither_followed_nor_removed(self):
         outside = self.root / 'save-data'
         outside.mkdir()
         (outside / 'save.dat').write_bytes(b'precious save')
-        self.link_directory(self.cache / 'redirect', outside)
-        with self.assertRaisesRegex(ValueError, 'link|reparse|redirect'):
-            self.clear()
-        self.assertEqual(self.shader.read_bytes(), b'cached shader')
-        self.assertEqual((outside / 'save.dat').read_bytes(), b'precious save')
+        (outside / '00ff.bin').write_bytes(b'precious too')
+        for name in ('redirect', 'pipeline-binaries'):
+            self.link_directory(self.cache / name, outside)
+        self.assertTrue(self.clear())
+        self.assertFalse(self.shader.exists())
+        self.assertEqual((self.cache / 'redirect' / 'save.dat').read_bytes(), b'precious save')
+        self.assertEqual((outside / '00ff.bin').read_bytes(), b'precious too')
 
     @unittest.skipUnless(os.name == 'nt', 'Windows junction behavior')
     def test_junction_target_refuses_without_deleting_external_data(self):
@@ -210,10 +247,10 @@ class ShaderCacheTests(unittest.TestCase):
         _winapi.CreateJunction(str(outside), str(self.cache))
         with self.assertRaisesRegex(ValueError, 'link|reparse|redirect'):
             self.clear()
-        self.assertEqual((outside / 'shader.bin').read_bytes(), b'cached shader')
+        self.assertEqual((outside / self.shader.name).read_bytes(), b'cached shader')
 
     def test_io_failure_is_reported_and_lock_released(self):
-        with patch.object(self.cache_module.shutil, 'rmtree', side_effect=OSError('device unavailable')):
+        with patch.object(self.cache_module.os, 'unlink', side_effect=OSError('device unavailable')):
             with self.assertRaisesRegex(OSError, 'device unavailable'):
                 self.clear()
         self.assertEqual(self.shader.read_bytes(), b'cached shader')
@@ -248,7 +285,7 @@ class SeedBundleTests(unittest.TestCase):
 
     def seed(self, abi=None, files=None):
         self.source.mkdir(parents=True, exist_ok=True)
-        for name, data in (files or {'g_0x1.key': b'key', '0x2_0.spv': b'spv',
+        for name, data in (files or {'g_0x0000000000000001.key': b'key', '0x0000000000000002_0.spv': b'spv',
                                      'profile.bin': b'device',
                                      'x_legacy.bin': b'driver'}).items():
             (self.source / name).write_bytes(data)
@@ -275,7 +312,7 @@ class SeedBundleTests(unittest.TestCase):
         receipts = order1886_cache.import_shader_cache_seeds(self.state, self.install,
                                                              log=lambda *_: None)
         self.assertEqual(receipts[0]['imported'], 3)
-        self.assertEqual((self.target() / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((self.target() / 'g_0x0000000000000001.key').read_bytes(), b'key')
 
     def test_import_never_touches_a_cache_with_a_session(self):
         self.seed()
@@ -286,10 +323,44 @@ class SeedBundleTests(unittest.TestCase):
         self.assertEqual(receipts[0]['skipped'], 'cache already in use')
         self.assertEqual((self.target() / 'profile.bin').read_bytes(), b'this device')
 
+    def test_seeds_carry_only_engine_files(self):
+        bundle = self.seed(files={'profile.bin': b'device', 'notes.txt': b'private'})
+        self.assertEqual([p.name for p in (bundle / 'blobs').iterdir()], ['profile.bin'])
+        shutil.rmtree(self.source)
+        (bundle / 'evil.key').write_bytes(b'evil')
+        manifest = bundle / 'bundle.json'
+        data = json.loads(manifest.read_text())
+        data['files'] = {'../evil.key': order1886_cache._sha256(bundle / 'evil.key')}
+        manifest.write_text(json.dumps(data))
+        receipts = order1886_cache.import_shader_cache_seeds(self.state, self.install,
+                                                             log=lambda *_: None)
+        self.assertIn('does not write', receipts[0]['skipped'])
+        self.assertEqual(list(self.target().parent.iterdir()), [])
+
+    def test_import_never_replaces_a_folder_that_holds_something(self):
+        self.seed()
+        shutil.rmtree(self.source)
+        self.target().mkdir(parents=True)
+        (self.target() / 'notes.txt').write_bytes(b'mine')
+        receipts = order1886_cache.import_shader_cache_seeds(self.state, self.install,
+                                                             log=lambda *_: None)
+        self.assertEqual(receipts[0]['skipped'], 'cache folder is not empty')
+        self.assertEqual([p.name for p in self.target().iterdir()], ['notes.txt'])
+
+    def test_export_never_replaces_a_foreign_blobs_folder(self):
+        photos = self.install / 'my files' / 'blobs'
+        photos.mkdir(parents=True)
+        (photos / 'photo.jpg').write_bytes(b'mine')
+        self.source.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, 'blobs'):
+            order1886_cache.export_shader_cache_seed(self.source, photos.parent, order1886.TITLE_ID,
+                                                     log=lambda *_: None)
+        self.assertEqual((photos / 'photo.jpg').read_bytes(), b'mine')
+
     def test_tampered_bundle_is_refused_wholesale(self):
         bundle = self.seed()
         shutil.rmtree(self.source)
-        (bundle / 'blobs' / 'g_0x1.key').write_bytes(b'tampered')
+        (bundle / 'blobs' / 'g_0x0000000000000001.key').write_bytes(b'tampered')
         receipts = order1886_cache.import_shader_cache_seeds(self.state, self.install,
                                                              log=lambda *_: None)
         self.assertIn('failed verification', receipts[0]['skipped'])

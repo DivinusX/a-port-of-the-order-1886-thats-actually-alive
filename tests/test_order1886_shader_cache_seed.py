@@ -27,7 +27,7 @@ def _seed_bundle(root, title='CUSA00035', abi='native-ps4-v1', files=None):
     blobs = bundle / 'blobs'
     blobs.mkdir(parents=True)
     manifest = {'title_id': title, 'shader_cache_abi': abi, 'files': {}}
-    for name, data in (files or {'g_0x1.key': b'key', '0x2_0.spv': b'spv'}).items():
+    for name, data in (files or {'g_0x0000000000000001.key': b'key', '0x0000000000000002_0.spv': b'spv'}).items():
         (blobs / name).write_bytes(data)
         import hashlib
         manifest['files'][name] = hashlib.sha256(data).digest().hex()
@@ -53,12 +53,12 @@ class CacheHomeTests(unittest.TestCase):
         shared = xdg / 'shadPS4' / 'cache' / 'CUSA00035'
         shared.mkdir(parents=True)
         (shared / 'profile.bin').write_bytes(b'device')
-        (shared / 'g_0x1.key').write_bytes(b'key')
+        (shared / 'g_0x0000000000000001.key').write_bytes(b'key')
         with _xdg(xdg):
             self.assertEqual(cache.migrate_shared_caches(self.state, lambda *_: None), 0)
             cache.prepare_cache_for_launch(self.state, log=lambda *_: None)
-        self.assertFalse((cache.title_cache_dir(self.state, 'CUSA00035') / 'g_0x1.key').exists())
-        self.assertEqual((shared / 'g_0x1.key').read_bytes(), b'key')  # old folder untouched
+        self.assertFalse((cache.title_cache_dir(self.state, 'CUSA00035') / 'g_0x0000000000000001.key').exists())
+        self.assertEqual((shared / 'g_0x0000000000000001.key').read_bytes(), b'key')  # old folder untouched
 
 
 _WARMUP_FAULT = """GPU [Common.Filesystem] <Error> io_file.cpp:202 Open: Failed to open the file
@@ -82,6 +82,9 @@ STOP: GPU library assertion failed (see GPU log above)
 
 
 
+KEY = 'g_0x0000000000000001.key'  # a name the engine really writes
+
+
 class CrashQuarantineTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -91,21 +94,23 @@ class CrashQuarantineTests(unittest.TestCase):
         self.cache = cache.title_cache_dir(self.state, 'CUSA00035')
         self.cache.mkdir(parents=True)
         (self.cache / 'profile.bin').write_bytes(b'device')
-        (self.cache / 'g_0x1.key').write_bytes(b'key')
+        (self.cache / KEY).write_bytes(b'key')
 
     def _last_run(self, log_text, status='failed', started='20261117T065753.878866Z',
-                  exit_code=139, abi='native-ps4-v1'):
+                  exit_code=139, abi='native-ps4-v1', environment={}):
         log = self.state / 'logs' / f'{started}-boot.log'
         log.write_text(log_text, encoding='utf-8')
         report = {'status': status, 'exit_code': exit_code, 'log': str(log), 'title_id': 'CUSA00035',
                   'shader_cache_abi': abi, 'started_utc': started}
+        if environment is not None:
+            report['runtime_environment'] = environment
         (self.state / 'logs' / 'last-run.json').write_text(json.dumps(report), encoding='utf-8')
 
     def test_warmup_crash_moves_the_cache_aside_once(self):
         self._last_run(_WARMUP_FAULT)
         moved = cache.quarantine_crashed_cache(self.state, log=lambda *_: None)
         self.assertEqual(moved.name, 'CUSA00035.crashed-20261117T065753878866Z')
-        self.assertEqual((moved / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((moved / KEY).read_bytes(), b'key')
         self.assertFalse(self.cache.exists())
         self.cache.mkdir()  # the next boot rebuilds; the same report must not move it again
         (self.cache / 'fresh.key').write_bytes(b'new')
@@ -116,14 +121,62 @@ class CrashQuarantineTests(unittest.TestCase):
         with patch.dict('os.environ', {'ORDER1886_UNORM8_DECODE_N1': '0'}):
             healthy = cache.title_cache_dir(self.state, 'CUSA00035')
             healthy.mkdir()
-            (healthy / 'g_0x1.key').write_bytes(b'healthy')
+            (healthy / KEY).write_bytes(b'healthy')
             self._last_run(_WARMUP_FAULT)
-            path = self.state / 'logs' / 'last-run.json'
-            path.write_text(json.dumps({**json.loads(path.read_text()), 'runtime_environment': {}}))
             moved = cache.quarantine_crashed_cache(self.state, log=lambda *_: None)
-        self.assertEqual((moved / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((moved / KEY).read_bytes(), b'key')
         self.assertFalse(self.cache.exists())
-        self.assertEqual((healthy / 'g_0x1.key').read_bytes(), b'healthy')
+        self.assertEqual((healthy / KEY).read_bytes(), b'healthy')
+
+    def test_a_report_without_the_crashed_switches_moves_nothing(self):
+        for environment in (None, 'ORDER1886_UNORM8_DECODE_N1=0', []):
+            self._last_run(_WARMUP_FAULT, environment=environment)
+            self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+        (self.state / 'logs' / 'last-run.json').write_text('[]', encoding='utf-8')
+        self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+        self.assertEqual((self.cache / KEY).read_bytes(), b'key')
+
+    def test_repeated_crashes_under_changing_switches_each_retire_their_own_folder(self):
+        off = {'ORDER1886_UNORM8_DECODE_N1': '0'}
+        for run, environment in enumerate(({}, off, {}, off, off)):
+            crashed = cache.title_cache_dir(self.state, 'CUSA00035', environ=environment)
+            other = cache.title_cache_dir(self.state, 'CUSA00035', environ={} if environment else off)
+            for folder in (crashed, other):
+                folder.mkdir(exist_ok=True)
+                (folder / KEY).write_bytes(folder.name.encode())
+            self._last_run(_WARMUP_FAULT, started=f'20261222T01000{run}.000001Z', environment=environment)
+            with patch.dict('os.environ', off if run % 2 else {}):
+                moved = cache.quarantine_crashed_cache(self.state, log=lambda *_: None)
+                self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+            self.assertEqual((moved / KEY).read_bytes(), crashed.name.encode())
+            self.assertFalse(crashed.exists())
+            self.assertEqual((other / KEY).read_bytes(), other.name.encode())
+        self.assertEqual([p for p in self.cache.parent.glob('*.crashed-*')], [moved])
+
+    def test_cleaning_older_quarantines_leaves_the_players_files(self):
+        mine = [self.cache.parent / name for name in (
+            'CUSA00035.crashed-keep/' + KEY, 'CUSA00035.crashed-20261117T010000Z - copy/' + KEY,
+            'CUSA00035.crashed-20261117T010000Z/notes.txt')]
+        for path in mine:
+            path.parent.mkdir()
+            path.write_bytes(b'mine')
+        old = mine[2].with_name(KEY)
+        old.write_bytes(b'old')
+        self._last_run(_WARMUP_FAULT)
+        self.assertTrue(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+        self.assertFalse(old.exists())
+        for path in mine:
+            self.assertEqual(path.read_bytes(), b'mine', str(path))
+
+    def test_an_older_quarantine_that_cannot_be_removed_does_not_stop_recovery(self):
+        old = self.cache.parent / 'CUSA00035.crashed-20261117T010000Z'
+        old.mkdir()
+        (old / KEY).write_bytes(b'old')
+        self._last_run(_WARMUP_FAULT)
+        with patch.object(cache.os, 'unlink', side_effect=PermissionError('in use')):
+            moved = cache.quarantine_crashed_cache(self.state, log=lambda *_: None)
+        self.assertEqual((moved / KEY).read_bytes(), b'key')
+        self.assertFalse(self.cache.exists())
 
     def test_windows_startup_assertion_only_retires_the_affected_build(self):
         old = 'native-ps4-v1-' + 'a' * 24
@@ -141,13 +194,13 @@ class CrashQuarantineTests(unittest.TestCase):
         moved = cache.quarantine_crashed_cache(self.state, abi=old, log=lambda *_: None)
         self.assertEqual((moved / 'profile.bin').read_bytes(), b'old profile')
         self.assertFalse(old_cache.exists())
-        self.assertEqual((self.cache / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((self.cache / KEY).read_bytes(), b'key')
 
     def test_live_graphics_assertion_does_not_retire_the_cache(self):
         ready = 'GPU: window and Vulkan presenter ready; SDK 0x12345678\n'
         self._last_run(ready + _WINDOWS_REPLAY_FAILURE, exit_code=23)
         self.assertIsNone(cache.quarantine_crashed_cache(self.state))
-        self.assertEqual((self.cache / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((self.cache / KEY).read_bytes(), b'key')
 
     def test_a_newer_crash_replaces_the_older_quarantine(self):
         self._last_run(_WARMUP_FAULT, started='20261117T010000Z')
@@ -163,7 +216,7 @@ class CrashQuarantineTests(unittest.TestCase):
                              ('no fault here', 'failed')):
             self._last_run(text, status=status)
             self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
-            self.assertTrue((self.cache / 'g_0x1.key').exists())
+            self.assertTrue((self.cache / KEY).exists())
 
     def test_missing_or_broken_report_is_ignored(self):
         self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
@@ -191,14 +244,14 @@ class SeedImportTests(unittest.TestCase):
         receipts = cache.import_shader_cache_seeds(self.state, log=lambda *_: None)
         target = cache.title_cache_dir(self.state, 'CUSA00035')
         self.assertEqual(receipts[0]['imported'], 2)
-        self.assertEqual((target / 'g_0x1.key').read_bytes(), b'key')
+        self.assertEqual((target / 'g_0x0000000000000001.key').read_bytes(), b'key')
         (target / 'profile.bin').write_bytes(b'device')  # a real session ran
         receipts = cache.import_shader_cache_seeds(self.state, log=lambda *_: None)
         self.assertEqual(receipts[0]['skipped'], 'cache already in use')
 
     def test_tampered_blob_refuses_the_whole_bundle(self):
         bundle = _seed_bundle(self.install)
-        (bundle / 'blobs' / 'g_0x1.key').write_bytes(b'tampered')
+        (bundle / 'blobs' / 'g_0x0000000000000001.key').write_bytes(b'tampered')
         receipts = cache.import_shader_cache_seeds(self.state, log=lambda *_: None)
         self.assertIn('failed verification', receipts[0]['skipped'])
         self.assertFalse(cache.title_cache_dir(self.state, 'CUSA00035').exists())
@@ -211,15 +264,15 @@ class SeedImportTests(unittest.TestCase):
     def test_export_then_import(self):
         source = cache.title_cache_dir(self.state, 'CUSA00035')
         source.mkdir(parents=True)
-        (source / 'g_0x1.key').write_bytes(b'key')
-        (source / '0x2_0.spv').write_bytes(b'spv')
+        (source / 'g_0x0000000000000001.key').write_bytes(b'key')
+        (source / '0x0000000000000002_0.spv').write_bytes(b'spv')
         (source / 'profile.bin').write_bytes(b'device')  # ships: replay gate for the device
         (source / '0000000000000001_legacy.bin').write_bytes(b'driver')  # stays behind
         out = self.install / 'bundle'
         cache.export_shader_cache_seed(source, out, 'CUSA00035', log=lambda *_: None)
         self.assertTrue((out / 'blobs' / 'profile.bin').exists())
         self.assertFalse((out / 'blobs' / '0000000000000001_legacy.bin').exists())
-        (source / 'g_0x1.key').write_bytes(b'changed after export')
+        (source / 'g_0x0000000000000001.key').write_bytes(b'changed after export')
         (self.install / 'shader-cache').mkdir()
         out.rename(self.install / 'shader-cache' / 'CUSA00035')
         fresh = self.install / 'pkg2' / 'user' / 'order1886'
@@ -227,12 +280,12 @@ class SeedImportTests(unittest.TestCase):
         receipts = cache.import_shader_cache_seeds(fresh, self.install, log=lambda *_: None)
         self.assertEqual(receipts[0]['imported'], 3)  # keys, spv, profile
         self.assertEqual(
-            (cache.title_cache_dir(fresh, 'CUSA00035') / 'g_0x1.key').read_bytes(), b'key')
+            (cache.title_cache_dir(fresh, 'CUSA00035') / 'g_0x0000000000000001.key').read_bytes(), b'key')
 
     def test_seed_from_other_shader_switches_is_not_replayed(self):
         capture = cache.title_cache_dir(self.state, 'CUSA00035')
         capture.mkdir(parents=True)
-        (capture / 'g_0x1.key').write_bytes(b'key')
+        (capture / 'g_0x0000000000000001.key').write_bytes(b'key')
         cache.export_shader_cache_seed(capture, self.install / 'shader-cache' / 'CUSA00035',
                                        'CUSA00035', log=lambda *_: None)
         fresh = self.install / 'pkg2' / 'user' / 'order1886'
@@ -246,7 +299,7 @@ class SeedImportTests(unittest.TestCase):
         new = 'native-ps4-v1-' + 'b' * 24
         capture = cache.title_cache_dir(self.state, 'CUSA00035', old)
         capture.mkdir(parents=True)
-        (capture / 'g_0x1.key').write_bytes(b'key')
+        (capture / 'g_0x0000000000000001.key').write_bytes(b'key')
         cache.export_shader_cache_seed(capture, self.install / 'shader-cache' / 'CUSA00035',
                                        'CUSA00035', log=lambda *_: None)
         cache.prepare_cache_for_launch(self.state, self.install, abi=new, log=lambda *_: None)
@@ -254,7 +307,7 @@ class SeedImportTests(unittest.TestCase):
         fresh = self.install / 'pkg2' / 'user' / 'order1886'
         cache.prepare_cache_for_launch(fresh, self.install, abi=old, log=lambda *_: None)
         self.assertEqual((cache.title_cache_dir(fresh, 'CUSA00035', old) /
-                          'g_0x1.key').read_bytes(), b'key')
+                          'g_0x0000000000000001.key').read_bytes(), b'key')
 
     def test_prepare_survives_a_broken_seed(self):
         bundle = _seed_bundle(self.install)
