@@ -129,12 +129,26 @@ class CrashQuarantineTests(unittest.TestCase):
         self.assertEqual((healthy / KEY).read_bytes(), b'healthy')
 
     def test_a_report_without_the_crashed_switches_moves_nothing(self):
-        for environment in (None, 'ORDER1886_UNORM8_DECODE_N1=0', []):
+        for environment in (None, 'ORDER1886_UNORM8_DECODE_N1=0', [], {'ORDER1886_UNORM8_DECODE_N1': None},
+                            {'ORDER1886_PIPELINE_CACHE': '0'}):  # that session replayed no cache at all
             self._last_run(_WARMUP_FAULT, environment=environment)
             self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
         (self.state / 'logs' / 'last-run.json').write_text('[]', encoding='utf-8')
         self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
         self.assertEqual((self.cache / KEY).read_bytes(), b'key')
+
+    def test_an_incomplete_report_moves_nothing_and_does_not_stop_the_launch(self):
+        mine = self.cache.with_name(self.cache.name.replace('CUSA00035', 'backup'))
+        mine.mkdir()
+        report = self.state / 'logs' / 'last-run.json'
+        for change in ({'shader_cache_abi': None}, {'log': 5}, {'log': ['a']}, {'title_id': 'backup'},
+                       {'title_id': ['CUSA00035']}):
+            self._last_run(_WARMUP_FAULT)
+            report.write_text(json.dumps(json.loads(report.read_text(encoding='utf-8')) | change),
+                              encoding='utf-8')
+            self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None), change)
+        self.assertEqual((self.cache / KEY).read_bytes(), b'key')
+        self.assertTrue(mine.is_dir())
 
     def test_repeated_crashes_under_changing_switches_each_retire_their_own_folder(self):
         off = {'ORDER1886_UNORM8_DECODE_N1': '0'}
@@ -256,6 +270,34 @@ class SeedImportTests(unittest.TestCase):
         self.assertIn('failed verification', receipts[0]['skipped'])
         self.assertFalse(cache.title_cache_dir(self.state, 'CUSA00035').exists())
 
+    def test_import_leaves_a_folder_named_like_its_staging_folder(self):
+        bundle = _seed_bundle(self.install)
+        target = cache.title_cache_dir(self.state, 'CUSA00035')
+        mine = target.with_name(target.name + '.importing') / 'mine.txt'
+        mine.parent.mkdir(parents=True)
+        mine.write_bytes(b'mine')
+        good = (bundle / 'blobs' / KEY).read_bytes()
+        (bundle / 'blobs' / KEY).write_bytes(b'tampered')
+        self.assertIn('skipped', cache.import_shader_cache_seeds(self.state, log=lambda *_: None)[0])
+        (bundle / 'blobs' / KEY).write_bytes(good)
+        self.assertEqual(cache.import_shader_cache_seeds(self.state, log=lambda *_: None)[0]['imported'], 2)
+        self.assertEqual(mine.read_bytes(), b'mine')
+        self.assertEqual({p.name for p in target.parent.iterdir()}, {target.name, mine.parent.name})
+
+    def test_a_broken_or_unknown_bundle_does_not_stop_the_next_one(self):
+        for name, text in (('A1', '{not json'), ('A2', '[]'), ('A3', '{"files": 3}'), ('B1', None)):
+            if text is None:
+                _seed_bundle(self.install, title=name)
+            else:
+                (self.install / 'shader-cache' / name).mkdir(parents=True)
+                (self.install / 'shader-cache' / name / 'bundle.json').write_text(text, encoding='utf-8')
+        _seed_bundle(self.install)
+        with patch('order1886_editions.TITLE_IDS', ('CUSA00035', 'A1', 'A2', 'A3')):
+            receipts = cache.import_shader_cache_seeds(self.state, log=lambda *_: None)
+        self.assertEqual(['imported' in r for r in receipts], [False, False, False, False, True])
+        self.assertEqual([p.name for p in cache.title_cache_dir(self.state, 'CUSA00035').parent.iterdir()],
+                         [cache.title_cache_dir(self.state, 'CUSA00035').name])
+
     def test_abi_mismatch_is_refused(self):
         _seed_bundle(self.install, abi='native-ps4-v0')
         receipts = cache.import_shader_cache_seeds(self.state, log=lambda *_: None)
@@ -312,7 +354,8 @@ class SeedImportTests(unittest.TestCase):
     def test_prepare_survives_a_broken_seed(self):
         bundle = _seed_bundle(self.install)
         (bundle / 'bundle.json').write_text('{not json', encoding='utf-8')
-        self.assertEqual(cache.prepare_cache_for_launch(self.state, log=lambda *_: None), [])
+        receipts = cache.prepare_cache_for_launch(self.state, log=lambda *_: None)
+        self.assertEqual([sorted(r) for r in receipts], [['bundle', 'skipped', 'title_id']])
 
 
 @contextlib.contextmanager

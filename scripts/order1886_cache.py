@@ -19,6 +19,7 @@ import shutil
 import stat
 import sys
 import time
+import uuid
 
 
 # Default-on shader switches; each adds a suffix to the engine's folder name so shaders built with
@@ -45,7 +46,7 @@ def engine_cache_name(title_id, environ=None):
 def _safe_stat(path):
     try:
         info = path.lstat()
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
     if stat.S_ISLNK(info.st_mode) or (
         getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
@@ -186,7 +187,7 @@ _WARMUP_FAULT_FRAMES = ('PipelineCache6WarmUp', 'PipelineCache::WarmUp',
 
 def _warmup_crash(report):
     """Recognize a fatal native error while the game is still starting."""
-    if report.get('status') != 'failed' or not report.get('log'):
+    if report.get('status') != 'failed' or not isinstance(report.get('log'), str):
         return False
     try:
         text = Path(report['log']).read_text(encoding='utf-8', errors='replace')
@@ -212,6 +213,8 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
     record nothing is moved. Keep the newest one for diagnosis.
     Returns the quarantine path or None.
     """
+    import order1886_editions as editions
+
     state = Path(state).absolute()
     try:
         report = json.loads((state / 'logs' / 'last-run.json').read_text(encoding='utf-8'))
@@ -221,14 +224,16 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
         return None
     title_id = report.get('title_id')
     abi = _abi(abi)
-    if report.get('shader_cache_abi', abi) != abi:
+    if report.get('shader_cache_abi') != abi:
         return None  # a different build's cache is not used on this launch
-    if not isinstance(title_id, str) or not title_id.isalnum() or not _warmup_crash(report):
+    if title_id not in editions.TITLE_IDS or not _warmup_crash(report):
         return None
     # The switches of the session that crashed, which may differ from this launch.
     environ = report.get('runtime_environment')
-    if not isinstance(environ, dict):
+    if not isinstance(environ, dict) or not all(isinstance(value, str) for value in environ.values()):
         return None
+    if environ.get('ORDER1886_PIPELINE_CACHE') == '0':
+        return None  # that session ran without a cache
     cache = title_cache_dir(state, title_id, abi, environ)
     _check_ancestors(cache)
     if not cache.is_dir():
@@ -266,17 +271,19 @@ def export_shader_cache_seed(cache: Path, out: Path, title_id: str, log=print, a
     Run against <state>/gpu/<abi>/cache/<engine_cache_name> after playing; the driver's
     own binary files (*.bin, keyed by the capturing device) are left out — every
     other blob is engine-SPIR-V and pipeline keys, which replay on any device
-    whose Shader::Profile matches (the runtime enforces that at load).
+    whose Shader::Profile matches (the runtime enforces that at load). Never writes over
+    anything: an earlier bundle in `out` has to be moved or deleted first.
     """
     cache, out = Path(cache), Path(out)
     if abi is None and cache.parent.name == 'cache' and cache.parent.parent.parent.name == 'gpu':
         abi = cache.parent.parent.name
     abi = _abi(abi)
     blobs = out / 'blobs'
-    if blobs.exists():
-        if not (out / 'bundle.json').is_file():
-            raise ValueError(f'{blobs} is not from an earlier export; choose another --out folder')
-        shutil.rmtree(blobs)
+    if not cache.is_dir():
+        raise ValueError(f'No cache folder to export: {cache}')
+    for existing in (blobs, out / 'bundle.json'):
+        if os.path.lexists(existing):
+            raise ValueError(f'{existing} already exists; choose another --out folder')
     blobs.mkdir(parents=True)
     files = {}
     for entry in sorted(cache.iterdir()):
@@ -310,6 +317,8 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
     there). An ABI-tagged bundle that does not match this build is refused.
     Returns one receipt dict per bundle seen.
     """
+    import order1886_editions as editions
+
     abi = _abi(abi)
     state = Path(state).absolute()
     roots = [Path(install_root)] if install_root else []
@@ -323,29 +332,30 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
         title_id = bundle.name
         receipt = {'title_id': title_id, 'bundle': str(bundle)}
         receipts.append(receipt)
+        if title_id not in editions.TITLE_IDS:
+            receipt['skipped'] = 'not a folder named after an edition of this game'
+            continue
         manifest_path = bundle / 'bundle.json'
         if not manifest_path.is_file():
             receipt['skipped'] = 'no bundle.json'
             continue
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-        if manifest.get('shader_cache_abi') != abi:
-            receipt['skipped'] = f"built for {manifest.get('shader_cache_abi')}"
-            continue
-        target = title_cache_dir(state, title_id, abi)
-        _check_ancestors(target)
-        if manifest.get('cache_name', target.name) != target.name:
-            receipt['skipped'] = f"captured with other shader switches: {manifest['cache_name']}"
-            continue
-        if (target / 'profile.bin').exists():
-            receipt['skipped'] = 'cache already in use'
-            continue
         blobs = bundle / 'blobs'
-        staged = target.with_name(target.name + '.importing')
+        target = title_cache_dir(state, title_id, abi)
+        # Unique, so the cleanup below can only ever remove this import's own copy.
+        staged = target.with_name(f'{target.name}.importing-{uuid.uuid4().hex}')
         try:
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            if not isinstance(manifest, dict) or not isinstance(manifest.get('files'), dict):
+                raise ValueError('bundle.json is not a seed bundle')
+            if manifest.get('shader_cache_abi') != abi:
+                raise ValueError(f"built for {manifest.get('shader_cache_abi')}")
+            _check_ancestors(target)
+            if manifest.get('cache_name', target.name) != target.name:
+                raise ValueError(f"captured with other shader switches: {manifest['cache_name']}")
+            if (target / 'profile.bin').exists():
+                raise ValueError('cache already in use')
             if target.exists() and any(target.iterdir()):
                 raise ValueError('cache folder is not empty')
-            if staged.exists():
-                shutil.rmtree(staged)
             staged.mkdir(parents=True)
             for name, digest in manifest['files'].items():
                 if not _ENGINE_FILE.fullmatch(name):
@@ -408,7 +418,10 @@ def main(argv=None):
     if args.export:
         if not args.out or not args.title:
             parser.error('--export needs --out and --title')
-        export_shader_cache_seed(args.export, args.out, args.title, abi=args.abi)
+        try:
+            export_shader_cache_seed(args.export, args.out, args.title, abi=args.abi)
+        except ValueError as error:
+            parser.error(str(error))
     else:
         if not args.state:
             parser.error('--import needs --state')

@@ -142,6 +142,7 @@ overwritten. To make a bundle of your own:
     --title CUSA00035
 
 Play at least once with "Background pipeline warmup" on to fill the cache.
+An export never writes over an earlier bundle: delete or move that one first.
 A seed replays only when the other machine's GPU feature profile matches the
 capture exactly; on any difference (different card, driver or runtime build)
 the runtime discards it and rebuilds by playing, so sharing helps closest

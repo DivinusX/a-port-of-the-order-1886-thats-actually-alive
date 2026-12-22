@@ -171,10 +171,13 @@ class ShaderCacheTests(unittest.TestCase):
 
     def test_a_file_named_like_a_cache_folder_is_left_alone(self):
         odd = self.cache.with_name(self.cache.name + '-vs1077pi')
-        odd.write_bytes(b'mine')
+        build = self.state / 'gpu' / f'{order1886.SHADER_CACHE_ABI}-{"a" * 24}'
+        for path in (odd, build):
+            path.write_bytes(b'mine')
         self.assertTrue(self.clear())
         self.assertFalse(self.cache.exists())
-        self.assertEqual(odd.read_bytes(), b'mine')
+        for path in (odd, build):
+            self.assertEqual(path.read_bytes(), b'mine')
 
     def test_one_refused_folder_does_not_stop_the_others(self):
         outside = self.root / 'other-drive'
@@ -356,6 +359,18 @@ class SeedBundleTests(unittest.TestCase):
             order1886_cache.export_shader_cache_seed(self.source, photos.parent, order1886.TITLE_ID,
                                                      log=lambda *_: None)
         self.assertEqual((photos / 'photo.jpg').read_bytes(), b'mine')
+
+    def test_export_never_replaces_an_earlier_export_or_its_own_source(self):
+        bundle = self.seed()
+        (bundle / 'blobs' / 'photo.jpg').write_bytes(b'mine')
+        before = {p: p.read_bytes() for p in bundle.rglob('*') if p.is_file()}
+        for source, out in ((self.source, bundle), (self.source / 'typo', bundle),
+                            (bundle / 'blobs', bundle), (self.source / 'typo', self.install / 'new')):
+            with self.assertRaises(ValueError):
+                order1886_cache.export_shader_cache_seed(source, out, order1886.TITLE_ID,
+                                                         log=lambda *_: None)
+        self.assertEqual({p: p.read_bytes() for p in bundle.rglob('*') if p.is_file()}, before)
+        self.assertFalse((self.install / 'new').exists())
 
     def test_tampered_bundle_is_refused_wholesale(self):
         bundle = self.seed()
