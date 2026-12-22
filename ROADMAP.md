@@ -133,8 +133,9 @@ Objectives:
 - Prevent regressions on carpets, windows, shadows and other surfaces.
 - Preserve all accepted performance optimizations and original fidelity.
 
-Not resolved yet; the artifact is not claimed to affect only the main character on every
-configuration.
+v0.2.83 removes the black polygons on characters on the tested system (RTX 5050 Laptop, driver
+621.47): the depth and colour passes now decode bone weights identically. Issue #27 stays open until
+players confirm the result on other NVIDIA and AMD GPUs.
 
 ## Cross-cutting — Expanded GPU Compatibility — Planned
 

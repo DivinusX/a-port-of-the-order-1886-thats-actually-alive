@@ -2,6 +2,15 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.83 — PROJECT CLARITY: Black Polygons on Character Skin — December 22, 2026 (Windows and Linux)
+
+- **CLARITY-02 — black polygons and holes on characters fixed (related: #27):** `UnpackUnorm4x8` is written out as byte extract, conversion and one `NoContraction` multiply by `0x3b808081`, in every shader that uses it. The tested NVIDIA driver compiled the packed instruction with two roundings of 1/255, so the depth and colour passes of skinned characters disagreed and the depth test cut holes. Enabled by default; independent rollback selector `ORDER1886_UNORM8_DECODE_N1=0`; isolated cache suffix `-unorm8n1`. Default cache namespace: `CUSA00785-vs1077pi-vs5c48pi-unorm8n1`; the first launch rebuilds the shader cache.
+- **Launcher shader cache tools fixed (broken since v0.2.82):** *Clear shader cache*, the automatic set-aside of a cache that crashed at start-up, `--precompile` and shader cache seeds used the folder name from before v0.2.82. They now follow the engine's folder, including the three rollback switches.
+- **Measured (RTX 5050 Laptop, driver 621.47, same build, Chapter IV Lycan):** skin pixels failing the depth test 5,039 → 0; holes of 12 pixels or more 57 → 0; median frame time 16.68 ms in both runs. Owner session of 16 minutes with the correction: Lycan, Galahad (Chapter IV and Atrium), Tesla and Agamemnon without black polygons.
+- **Known limitations:** one GPU and driver tested; **physical Linux gameplay validation is pending**; #27 stays open until players confirm; first-use shader stutter remains open under PROJECT SMOOTH.
+- **Unchanged:** both Phase I corrections and everything else in v0.2.82. Experimental multiplayer and research diagnostics excluded.
+- **Release notes:** [v0.2.83](docs/releases/v0.2.83.md)
+
 ## v0.2.82 — PROJECT CLARITY: Native by Necessity — December 21, 2026 (Windows and Linux)
 
 > **Preserve the original vision. Replace the incompatibilities.**

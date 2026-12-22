@@ -31,6 +31,18 @@ Both major Phase I visual corruption defects shared the same underlying GCN-to-V
 
 Default production cache namespace in `v0.2.82`: `CUSA00785-vs1077pi-vs5c48pi`. Original `CUSA00785` caches remain untouched for clean rollback.
 
+## Phase II Root Cause Summary (v0.2.83)
+
+- Skinned characters are drawn twice: a depth prepass, then a colour redraw that is depth-tested against it. Both vertex shaders decode bone weights with `UnpackUnorm4x8`.
+- Vulkan states no precision for that instruction. NVIDIA 621.47 compiles it as `byte * 0x3b808081` in some shaders and `byte * 0x3b808080` in others. The two passes then disagree at single vertices, the redraw's triangles fail the depth test, and the background shows as black polygons.
+- `EmitUnpackUnorm4x8` now emits four `OpBitFieldUExtract`, one `OpConvertUToF` and one `OpFMul` by `0x3b808081` decorated `NoContraction`. This applies to every shader that uses the instruction, because the disagreement is a property of the instruction and not of one shader.
+
+| Defect ID | Symptom | Scope | Switch (Default ON) | Cache Suffix |
+|---|---|---|---|---|
+| **CLARITY-02** | Black polygons and holes on character skin and faces | Every `UnpackUnorm4x8` | `ORDER1886_UNORM8_DECODE_N1` | `-unorm8n1` |
+
+Default production cache namespace in `v0.2.83`: `CUSA00785-vs1077pi-vs5c48pi-unorm8n1`. The three switches are independent, and each of the eight combinations has its own folder.
+
 ## Validation Criteria
 
 An NbN fix is eligible for production release only when:

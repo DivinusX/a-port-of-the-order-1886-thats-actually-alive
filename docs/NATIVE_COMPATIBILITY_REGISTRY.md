@@ -2,7 +2,7 @@
 
 Permanent ledger of verified *Native by Necessity* (NbN) replacements, rejected hypotheses, and preserved independent findings for *The Order: 1886 — Actually Alive*.
 
-## Production NbN Replacements (Active in v0.2.82)
+## Production NbN Replacements (Active in v0.2.83)
 
 ### CLARITY-01A — `VS 0x1077f760` Per-Invocation Waterfall Lowering
 - **Symptom:** Intermittent black-frame flickering, black geometry explosions, and abnormal shadow flickering (reproduced prominently at the Atrium window in *Just Another London Morning*).
@@ -25,7 +25,20 @@ Permanent ledger of verified *Native by Necessity* (NbN) replacements, rejected 
   - **Arm A (`=0`):** `8` chromatic events (`2 GLOBAL`, `6 LOCAL`) in `3.3 s`.
   - **Arm B (`=1`):** `0` chromatic artifacts and `0 GLOBAL_CHROMA_SPIKE` over `9m25s` (`rc=0`, ~10 min gameplay); `13/13` detector triggers confirmed as legitimate gunfire/Atrium lighting effects.
 
-## Excluded / Rejected Experiments (NOT in v0.2.82)
+### CLARITY-02 — Exact UNORM 4x8 Decode
+- **Symptom:** Black polygons and holes on character skin and faces (Lycan, Galahad, Tesla, Agamemnon).
+- **Root Cause:** NVIDIA 621.47 compiles `UnpackUnorm4x8` with `0x3b808081` in the depth prepass shaders and `0x3b808080` in the redraw shaders (`0x4aa766b7`, `0xc9d055e8`, `0x0e4fee1c`, `0x418001f4`, `0x214f9747`, `0xe27c881c`). Skinned positions differ, and the depth test rejects redraw triangles. Why the driver picks the lower constant in these shaders is not established.
+- **Replacement:** `EmitUnpackUnorm4x8` emits `OpBitFieldUExtract` ×4, `OpConvertUToF` and a `NoContraction` `OpFMul` by `0x3b808081` (`gpu/shadps4/shader_recompiler/backend/spirv/emit_spirv_bitwise_conversion.cpp`).
+- **Default:** **ON** (`v0.2.83+`). Rollback: `ORDER1886_UNORM8_DECODE_N1=0`. Emitter and cache folder share one selector function (`gpu/shadps4/shader_recompiler/unorm_decode.h`).
+- **Shader Cache Suffix:** `-unorm8n1` (combined default: `CUSA00785-vs1077pi-vs5c48pi-unorm8n1`).
+- **Source Commit (research):** `9fc1ecd8` (`CL-FACE-E22`).
+- **Checks:** all 256 byte values correct in every component on the GPU; 237 shaders without half floats keep bit-identical outputs; all 247 affected cached shaders pass `spirv-val`.
+- **Validation (`CL-FACE-CP-038`), same build, Chapter IV Lycan:**
+  - **Arm A (`=0`):** 5,039 skin pixels failed the depth test, 57 holes of 12 pixels or more, three captured frames.
+  - **Arm B (`=1`):** 0 pixels, 0 holes, two captured frames; owner session of 994 s across four scenes without black polygons.
+- **Formal limit:** Vulkan leaves the rounding direction of `OpFMul` to the implementation unless `RoundingModeRTE` is requested. Tested on one GPU and driver.
+
+## Excluded / Rejected Experiments (NOT in v0.2.83)
 
 | Experiment | Checkpoint | Result & Disposition |
 |---|---|---|
@@ -35,7 +48,8 @@ Permanent ledger of verified *Native by Necessity* (NbN) replacements, rejected 
 | `ORDER1886_INDIRECT_ZERO_FIRST_INSTANCE` | `CP-093` (`CL-E73`) | Rejected — `366/366` GPU-confirmed activations yet `10` events / `3 GLOBAL` persisted in `4.2 s`. |
 | `ORDER1886_GEO_POSITION_CHECK` / BDA ring | `CP-074` (`CL-E60`) | Diagnostic only — `574,000+` vertex positions verified finite; excluded from production. |
 | `ORDER1886_CHROMA_DETECT` / `RT_STAGE_DUMP` / `GEO_PROBE` | `CP-054..CP-105` | Research diagnostics only — excluded from production. |
-| `CLARITY-02` (facial rendering) | Separate branch | Deferred to Phase II — excluded from `v0.2.82`. |
+| `ORDER1886_FS1038_PER_INVOCATION`, `ORDER1886_FACE_DEPTH_FIX`, equal-depth variants | `CLARITY-02` research branch | Not the cause of the black polygons; superseded by the UNORM decode. Excluded from production. |
+| Character detector, stage dump, depth probe | `CLARITY-02` research branch | Research diagnostics only — excluded from production. |
 
 ## Preserved Independent Non-01B Findings
 
