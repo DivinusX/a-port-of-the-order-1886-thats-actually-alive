@@ -234,9 +234,24 @@ class CrashQuarantineTests(unittest.TestCase):
 
     def test_missing_or_broken_report_is_ignored(self):
         self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
-        (self.state / 'logs' / 'last-run.json').write_text('{not json', encoding='utf-8')
-        self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+        for text in ('{not json', '[' * 200000):
+            (self.state / 'logs' / 'last-run.json').write_text(text, encoding='utf-8')
+            self.assertIsNone(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
         self.assertTrue(self.cache.is_dir())
+
+    def test_the_players_files_inside_a_crashed_cache_are_kept_across_crashes(self):
+        mine = self.cache / 'my backup' / KEY
+        mine.parent.mkdir()
+        mine.write_bytes(b'mine')
+        for run in range(3):
+            self._last_run(_WARMUP_FAULT, started=f'20261222T01000{run}.000001Z')
+            self.assertTrue(cache.quarantine_crashed_cache(self.state, log=lambda *_: None))
+            self.cache.mkdir()
+            (self.cache / KEY).write_bytes(b'rebuilt')
+        kept = self.cache.parent / 'CUSA00035.crashed-20261222T010000000001Z'
+        self.assertEqual({p.relative_to(kept).as_posix() for p in kept.rglob('*') if p.is_file()},
+                         {'my backup/' + KEY})
+        self.assertEqual((kept / 'my backup' / KEY).read_bytes(), b'mine')
 
     def test_prepare_skips_seeds_after_a_quarantine(self):
         _seed_bundle(self.state.parent.parent)

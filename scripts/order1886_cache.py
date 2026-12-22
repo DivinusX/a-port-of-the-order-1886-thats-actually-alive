@@ -31,9 +31,11 @@ _SHADER_SWITCHES = (('ORDER1886_VS1077_PER_INVOCATION', '-vs1077pi'),
 
 # Every name the engine gives a file in a cache folder and in its driver binary folder
 # (vk_pipeline_serialization.cpp, cache_storage.cpp). Nothing else is ever deleted here.
-_ENGINE_FILE = re.compile(r'(0x[0-9a-f]{16}(_\d+)?\.(spv|meta)|[gc]_0x[0-9a-f]{16}\.key|profile\.bin)(\.tmp)?')
+_ENGINE_FILE = re.compile(r'(0x[0-9a-f]{16}(\.meta|_\d+\.spv)|[gc]_0x[0-9a-f]{16}\.key|profile\.bin)(\.tmp)?')
 _DRIVER_FOLDER = 'pipeline-binaries'
-_DRIVER_FILE = re.compile(r'[0-9a-f_]+\.bin(\.\d+\.\d+\.tmp)?')
+# Named by the driver's key in hex. Vulkan allows 1 to 32 bytes; every key seen has 8 or more, and
+# a shorter name could be the player's (2026.bin).
+_DRIVER_FILE = re.compile(r'([0-9a-f]{16}_)?([0-9a-f]{2}){8,32}\.bin(\.\d+\.\d+\.tmp)?')
 
 
 def engine_cache_name(title_id, environ=None):
@@ -210,7 +212,9 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
     WarmUp replays every recorded pipeline before the first frame, so a single
     entry the driver cannot rebuild can crash subsequent launches. Move only the
     folder the crashed session used aside, as recorded in its report; without that
-    record nothing is moved. Keep the newest one for diagnosis.
+    record nothing is moved. A player's files in it move along and are never deleted;
+    put back, they would be in reach of the engine's own cache reset. Keep the newest
+    one for diagnosis.
     Returns the quarantine path or None.
     """
     import order1886_editions as editions
@@ -218,7 +222,7 @@ def quarantine_crashed_cache(state, log=print, *, abi=None):
     state = Path(state).absolute()
     try:
         report = json.loads((state / 'logs' / 'last-run.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(report, dict):
         return None
@@ -342,7 +346,7 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
         blobs = bundle / 'blobs'
         target = title_cache_dir(state, title_id, abi)
         # Unique, so the cleanup below can only ever remove this import's own copy.
-        staged = target.with_name(f'{target.name}.importing-{uuid.uuid4().hex}')
+        staged = target.with_name(f'{title_id}.importing-{uuid.uuid4().hex[:16]}')
         try:
             manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
             if not isinstance(manifest, dict) or not isinstance(manifest.get('files'), dict):
@@ -363,7 +367,7 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
                 source = blobs / name
                 if not source.is_file() or _sha256(source) != digest:
                     raise ValueError(f'seed bundle blob failed verification: {title_id}/{name}')
-                shutil.copy2(source, staged / name)
+                shutil.copyfile(source, staged / name)  # not its read-only flag
             if target.exists():
                 target.rmdir()
             os.replace(staged, target)
@@ -376,9 +380,10 @@ def import_shader_cache_seeds(state, install_root=None, log=print, abi=None) -> 
             shutil.rmtree(staged, ignore_errors=True)
     receipt_path = state / 'gpu' / 'shader-cache-import.json'
     try:
+        _check_ancestors(receipt_path)
         receipt_path.parent.mkdir(parents=True, exist_ok=True)
         receipt_path.write_text(json.dumps(receipts, indent=1), encoding='utf-8')
-    except OSError:
+    except (OSError, ValueError):
         pass
     return receipts
 
@@ -420,7 +425,7 @@ def main(argv=None):
             parser.error('--export needs --out and --title')
         try:
             export_shader_cache_seed(args.export, args.out, args.title, abi=args.abi)
-        except ValueError as error:
+        except (OSError, ValueError) as error:
             parser.error(str(error))
     else:
         if not args.state:

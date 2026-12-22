@@ -52,8 +52,8 @@ class ShaderCacheTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'preserve me')
         for name in ('0x0000000000000002.meta', 'g_0x0000000000000003.key', 'c_0x0000000000000004.key',
-                     'profile.bin', '0x0000000000000005_12.spv.tmp', 'pipeline-binaries/00ff.bin',
-                     'pipeline-binaries/00ff.bin.159425.3.tmp', 'pipeline-binaries/0000000000000001_00ff.bin'):
+                     'profile.bin', '0x0000000000000005_12.spv.tmp', 'pipeline-binaries/00112233445566ff.bin',
+                     'pipeline-binaries/00112233445566ff.bin.159425.3.tmp', 'pipeline-binaries/0000000000000001_00112233445566ff.bin'):
             path = self.cache / name
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b'engine')
@@ -158,14 +158,21 @@ class ShaderCacheTests(unittest.TestCase):
     def test_clear_leaves_what_the_player_put_inside_the_cache(self):
         mine = [self.cache / name for name in (
             'notes.txt', 'my shaders.key', 'backup.bin', 'copy of 0x0000000000000001_0.spv',
-            'backup/0x0000000000000001_0.spv', 'pipeline-binaries/readme.txt')]
+            'backup/0x0000000000000001_0.spv', 'pipeline-binaries/readme.txt',
+            '0x0000000000000001.spv', '0x0000000000000001_1.meta', 'pipeline-binaries/2026_12_01.bin',
+            'pipeline-binaries/2026.bin', 'pipeline-binaries/cafe.bin', 'pipeline-binaries/_.bin')]
         for path in mine:
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b'mine')
-        driver = self.cache / 'pipeline-binaries' / '00ff.bin'
-        driver.write_bytes(b'engine')
+        engine = [self.shader] + [self.cache / name for name in (
+            '0x0000000000000001.meta', '0x0000000000000001_12.spv', 'c_0x0000000000000001.key',
+            'g_0x0000000000000001.key.tmp', 'profile.bin', 'pipeline-binaries/00112233445566ff.bin',
+            f'pipeline-binaries/{"ab" * 32}.bin', 'pipeline-binaries/00112233445566ff.bin.12.3.tmp',
+            'pipeline-binaries/0123456789abcdef_00112233445566ff.bin')]
+        for path in engine:
+            path.write_bytes(b'engine')
         self.assertTrue(self.clear())
-        self.assertFalse(self.shader.exists() or driver.exists())
+        self.assertEqual([path.name for path in engine if path.exists()], [])
         for path in mine:
             self.assertEqual(path.read_bytes(), b'mine', str(path))
 
@@ -234,13 +241,13 @@ class ShaderCacheTests(unittest.TestCase):
         outside = self.root / 'save-data'
         outside.mkdir()
         (outside / 'save.dat').write_bytes(b'precious save')
-        (outside / '00ff.bin').write_bytes(b'precious too')
+        (outside / '00112233445566ff.bin').write_bytes(b'precious too')
         for name in ('redirect', 'pipeline-binaries'):
             self.link_directory(self.cache / name, outside)
         self.assertTrue(self.clear())
         self.assertFalse(self.shader.exists())
         self.assertEqual((self.cache / 'redirect' / 'save.dat').read_bytes(), b'precious save')
-        self.assertEqual((outside / '00ff.bin').read_bytes(), b'precious too')
+        self.assertEqual((outside / '00112233445566ff.bin').read_bytes(), b'precious too')
 
     @unittest.skipUnless(os.name == 'nt', 'Windows junction behavior')
     def test_junction_target_refuses_without_deleting_external_data(self):
@@ -316,6 +323,25 @@ class SeedBundleTests(unittest.TestCase):
                                                              log=lambda *_: None)
         self.assertEqual(receipts[0]['imported'], 3)
         self.assertEqual((self.target() / 'g_0x0000000000000001.key').read_bytes(), b'key')
+
+    def test_a_read_only_bundle_leaves_nothing_behind_and_can_be_cleared(self):
+        bundle = self.seed()
+        shutil.rmtree(self.source)
+        blobs = sorted((bundle / 'blobs').iterdir())
+        good = blobs[-1].read_bytes()
+        blobs[-1].write_bytes(b'damaged')
+        for blob in blobs:
+            blob.chmod(stat.S_IREAD)
+            self.addCleanup(blob.chmod, stat.S_IREAD | stat.S_IWRITE)
+        run = lambda: order1886_cache.import_shader_cache_seeds(self.state, self.install, log=lambda *_: None)
+        self.assertIn('failed verification', run()[0]['skipped'])
+        self.assertEqual(list(self.target().parent.iterdir()), [])
+        blobs[-1].chmod(stat.S_IREAD | stat.S_IWRITE)
+        blobs[-1].write_bytes(good)
+        blobs[-1].chmod(stat.S_IREAD)
+        self.assertEqual(run()[0]['imported'], 3)
+        self.assertTrue(order1886_cache.clear_shader_cache(self.state))
+        self.assertFalse(self.target().exists())
 
     def test_import_never_touches_a_cache_with_a_session(self):
         self.seed()
