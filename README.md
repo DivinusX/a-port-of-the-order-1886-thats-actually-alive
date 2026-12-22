@@ -171,7 +171,7 @@ For SteamOS/Steam Deck and Linux direct-play instructions, see [QUICKSTART.txt](
 
 ## What's next
 
-**PROJECT CLARITY** focuses on rendering correctness before further raw performance work. Native Mouse specialized camera compatibility is being investigated separately. v0.2.81 fixes the rifle tutorial and monocular; the Chapter IV library encounter reported in [#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121) remains open.
+**PROJECT SMOOTH** is the next research focus: the stutter on a first visit, which v0.2.80 did not solve. Research has not started; there is no date and no promised gain. **PROJECT CLARITY** fixed the Atrium flicker, the Chapter IV rainbow geometry and the black polygons on characters; the reports below remain open. Native Mouse specialized camera compatibility is being investigated separately. v0.2.81 fixes the rifle tutorial and monocular; the Chapter IV library encounter reported in [#121](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/121) remains open.
 
 | Investigation | Open community evidence |
 | :--- | :--- |

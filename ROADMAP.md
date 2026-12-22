@@ -1,6 +1,6 @@
 # Development Roadmap — The Order: 1886: Actually Alive
 
-Updated December 20, 2026 (UTC). The long-term engineering plan. The README carries the summary; this document holds the detailed
+Updated December 22, 2026 (UTC). The long-term engineering plan. The README carries the summary; this document holds the detailed
 objectives. Priorities, version targets and features may evolve with feasibility, performance,
 stability and testing. No fixed release dates are announced.
 
@@ -49,7 +49,11 @@ Staging memory follows demand, idle buffers are reclaimed in bounded steps, and 
 - Linux: memory savings reproduced; matched CI route average FPS was −5.8%, failing the pre-registered −5% release threshold. Further investigation estimated −3.1% with substantial uncertainty, and the proposed texture-eviction mechanism was contradicted. Cause remains unresolved; competing workloads were documented in later experiments but are not established as the cause of the CI result.
 - The combined v0.2.80 release is available on Windows and Linux. Windows warm-cache GPU memory was 105–668 MiB lower in the tested pairs, with mixed process-memory results; cold-cache private memory was about 465 MiB lower. The maintainer accepted the failed Windows process-memory and Linux throughput gates. Linux CI passed but physical GPU requalification was not performed. See [full release qualification](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
 
-## Phase V — PROJECT SMOOTH: Stuttering Resolution (v0.2.80) — Released
+## Phase V — PROJECT SMOOTH: Stuttering Resolution (v0.2.80) — First stage released, next research focus
+
+**Next research focus — the first visit.** Research has not started; there is no version, date or promised gain. In the v0.2.80 tests on one Windows PC, compile freezes disappeared when an area was visited again with a filled shader cache. On a first visit the game can still stutter while it compiles shaders. The research starts by measuring where each freeze comes from; whether and how it can be improved is open. Periodic hitches on Linux and the cost of replay there ([#71](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/issues/71)) are separate questions.
+
+**First stage — released in v0.2.80:**
 
 Windows research identified a repeat-session shader compilation mechanism: conservative replay rules refused 402 of 713 cached SRT-fallback pipelines in the test cache. With Enhanced Replay enabled, all 713 were accepted; repeated warm-cache tests eliminated the observed compilation-related gameplay bursts.
 
@@ -59,7 +63,7 @@ Windows research identified a repeat-session shader compilation mechanism: conse
 - Enhanced Replay defaults ON on Windows, with a one-time migration for older installations and later explicit Off choices respected. On Linux it remains opt-in (System → Advanced), due to historical performance trade-offs. Cold-cache compilation, periodic Linux hitching and intermittent black frames remain separate open problems.
 - Preserve visual correctness, existing controls, settings, providers, saves, synchronization protections and updater compatibility. Windows first, Linux final; do not claim a stutter-free game. Release risk acceptance is documented in the [v0.2.80 notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.80).
 
-## Phase VI — PROJECT CLARITY: Rendering Correctness & Visual Integrity (proposed v0.2.81) — Active investigation
+## Phase VI — PROJECT CLARITY: Rendering Correctness & Visual Integrity — Two stages released (v0.2.82, v0.2.83), open tracks remain
 
 Four distinct investigation tracks; symptom similarity is not proof of a common cause. Start with reproducible evidence and protect AMM, SMOOTH and already qualified rendering behavior.
 
