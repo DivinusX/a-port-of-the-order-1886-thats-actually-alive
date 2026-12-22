@@ -488,7 +488,9 @@ DIAGNOSTIC_ENVIRONMENT = frozenset({'ORDER1886_DIAG_RESOURCE_SHARPS', 'ORDER1886
                                     'ORDER1886_REPLAY_SRT_FALLBACK',
                                     # PROJECT CLARITY Phase I (NbN) independent rollback switches (default ON in runtime).
                                     'ORDER1886_VS1077_PER_INVOCATION',
-                                    'ORDER1886_VS5C48_PER_INVOCATION'})
+                                    'ORDER1886_VS5C48_PER_INVOCATION',
+                                    # Phase II (NbN): exact UNORM 4x8 decode, same convention.
+                                    'ORDER1886_UNORM8_DECODE_N1'})
 
 
 def runtime_process_environment(runtime, inherited=None):

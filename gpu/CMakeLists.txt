@@ -348,6 +348,19 @@ if(WIN32)
         -include ${CMAKE_CURRENT_SOURCE_DIR}/../src/compat_win.h)
     target_link_libraries(order-spirv-test PRIVATE onecore)
 endif()
+# CLARITY-02. build.sh runs the instruction check; --gpu needs a Vulkan device.
+add_executable(unorm-decode-test EXCLUDE_FROM_ALL
+    ../tests/test_unorm_decode.cpp ../tests/test_gpu_runtime_stubs.cpp)
+target_include_directories(unorm-decode-test PRIVATE shim shadps4 third_party/gcn/include)
+target_compile_definitions(unorm-decode-test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(unorm-decode-test PRIVATE ps4gpu)
+if(WIN32)
+    target_sources(unorm-decode-test PRIVATE ../src/compat_win.c)
+    target_compile_definitions(unorm-decode-test PRIVATE sigjmp_buf=ps4_jmp_buf)
+    target_compile_options(unorm-decode-test PRIVATE
+        -include ${CMAKE_CURRENT_SOURCE_DIR}/../src/compat_win.h)
+    target_link_libraries(unorm-decode-test PRIVATE onecore)
+endif()
 add_executable(shader-cache-version-test EXCLUDE_FROM_ALL
     ../tests/test_shader_cache_version.cpp ../tests/test_gpu_runtime_stubs.cpp)
 target_include_directories(shader-cache-version-test PRIVATE shim shadps4 third_party/gcn/include)

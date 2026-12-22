@@ -7,6 +7,7 @@
 #include "common/polyfill_thread.h"
 #include "common/thread.h"
 #include "core/emulator_settings.h"
+#include "shader_recompiler/unorm_decode.h"
 
 #include "video_core/cache_storage.h"
 
@@ -171,6 +172,9 @@ void DataBase::Open() {
     }
     if (vs5c48_pi) {
         cache_name += "-vs5c48pi";
+    }
+    if (Shader::UnormDecodeN1Enabled()) {
+        cache_name += "-unorm8n1";
     }
     if (EmulatorSettings.IsPipelineCacheArchived()) {
         mz_zip_zero_struct(&zip_ar);

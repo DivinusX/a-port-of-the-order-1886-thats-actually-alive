@@ -1,8 +1,12 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <atomic>
+
+#include "common/logging/classes.h"
 #include "shader_recompiler/backend/spirv/emit_spirv_instructions.h"
 #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
+#include "shader_recompiler/unorm_decode.h"
 
 namespace Shader::Backend::SPIRV {
 
@@ -139,7 +143,24 @@ Id EmitPackUnorm4x8(EmitContext& ctx, Id value) {
 }
 
 Id EmitUnpackUnorm4x8(EmitContext& ctx, Id value) {
-    return ctx.OpUnpackUnorm4x8(ctx.F32[4], value);
+    if (!UnormDecodeN1Enabled()) {
+        return ctx.OpUnpackUnorm4x8(ctx.F32[4], value);
+    }
+    // The packed instruction has no stated precision, and NVIDIA 621.47 compiles it as
+    // byte * 0x3b808081 in some shaders and byte * 0x3b808080 in others. Two passes that skin the
+    // same mesh then disagree on depth. A NoContraction multiply may not be rewritten that way.
+    static std::atomic<u32> logged{0};
+    if (logged.fetch_add(1, std::memory_order_relaxed) < 8) {
+        LOG_INFO(Render_Recompiler, "CLARITY-02 (NbN): exact UNORM 4x8 decode active for {:#x}",
+                 ctx.info.pgm_hash);
+    }
+    constexpr f32 scale = 1.f / 255.f; // 0x3b808081
+    const auto [x, y, z, w] =
+        ExtractBitFields<false>(ctx, value, R(0, 8), R(8, 8), R(16, 8), R(24, 8));
+    const Id bytes = ctx.OpConvertUToF(ctx.F32[4], ctx.OpCompositeConstruct(ctx.U32[4], x, y, z, w));
+    const Id result = ctx.OpFMul(ctx.F32[4], bytes, ctx.ConstF32(scale, scale, scale, scale));
+    ctx.Decorate(result, spv::Decoration::NoContraction);
+    return result;
 }
 
 Id EmitPackSnorm4x8(EmitContext& ctx, Id value) {

@@ -229,6 +229,33 @@ void SetEnv(const char* name, const char* value) {
 #endif
 }
 
+// Every switch changes emitted SPIR-V, so each of the eight settings needs its own folder and must
+// not see another setting's shaders. scripts/order1886_cache.py builds the same names.
+void TestSwitchNamespaces() {
+    constexpr const char* Switches[]{"ORDER1886_VS1077_PER_INVOCATION",
+                                     "ORDER1886_VS5C48_PER_INVOCATION",
+                                     "ORDER1886_UNORM8_DECODE_N1"};
+    constexpr const char* Suffixes[]{"-vs1077pi", "-vs5c48pi", "-unorm8n1"};
+    fs::remove_all(g_root);
+    for (int on = 7; on >= 0; --on) {
+        std::string name = "TEST00001";
+        for (int i = 0; i < 3; ++i) {
+            SetEnv(Switches[i], on >> i & 1 ? "" : "0");
+            name += on >> i & 1 ? Suffixes[i] : "";
+        }
+        assert(!fs::exists(g_root / name));
+        DataBase::Instance().Open();
+        assert(DataBase::Instance().CountBlobs(BlobType::PipelineKey) == 0);
+        Save(BlobType::PipelineKey, "only_here", name);
+        DataBase::Instance().Close();
+        assert(fs::is_directory(g_root / name));
+    }
+    for (const char* name : Switches) {
+        SetEnv(name, "");
+    }
+    std::puts("  one folder per shader switch setting: OK");
+}
+
 // R2: accepted writes pending at Close() must be drained, not lost.
 void TestShutdownDrain() {
     DataBase::Instance().Clear();
@@ -355,8 +382,8 @@ int main() {
     fs::create_directories(g_root);
     Common::FS::SetUserPath(Common::FS::PathType::CacheDir, g_root);
     Common::ElfInfo::Instance().game_serial = "TEST00001";
-    // Default production NbN cache namespace (CLARITY-01A + CLARITY-01B).
-    g_cache = g_root / "TEST00001-vs1077pi-vs5c48pi";
+    // Default production NbN cache namespace (CLARITY-01A + CLARITY-01B + CLARITY-02).
+    g_cache = g_root / "TEST00001-vs1077pi-vs5c48pi-unorm8n1";
 
     DataBase::Instance().Open();
     TestQueueBound(); // first: isolates the cumulative peak-depth counter
@@ -376,6 +403,7 @@ int main() {
     TestConcurrentEnqueueShutdown();
     TestInterruptedPersistence();
     DataBase::Instance().Close();
+    TestSwitchNamespaces();
 
     std::error_code ec;
     fs::remove_all(g_root, ec);
