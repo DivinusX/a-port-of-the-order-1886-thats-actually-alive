@@ -14,7 +14,7 @@ Verified via `pacman -Qo` on the Windows build host (`C:\msys64\clang64\bin\`):
 | `swscale-10.dll` | 1,952,768 | `mingw-w64-clang-x86_64-ffmpeg 9.1-1` | **`GPL-3.0-or-later`** | https://ffmpeg.org/ |
 | `swresample-7.dll` | 167,424 | `mingw-w64-clang-x86_64-ffmpeg 9.1-1` | **`GPL-3.0-or-later`** | https://ffmpeg.org/ |
 | `libx264-165.dll` | 2,205,696 | `mingw-w64-clang-x86_64-libx264 0.165.r3222.b35605a-3` | **`GPL-2.0-or-later`** | https://www.videolan.org/developers/x264.html |
-| `libx265-224.dll` | 21,486,592 | Inherited from `v0.2.84` staged runtime *(not owned by local pacman; local host has `mingw-w64-clang-x86_64-x265 4.3-1` → `libx265-217.dll`)* | **`GPL-2.0-or-later`** | https://www.videolan.org/developers/x265.html |
+| `libx265-224.dll` | 21,486,592 | `x265 4.4` (`X265_BUILD=224`, inherited from `v0.2.84` CI-built Windows package; PE `LegalCopyright: Multicoreware: GPLv2 or commercial`; SHA-256 `a417c878fce77588f9a5cc23bdf338a48edeee0d59b7ad56d76ad0e4476765bf`). Local MSYS2 host has `mingw-w64-clang-x86_64-x265 4.3-1` (`libx265-217.dll`). | **`GPL-2.0-or-later`** | https://www.videolan.org/developers/x265.html |
 | `libdav1d-7.dll` | 2,128,384 | `mingw-w64-clang-x86_64-dav1d 1.5.5-1` | `BSD-2-Clause` | https://code.videolan.org/videolan/dav1d (`LICENSES/dav1d/`) |
 | `librav1e.dll` | 3,266,048 | `mingw-w64-clang-x86_64-rav1e 0.8.1-1` | `BSD-2-Clause` | https://github.com/xiph/rav1e (`LICENSES/rav1e/`) |
 | `libSvtAv1Enc-4.dll` | 8,340,992 | `mingw-w64-clang-x86_64-svt-av1 4.3.0-1` | `BSD-3-Clause-Clear` | https://gitlab.com/AOMediaCodec/SVT-AV1 (`LICENSES/svt-av1/`) |
