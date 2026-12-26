@@ -20,14 +20,13 @@ Verified via `pacman -Qo` on the Windows build host (`C:\msys64\clang64\bin\`):
 | `libSvtAv1Enc-4.dll` | 8,340,992 | `mingw-w64-clang-x86_64-svt-av1 4.3.0-1` | `BSD-3-Clause-Clear` | https://gitlab.com/AOMediaCodec/SVT-AV1 (`LICENSES/svt-av1/`) |
 
 ## Bundled Notices in `LICENSES/`
+- **`LICENSES/GPL-3.0.txt`** — official GNU General Public License Version 3 (`COPYING.GPLv3`, byte-identical across MSYS2 CLANG64 and Git for Windows).
 - `LICENSES/dav1d/` (`COPYING`, `PATENTS`) — copied from MSYS2 `dav1d 1.5.5-1`.
 - `LICENSES/rav1e/` (`LICENSE`, `PATENTS`) — copied from MSYS2 `rav1e 0.8.1-1`.
 - `LICENSES/svt-av1/` (`LICENSE`, `PATENTS.md`) — copied from MSYS2 `svt-av1 4.3.0-1`.
 - Existing project `LICENSE` (`GPL-2.0-or-later`) and `packaging/windows/ATTRIBUTION-Order1886.txt` remain intact.
 
-## Compatibility & Remaining Obligations Before Public Release
-- This repository's `LICENSE` is **`GPL-2.0-or-later`**, compatible with **`GPL-3.0-or-later`** (`ffmpeg 9.1-1`); the combined binary distribution must comply with **`GPL-3.0-or-later`**.
-- **Required before public binary publication:**
-  1. Include the full **GNU GPL v3** license text in `LICENSES/GPL-3.0.txt` (not present in `/clang64/share/licenses` on this host).
-  2. When assembling the final CI release zip, record the exact `pacman -Qo` package version matching the actually shipped `libx265-*.dll` (`libx265-217.dll` if built fresh on this host, or `libx265-224.dll`'s exact CI package version).
-  3. Include a Corresponding Source URL or matching source archive / written offer for all GPL-covered binaries shipped (`ffmpeg`, `x264`, `x265`), per GPL-3.0 §6.
+## Compatibility & GPL-3.0 §6 Corresponding Source Offer
+- This repository's `LICENSE` is **`GPL-2.0-or-later`**, compatible with **`GPL-3.0-or-later`** (`ffmpeg 9.1-1`); the combined binary distribution is governed by **`GPL-3.0-or-later`**.
+- **Written offer (GPL-3.0 §6(b)):** The Corresponding Source for all GPL-covered components distributed in `bin/` (including `order1886-runtime.exe`, `ffmpeg 9.1-1`, `libx264 0.165.r3222.b35605a-3`, and `x265`) is available from the project maintainers upon request for at least three years from distribution, and from the respective upstream archives (`https://packages.msys2.org/`, `https://ffmpeg.org/`, `https://www.videolan.org/developers/x264.html`, `https://www.videolan.org/developers/x265.html`).
+- **One packaging check remaining before public upload:** match the inherited `libx265-224.dll` (from `v0.2.84`'s `package-manifest.json`) to its exact CI MSYS2 package version (or rebuild against local `mingw-w64-clang-x86_64-x265 4.3-1` → `libx265-217.dll`) when publishing the final release zip.
