@@ -279,7 +279,7 @@ struct Instructions {
     }
     auto end() { return values.end(); }
 };
-struct Block { IR::Instructions list; auto& Instructions() { return list; } };
+struct Block { IR::Instructions list; uint32_t po_index{}; auto& Instructions() { return list; } };
 struct Value {
     bool immediate; uint32_t value{}; IR::Inst* instruction{};
     bool IsImmediate() const { return immediate; }
@@ -308,6 +308,16 @@ int main() {
     offsets[second] = 33;
     offsets[seven] = 44;
     assert(offsets.size() == 3 && offsets[first] == 22 && offsets[second] == 33);
+    // The block that comes first in the program has the higher number, wherever the two lie in memory.
+    IR::Block blocks[2];
+    for (uint32_t low = 0; low < 2; ++low) {
+        for (uint32_t i = 0; i < 2; ++i) {
+            blocks[i].po_index = i == low ? 7 : 3;
+            blocks[i].list.values.assign(1, {&blocks[i]});
+        }
+        IR::Value earlier{false, 0, &blocks[low].list.values.front()}, later{false, 0, &blocks[1 - low].list.values.front()};
+        assert(less(earlier, later) && !less(later, earlier));
+    }
 }
 '''
         compiler = shutil.which(os.environ.get("CXX", "clang++"))

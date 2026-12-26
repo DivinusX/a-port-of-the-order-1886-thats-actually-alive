@@ -114,9 +114,15 @@ class SrtFailureLogBudgetTests(unittest.TestCase):
     def test_failure_reports_route_companions_through_the_budget(self):
         source = SOURCE.read_text(encoding="utf-8")
         report = function_body(source, "static void ReportOffsetFailure(")
-        # The report consults the ledger and prints the companion line itself.
-        self.assertIn("TakeSrtFailureLog(pass_info.shader_info->pgm_hash)", report)
-        self.assertIn("LOG_ERROR(Render_Recompiler, \"{}\", companion)", report)
+        # The report consults the ledger first; only then the message is written, or kept until the lock is released.
+        ledger = report.index("TakeSrtFailureLog(pass_info.shader_info->pgm_hash)")
+        self.assertLess(ledger, report.index("WriteOffsetFailure(pass_info, value, context, companion, diagnostic_gvn)"))
+        self.assertLess(ledger, report.index("pass_info.messages.push_back("))
+        write = function_body(source[source.index("static void WriteOffsetFailure(") + 1:], "static void WriteOffsetFailure(")
+        self.assertIn("LOG_ERROR(Render_Recompiler, \"{}\", companion)", write)
+        # Declaration, definition, the report itself, and the kept messages: no other way around the ledger.
+        self.assertEqual(source.count("WriteOffsetFailure("), 4)
+        self.assertEqual(source.count("messages.push_back("), 1)
         # No failure site emits its companion outside the budgeted report.
         for site in ["ReportOffsetFailure(pass_info, off_dw, \"pointer-base\"",
                      "ReportOffsetFailure(pass_info, src_off_dw, \"table-element\"",
