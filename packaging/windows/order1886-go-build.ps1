@@ -204,6 +204,14 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'QUICKSTART-Order1886.txt') -Des
 $noticeRoot = Join-Path $destination 'notices'
 New-Item -ItemType Directory -Force -Path $noticeRoot | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ATTRIBUTION-Order1886.txt') -Destination (Join-Path $noticeRoot 'ATTRIBUTION.txt')
+$thirdPartyNotices = Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md'
+if (Test-Path -LiteralPath $thirdPartyNotices) {
+    Copy-Item -LiteralPath $thirdPartyNotices -Destination (Join-Path $noticeRoot 'THIRD_PARTY_NOTICES.md')
+}
+$licensesRoot = Join-Path $projectRoot 'LICENSES'
+if (Test-Path -LiteralPath $licensesRoot) {
+    Copy-Item -LiteralPath $licensesRoot -Destination (Join-Path $noticeRoot 'LICENSES') -Recurse -Force
+}
 & $buildPython (Join-Path $PSScriptRoot 'order1886_notices.py') (Join-Path $noticeRoot 'python')
 if ($LASTEXITCODE) { throw 'Python notices generation failed.' }
 
