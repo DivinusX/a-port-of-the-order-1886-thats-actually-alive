@@ -32,7 +32,7 @@
 > **You need your own extracted PS4 copy of The Order: 1886.** No game executable, game files, firmware or saves are included. Actually Alive is an unofficial community project, not affiliated with Sony Interactive Entertainment or Ready at Dawn.
 
 > [!NOTE]
-> **Latest stable release: [v0.2.84 — Shader Cache Safety Hotfix](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.84)** · Windows and Linux. *Clear shader cache* and the recovery after a start-up crash no longer delete your own files. v0.2.83 removes the black polygons and holes on characters on the tested NVIDIA system. Linux passed all automated checks; physical gameplay there is not validated yet. v0.2.82 fixed the Atrium flicker and the Chapter IV rainbow geometry. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
+> **Latest stable release: [v0.2.85 — Native Shader Look-Ahead](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.85)** · Windows and Linux. **PROJECT SMOOTH — Phase I** enables **Native Shader Look-Ahead** (Level 2, 4 bounded workers, `0.25` compile-wait compensation) by default to reduce first-visit scene-load stalls while preserving shader-cache compatibility and safe synchronous fallback (`ORDER1886_SHADER_LOOKAHEAD=0` rolls back instantly). In controlled *The Puppet Queen* benchmarks on Windows (`n = 2`, prepared NVIDIA driver cache, RTX 5050 Laptop GPU driver `621.47`, engine-side metrics): initial scene freeze `1,951 ms → 981.5 ms` (`-49.7%`), time lost to stuttering `1,291 ms → 871 ms` (`-32.5%`), cumulative missing-draw duration `305.4 s → 106.1 s` (`-65.3%`), P99.9 frametime `131.7 ms → 92.6 ms` (`-29.7%`). Physical Linux gameplay validation and direct owner visual/audio/input validation of the production RC remain unverified. v0.2.84 fixed shader-cache safety, v0.2.83 removed black polygons on characters on the tested NVIDIA system, and v0.2.82 fixed Atrium flicker and Chapter IV rainbow geometry.
 
 
 ## Native by Necessity — More than a port
@@ -79,7 +79,7 @@ Enhanced Replay — PROJECT SMOOTH is **on by default on Windows** (one-time mig
 | **NATIVE MOUSE** | Native PC input and ADS | Released in v0.2.77; specialized-view hotfix v0.2.81 |
 | **CAMPAIGN / INTERFACE** | PlayGo, widescreen, audio and interface | Released in v0.2.78–79 |
 | **AMM** | Adaptive Memory Management | Released in v0.2.80 · Windows & Linux |
-| **SMOOTH** | Stuttering Resolution | Released in v0.2.80 · Windows default on / Linux opt-in |
+| **SMOOTH** | Stuttering Resolution | Phase I (Native Shader Look-Ahead) released in v0.2.85 · Windows & Linux default on; Enhanced Replay Windows default on / Linux opt-in |
 | **CLARITY** | Rendering Correctness & Visual Integrity | Phase I released in v0.2.82, character skin in v0.2.83; investigation continues |
 | **VELOCITY** | CPU / GPU throughput | Planned |
 | **RENDERER 2.0** | Next-generation architecture | Long-term flagship goal |

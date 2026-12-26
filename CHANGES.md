@@ -2,6 +2,21 @@
 
 Newest releases first. Full release notes are available on [GitHub Releases](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases).
 
+## v0.2.85 — Native Shader Look-Ahead — December 26, 2026 (UTC, Windows and Linux)
+
+- **PROJECT SMOOTH — Phase I:** integrates **Native Shader Look-Ahead** (Level 2, enabled by default) using up to **4 bounded background worker threads** (512 queued, 512 prepared, 64 MiB cap) to translate unseen pixel shaders ahead of their draw into finished Vulkan shader modules.
+- **Exact equivalence & balanced compile-wait budget:** prepared shaders are used only when bytecode, registers, flattened descriptor-table words, and image-mapping answers match identically; any mismatch or speculative failure falls back cleanly to the synchronous path. Compile-wait compensation uses `1/4` (`0.25`) of saved translation time to match the engine's normal `(now - last) / 4` refill rate.
+- **Measured controlled improvements (`SMOOTH-06D`, `C1–C7 PASS`):** *The Puppet Queen*, `n = 2` runs per arm, Windows 11, NVIDIA GeForce RTX 5050 Laptop GPU (driver `621.47`), prepared driver pipeline cache, engine-side metrics:
+  - Initial scene freeze: `1,951 ms → 981.5 ms` (**`-49.7%`**)
+  - Time lost to stuttering (60 s): `1,291 ms → 871 ms` (**`-32.5%`**)
+  - Cumulative missing-draw duration (60 s): `305.4 s → 106.1 s` (**`-65.3%`**)
+  - P99.9 frametime (60 s): `131.7 ms → 92.6 ms` (**`-29.7%`**)
+- **Multi-chapter soak (`SMOOTH-06E`):** 19.8 min unrestricted play (`69,548` frames, `1,357–1,397` unique programs / `1,000+` outside *The Puppet Queen*): `2,330` pixel shaders finished ahead, `0` late, `0` failed, `0` refused, `0` F3 owner-reported stutters, `0` crashes/errors, `0` unfinished cache files.
+- **Rollback & cache compatibility:** set `ORDER1886_SHADER_LOOKAHEAD=0` to return immediately to `v0.2.84` synchronous-analysis behavior. Verified byte-for-byte identical across `2,791/2,791` cached and `10,253/10,253` packed pixel shaders.
+- **Licensing & notices:** full GNU GPL v3 text (`notices/LICENSES/GPL-3.0.txt`), codec license files (`dav1d`, `rav1e`, `svt-av1`), and GPL-3.0 §6(b) corresponding-source offer (`notices/THIRD_PARTY_NOTICES.md`) are bundled in both platform packages under the updater-owned `notices/` directory.
+- **Validation limitations:** physical Linux (`RX 9070 XT`) gameplay validation and direct owner visual/audio/input validation of the production release candidate remain **unverified** (Linux compilation, automated tests, and portable package smoke checks passed in CI; automated Windows RC2 smoke tests passed startup, responsiveness, cache integrity, and graceful shutdown). Pre-existing intermittent Atrium geometry artifact is deferred to CLARITY research.
+- [Release notes](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.85).
+
 ## v0.2.84 — Shader Cache Safety Hotfix — December 22, 2026 (UTC, Windows and Linux)
 
 - **The launcher could delete your own files while cleaning the shader cache.** In v0.2.83, *Clear shader cache* removed every folder whose name began with the game's ID and a dash, for example a backup copy, and everything inside a cache folder. It now deletes only files with the engine's own names, in the folders the engine can use.
