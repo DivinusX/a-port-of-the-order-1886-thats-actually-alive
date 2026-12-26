@@ -21,7 +21,13 @@ public:
     template <typename... Args>
         requires std::is_constructible_v<T, Args...>
     [[nodiscard]] T* Create(Args&&... args) {
-        return std::construct_at(Memory(), std::forward<Args>(args)...);
+        T* const place = Memory();
+        try {
+            return std::construct_at(place, std::forward<Args>(args)...);
+        } catch (...) {
+            --node->used_objects; // it was never made, so nobody may destroy it
+            throw;
+        }
     }
 
     void ReleaseContents() {

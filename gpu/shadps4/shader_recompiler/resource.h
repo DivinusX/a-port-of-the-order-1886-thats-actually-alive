@@ -210,7 +210,8 @@ struct BufferResource {
         return buffer_type != BufferType::Guest && buffer_type != BufferType::ReadConst;
     }
 
-    constexpr AmdGpu::Buffer GetSharp(const auto& info) const noexcept {
+    // Not noexcept, nor are the others below: a translation ahead of its draw may fail here and must be able to give up.
+    constexpr AmdGpu::Buffer GetSharp(const auto& info) const {
         AmdGpu::Buffer buffer;
         if (buffer_type == BufferType::ReadConst) {
             RequireResolvedSharpSource<2>(info, "ReadConst pointer", sharp_fetch);
@@ -306,7 +307,7 @@ struct ImageResource {
     }
     constexpr bool IsUniformlyInactive(const auto& info) const { return InactiveGuardCount(info).has_value(); }
 
-    constexpr AmdGpu::Image GetSharp(const auto& info) const noexcept {
+    constexpr AmdGpu::Image GetSharp(const auto& info) const {
         if (const auto count = InactiveGuardCount(info)) {
             if (!std::is_constant_evaluated()) {
                 if constexpr (requires { info.pgm_hash; info.hw_stage; }) {
@@ -395,7 +396,7 @@ struct SamplerResource {
     SharpLocation post_op_tsharp_dw3_off{};
     bool is_depth{};
 
-    constexpr AmdGpu::Sampler GetSharp(const auto& info) const noexcept {
+    constexpr AmdGpu::Sampler GetSharp(const auto& info) const {
         AmdGpu::Sampler sampler{};
         RequireResolvedSharpSource<4>(info, "sampler", sharp_fetch);
         if (!sharp_fetch.Fetch(info.FlatUserData().data(), &sampler)) {
@@ -430,7 +431,7 @@ using SamplerResourceList = boost::container::static_vector<SamplerResource, NUM
 struct FMaskResource {
     ImageResource source;
 
-    constexpr AmdGpu::Image GetSharp(const auto& info) const noexcept {
+    constexpr AmdGpu::Image GetSharp(const auto& info) const {
         return source.GetSharp(info);
     }
 };

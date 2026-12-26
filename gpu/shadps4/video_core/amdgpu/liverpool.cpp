@@ -29,6 +29,7 @@
 #include "video_core/renderdoc.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "ps4_perf_stats.h"
+#include "ps4_shader_scan.h"
 
 namespace AmdGpu {
 
@@ -1747,6 +1748,22 @@ void Liverpool::SubmitGfx(std::span<const u32> dcb, std::span<const u32> ccb) {
 
     if (EmulatorSettings.IsCopyGpuBuffers()) {
         std::tie(dcb, ccb) = CopyCmdBuffers(dcb, ccb);
+    }
+    static std::atomic<bool> lookahead_missed{false};
+    static std::atomic<u32> lookahead_frame{1};
+    if (rasterizer && rasterizer->GetPipelineCache().LookAheadActive()) {
+        static auto& scanner = *new Ps4LookAhead::Scanner; // never destroyed: game submits until exit
+        auto& pipelines = rasterizer->GetPipelineCache();
+        if (lookahead_missed.exchange(false)) {
+            scanner.Forget();
+        }
+        const u32 frame = lookahead_frame.fetch_add(1, std::memory_order_relaxed);
+        scanner.Scan(dcb, frame, [&](u64 program) { return pipelines.KnowsProgram(program); },
+                     [&](u64 program, std::span<const u32> code, const Regs& regs) {
+                         return pipelines.PrepareShader(program, code, regs);
+                     });
+    } else {
+        lookahead_missed.store(true, std::memory_order_relaxed);
     }
 
     // The copy for the draw preparation workers is made before taking the queue lock, which

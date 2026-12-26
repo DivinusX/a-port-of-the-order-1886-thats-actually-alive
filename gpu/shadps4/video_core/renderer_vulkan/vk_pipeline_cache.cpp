@@ -10,7 +10,9 @@
 #include <mutex>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <unordered_set>
+#include "ps4_assert_recover.h"
 #include "ps4_threads.h"
 
 #include "common/hash.h"
@@ -26,6 +28,8 @@
 #include "ps4_settings.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "video_core/cache_storage.h"
+#include "video_core/page_manager.h"
+#include "video_core/renderer_vulkan/vk_shader_lookahead.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_depth_stencil_state.h"
 #include "video_core/renderer_vulkan/motion_history.h"
@@ -41,22 +45,36 @@ using Shader::HwStage;
 using Shader::Output;
 using Shader::SwStage;
 
+struct TableCheck {
+    enum State : u32 { Waiting, Read, Unreadable, Watched };
+    std::array<u32, Shader::NUM_USER_DATA_REGS> user_data{};
+    std::vector<u32> flat;
+    Shader::PFN_SrtWalker walker = nullptr;
+    std::atomic<u32> state{Waiting};
+};
+
 struct AsyncShaderCompilation {
     AsyncJob<std::shared_ptr<AsyncShaderCompilation>> job;
     Shader::Info info;
-    Shader::RuntimeInfo runtime{};
+    Shader::RuntimeInfo runtime{}, asked{};
     std::vector<u32> code, user_data, geometry_code, binary;
     std::unique_ptr<Shader::Pools> pools;
     CompilerPool<Shader::Pools>* pool_cache{};
+    Shader::AnalysisPtr analysis;
     std::optional<Shader::IR::Program> ir;
+    TableCheck tables;
+    Shader::Info::MappingAnswers mapping;
     Shader::StageSpecialization spec;
     Shader::Gcn::FetchShaderSnapshot fetch;
     Shader::Backend::Bindings binding;
     vk::Device device;
     vk::ShaderModule module{};
+    u64 analysis_ns = 0;
+    u64 walker_patches = 0;
     size_t permutation{};
     bool initial{};
     ~AsyncShaderCompilation() {
+        analysis.reset();
         ir.reset();
         if (pools) {
             pool_cache->Recycle(std::move(pools));
@@ -427,6 +445,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         });
         LOG_INFO(Render_Vulkan, "ps4: async graphics compilation ready ({} capture, {} compile workers)",
                  capture_count, count);
+        StartLookAhead();
     }
 }
 
@@ -471,6 +490,10 @@ public:
     }
     void Spend(std::chrono::nanoseconds spent) {
         tokens = std::max(std::chrono::nanoseconds{0}, tokens - spent);
+    }
+    /// Matches the 1/4 refill rate above when look-ahead saves command-thread blocking.
+    void Compensate(std::chrono::nanoseconds saved) {
+        tokens = std::min(capacity, Available() + saved / 4);
     }
 
 private:
@@ -531,38 +554,54 @@ bool PipelineCache::QueueShader(Program& program, HwStage stage, SwStage l_stage
                                  Shader::Backend::Bindings binding, size_t permutation,
                                  bool initial,
                                  std::optional<Shader::StageSpecialization> specialization) {
+    const bool look = look_ahead && initial && stage == HwStage::Fragment && !specialization;
+    std::shared_ptr<AsyncShaderCompilation> build;
+    if (look && whole_ahead) {
+        build = TakePrepared(params, runtime_info, binding);
+        if (build && build->module) {
+            PublishShader(program, *build);
+            return true;
+        }
+    }
     // Waiting behind another translation would block the GPU thread for all of it; the draw
     // is skipped instead and the shader queued on a later draw.
     if (!capture_compiler->HasIdleWorker()) {
         return false;
     }
     PhaseTimer snapshot{g_ps4_snapshot_ns};
-    auto build = std::make_shared<AsyncShaderCompilation>();
-    build->device = instance.GetDevice();
-    build->code.assign(params.code.begin(), params.code.end());
-    build->user_data.assign(params.user_data.begin(), params.user_data.end());
-    build->info = Shader::Info(stage, l_stage, params);
-    build->info.user_data = build->user_data;
-    build->runtime = runtime_info;
-    if (stage == HwStage::Geometry && !runtime_info.hw.gs.vs_copy.empty()) {
-        build->geometry_code.assign(runtime_info.hw.gs.vs_copy.begin(), runtime_info.hw.gs.vs_copy.end());
-        build->runtime.hw.gs.vs_copy = build->geometry_code;
+    if (!build && look) {
+        build = TakePrepared(params, runtime_info, binding);
     }
-    build->binding = binding;
-    build->permutation = permutation;
-    build->initial = initial;
-    if (specialization) {
-        build->spec = *specialization;
+    const bool prepared = bool(build);
+    if (prepared) {
+        Rebind(*build, params);
+        build->info.RefreshFlatBuf();
+        build->binding = binding;
+        build->permutation = permutation;
+    } else {
+        build = std::make_shared<AsyncShaderCompilation>();
+        build->device = instance.GetDevice();
+        build->code.assign(params.code.begin(), params.code.end());
+        build->user_data.assign(params.user_data.begin(), params.user_data.end());
+        build->info = Shader::Info(stage, l_stage, params);
+        build->info.user_data = build->user_data;
+        build->runtime = runtime_info;
+        if (stage == HwStage::Geometry && !runtime_info.hw.gs.vs_copy.empty()) {
+            build->geometry_code.assign(runtime_info.hw.gs.vs_copy.begin(), runtime_info.hw.gs.vs_copy.end());
+            build->runtime.hw.gs.vs_copy = build->geometry_code;
+        }
+        build->binding = binding;
+        build->permutation = permutation;
+        build->initial = initial;
+        if (specialization) {
+            build->spec = *specialization;
+        }
+        build->pool_cache = &compiler_pools;
     }
-    build->pool_cache = &compiler_pools;
     snapshot.Stop();
-    // The GPU thread waits only until translation has read guest memory (the fetch shader and
-    // the SRT walk): the draw may change that memory once the GPU thread moves on. The rest of
-    // the translation, the SPIR-V emission and the module run on the worker, which drops to
-    // low priority once nothing waits for it.
     auto guest_reads = std::make_shared<std::promise<void>>();
     auto guest_reads_done = guest_reads->get_future();
-    const bool queued = build->job.Start(*capture_compiler, [this, build, binding, guest_reads] {
+    const bool queued = build->job.Start(*capture_compiler, [this, build, prepared, guest_reads] {
         Common::SetCurrentThreadPriority(Common::ThreadPriority::High);
         bool released = false;
         const auto release = [&] {
@@ -577,46 +616,73 @@ bool PipelineCache::QueueShader(Program& program, HwStage stage, SwStage l_stage
             ~Guard() { release(); }
         } guard{release};
         PhaseTimer capture{g_ps4_capture_ns};
-        auto [pools, reused] = compiler_pools.Acquire();
-        build->pools = std::move(pools);
-        if (reused) {
-            ++g_ps4_pool_reuses;
-        }
-        build->ir.emplace(Shader::TranslateProgram(build->code, *build->pools, build->info,
-                                                   build->runtime, profile, [&] {
-            build->fetch.Capture(build->info);
+        if (prepared) {
             capture.Stop();
             release();
-        }));
-        PhaseTimer compile{g_ps4_async_ns};
-        // From here the fetch shader is read from the snapshot, never from guest memory.
-        Shader::Gcn::ScopedFetchShaderSnapshot fetch{build->fetch};
-        if (build->initial) {
-            build->spec = Shader::StageSpecialization(build->info, build->runtime, profile, binding);
+            build->ir.emplace(Shader::FinishProgram(std::move(build->analysis), *build->pools, build->runtime, profile));
+        } else {
+            AcquirePools(*build);
+            build->ir.emplace(Shader::TranslateProgram(build->code, *build->pools, build->info,
+                                                       build->runtime, profile, [&] {
+                build->fetch.Capture(build->info);
+                capture.Stop();
+                release();
+            }));
         }
-        auto spv = Shader::Backend::SPIRV::EmitSPIRV(profile, build->runtime, *build->ir,
-                                                    build->binding);
-        DumpShader(build->code, build->info.pgm_hash, build->info.hw_stage, build->permutation, "bin");
-        DumpShader(spv, build->info.pgm_hash, build->info.hw_stage, build->permutation, "spv");
-        auto patch = GetShaderPatch(build->info.pgm_hash, build->info.hw_stage,
-                                    build->permutation, "spv");
-        build->module = CompileSPV(patch && EmulatorSettings.IsPatchShaders() ? *patch : spv,
-                                    instance.GetDevice());
-        build->binary = std::move(spv);
-        build->ir.reset();
-        compiler_pools.Recycle(std::move(build->pools));
+        Emit(*build);
         return build;
     }, true);
     if (!queued) {
         return false;
     }
-    {
+    if (!prepared) {
         PhaseTimer waiting{g_ps4_guest_wait_ns};
         guest_reads_done.wait();
     }
     program.pending = std::move(build);
     pending_programs.push_back(&program);
     return true;
+}
+
+void PipelineCache::Emit(AsyncShaderCompilation& build) {
+    PhaseTimer compile{g_ps4_async_ns};
+    Shader::Gcn::ScopedFetchShaderSnapshot fetch{build.fetch};
+    if (build.initial) {
+        build.spec = Shader::StageSpecialization(build.info, build.runtime, profile, build.binding);
+    }
+    auto spv = Shader::Backend::SPIRV::EmitSPIRV(profile, build.runtime, *build.ir, build.binding);
+    DumpShader(build.code, build.info.pgm_hash, build.info.hw_stage, build.permutation, "bin");
+    DumpShader(spv, build.info.pgm_hash, build.info.hw_stage, build.permutation, "spv");
+    auto patch = GetShaderPatch(build.info.pgm_hash, build.info.hw_stage, build.permutation, "spv");
+    build.module = CompileSPV(patch && EmulatorSettings.IsPatchShaders() ? *patch : spv,
+                              instance.GetDevice());
+    build.binary = std::move(spv);
+    build.ir.reset();
+    compiler_pools.Recycle(std::move(build.pools));
+}
+
+void PipelineCache::PublishShader(Program& program, AsyncShaderCompilation& build) {
+    const auto hash = program.info.pgm_hash;
+    const auto perm_hash = HashCombine(hash, build.permutation);
+    Vulkan::SetObjectName(instance.GetDevice(), build.module,
+                         GetShaderName(build.info.hw_stage, hash, build.permutation));
+    RegisterShaderBinary(std::move(build.binary), hash, build.permutation);
+    {
+        std::unique_lock lock{programs_mutex};
+        auto effective_info = std::make_unique<Shader::Info>(std::move(build.info));
+        effective_info->user_data = {};
+        if (build.initial) {
+            program.info = *effective_info;
+            program.info.user_data = {};
+            program.info_template = std::make_unique<Shader::Info>(program.info);
+        }
+        build.spec.info = &program.info;
+        RegisterShaderMeta(program.info, *effective_info, build.spec.fetch_shader_data, build.spec,
+                           perm_hash, build.permutation);
+        program.AddPermut(build.module, std::move(build.spec), std::move(effective_info));
+        build.module = nullptr;
+        program.pending.reset();
+    }
 }
 
 void PipelineCache::PublishShaders(bool wait) {
@@ -649,27 +715,7 @@ void PipelineCache::PublishShaders(bool wait) {
             }
             continue;
         }
-        const auto perm_hash = HashCombine(hash, build->permutation);
-        Vulkan::SetObjectName(instance.GetDevice(), build->module,
-                             GetShaderName(build->info.hw_stage, hash, build->permutation));
-        RegisterShaderBinary(std::move(build->binary), hash, build->permutation);
-        {
-            std::unique_lock lock{programs_mutex};
-            auto effective_info = std::make_unique<Shader::Info>(std::move(build->info));
-            effective_info->user_data = {};
-            if (build->initial) {
-                program->info = *effective_info;
-                // user_data is refreshed on the next lookup; no pointer into a completed job survives.
-                program->info.user_data = {};
-                program->info_template = std::make_unique<Shader::Info>(program->info);
-            }
-            build->spec.info = &program->info;
-            RegisterShaderMeta(program->info, *effective_info, build->spec.fetch_shader_data, build->spec,
-                               perm_hash, build->permutation);
-            program->AddPermut(build->module, std::move(build->spec), std::move(effective_info));
-            build->module = nullptr;
-            program->pending.reset();
-        }
+        PublishShader(*program, *build);
         retire();
     }
 }
@@ -715,6 +761,9 @@ void PipelineCache::PublishGraphics(bool wait) {
 }
 
 void PipelineCache::FinishCompilations() {
+    if (look_ahead) {
+        look_ahead->Stop();
+    }
     if (compiler) {
         capture_compiler->Stop();
         compiler->Stop();
@@ -960,6 +1009,23 @@ const ComputePipeline* PipelineCache::GetComputePipeline() {
     return it->second.get();
 }
 
+static void DescribeTargets(const AmdGpu::Regs& regs, GraphicsPipelineKey& key) {
+    const bool skip_cb_binding =
+        regs.color_control.mode == AmdGpu::ColorControl::OperationMode::Disable;
+    for (s32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS && !skip_cb_binding; ++cb) {
+        const auto& col_buf = regs.color_buffers[cb];
+        if (!col_buf || !regs.color_target_mask.GetMask(cb)) {
+            continue;
+        }
+        auto& color_buffer = key.color_buffers[cb];
+        color_buffer.data_format = col_buf.GetDataFmt();
+        color_buffer.num_format = col_buf.GetNumberFmt();
+        color_buffer.num_conversion = col_buf.GetNumberConversion();
+        color_buffer.export_format = regs.color_export_format.GetFormat(cb);
+        color_buffer.swizzle = col_buf.Swizzle();
+    }
+}
+
 bool PipelineCache::RefreshGraphicsKey(PipelineSelection& sel) {
     std::memset(&sel.graphics_key, 0, sizeof(GraphicsPipelineKey));
     const auto& regs = (*sel.regs);
@@ -990,31 +1056,9 @@ bool PipelineCache::RefreshGraphicsKey(PipelineSelection& sel) {
 
     const bool skip_cb_binding =
         regs.color_control.mode == AmdGpu::ColorControl::OperationMode::Disable;
-
-    // Only potentially animated G-buffer draws may use the extra motion attachment. The
-    // ordinary stage variant is needed first to inspect the vertex shader's resources.
-    bool motion_possible = false;
-
-
     sel.motion = false;
 
-    // First pass to fill render target information needed by shader recompiler
-    for (s32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS && !skip_cb_binding; ++cb) {
-        const auto& col_buf = regs.color_buffers[cb];
-        if (!col_buf || !regs.color_target_mask.GetMask(cb)) {
-            // No attachment bound or writing to it is disabled.
-            continue;
-        }
-
-        // Fill color target information
-        auto& color_buffer = key.color_buffers[cb];
-        color_buffer.data_format = col_buf.GetDataFmt();
-        color_buffer.num_format = col_buf.GetNumberFmt();
-        color_buffer.num_conversion = col_buf.GetNumberConversion();
-        color_buffer.export_format = regs.color_export_format.GetFormat(cb);
-        color_buffer.swizzle = col_buf.Swizzle();
-
-    }
+    DescribeTargets(regs, key);
 
     // Compile and bind shader stages
     if (!RefreshGraphicsStages(sel)) {
@@ -1501,5 +1545,191 @@ std::optional<std::vector<u32>> PipelineCache::GetShaderPatch(u64 hash, Shader::
     std::vector<u32> code(file.GetSize() / sizeof(u32));
     file.Read(code);
     return code;
+}
+// ---- Native Shader Look-Ahead (vk_shader_lookahead.h) ---------------------------------------------------------------
+// Production default: Level 2 enabled, 4 bounded workers, 0.25 compensation factor.
+// Rollback override: ORDER1886_SHADER_LOOKAHEAD=0 disables look-ahead (exact v0.2.84 synchronous analysis).
+
+using ShaderTable = ShaderLookAhead<AsyncShaderCompilation>;
+
+void PipelineCache::StartLookAhead() {
+    const char* env = std::getenv("ORDER1886_SHADER_LOOKAHEAD");
+    const std::string_view setting{env && *env ? env : "2"};
+    if (setting == "0") {
+        LOG_INFO(Render_Vulkan, "ps4: shader look-ahead disabled (ORDER1886_SHADER_LOOKAHEAD=0)");
+        return;
+    }
+    whole_ahead = setting != "1";
+    ShaderTable::Limits limits;
+    if (whole_ahead) {
+        limits = {.workers = 4,
+                  .queued = 512,
+                  .prepared = 512,
+                  .bytes = 64_MB,
+                  .patience = std::chrono::seconds{1},
+                  .wait_unbegun = true};
+    }
+    look_ahead = std::make_unique<ShaderTable>(
+        limits,
+        ShaderTable::Calls{
+            .start = [this](unsigned index) {
+                Common::SetCurrentThreadName(("ps4:LookAhead" + std::to_string(index)).c_str());
+                Common::SetCurrentThreadPriority(Common::ThreadPriority::Low);
+                look_ahead_threads[index] = Common::CurrentThreadId();
+                Ps4AssertRecover::instead = Ps4AssertRecover::Throw;
+            },
+            .prepare = [this](AsyncShaderCompilation& build) { Prepare(build); },
+            .after = [this](AsyncShaderCompilation& build) {
+                if (!whole_ahead) {
+                    ReadTablesAhead(build.tables);
+                }
+            },
+            .priority = [this](unsigned, bool urgent) {
+                for (const u32 thread : look_ahead_threads) {
+                    if (thread) {
+                        Common::SetThreadPriority(thread, urgent ? Common::ThreadPriority::High
+                                                                 : Common::ThreadPriority::Low);
+                    }
+                }
+            },
+            .size = [](const AsyncShaderCompilation& build) {
+                return (build.analysis ? size_t{4_MB} : 0) + sizeof(build) +
+                       (build.code.size() + build.binary.size() + build.tables.flat.size() * 2) *
+                           sizeof(u32);
+            }});
+    LOG_INFO(Render_Vulkan, "ps4: shader look-ahead ready (level {}, {} workers, compensation 1/4)",
+             whole_ahead ? 2 : 1, limits.workers);
+}
+
+bool PipelineCache::LookAheadActive() {
+    const bool active = look_ahead && AsyncCompilation() && !EmulatorSettings.IsShaderCollect();
+    Shader::srt_messages_after_lock.store(active, std::memory_order_relaxed);
+    return active;
+}
+
+bool PipelineCache::PrepareShader(u64 hash, std::span<const u32> code, const AmdGpu::Regs& regs) {
+    if (look_ahead->Contains(hash) || !look_ahead->HasRoom()) {
+        return look_ahead->Contains(hash);
+    }
+    auto build = std::make_shared<AsyncShaderCompilation>();
+    build->device = instance.GetDevice();
+    build->code.assign(code.begin(), code.end());
+    std::ranges::copy(regs.ps_program.user_data, build->tables.user_data.begin());
+    build->info = Shader::Info(
+        HwStage::Fragment, SwStage::Fragment,
+        Shader::ShaderParams{.user_data = build->tables.user_data, .code = build->code, .hash = hash});
+    build->info.pgm_base = regs.ps_program.Address<VAddr>();
+    PipelineSelection described;
+    described.regs = &regs;
+    DescribeTargets(regs, described.graphics_key);
+    build->asked = BuildRuntimeInfo(described, HwStage::Fragment, SwStage::Fragment);
+    build->runtime = build->asked;
+    build->initial = true;
+    return look_ahead->Add(hash, std::move(build));
+}
+
+void PipelineCache::AcquirePools(AsyncShaderCompilation& build) {
+    build.pool_cache = &compiler_pools;
+    auto [pools, reused] = compiler_pools.Acquire();
+    build.pools = std::move(pools);
+    if (reused) {
+        ++g_ps4_pool_reuses;
+    }
+}
+
+void PipelineCache::Prepare(AsyncShaderCompilation& build) {
+    const auto before = std::chrono::steady_clock::now();
+    build.walker_patches = Shader::SrtWalkerPatches();
+    AcquirePools(build);
+    build.analysis = Shader::AnalyseProgram(build.code, *build.pools, build.info, build.runtime, profile);
+    build.analysis_ns = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                std::chrono::steady_clock::now() - before)
+                                .count());
+    if (whole_ahead) {
+        build.tables.walker = build.info.srt_info.walker_func;
+        build.tables.flat.resize(build.info.srt_info.flattened_bufsize_dw);
+    }
+    if (!whole_ahead) {
+        return;
+    }
+    ReadTablesAhead(build.tables);
+    if (build.tables.state.load(std::memory_order_relaxed) != TableCheck::Read) {
+        return;
+    }
+    build.info.flattened_ud_buf.assign(build.tables.flat.begin(), build.tables.flat.end());
+    struct Noting {
+        explicit Noting(Shader::Info::MappingAnswers& answers) {
+            Shader::Info::mapping_answers = &answers;
+        }
+        ~Noting() {
+            Shader::Info::mapping_answers = nullptr;
+        }
+    } noting{build.mapping};
+    build.ir.emplace(Shader::FinishProgram(std::move(build.analysis), *build.pools, build.runtime, profile));
+    Emit(build);
+}
+
+void PipelineCache::Rebind(AsyncShaderCompilation& build, const Shader::ShaderParams& params) {
+    build.user_data.assign(params.user_data.begin(), params.user_data.end());
+    build.info.user_data = build.user_data;
+    build.info.pgm_base = params.Base();
+}
+
+bool PipelineCache::FitsDraw(AsyncShaderCompilation& build, const Shader::ShaderParams& params) {
+    Rebind(build, params);
+    build.info.RefreshFlatBuf();
+    return build.walker_patches == Shader::SrtWalkerPatches() &&
+           std::ranges::equal(build.info.flattened_ud_buf, build.tables.flat) &&
+           std::ranges::all_of(build.mapping, [&](const auto& answer) {
+               return build.info.IsImageBaseMapped(answer.first) == answer.second;
+           });
+}
+
+std::shared_ptr<AsyncShaderCompilation> PipelineCache::TakePrepared(
+    const Shader::ShaderParams& params, const Shader::RuntimeInfo& runtime_info,
+    const Shader::Backend::Bindings& binding) {
+    auto taken = look_ahead->Take(params.hash, [&](const AsyncShaderCompilation& build) {
+        return std::ranges::equal(build.code, params.code) && build.asked == runtime_info &&
+               (!whole_ahead ||
+                (build.info.pgm_base == params.Base() && binding == Shader::Backend::Bindings{}));
+    });
+    if (!taken.work) {
+        return {};
+    }
+    auto& build = *taken.work;
+    if (build.walker_patches != Shader::SrtWalkerPatches()) {
+        return {};
+    }
+    if (build.module && !FitsDraw(build, params)) {
+        return {};
+    }
+    const auto saved = std::chrono::nanoseconds{build.analysis_ns} - taken.waited;
+    compile_wait_budget.Compensate(std::max(saved, std::chrono::nanoseconds{0}));
+    return std::move(taken.work);
+}
+
+void PipelineCache::ReadTablesAhead(TableCheck& tables) {
+    if (tables.flat.empty()) {
+        return;
+    }
+    std::ranges::copy(tables.user_data, tables.flat.begin());
+    u32 state = TableCheck::Read;
+    if (tables.walker) {
+        sigjmp_buf recover;
+        sigjmp_buf* const before = runtime_fault_recover;
+        VideoCore::refused_watched_read = false;
+        VideoCore::refuse_page_faults = true;
+        if (sigsetjmp(recover, 1)) {
+            state = VideoCore::refused_watched_read ? TableCheck::Watched : TableCheck::Unreadable;
+        } else {
+            runtime_fault_recover = &recover;
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            tables.walker(tables.user_data.data(), tables.flat.data());
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+        }
+        runtime_fault_recover = before;
+        VideoCore::refuse_page_faults = false;
+    }
+    tables.state.store(state, std::memory_order_release);
 }
 } // namespace Vulkan

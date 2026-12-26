@@ -40,8 +40,12 @@ void CaptureFatalEvidence() {
 #include <stdexcept>
 #include "common/assert.h"
 #include "common/logging/log.h"
+#include "ps4_assert_recover.h"
 
 void assert_fail_impl() {
+    if (Ps4AssertRecover::instead) {
+        Ps4AssertRecover::instead(); // a thread that only looks at something gives up this one piece, not the game
+    }
     CaptureFatalEvidence();
     std::fflush(stdout);
     std::fputs("STOP: GPU library assertion failed (see GPU log above)\n", stderr);

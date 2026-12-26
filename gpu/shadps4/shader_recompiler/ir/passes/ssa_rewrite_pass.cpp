@@ -61,7 +61,7 @@ struct DefTable {
     std::unordered_map<u64, ValueMap> reg_vars;
 };
 
-constexpr IR::Type TypeOf(IR::RegTag tag) noexcept {
+constexpr IR::Type TypeOf(IR::RegTag tag) {
     switch (tag.type) {
     case RegType::ScalarReg:
     case RegType::VectorReg:
@@ -80,7 +80,7 @@ constexpr IR::Type TypeOf(IR::RegTag tag) noexcept {
     }
 }
 
-constexpr IR::Opcode UndefOpcode(IR::RegTag tag) noexcept {
+constexpr IR::Opcode UndefOpcode(IR::RegTag tag) {
     switch (tag.type) {
     case RegType::ScalarReg:
     case RegType::VectorReg:

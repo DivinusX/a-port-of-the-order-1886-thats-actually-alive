@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 
 #include "common/logging/classes.h"
@@ -63,9 +64,23 @@ void EmitControlFlowGraph(IR::Program& program, Pools& pools, Gcn::CFG& cfg,
     program.post_order_blocks = Shader::IR::PostOrder(program.blocks.front());
 }
 
-IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Info& info,
-                             RuntimeInfo& runtime_info, const Profile& profile,
-                             const std::function<void()>& guest_reads_done) {
+struct Analysis {
+    IR::Program program;
+    Common::ObjectPool<Gcn::Block> gcn_block_pool{64};
+    std::optional<Gcn::CFG> cfg; ///< refers to the two above: an Analysis never moves
+    Optimization::ResourceDiscoveryList resources;
+
+    explicit Analysis(Info& info) : program{info} {}
+    Analysis(const Analysis&) = delete;
+    Analysis& operator=(const Analysis&) = delete;
+};
+
+void AnalysisDeleter::operator()(Analysis* analysis) const {
+    delete analysis;
+}
+
+AnalysisPtr AnalyseProgram(const std::span<const u32>& code, Pools& pools, Info& info,
+                           RuntimeInfo& runtime_info, const Profile& profile) {
     // Ensure first instruction is expected.
     constexpr u32 token_mov_vcchi = 0xBEEB03FF;
     if (code[0] != token_mov_vcchi) {
@@ -94,7 +109,8 @@ IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Inf
     Gcn::GcnDecodeContext decoder;
 
     // Decode and save instructions
-    IR::Program program{info};
+    AnalysisPtr analysis{new Analysis{info}};
+    IR::Program& program = analysis->program;
     program.ins_list.reserve(code.size());
     while (!slice.atEnd()) {
         program.ins_list.emplace_back(decoder.decodeInstruction(slice));
@@ -104,8 +120,7 @@ IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Inf
     pools.ReleaseContents();
 
     // Create control flow graph
-    Common::ObjectPool<Gcn::Block> gcn_block_pool{64};
-    Gcn::CFG cfg{gcn_block_pool, program.ins_list};
+    Gcn::CFG& cfg = analysis->cfg.emplace(analysis->gcn_block_pool, program.ins_list);
     EmitControlFlowGraph(program, pools, cfg, runtime_info, profile);
 
     // On NVIDIA GPUs HW interpolation of clip distance values seems broken, and we need to emulate
@@ -128,11 +143,17 @@ IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Inf
     Shader::Optimization::RingAccessElimination(program, runtime_info);
     Shader::Optimization::ReadLaneEliminationPass(program);
     Shader::IR::DumpProgram(program, info, "pre-res-discover.");
-    auto resources = Shader::Optimization::ResourceDiscoverPass(program, profile);
+    analysis->resources = Shader::Optimization::ResourceDiscoverPass(program, profile);
     Shader::Optimization::FlattenExtendedUserdataPass(program);
-    if (guest_reads_done) {
-        guest_reads_done();
-    }
+    return analysis;
+}
+
+IR::Program FinishProgram(AnalysisPtr analysis, Pools& pools, RuntimeInfo& runtime_info,
+                          const Profile& profile) {
+    IR::Program& program = analysis->program;
+    Info& info = program.info;
+    Gcn::CFG& cfg = *analysis->cfg;
+    auto& resources = analysis->resources;
     Shader::Optimization::SampledImageUniformGuardPass(program, resources);
     Shader::IR::DumpProgram(program, info, "pre-res-patch.");
     Shader::Optimization::ResourcePatchingPass(program.info, resources, profile);
@@ -173,7 +194,18 @@ IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Inf
     Shader::Optimization::CollectShaderInfoPass(program, profile);
     Shader::IR::DumpProgram(program, info);
 
-    return program;
+    return std::move(program);
+}
+
+IR::Program TranslateProgram(const std::span<const u32>& code, Pools& pools, Info& info,
+                             RuntimeInfo& runtime_info, const Profile& profile,
+                             const std::function<void()>& guest_reads_done) {
+    auto analysis = AnalyseProgram(code, pools, info, runtime_info, profile);
+    info.RefreshFlatBuf();
+    if (guest_reads_done) {
+        guest_reads_done();
+    }
+    return FinishProgram(std::move(analysis), pools, runtime_info, profile);
 }
 
 } // namespace Shader

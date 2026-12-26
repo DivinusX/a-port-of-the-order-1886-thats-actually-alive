@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <span>
+#include <utility>
 #include <vector>
 #include <boost/container/static_vector.hpp>
 #include "common/assert.h"
@@ -201,9 +203,20 @@ struct Info : InfoPersistent {
         return flattened_ud_buf;
     }
 
+    /// What this thread's translation was told by IsImageBaseMapped, while somebody wants to know: one that ran ahead of its
+    /// draw is right only if the draw is told the same.
+    using MappingAnswers = std::vector<std::pair<VAddr, bool>>;
+    static inline thread_local MappingAnswers* mapping_answers = nullptr;
+
     bool IsImageBaseMapped(VAddr address) const {
         auto* memory = Core::Memory::Instance();
-        return memory->IsValidGpuMapping(address, 0) && memory->ClampRangeSize(address, 1) == 1;
+        const bool mapped = memory->IsValidGpuMapping(address, 0) && memory->ClampRangeSize(address, 1) == 1;
+        if (mapping_answers) [[unlikely]] {
+            if (const std::pair answer{address, mapped}; std::ranges::find(*mapping_answers, answer) == mapping_answers->end()) {
+                mapping_answers->push_back(answer);
+            }
+        }
+        return mapped;
     }
 
     VAddr ProgramBase() const noexcept {

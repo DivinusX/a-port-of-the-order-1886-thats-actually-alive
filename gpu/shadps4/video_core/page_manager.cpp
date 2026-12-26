@@ -68,6 +68,10 @@ struct PageManager::Impl {
 
     static bool GuestFaultSignalHandler(void* context, void* fault_address) {
         const auto addr = reinterpret_cast<VAddr>(fault_address);
+        if (refuse_page_faults) {
+            refused_watched_read = rasterizer->IsMapped(addr, 1);
+            return false;
+        }
         // the draw recording thread handles its faults inline too (vk_draw_pipe.h).
         const auto is_gpu_thread = rasterizer->IsGpuSideThread();
         if (is_gpu_thread) {

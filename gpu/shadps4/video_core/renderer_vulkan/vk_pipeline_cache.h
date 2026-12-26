@@ -43,6 +43,9 @@ class Instance;
 class Scheduler;
 class ShaderCache;
 struct AsyncShaderCompilation;
+struct TableCheck;
+template <typename Work>
+class ShaderLookAhead;
 struct AsyncGraphicsCompilation;
 
 struct Program {
@@ -162,6 +165,17 @@ public:
     const GraphicsPipeline* GetGraphicsPipeline(const DrawIndirectParams params = {},
                                                 const PreparedDraw* prepared = nullptr);
 
+    /// Native Shader Look-Ahead (vk_shader_lookahead.h). Whether to scan submitted commands.
+    bool LookAheadActive();
+    /// From the submitting thread, for a pixel program the engine does not know: prepares its
+    /// whole translation ahead of its draw. False when there is no room.
+    bool PrepareShader(u64 hash, std::span<const u32> code, const AmdGpu::Regs& regs);
+    /// From the submitting thread: 1 known, 0 unknown, 2 GPU thread is adding a program just now.
+    u32 KnowsProgram(u64 hash) {
+        std::shared_lock lock{programs_mutex, std::try_to_lock};
+        return lock ? u32(program_cache.contains(hash)) : 2;
+    }
+
     /// worker side of draw preparation: selects the pipeline key for `sel.regs` without
     /// creating anything. False when a program or permutation does not exist yet.
     bool PrepareGraphicsPipeline(PipelineSelection& sel);
@@ -197,7 +211,18 @@ private:
                      const Shader::ShaderParams& params, Shader::RuntimeInfo runtime_info,
                      Shader::Backend::Bindings binding, size_t permutation, bool initial,
                      std::optional<Shader::StageSpecialization> specialization = {});
+    void StartLookAhead();
+    void Prepare(AsyncShaderCompilation& build);
+    void AcquirePools(AsyncShaderCompilation& build);
+    void Emit(AsyncShaderCompilation& build);
+    std::shared_ptr<AsyncShaderCompilation> TakePrepared(const Shader::ShaderParams& params,
+                                                         const Shader::RuntimeInfo& runtime_info,
+                                                         const Shader::Backend::Bindings& binding);
+    static void Rebind(AsyncShaderCompilation& build, const Shader::ShaderParams& params);
+    static bool FitsDraw(AsyncShaderCompilation& build, const Shader::ShaderParams& params);
+    static void ReadTablesAhead(TableCheck& tables);
     void PublishShaders(bool wait = false);
+    void PublishShader(Program& program, AsyncShaderCompilation& build);
     void PublishGraphics(bool wait = false);
     void FinishCompilations();
     void SeedWorkerCaches();
@@ -238,6 +263,9 @@ private:
     Shader::Pools pools;
     CompilerPool<Shader::Pools> compiler_pools{8};
     std::unique_ptr<AsyncCompiler> compiler, capture_compiler;
+    std::unique_ptr<ShaderLookAhead<AsyncShaderCompilation>> look_ahead;
+    std::array<std::atomic<u32>, 8> look_ahead_threads{};
+    bool whole_ahead = false; ///< level 2
     std::vector<vk::UniquePipelineCache> worker_pipeline_caches;
     bool worker_caches_seeded = false;
     /// ORDER1886_PARALLEL_WARMUP: WarmUp builds the cached pipelines on these threads.

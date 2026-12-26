@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <boost/container/set.hpp>
 #include <boost/container/small_vector.hpp>
 #include "common/types.h"
@@ -15,6 +16,10 @@ namespace Shader {
 
 using PFN_SrtWalker = void PS4_SYSV_ABI (*)(const u32* /*user_data*/, u32* /*flat_dst*/);
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size);
+/// How often a walker has been rewritten after a fault. One generated before the last time may read zeros now.
+u64 SrtWalkerPatches() noexcept;
+/// The messages about offsets that cannot be flattened are written after the lock all translations share is released.
+inline std::atomic<bool> srt_messages_after_lock{false};
 
 struct PersistentSrtInfo {
     // Special case when fetch shader uses step rates.

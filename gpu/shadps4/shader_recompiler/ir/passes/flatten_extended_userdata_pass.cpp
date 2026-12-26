@@ -62,6 +62,10 @@ static void RegisterSrtWalkerFaultHandler() {
 
 namespace Shader {
 
+u64 SrtWalkerPatches() noexcept {
+    return g_srt_walker_cache.Patches();
+}
+
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
     std::scoped_lock lock{g_srt_codegen_mutex};
     RegisterSrtWalkerFaultHandler();
@@ -183,7 +187,8 @@ struct PassInfo {
                 auto a_block = a_inst->GetParent();
                 auto b_block = b_inst->GetParent();
                 if (a_block != b_block) {
-                    return a_block < b_block; // Sort by block address
+                    // Not by address: that depends on the memory, and the same shader would come out differently.
+                    return a_block->po_index > b_block->po_index;
                 }
 
                 auto it = a_block->Instructions().iterator_to(*a_inst);
@@ -217,6 +222,12 @@ struct PassInfo {
     u16 dst_off_dw;
     Shader::Info* shader_info = nullptr;
     u32 offset_failure_details = 0;
+    struct Message {
+        IR::Value value;
+        const char* context;
+        std::string companion;
+    };
+    std::vector<Message> messages; ///< with srt_messages_after_lock
 
     PtrUserList* GetUsesAsPointer(IR::Inst* inst) {
         auto it = pointer_uses.find(inst);
@@ -320,6 +331,9 @@ static SrtFailureLogChoice TakeSrtFailureLog(u64 pgm_hash) {
     return SrtFailureLogChoice::Silent;
 }
 
+static void WriteOffsetFailure(PassInfo& pass_info, const IR::Value& value, const char* context,
+                               std::string_view companion, SrtGvnTable& diagnostic_gvn);
+
 static void ReportOffsetFailure(PassInfo& pass_info, const IR::Value& value,
                                 const char* context, std::string_view companion = {}) {
     // Mark the variant before any early return: the persisted meta must refuse to replay
@@ -345,9 +359,18 @@ static void ReportOffsetFailure(PassInfo& pass_info, const IR::Value& value,
     case SrtFailureLogChoice::Log:
         break;
     }
+    if (srt_messages_after_lock.load(std::memory_order_relaxed)) {
+        pass_info.messages.push_back({value, context, std::string{companion}});
+        return;
+    }
     // Diagnostic value numbering must not insert canonical instructions into the
     // compiler's live table or otherwise affect the generated walker.
     auto diagnostic_gvn = pass_info.gvn_table;
+    WriteOffsetFailure(pass_info, value, context, companion, diagnostic_gvn);
+}
+
+static void WriteOffsetFailure(PassInfo& pass_info, const IR::Value& value, const char* context,
+                               std::string_view companion, SrtGvnTable& diagnostic_gvn) {
     std::string description = DescribeOffsetValue(value, pass_info, diagnostic_gvn);
     const auto* inst = value.TryInst();
     if (inst && inst->GetOpcode() == IR::Opcode::Phi) {
@@ -827,8 +850,13 @@ static void GenerateSrtProgram(Info& info, PassInfo& pass_info) {
     pass_info.dst_off_dw = NUM_USER_DATA_REGS;
     ASSERT(pass_info.dst_off_dw == info.srt_info.flattened_bufsize_dw);
 
-    for (const auto& [sgpr_base, root] : pass_info.srt_roots) {
-        VisitPointer(IR::Value(static_cast<u32>(sgpr_base)), root, pass_info, c);
+    try {
+        for (const auto& [sgpr_base, root] : pass_info.srt_roots) {
+            VisitPointer(IR::Value(static_cast<u32>(sgpr_base)), root, pass_info, c);
+        }
+    } catch (...) { // a translation ahead of its draw gave up: no half walker stays in the shared arena
+        c.setSize(walker_start);
+        throw;
     }
 
     c.ret();
@@ -1038,6 +1066,12 @@ void FlattenExtendedUserdataPass(IR::Program& program) {
     }
 
     GenerateSrtProgram(program.info, pass_info);
+    if (!pass_info.messages.empty()) {
+        auto diagnostic_gvn = pass_info.gvn_table;
+        for (const auto& message : pass_info.messages) {
+            WriteOffsetFailure(pass_info, message.value, message.context, message.companion, diagnostic_gvn);
+        }
+    }
 
     // Assign offsets to duplicate readconsts
     for (IR::Inst* readconst : all_readconsts) {
@@ -1045,8 +1079,7 @@ void FlattenExtendedUserdataPass(IR::Program& program) {
         IR::Inst* original = pass_info.DeduplicateInstruction(readconst);
         SetFlatbufOffset(readconst, GetFlatbufOffset(original));
     }
-
-    program.info.RefreshFlatBuf();
+    // The tables themselves are read by the caller, for the draw that needs them (Info::RefreshFlatBuf).
 }
 
 static u64 ReadConstIndexUpperBound(const IR::Value& value, u32 depth = 0) {
@@ -1209,6 +1242,10 @@ void LowerDynamicReadConstPass(IR::Program& program) {
 #else
 
 namespace Shader {
+
+u64 SrtWalkerPatches() noexcept {
+    return 0;
+}
 
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
     UNREACHABLE_MSG("RegisterWalkerCode unimplemented for target architecture.");

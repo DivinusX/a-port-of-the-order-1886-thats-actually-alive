@@ -9,6 +9,7 @@
 
 
 #include "common/error.h"
+#include "common/rdtsc.h"
 #include "common/logging/log.h"
 #include "common/thread.h"
 #include "ntapi.h"
@@ -81,8 +82,7 @@ void SetCurrentThreadRealtime(const std::chrono::nanoseconds period_ns) {
 
 #ifdef _WIN32
 
-void SetCurrentThreadPriority(ThreadPriority new_priority) {
-    auto handle = GetCurrentThread();
+static void SetPriority(HANDLE handle, ThreadPriority new_priority) {
     int windows_priority = 0;
     switch (new_priority) {
     case ThreadPriority::Low:
@@ -104,7 +104,30 @@ void SetCurrentThreadPriority(ThreadPriority new_priority) {
         windows_priority = THREAD_PRIORITY_NORMAL;
         break;
     }
-    SetThreadPriority(handle, windows_priority);
+    ::SetThreadPriority(handle, windows_priority);
+}
+
+void SetCurrentThreadPriority(ThreadPriority new_priority) {
+    SetPriority(GetCurrentThread(), new_priority);
+}
+
+u32 CurrentThreadId() {
+    return GetCurrentThreadId();
+}
+
+void SetThreadPriority(u32 thread, ThreadPriority new_priority) {
+    if (HANDLE handle = OpenThread(THREAD_SET_LIMITED_INFORMATION, FALSE, thread)) {
+        SetPriority(handle, new_priority);
+        CloseHandle(handle);
+    }
+}
+
+u64 ThreadCpuNs() {
+    // Cycles of the time stamp counter; thread times have the resolution of the scheduler (15.6 ms).
+    static const double ns_per_cycle = 1e9 / double(EstimateRDTSCFrequency());
+    ULONG64 cycles = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &cycles);
+    return u64(double(cycles) * ns_per_cycle);
 }
 
 bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanoseconds* remaining,
@@ -145,6 +168,18 @@ void SetCurrentThreadPriority(ThreadPriority new_priority) {
     }
 
     pthread_setschedparam(this_thread, scheduling_type, &params);
+}
+
+u32 CurrentThreadId() {
+    return 0;
+}
+
+void SetThreadPriority(u32, ThreadPriority) {}
+
+u64 ThreadCpuNs() {
+    timespec time{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+    return u64(time.tv_sec) * 1'000'000'000 + u64(time.tv_nsec);
 }
 
 bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanoseconds* remaining,

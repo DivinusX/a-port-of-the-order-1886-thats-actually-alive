@@ -930,10 +930,9 @@ void Rasterizer::PrintPipeStats() {
     last_busy = busy;
 }
 
-bool Rasterizer::FilterDrawPasses() const {
+bool Rasterizer::BuildsPipeline(const AmdGpu::Regs& regs) {
     // FilterDraw's checks without its side effects: false when it would skip the draw or run
     // a pass of its own (fast clear elimination, resolve, depth/stencil copy).
-    const auto& regs = Regs();
     using Mode = AmdGpu::ColorControl::OperationMode;
     const auto mode = regs.color_control.mode;
     if (mode == Mode::EliminateFastClear || mode == Mode::FmaskDecompress ||

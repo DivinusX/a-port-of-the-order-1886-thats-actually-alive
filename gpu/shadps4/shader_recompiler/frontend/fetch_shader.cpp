@@ -124,7 +124,7 @@ std::optional<FetchShaderData> ParseFetchShader(const Shader::Info& info) {
         u32 dword_offset{};
         u32 base_sgpr{};
     };
-    std::array<VsharpLoad, 104> loads{};
+    std::array<VsharpLoad, 128> loads{}; // a destination has 7 bits, whatever it means
 
     u32 semantic_index = 0;
     while (!code_slice.atEnd()) {

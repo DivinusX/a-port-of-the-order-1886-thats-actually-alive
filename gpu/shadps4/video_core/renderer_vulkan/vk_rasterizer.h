@@ -62,6 +62,8 @@ public:
     }
 
     void Draw(bool is_indexed, u32 index_offset = 0, const PreparedDraw* prepared = nullptr);
+    /// False for draws the engine handles without a pipeline of the game's shaders.
+    static bool BuildsPipeline(const AmdGpu::Regs& regs);
 
     /// draw preparation workers (vk_draw_prep.h), fed and consumed by Liverpool.
     DrawPreparation& GetDrawPreparation() {
@@ -233,7 +235,9 @@ private:
     void UpdateColorBlendingState(const GraphicsPipeline* pipeline) const;
 
     bool FilterDraw();
-    bool FilterDrawPasses() const;
+    bool FilterDrawPasses() const {
+        return BuildsPipeline(Regs());
+    }
     /// Everything of a direct draw after the pipeline selection (GPU thread or stage B).
     void DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw* used_prepared,
                     bool is_indexed, u32 index_offset);

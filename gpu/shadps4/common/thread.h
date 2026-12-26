@@ -22,6 +22,13 @@ void SetCurrentThreadRealtime(std::chrono::nanoseconds period_ns);
 
 void SetCurrentThreadPriority(ThreadPriority new_priority);
 
+/// For SetThreadPriority. Linux has no such priorities for ordinary threads (see SetCurrentThreadPriority): 0, no effect.
+u32 CurrentThreadId();
+void SetThreadPriority(u32 thread, ThreadPriority new_priority);
+
+/// Processor time the calling thread has used, without the time it was not running.
+u64 ThreadCpuNs();
+
 void SetCurrentThreadName(const char* name);
 
 void SetThreadName(void* thread, const char* name);

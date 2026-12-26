@@ -60,6 +60,10 @@ public:
         patched_generation.fetch_add(1, std::memory_order_release);
     }
 
+    [[nodiscard]] u64 Patches() const noexcept {
+        return patched_generation.load(std::memory_order_acquire);
+    }
+
 private:
     struct Entry {
         const u8* code;
