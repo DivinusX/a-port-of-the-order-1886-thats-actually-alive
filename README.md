@@ -34,6 +34,20 @@
 > [!NOTE]
 > **Latest stable release: [v0.2.84 — Shader Cache Safety Hotfix](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.84)** · Windows and Linux. *Clear shader cache* and the recovery after a start-up crash no longer delete your own files. v0.2.83 removes the black polygons and holes on characters on the tested NVIDIA system. Linux passed all automated checks; physical gameplay there is not validated yet. v0.2.82 fixed the Atrium flicker and the Chapter IV rainbow geometry. In v0.2.80, PROJECT AMM reclaims idle GPU staging memory in bounded steps; PROJECT SMOOTH reduces repeat-session shader compilation freezes. The earlier Windows-only preview remains available as a historical manual download.
 
+
+## Native by Necessity — More than a port
+
+**More than a port. An ongoing native evolution.**
+
+Actually Alive is not simply about making The Order: 1886 run on PC. It is about progressively adapting its technology to modern PC hardware while preserving the original artistic vision and gameplay experience.
+
+Through our **Native by Necessity** philosophy, we identify architectural incompatibilities, investigate their root causes, and develop targeted native solutions where they provide measurable benefits. From deterministic shader decoding and rendering corrections to native mouse input, each implementation is a step toward a more reliable, responsive PC experience.
+
+These are targeted implementations within the existing compatibility runtime, not a claim that the entire game or engine has been rewritten natively. Our work builds on the contributions of the original community projects and is guided by technical research, controlled benchmarks, and real gameplay validation.
+
+> **Preserve the original vision. Replace the incompatibilities.**
+
+
 ## Download & play
 
 | Windows | Linux |
