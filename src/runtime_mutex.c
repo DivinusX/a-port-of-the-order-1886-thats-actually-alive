@@ -8,8 +8,14 @@
 #include <errno.h>
 #include <time.h>
 typedef struct { int type; } GuestAttr;
-typedef struct { pthread_mutex_t native; unsigned users; } GuestMutex;
-static size_t created, locks, unlocks;
+/* owner and depth: the PS4 checks the owner before a wait or an unlock, for every mutex type. winpthreads does not:
+ * pthread_cond_wait by a non-owner fails but still returns with the mutex locked. Only the owner touches depth. */
+typedef struct { pthread_mutex_t native; unsigned users; uintptr_t owner; unsigned depth; } GuestMutex;
+static size_t created, locks, unlocks, refused;
+static uintptr_t self(void) { return (uintptr_t)pthread_self(); }
+static int owned(GuestMutex *m) { return __atomic_load_n(&m->owner,__ATOMIC_ACQUIRE) == self(); }
+static void took(GuestMutex *m) { __atomic_store_n(&m->owner,self(),__ATOMIC_RELEASE); ++m->depth; }
+static void giving(GuestMutex *m) { if (!--m->depth) __atomic_store_n(&m->owner,0,__ATOMIC_RELEASE); }
 static int32_t orbis_error(int e) {
     if (!e) return 0;
     unsigned code;
@@ -84,7 +90,7 @@ static ABI int32_t mutex_lock(GuestMutex **mutex) {
     __atomic_add_fetch(&value->users,1,__ATOMIC_ACQ_REL);
     e = orbis_error(pthread_mutex_lock(&value->native));
     if (e) __atomic_sub_fetch(&value->users,1,__ATOMIC_RELEASE);
-    if (!e) ++locks;
+    if (!e) { took(value); ++locks; }
     return e;
 }
 static ABI int32_t mutex_trylock(GuestMutex **mutex) {
@@ -94,19 +100,20 @@ static ABI int32_t mutex_trylock(GuestMutex **mutex) {
     __atomic_add_fetch(&value->users,1,__ATOMIC_ACQ_REL);
     e = orbis_error(pthread_mutex_trylock(&value->native));
     if (e) __atomic_sub_fetch(&value->users,1,__ATOMIC_RELEASE);
-    if (!e) ++locks;
+    if (!e) { took(value); ++locks; }
     return e;
 }
 static ABI int32_t mutex_unlock(GuestMutex **mutex) {
     if (!mutex || (uintptr_t)*mutex == 2) return orbis_error(EINVAL);
     if ((uintptr_t)*mutex < 2) return orbis_error(EPERM);
     GuestMutex *value=*mutex;
-    if (!__atomic_load_n(&value->users,__ATOMIC_ACQUIRE)) return orbis_error(EPERM);
+    if (!owned(value)) return orbis_error(EPERM);
+    giving(value);
     int32_t e = orbis_error(pthread_mutex_unlock(&value->native));
     if (!e) {
         __atomic_sub_fetch(&value->users,1,__ATOMIC_RELEASE);
         ++unlocks;
-    }
+    } else took(value);
     return e;
 }
 static ABI int32_t mutex_destroy(GuestMutex **mutex) {
@@ -135,7 +142,7 @@ static ABI int32_t mutex_timedlock(GuestMutex **mutex, uint32_t usec) {
     __atomic_add_fetch(&value->users,1,__ATOMIC_ACQ_REL);
     e = timed_error(pthread_mutex_timedlock(&value->native, &end));
     if (e) __atomic_sub_fetch(&value->users,1,__ATOMIC_RELEASE);
-    if (!e) ++locks;
+    if (!e) { took(value); ++locks; }
     return e;
 }
 /* Condition variables: opaque handles over host pthread_cond (CLOCK_REALTIME,
@@ -171,24 +178,25 @@ static ABI int32_t cond_destroy(GuestCond **cond) {
     if (!e) { free(*cond); *cond = NULL; }
     return orbis_error(e);
 }
-static ABI int32_t cond_wait(GuestCond **cond, GuestMutex **mutex) {
+/* Without a deadline when end is NULL. */
+static int32_t wait_owned(GuestCond **cond, GuestMutex **mutex, const struct timespec *end) {
     int32_t e = ensure_cond(cond);
     if (e) return e;
     if (!mutex || (uintptr_t)*mutex < 3) return orbis_error(EINVAL);
+    GuestMutex *value=*mutex;
+    if (!owned(value)) { __atomic_add_fetch(&refused,1,__ATOMIC_RELAXED); return orbis_error(EPERM); }
     ++waits;
-    return orbis_error(pthread_cond_wait(&(*cond)->native, &(*mutex)->native));
+    giving(value);
+    int r = end ? pthread_cond_timedwait(&(*cond)->native, &value->native, end)
+                : pthread_cond_wait(&(*cond)->native, &value->native);
+    took(value);
+    return timed_error(r);
 }
-static int32_t cond_wait_until(GuestCond **cond, GuestMutex **mutex, const struct timespec *end) {
-    int32_t e = ensure_cond(cond);
-    if (e) return e;
-    if (!mutex || (uintptr_t)*mutex < 3 || !end) return orbis_error(EINVAL);
-    ++waits;
-    return timed_error(pthread_cond_timedwait(&(*cond)->native, &(*mutex)->native, end));
-}
+static ABI int32_t cond_wait(GuestCond **cond, GuestMutex **mutex) { return wait_owned(cond, mutex, NULL); }
 static ABI int32_t cond_timedwait(GuestCond **cond, GuestMutex **mutex, uint32_t usec) {
     struct timespec end;
     if (deadline_after(&end, usec)) return orbis_error(EINVAL);
-    return cond_wait_until(cond, mutex, &end);
+    return wait_owned(cond, mutex, &end);
 }
 static ABI int32_t cond_signal(GuestCond **cond) {
     int32_t e = ensure_cond(cond);
@@ -205,7 +213,7 @@ typedef struct { int64_t sec, nsec; } GuestTimespec;
 static ABI int32_t cond_abs_timedwait(GuestCond **cond, GuestMutex **mutex, const GuestTimespec *abs) {
     if (!abs || abs->nsec < 0 || abs->nsec >= 1000000000) return orbis_error(EINVAL);
     struct timespec end = {.tv_sec = (time_t)abs->sec, .tv_nsec = (long)abs->nsec};
-    return cond_wait_until(cond, mutex, &end);
+    return wait_owned(cond, mutex, &end);
 }
 /* POSIX pthread APIs return positive guest errno values, unlike scePthread. */
 static int32_t posix_result(int32_t result) { return result ? (int32_t)((uint32_t)result & 0xffff) : 0; }
@@ -269,6 +277,6 @@ uintptr_t runtime_mutex_resolve(const char *name) {
 }
 void runtime_mutex_report(void) {
     printf("Runtime: mutexes created=%zu, locks=%zu, unlocks=%zu\n", created, locks, unlocks);
-    printf("Runtime: condition variables created=%zu, waits=%zu, wakeups=%zu\n", conds, waits, wakeups);
+    printf("Runtime: condition variables created=%zu, waits=%zu, refused=%zu, wakeups=%zu\n", conds, waits, refused, wakeups);
 }
 
