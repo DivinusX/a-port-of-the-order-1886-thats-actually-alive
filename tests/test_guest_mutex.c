@@ -2,8 +2,8 @@
  * unlock; anyone else gets EPERM at once and the mutex is left alone. Wwise relies on it: it checks a flag under
  * the lock, unlocks, and then calls scePthreadCondWait. */
 #undef NDEBUG
+#include "../src/runtime_mutex.c" /* first: it defines _GNU_SOURCE, which glibc reads at the first system header */
 #include <assert.h>
-#include "../src/runtime_mutex.c"
 
 #define GUEST_EPERM ((int32_t)UINT32_C(0x80020001))
 #define GUEST_ETIMEDOUT ((int32_t)UINT32_C(0x8002003c))
