@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <cerrno>
 #include <ctime>
 #include <string>
 #include <thread>
@@ -130,8 +131,33 @@ u64 ThreadCpuNs() {
     return u64(double(cycles) * ns_per_cycle);
 }
 
+static HANDLE GetHighResWaitableTimer() {
+    thread_local struct TimerHandle {
+        HANDLE handle = nullptr;
+        TimerHandle() {
+            handle = ::CreateWaitableTimerExW(
+                nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+            if (!handle) {
+                handle = ::CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+            }
+        }
+        ~TimerHandle() {
+            if (handle) {
+                ::CloseHandle(handle);
+            }
+        }
+    } timer;
+    return timer.handle;
+}
+
 bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanoseconds* remaining,
                    const bool interruptible) {
+    if (duration.count() <= 0) {
+        if (remaining) {
+            *remaining = std::chrono::nanoseconds(0);
+        }
+        return true;
+    }
     const auto begin_sleep = std::chrono::high_resolution_clock::now();
 
     LARGE_INTEGER interval{
@@ -148,6 +174,26 @@ bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanosec
         *remaining = duration > sleep_time ? duration - sleep_time : std::chrono::nanoseconds(0);
     }
     return ret == WAIT_OBJECT_0;
+}
+
+void SleepUntilSteady(std::chrono::steady_clock::time_point deadline) {
+    const auto now = std::chrono::steady_clock::now();
+    if (deadline <= now) {
+        return;
+    }
+    const auto wait_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(deadline - now);
+    if (wait_ns.count() < 100) {
+        return;
+    }
+    const HANDLE timer = GetHighResWaitableTimer();
+    if (timer) {
+        LARGE_INTEGER interval{.QuadPart = -(wait_ns.count() / 100)};
+        if (::SetWaitableTimer(timer, &interval, 0, nullptr, nullptr, FALSE)) {
+            ::WaitForSingleObjectEx(timer, INFINITE, FALSE);
+            return;
+        }
+    }
+    std::this_thread::sleep_until(deadline);
 }
 
 #else
@@ -188,7 +234,7 @@ bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanosec
         .tv_sec = duration.count() / 1'000'000'000,
         .tv_nsec = duration.count() % 1'000'000'000,
     };
-    timespec remain;
+    timespec remain{};
     int ret;
     while ((ret = nanosleep(&request, &remain)) < 0 && errno == EINTR) {
         if (interruptible) {
@@ -200,6 +246,24 @@ bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanosec
         *remaining = std::chrono::nanoseconds(remain.tv_sec * 1'000'000'000 + remain.tv_nsec);
     }
     return ret == 0 || errno != EINTR;
+}
+
+void SleepUntilSteady(std::chrono::steady_clock::time_point deadline) {
+#ifdef __linux__
+    const auto ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(deadline.time_since_epoch()).count();
+    if (ns <= 0) {
+        return;
+    }
+    const timespec ts{
+        .tv_sec = static_cast<time_t>(ns / 1'000'000'000),
+        .tv_nsec = static_cast<long>(ns % 1'000'000'000),
+    };
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr) == EINTR) {
+    }
+#else
+    std::this_thread::sleep_until(deadline);
+#endif
 }
 
 #endif

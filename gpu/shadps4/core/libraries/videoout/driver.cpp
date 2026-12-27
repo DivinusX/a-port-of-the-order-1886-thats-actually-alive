@@ -900,6 +900,20 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
     // with a frame limit (uncapped presets) a queued flip is presented as soon as it
     // arrives and its slot allows, between vblanks, instead of on the next vblank tick.
     bool immediate_flips = frame_limit != 0;
+    // ORDER1886_NATIVE_FRAME_PACING=1 (private experimental, OFF by default):
+    // single monotonic pacing path on immediate_flips with high-res waitable timer
+    // and burst-free deadline advancement.
+    static const bool native_pacing =
+        EmulatorSettingsImpl::Flag("ORDER1886_NATIVE_FRAME_PACING", false);
+    const auto advance_flip_deadline = [](std::chrono::steady_clock::time_point prev,
+                                          std::chrono::steady_clock::time_point now,
+                                          std::chrono::nanoseconds period) {
+        if (native_pacing) {
+            return (now - prev >= period) ? (now + period) : (prev + period);
+        }
+        return std::max(prev + period, now - period);
+    };
+    auto next_tick = std::chrono::steady_clock::now();
 
     while (!token.stop_requested()) {
         if (const u32 limit = current_limit(); limit != frame_limit) {
@@ -907,19 +921,37 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
             frame_period = limit ? std::chrono::nanoseconds(1000000000 / limit) : std::chrono::nanoseconds(0);
             immediate_flips = limit != 0;
             next_flip = std::chrono::steady_clock::now();
+            next_tick = next_flip;
             if (const auto period = vblank_period_for(limit); period != vblank_period) {
                 vblank_period = period;
                 timer = Common::AccurateTimer{vblank_period};
             }
-            std::printf("VideoOut: frame limit %u FPS, vblank %u Hz\n", limit,
-                        u32(1000000000 / vblank_period.count()));
+            std::printf("VideoOut: frame limit %u FPS, vblank %u Hz%s\n", limit,
+                        u32(1000000000 / vblank_period.count()),
+                        native_pacing ? " (native frame pacing)" : "");
         }
-        timer.Start();
-        const auto tick_deadline = std::chrono::steady_clock::now() + vblank_period;
+        const u32 flip_rate = main_port.flip_rate;
+        const bool use_native_path = native_pacing && immediate_flips && flip_rate == 0;
+        if (!use_native_path) {
+            timer.Start();
+        }
+        const auto loop_now = std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point tick_deadline;
+        if (use_native_path) {
+            next_tick = (loop_now - next_tick >= vblank_period) ? (loop_now + vblank_period)
+                                                                : (next_tick + vblank_period);
+            tick_deadline = next_tick;
+        } else {
+            tick_deadline = loop_now + vblank_period;
+        }
 
         if (DebugState.IsGuestThreadsPaused()) {
             DrawLastFrame();
-            timer.End();
+            if (!use_native_path) {
+                timer.End();
+            } else {
+                Common::SleepUntilSteady(tick_deadline);
+            }
             continue;
         }
 
@@ -927,13 +959,13 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
         auto& vblank_status = main_port.vblank_status;
         const auto now = std::chrono::steady_clock::now();
         const bool flip_slot = !frame_limit || now >= next_flip;
-        if (flip_slot && vblank_status.count % (main_port.flip_rate + 1) == 0) {
+        if (flip_slot && vblank_status.count % (flip_rate + 1) == 0) {
             const auto request = receive_request();
             if (request && frame_limit) {
-                next_flip = std::max(next_flip + frame_period, now - frame_period);
+                next_flip = advance_flip_deadline(next_flip, now, frame_period);
             }
             if (!request) {
-                if (timer.GetTotalWait().count() < 0) { // Dont draw too fast
+                if (use_native_path || timer.GetTotalWait().count() < 0) { // Dont draw too fast
                     if (!main_port.is_open) {
                         DrawBlankFrame();
                     } else if (ImGui::Core::MustKeepDrawing()) {
@@ -970,7 +1002,7 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
             main_port.vblank_cv.notify_all();
         }
 
-        if (!immediate_flips || main_port.flip_rate != 0) {
+        if (!immediate_flips || flip_rate != 0) {
             timer.End();
             continue;
         }
@@ -986,17 +1018,25 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
                 if (next_flip >= tick_deadline) {
                     break;
                 }
-                std::this_thread::sleep_until(next_flip);
+                if (use_native_path) {
+                    Common::SleepUntilSteady(next_flip);
+                } else {
+                    std::this_thread::sleep_until(next_flip);
+                }
             }
             const auto now = std::chrono::steady_clock::now();
             const auto request = receive_request();
             if (request) {
-                next_flip = std::max(next_flip + frame_period, now - frame_period);
+                next_flip = advance_flip_deadline(next_flip, now, frame_period);
                 Flip(request);
                 FRAME_END;
             }
         }
-        std::this_thread::sleep_until(tick_deadline);
+        if (use_native_path) {
+            Common::SleepUntilSteady(tick_deadline);
+        } else {
+            std::this_thread::sleep_until(tick_deadline);
+        }
     }
 }
 
