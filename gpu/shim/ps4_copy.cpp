@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ps4_copy.h"
-#include "ps4_threads.h"
+#include "ps4_wait.h"
 
 #include <algorithm>
 #include <atomic>
@@ -57,6 +57,9 @@ public:
             ++epochs.back().pending;
             ++pending;
             async_tasks.push_back({std::move(task), epoch});
+            if (waiting) {
+                idle_cv.notify_one(); // a blocked WaitAll() helps
+            }
         }
         cv.notify_one();
     }
@@ -80,7 +83,10 @@ public:
             Task task;
             {
                 std::scoped_lock lk{mutex};
-                if (pending == 0 && epochs.size() == 1 && !draining) {
+                if (Idle()) {
+                    if (spins >= Ps4Threads::SpinLimit) {
+                        Ps4Threads::Gate::LogLatency(idle_since);
+                    }
                     return;
                 }
                 if (!async_tasks.empty()) {
@@ -91,8 +97,11 @@ public:
             if (task.run) {
                 RunAsync(task);
                 spins = 0;
-            } else {
+            } else if (spins < Ps4Threads::SpinLimit ||
+                       Ps4Threads::WaitMode() != Ps4Threads::Wait::Wake) {
                 Ps4Threads::Backoff(spins);
+            } else {
+                BlockUntilIdle();
             }
         }
     }
@@ -110,7 +119,7 @@ public:
         Work(*job);
         // Workers only call the task for indices below count, all done before this returns.
         for (unsigned spins = 0; job->done.load(std::memory_order_acquire) < count;) {
-            Ps4Threads::Backoff(spins);
+            job_gate.Poll(spins, [&] { return job->done.load(std::memory_order_acquire) >= count; });
         }
         std::scoped_lock lk{mutex};
         if (current == job) {
@@ -135,6 +144,26 @@ private:
         std::atomic<std::size_t> next{0};
         std::atomic<std::size_t> done{0};
     };
+
+    /// Every copy done and every callback run. Under `mutex`.
+    bool Idle() const {
+        return pending == 0 && epochs.size() == 1 && !draining;
+    }
+
+    /// Wait::Wake: until Idle() or there is a copy to help with.
+    void BlockUntilIdle() {
+        using Ps4Threads::Gate;
+        Gate::blocked.fetch_add(1, std::memory_order_relaxed);
+        std::unique_lock lk{mutex};
+        const auto ready = [this] { return Idle() || !async_tasks.empty(); };
+        ++waiting;
+        while (!ready()) {
+            if (idle_cv.wait_for(lk, Gate::Recheck) == std::cv_status::timeout && ready()) {
+                Gate::missed.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+        --waiting;
+    }
 
     void RunAsync(Task& task) {
         const bool was = in_copy_thread;
@@ -173,14 +202,26 @@ private:
             lk.lock();
         }
         draining = false;
+        // The only place Idle() becomes true: a task retired meanwhile returned above and left
+        // the rest to this thread.
+        if (Idle()) {
+            if (Ps4Timeline::Log::Get()) {
+                idle_since = Ps4Timeline::Now();
+            }
+            if (waiting) {
+                idle_cv.notify_all();
+            }
+        }
     }
 
-    static void Work(Job& job) {
+    void Work(Job& job) {
         const bool was = in_copy_thread;
         in_copy_thread = true;
         for (std::size_t i; (i = job.next.fetch_add(1, std::memory_order_relaxed)) < job.count;) {
             (*job.task)(i);
-            job.done.fetch_add(1, std::memory_order_release);
+            if (job.done.fetch_add(1, std::memory_order_release) + 1 == job.count) {
+                job_gate.Notify(); // the pool's: `job` is on its way out
+            }
         }
         in_copy_thread = was;
     }
@@ -223,6 +264,10 @@ private:
     u64 epoch_base = 0;       ///< epoch number of epochs.front()
     std::size_t pending = 0;
     bool draining = false;
+    std::condition_variable idle_cv; ///< WaitAll() in Wait::Wake
+    unsigned waiting = 0;            ///< threads on idle_cv
+    std::uint64_t idle_since = 0;    ///< ns; only with the timeline
+    Ps4Threads::Gate job_gate;
 };
 
 Pool& GetPool() {

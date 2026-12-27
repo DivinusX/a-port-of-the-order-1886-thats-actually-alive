@@ -19,6 +19,7 @@
 #include <queue>
 
 #include "ps4_toggles.h"
+#include "ps4_wait.h"
 #include "common/assert.h"
 #include "common/interval_set.h"
 #include "common/unique_function.h"
@@ -888,7 +889,7 @@ public:
         Record([copy = std::forward<Func>(copy), this,
                 seq = ++host_copies_issued](vk::CommandBuffer) {
             copy();
-            host_copies_done.store(seq, std::memory_order_release);
+            host_copies.Reach(seq);
         });
     }
 
@@ -1013,10 +1014,11 @@ private:
     bool recorder_sleeping = false; ///< waiting on recorder_cv (guarded by recorder_mutex)
     bool direct_mode = false; ///< the command buffer is recorded on the caller's thread
     u64 host_copies_issued = 0;
-    std::atomic<u64> host_copies_done{0};
+    Ps4Threads::Progress host_copies;
     std::atomic<u64> deferred_signals_issued{0}; ///< by the thread recording (A or B)
-    std::shared_ptr<std::atomic<u64>> deferred_signals_done =
-        std::make_shared<std::atomic<u64>>(0);
+    /// Shared: the last callback may outlive a waiter.
+    std::shared_ptr<Ps4Threads::Progress> deferred_signals =
+        std::make_shared<Ps4Threads::Progress>();
     // whether recorder_thread runs, read on every Record(). std::jthread::joinable()
     // compares thread ids, which on Windows (libc++ over winpthreads) costs two system calls.
     bool recording_threaded{false};

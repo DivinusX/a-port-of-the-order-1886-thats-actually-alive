@@ -60,7 +60,7 @@ MINGW*|MSYS*)
     done
     echo "Providers built: out/order1886_fsr3.dll out/order1886_fsr4.dll"
     if [[ ${1:-} == --test ]]; then
-        tests=(guest-mutex runtime sema runtime-keys event-flag memory-hooks memory-read-backing memory-ownership memory-output-publication services content cutscene
+        tests=(wake-gate guest-mutex runtime sema runtime-keys event-flag memory-hooks memory-read-backing memory-ownership memory-output-publication services content cutscene
                order-render-baseline srt-descriptor-validation pad pad-map frame-trace
                perf-overlay cheats order-shader-math order-spirv unorm-decode spirv-stage-builtins vk-subgroup-size shader-cache-version addr64-readconst pipeline-binary-cache
                pipeline-binary-initialization amd-paths mouse-look mp3 videodec

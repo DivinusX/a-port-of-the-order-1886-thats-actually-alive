@@ -243,10 +243,10 @@ void Scheduler::SignalAfterHostCopies(std::function<void()> signal) {
     }
     Ps4Copy::FlushBatch();
     deferred_signals_issued.fetch_add(1, std::memory_order_relaxed);
-    Record([signal = std::move(signal), done = deferred_signals_done](vk::CommandBuffer) mutable {
-        Ps4Copy::AfterCopies([signal = std::move(signal), done = std::move(done)] {
+    Record([signal = std::move(signal), state = deferred_signals](vk::CommandBuffer) mutable {
+        Ps4Copy::AfterCopies([signal = std::move(signal), state = std::move(state)] {
             signal();
-            done->fetch_add(1, std::memory_order_release);
+            state->Add();
         });
     });
     KickRecording(true);
@@ -254,28 +254,22 @@ void Scheduler::SignalAfterHostCopies(std::function<void()> signal) {
 
 void Scheduler::WaitDeferredSignals() {
     const u64 issued = deferred_signals_issued.load(std::memory_order_relaxed);
-    if (deferred_signals_done->load(std::memory_order_acquire) >= issued ||
+    if (deferred_signals->Reached(issued) ||
         Ps4Toggle::Disabled(Ps4Toggle::OrderedGuestWrites)) {
         return;
     }
     Ps4Stats::WaitTimer timer{Ps4Stats::host_copies_wait_ns};
     KickRecording(true);
-    for (unsigned spins = 0; deferred_signals_done->load(std::memory_order_acquire) < issued;) {
-        // Helps the copy threads the signals wait for.
-        Ps4Copy::WaitAsync();
-        Ps4Threads::Backoff(spins);
-    }
+    // Helps the copy threads the signals wait for.
+    deferred_signals->WaitFor(issued, [] { Ps4Copy::WaitAsync(); });
 }
 
 void Scheduler::WaitHostCopies() {
-    if (host_copies_done.load(std::memory_order_acquire) < host_copies_issued) {
+    if (!host_copies.Reached(host_copies_issued)) {
         Ps4Stats::WaitTimer timer{Ps4Stats::host_copies_wait_ns};
         Ps4Stats::host_copy_waits.fetch_add(1, std::memory_order_relaxed);
         KickRecording(true);
-        for (unsigned spins = 0;
-             host_copies_done.load(std::memory_order_acquire) < host_copies_issued;) {
-            Ps4Threads::Backoff(spins);
-        }
+        host_copies.WaitFor(host_copies_issued, [] {});
     }
     Ps4Stats::WaitTimer timer{Ps4Stats::copy_threads_wait_ns};
     Ps4Copy::WaitAsync();

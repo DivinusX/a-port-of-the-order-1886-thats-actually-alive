@@ -16,6 +16,7 @@
 #endif
 #include "common/assert.h"
 #include "ps4_toggles.h"
+#include "ps4_wait.h"
 #include "ps4_settings.h"
 #include "ps4_perf_stats.h"
 #include "ps4_graphics.h"
@@ -820,7 +821,12 @@ void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_
     // the draw-pipe drain). Host-only repaints (DrawLastFrame, DrawBlankFrame on the present thread),
     // swapchain recreation, skipped/failed presents and a minimized window never advance it.
     // Age only: GPU completion stays the timeline semaphore's job.
-    Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed);
+    const u64 frame_number = Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed);
+    if (Ps4Threads::WakeAvailable() && frame_number % 1024 == 0) {
+        std::printf("Wake-ups: %llu waits blocked, %llu missed\n",
+                    static_cast<unsigned long long>(Ps4Threads::Gate::blocked.load()),
+                    static_cast<unsigned long long>(Ps4Threads::Gate::missed.load()));
+    }
     Vulkan::Frame* frame;
     if (index == -1) {
         frame = presenter->PrepareBlankFrame(false);
@@ -905,6 +911,8 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
     // and burst-free deadline advancement.
     static const bool native_pacing =
         EmulatorSettingsImpl::Flag("ORDER1886_NATIVE_FRAME_PACING", false);
+    std::printf("VideoOut: native frame pacing %s, wake-ups %s\n", native_pacing ? "on" : "off",
+                Ps4Threads::ChosenWait() == Ps4Threads::Wait::Wake ? "on" : "off");
     const auto advance_flip_deadline = [](std::chrono::steady_clock::time_point prev,
                                           std::chrono::steady_clock::time_point now,
                                           std::chrono::nanoseconds period) {
