@@ -65,6 +65,8 @@ struct Resolve {
     bool reset = true;
     /// R < T: this frame's depth and motion wait for the tonemap (UpscaleSceneForTonemap).
     bool pending = false;
+    bool resolved = false; ///< the game's temporal resolve ran since the last tonemap
+    u32 cuts = 0;
     float pending_ms = 0.0f;
     std::array<float, 2> pending_jitter{};
     std::chrono::steady_clock::time_point last_time{};
@@ -560,6 +562,7 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
     }
     const vk::Image game_output = output.GetImage();
     bool reset = false;
+    resolve.resolved = true;
     u64 dispatches_completed = 0;
     scheduler.EndRendering();
     if (scaled) {
@@ -679,6 +682,14 @@ ProviderScene GetProviderScene() {
 
 bool UpscaleSceneForTonemap(Rasterizer& rasterizer, VideoCore::ImageId scene_id, UpscaledScene& out) {
     auto& resolve = State();
+    if (!std::exchange(resolve.resolved, false) && resolve.context) {
+        // The game leaves its temporal resolve out of the first frame after a camera cut.
+        resolve.reset = true;
+        if (++resolve.cuts <= 8) {
+            std::printf("Upscaler: history reset, frame without a temporal resolve\n");
+            std::fflush(stdout);
+        }
+    }
     if (!resolve.pending || resolve.failed) {
         return false;
     }
