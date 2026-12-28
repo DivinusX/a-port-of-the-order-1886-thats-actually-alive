@@ -1,5 +1,12 @@
 # Handoff
 
+## PROJECT TSR: TSR-CP-004 bottleneck and upstream audit, waiting for the owner's choice (2026-12-28)
+
+- Branch `research/tsr-cp004-bottleneck`, documents only, on the sealed CP-003. Local only.
+- Owner play test: looks right, no faster. Cause: CPU limit of about 46-50 FPS in the test street; GPU work does fall. No regression. [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md).
+- Next, if approved: count the DMA memory walk, then try TOport's compute pipe behind an OFF switch. Native Settings not started.
+- Seal: `C:\Projects\TSR-CP-004-RECOVERY-20261228`.
+
 ## PROJECT TSR: TSR-CP-003 live switching, waiting for the owner's play test (2026-12-28)
 
 - Branch `research/tsr-live-switching`, on the sealed CP-002, same worktree. Local only; no push, merge, tag or release.

@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+Newest: TSR-CP-004, bottleneck and upstream audit, branch `research/tsr-cp004-bottleneck`: [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md). No code change yet.
+
 Newest: TSR-CP-003, live switching, branch `research/tsr-live-switching`: [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
 
 Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md). State: TSR-CP-002 is
