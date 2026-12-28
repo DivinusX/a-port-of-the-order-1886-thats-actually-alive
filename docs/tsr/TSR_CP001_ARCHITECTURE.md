@@ -12,7 +12,7 @@ Marks: **[C]** read in the source, **[M]** measured for this checkpoint, **[D]**
 
 - DLSS and FSR run today at 1:1. They replace the game's anti-aliasing and save no scene rendering. **[C]**
 - Real super resolution is feasible with a small change, because the frame has a narrow place to cut it:
-  three full-screen draws and the HUD after the last HDR image. **[C]** It is small, not trivial: section 6 lists seven pieces.
+  three full-screen draws and the HUD after the last HDR image. **[C]** It is small, not trivial: section 6 lists the pieces.
 - It pays only where the GPU is the limit. On the test laptop, 1280, 1920 and 2560 wide all run at about
   50 FPS; only 3840 is GPU-limited, at 37 FPS. **[M]**
 - The condition is camera jitter. The game has none, and without it the providers have no new sub-pixel detail
