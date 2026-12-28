@@ -4102,11 +4102,15 @@ void Rasterizer::RegisterMemory(VAddr addr, u64 size) {
     page_manager.OnGpuMap(addr, size);
 }
 
-void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
+void Rasterizer::ForgetMemory(VAddr addr, u64 size) {
     DrainDrawPipe();
     texture_cache.NoteMetaShaderWrite(addr, size);
     buffer_cache.InvalidateMemory(addr, size);
     texture_cache.UnmapMemory(addr, size);
+}
+
+void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
+    ForgetMemory(addr, size);
     {
         std::scoped_lock lock{mapped_ranges_mutex};
         mapped_ranges -= decltype(mapped_ranges)::interval_type::right_open(addr, addr + size);

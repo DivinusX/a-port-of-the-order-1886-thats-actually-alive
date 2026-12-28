@@ -2,6 +2,7 @@
 // See ps4_render_size.h.
 #include "ps4_render_size.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -15,7 +16,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/memory.h"
 #include "video_core/amdgpu/liverpool.h"
+#include "video_core/renderer_vulkan/vk_rasterizer.h"
 
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
 
@@ -108,6 +111,41 @@ struct TargetMemory {
         }
         return made.address;
     }
+
+    /// The first 16-byte aligned address after all targets.
+    std::uint64_t End() {
+        const std::scoped_lock lock{mutex};
+        std::uint64_t end = 0;
+        const auto add = [&](const Block& block) {
+            end = std::max(end, std::uint64_t(block.address) + block.size);
+        };
+        for (const auto& [key, block] : color) {
+            add(block);
+        }
+        for (const auto& planes : depth) {
+            std::ranges::for_each(planes, add);
+        }
+        return (end + 15) & ~std::uint64_t{15};
+    }
+
+    /// A smaller texture at an old target's address would be taken for a view into that target's
+    /// cached image, so the renderer has to drop those images first.
+    void Forget() {
+        std::vector<Block> blocks;
+        {
+            const std::scoped_lock lock{mutex};
+            for (const auto& [key, block] : color) {
+                blocks.push_back(block);
+            }
+            for (const auto& planes : depth) {
+                blocks.insert(blocks.end(), planes.begin(), planes.end());
+            }
+        }
+        auto* const rasterizer = Core::Memory::Instance()->GetRasterizer();
+        for (const auto& block : blocks) {
+            rasterizer->ForgetMemory(VAddr(block.address), block.size);
+        }
+    }
 } target_memory;
 
 unsigned char* GUEST_ABI AllocateTarget(unsigned char* stack, std::uint64_t alignment,
@@ -141,6 +179,69 @@ bool WaitIdle() {
     return true;
 }
 
+// Render target manager in the device: two lists of targets (color, depth), 0x48 bytes an entry
+// with the target's address at +8. A target has up to two texture descriptions.
+constexpr std::size_t TargetLists[][2] = {{0x3ea0 + 0x40, 0x3ea0 + 0x68}, {0x3ea0 + 0x80, 0x3ea0 + 0xa8}};
+constexpr std::size_t TargetEntrySize = 0x48, TargetInEntry = 8;
+constexpr std::size_t DescriptionsInTarget[] = {0x3b0, 0x818};
+
+struct Description {
+    std::array<std::uint32_t, 8> words;
+    const unsigned char* source;
+};
+
+std::vector<Description> Descriptions(const unsigned char* device) {
+    std::vector<Description> result;
+    for (const auto& [array, count] : TargetLists) {
+        const unsigned char* entries;
+        std::uint64_t n;
+        std::memcpy(&entries, device + array, sizeof(entries));
+        std::memcpy(&n, device + count, sizeof(n));
+        for (std::uint64_t i = 0; entries && i < n; ++i) {
+            const unsigned char* target;
+            std::memcpy(&target, entries + i * TargetEntrySize + TargetInEntry, sizeof(target));
+            for (const auto offset : DescriptionsInTarget) {
+                Description d{.words = {}, .source = target + offset};
+                if (target) {
+                    std::memcpy(d.words.data(), d.source, sizeof(d.words));
+                }
+                if (d.words[0] != 0) {
+                    result.push_back(d);
+                }
+            }
+        }
+    }
+    return result;
+}
+
+/// The post-processing passes copied the descriptions of the targets they read into tables of
+/// their own when they were made, and the game never refreshes those (it never resizes). Replaces
+/// every exact copy in the graphics heap the targets and those tables come from.
+int RefreshCopies(const std::vector<Description>& old) {
+    std::uint32_t low = ~0u, high = 0;
+    for (const auto& d : old) {
+        low = std::min(low, d.words[0]);
+        high = std::max(high, d.words[0]);
+    }
+    const std::uint64_t begin = target_memory.End();
+    const std::uint64_t size = Core::Memory::Instance()->ClampRangeSize(begin, 0x80000000);
+    int copies = 0;
+    for (std::uint64_t at = begin; at + sizeof(Description::words) <= begin + size; at += 4) {
+        std::array<std::uint32_t, 8> words;
+        std::memcpy(words.data(), reinterpret_cast<const void*>(at), sizeof(words[0]));
+        if (words[0] < low || words[0] > high) {
+            continue;
+        }
+        std::memcpy(words.data(), reinterpret_cast<const void*>(at), sizeof(words));
+        const auto it = std::ranges::find(old, words, &Description::words);
+        if (it != old.end()) {
+            std::memcpy(reinterpret_cast<void*>(at), it->source, sizeof(words));
+            ++copies;
+        }
+    }
+    return copies;
+}
+
 [[gnu::noinline]] void Apply(unsigned char* device, int width) {
     if (!WaitIdle()) {
         return; // the next frame tries again
@@ -149,7 +250,9 @@ bool WaitIdle() {
     const std::uint64_t w = std::uint64_t(width);
     const std::uint64_t frame[2] = {w, std::uint64_t(HeightFor(width))};
     const std::uint64_t scene[2] = {w, letterboxed ? std::uint64_t(SceneHeightFor(width)) : frame[1]};
+    const auto old = Descriptions(device);
     release_targets(device);
+    target_memory.Forget();
     {
         const std::scoped_lock lock{target_memory.mutex};
         target_memory.next_depth = {};
@@ -179,6 +282,7 @@ bool WaitIdle() {
     }
     const int before = current.exchange(width);
     ++changes;
+    const int copies = RefreshCopies(old);
     std::printf("Render size: %d -> %dx%d (result %d, %d targets moved, %.1f ms)\n", before, width,
                 HeightFor(width), result, target_memory.misses,
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());

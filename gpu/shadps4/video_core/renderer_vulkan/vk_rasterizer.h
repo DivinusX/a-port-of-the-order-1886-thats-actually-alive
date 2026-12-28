@@ -155,6 +155,9 @@ public:
     bool IsMapped(VAddr addr, u64 size);
     void MapMemory(VAddr addr, u64 size);
     void RegisterMemory(VAddr addr, u64 size);
+    /// The guest is about to use this memory for something else: drops the images and buffer data
+    /// cached for it. The memory stays mapped.
+    void ForgetMemory(VAddr addr, u64 size);
     void UnmapMemory(VAddr addr, u64 size);
 
     u64 Flush();
