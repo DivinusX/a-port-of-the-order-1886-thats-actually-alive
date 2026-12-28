@@ -37,7 +37,8 @@ MINGW*|MSYS*)
     # warns (gpu/CMakeLists.txt) and the build silently goes on without LTO. Also, an MSYS2
     # bash started from Git Bash, or a nested "bash" that resolves to Git's, never receives
     # ORDER1886_LTO. Use MSYS2's own /usr/bin/bash there. Requested LTO that did not take is fatal.
-    if grep -q -- '-flto' out/gpu/build.ninja; then lto_effective=ON; else lto_effective=OFF; fi
+    # -flto=thin is CMake's own flag; a bare -flto belongs to one test program and is always there.
+    if grep -q -- '-flto=thin' out/gpu/build.ninja; then lto_effective=ON; else lto_effective=OFF; fi
     echo "GPU library and loader: LTO requested $lto_request, effective $lto_effective; PGO $pgo"
     case ${lto_request^^} in
     ON|TRUE|YES|Y|1)
