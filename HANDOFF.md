@@ -1,12 +1,16 @@
 # Handoff
 
-## PROJECT TSR: TSR-CP-001 complete, stopped at the implementation gate (2026-12-28)
+## PROJECT TSR: TSR-CP-002 implemented, waiting for the owner's play test (2026-12-28)
 
-- Baseline `v0.2.86` (`4178fc9b`), branch `research/tsr-v0286`, worktree `C:\Projects\order1886-tsr-v0286`. Documentation only.
-- Report: [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md). **CONDITIONAL GO** for one prototype, default OFF: FSR 3.1 and DLSS, 1920 -> 3840.
-- DLSS and FSR run at 1:1 today. Proposed cut: just before the tonemap. Missing input: camera jitter.
-- Next, only with owner approval: TSR-CP-002, gate 1 (jitter at 1:1), then gate 2 (scaling).
-- Submodules are not initialised here. Evidence: `C:\Projects\order1886-tsr-evidence`. Earlier notes: `C:\Projects\order1886-tsr`.
+- Baseline `v0.2.86` (`4178fc9b`), branch `research/tsr-v0286`, worktree `C:\Projects\order1886-tsr-v0286`. Local only.
+- Super resolution with DLSS and FSR 3.1: camera jitter, scene at a smaller size, tonemap, HUD and letterbox at the output size.
+  **Off by default**, chosen in the launcher (`upscale_preset`), needs a relaunch.
+- How it works, decisions, limits: [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md).
+  Measurements: [docs/verification/2026-12-28-tsr-super-resolution.md](docs/verification/2026-12-28-tsr-super-resolution.md).
+- Owner kit: `C:\Projects\order1886-tsr-owner-test` (A official, B candidate). Evidence: `C:\Projects\order1886-tsr-evidence`.
+- Open: owner play test; Linux and AMD; HDR; 16:9 mode; FSR 4; depth of field and motion blur at scene size.
+- No push, merge, tag or release without the owner. Submodules here have CRLF files, so runtime receipts say `source_dirty`;
+  build a release from an LF checkout.
 - The v0.2.86 release and NPO handoff is on local branch `research/npo-cp027-native-integration`. Everything below is older.
 
 ## PROJECT CLARITY Phase I — `v0.2.82-rc` (`release/v0.2.82-rc`, pre-reboot `CLARITY-CP-113`)

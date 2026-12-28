@@ -1,7 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
-Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md). State: stopped at the implementation gate; do not start TSR-CP-002
-without owner approval. No push, merge, tag or release. The sections below belong to older projects.
+Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md). State: TSR-CP-002 is
+implemented and waits for the owner's play test. No push, merge, tag or release. The sections below belong to older projects.
 
 ---
 
