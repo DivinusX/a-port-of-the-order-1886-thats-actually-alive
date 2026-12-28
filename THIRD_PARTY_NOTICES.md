@@ -2,12 +2,13 @@
 
 ## Bundled native libraries
 
-`notices/LIBRARIES.md` in each package lists every bundled FFmpeg, codec and support library with its exact package, version, license and project.
+`notices/LIBRARIES.md` in each package lists every bundled FFmpeg, codec and support library with its package, version, project, and its license or license text.
 The package build generates it from the package database of the machine that builds the release (`packaging/order1886_library_notices.py`), so it
 describes the files in that package. The Windows build stops when a library cannot be traced to an installed MSYS2 package.
 
 - `notices/libraries/` holds the license files those packages carry.
-- `notices/LICENSES/` holds the common texts (GPL 2.0 and 3.0, LGPL 2.1 and 3.0) and the texts of `dav1d`, `rav1e`, `svt-av1`, `SDL3` and `p11-kit`.
+- `notices/LICENSES/` holds the common texts (GPL 2.0 and 3.0, LGPL 2.1 and 3.0, Apache 2.0) and the texts of `dav1d`, `rav1e`,
+  `svt-av1`, `libvorbis`, `SDL3` and `p11-kit`.
 - Where a distribution's package carries no license file, the list says so and names the license and the project's own site.
 
 The Windows libraries come from MSYS2 CLANG64, the Linux ones from Ubuntu 24.04; SDL3 is built from its published source on Linux.

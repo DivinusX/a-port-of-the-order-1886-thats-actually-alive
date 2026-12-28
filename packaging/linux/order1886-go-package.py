@@ -234,7 +234,7 @@ def main() -> None:
             shutil.copy2(notices / source, destination / target)
     if (project / 'THIRD_PARTY_NOTICES.md').is_file():
         shutil.copy2(project / 'THIRD_PARTY_NOTICES.md', destination / 'notices/THIRD_PARTY_NOTICES.md')
-    order1886_library_notices.linux(bundled, destination / 'notices')
+    order1886_library_notices.linux(bundled, [path.name for path in providers], destination / 'notices')
     if (project / 'LICENSES').is_dir():
         shutil.copytree(project / 'LICENSES', destination / 'notices/LICENSES', dirs_exist_ok=True)
     shutil.copy2(project / 'packaging/linux/QUICKSTART-Linux.txt', destination / 'QUICKSTART.txt')

@@ -118,10 +118,14 @@ class LibraryNoticeTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout='1.2-3ubuntu1|https://one.example')
         with patch.dict(self.notices['linux'].__globals__, {'subprocess': SimpleNamespace(run=query)}):
             self.notices['linux']({'libone.so.1': PurePosixPath('/usr/lib/x/libone.so.1.2'),
-                                   'libSDL3.so.0': PurePosixPath('/usr/local/lib/libSDL3.so.0')}, self.target)
+                                   'libSDL3.so.0': PurePosixPath('/usr/local/lib/libSDL3.so.0.2.30')},
+                                  ['order1886_fsr3.so'], self.target)
         text = (self.target / 'LIBRARIES.md').read_text(encoding='utf-8')
         self.assertIn('| `libone.so.1` | libone1 1.2-3ubuntu1 | see the text | https://one.example |', text)
+        self.assertIn('| `libSDL3.so.0` | not from a package; `libSDL3.so.0.2.30` | Zlib |', text)
         self.assertIn('`LICENSES/SDL3/`', text)
+        self.assertIn('| `order1886_fsr3.so` |', text)
+        self.assertTrue((self.target / 'libraries/order1886_fsr3/third_party/fsr-vulkan/LICENSE.txt').is_file())
 
     def test_both_package_builders_use_it(self):
         for builder in (WINDOWS, ROOT / 'packaging/linux/order1886-go-package.py'):
