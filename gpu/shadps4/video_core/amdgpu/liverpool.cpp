@@ -96,7 +96,8 @@ namespace {
 // Compute pipe, ported from IgorAugustoHH/The-Order-1886-PC-Port (TOport): ed9f27d5, 5351b7b5,
 // 8a6309c9, 7400e788, 323724f3 and 0c5bc7c3. ORDER1886_COMPUTE_PIPE=1 turns every part on, letters
 // only those parts, unset or 0 is off:
-//   a  compute packets that reach memory only through the draw pipe do not drain it first
+//   a  compute packets that reach memory only through the draw pipe do not drain it first;
+//      the order checks for waits and patched commands belong to it: the others need it
 //   b  compute ReleaseMem labels are written in order by the draw recording thread
 //   c  so is compute WriteData
 //   d  a 4 or 8 byte DMA fill is a known pending value for label waits
@@ -846,6 +847,17 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
     // CE task should be moved into more global scope
     Task ce_task{};
 
+    // Compute pipe: commands a queued write is about to patch are read after that write.
+    const auto drain_patches = [this](std::span<const u32> commands) {
+        if (rasterizer && ComputePart('a') && !commands.empty() &&
+            rasterizer->PendingWriteOverlaps(reinterpret_cast<VAddr>(commands.data()),
+                                             commands.size_bytes())) {
+            rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute);
+        }
+    };
+    drain_patches(ccb);
+    drain_patches(dcb);
+
     if (!ccb.empty()) {
         // In case of CCB provided kick off CE asap to have the constant heap ready to use
         ce_task = ProcessCeUpdate(ccb);
@@ -853,10 +865,6 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
     }
 
     const auto base_addr = reinterpret_cast<uintptr_t>(dcb.data());
-    if (rasterizer && ComputePart('a') && !dcb.empty() &&
-        rasterizer->PendingWriteOverlaps(base_addr, dcb.size_bytes())) {
-        rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute);
-    }
     while (!dcb.empty()) {
         ProcessCommands();
 
@@ -1285,6 +1293,11 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 if (rasterizer &&
                     rasterizer->RunInOrder(&RunEventWriteEos, event_eos, sizeof(*event_eos))) {
                     NotePendingFences(*event_eos);
+                    if (ComputePart('a') &&
+                        event_eos->command == PM4CmdEventWriteEos::Command::GdsStore) {
+                        rasterizer->NotePendingGpuWrite(event_eos->Address<VAddr>(), sizeof(u32));
+                        NotePendingUnknown(event_eos->Address<VAddr>(), sizeof(u32));
+                    }
                 }
                 break;
             }
@@ -1408,10 +1421,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                         YIELD_GFX();
                     }
                     // Met by a value still queued: so may be a patch of the commands after it.
-                    if (rasterizer->PendingWriteOverlaps(reinterpret_cast<VAddr>(dcb.data()),
-                                                         dcb.size_bytes())) {
-                        rasterizer->DrainDrawPipe(static_cast<u32>(opcode));
-                    }
+                    drain_patches(dcb);
                     break;
                 }
                 // a fence handed to the draw recording thread counts as written: that
@@ -1450,6 +1460,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                     YIELD_GFX();
                     RESUME_GFX(task);
                 }
+                drain_patches(dcb); // a wait in the nested buffer saw only its own commands
                 break;
             }
             case PM4ItOpcode::IncrementDeCounter: {
