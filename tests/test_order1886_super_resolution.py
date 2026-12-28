@@ -29,7 +29,7 @@ class SuperResolutionTests(unittest.TestCase):
 
     def test_a_gpu_without_the_provider_keeps_the_native_render(self):
         for names, works in ((['NVIDIA GeForce RTX 5050', 'AMD Radeon 780M'], ('dlss', 'fsr3')),
-                             (['NVIDIA GeForce GTX 1660'], ('fsr3',)), (['AMD Radeon RX 9070 XT'], ())):
+                             (['NVIDIA GeForce GTX 1660'], ('fsr3',)), (['AMD Radeon RX 9070 XT', 'Parsec Virtual Display Adapter'], ())):
             with mock.patch.object(order1886, 'display_adapters', lambda: names):
                 for provider in ('dlss', 'fsr3'):
                     with self.subTest(names=names, provider=provider):

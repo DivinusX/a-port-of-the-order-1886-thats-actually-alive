@@ -686,7 +686,8 @@ def super_resolution_refusal(provider):
         return ''
     if provider == 'dlss' and names and not any('RTX' in name.upper() for name in names):
         return 'DLSS needs an NVIDIA GeForce RTX GPU.'
-    if names and all('AMD' in name.upper() or 'RADEON' in name.upper() for name in names):
+    text = ' '.join(names).upper()  # virtual adapters (remote desktop, VR) are listed too
+    if ('AMD' in text or 'RADEON' in text) and 'NVIDIA' not in text and 'INTEL' not in text:
         return "The runtime cannot give FSR the scene on AMD's Windows driver yet."
     return ''
 

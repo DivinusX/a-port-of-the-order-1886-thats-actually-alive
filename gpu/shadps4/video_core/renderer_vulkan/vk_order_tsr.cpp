@@ -20,6 +20,8 @@
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/texture_cache/texture_cache.h"
 
+#include <vulkan/vulkan_format_traits.hpp>
+
 namespace Vulkan::OrderTsr {
 
 namespace {
@@ -36,16 +38,16 @@ struct OwnImage {
     Extent size{};
 
     /// True when the image was (re)created.
-    void Ensure(const Instance& instance, vk::Format f, Extent wanted, vk::ImageUsageFlags usage) {
+    bool Ensure(const Instance& instance, Scheduler& scheduler, vk::Format f, Extent wanted,
+                vk::ImageUsageFlags usage) {
         if (image && format == f && size.width == wanted.width && size.height == wanted.height) {
-            return;
+            return false;
         }
         if (image) {
-            // Commands in flight may still use it; sizes change at most a few times per session.
-            static std::vector<std::pair<VideoCore::UniqueImage,
-                                         std::vector<std::pair<vk::Format, vk::UniqueImageView>>>>
-                retired;
-            retired.emplace_back(std::move(*image), std::move(views));
+            // Commands in flight may still use it.
+            scheduler.DeferOperation([old = std::move(*image), old_views = std::move(views)]() mutable {
+                old_views.clear();
+            });
             views.clear();
         }
         image.emplace(instance.GetDevice(), instance.GetAllocator());
@@ -63,6 +65,7 @@ struct OwnImage {
         });
         format = f;
         size = wanted;
+        return true;
     }
 
     vk::ImageView View(const Instance& instance, vk::Format f, vk::ImageAspectFlags aspect) {
@@ -88,7 +91,8 @@ enum class Stage { None, Toned, Scene, Display };
 struct State {
     // Jitter
     Phase phase = Phase::Idle;
-    VideoCore::ImageId jittered_depth{};
+    VideoCore::ImageId jittered_depth{}; ///< this frame's jittered depth target, if any
+    VideoCore::ImageId known_depth{};    ///< the scene's depth target when the frame started
     u64 frame = 0;
     std::array<float, 2> last_jitter{};
 
@@ -98,7 +102,7 @@ struct State {
     VideoCore::ImageId tone_id{}, ldr_id{}, display_id{};
     OwnImage tone, ldr, display;
     std::array<OwnImage, 2> depth;  ///< HUD masks: over the scene, over the display buffer
-    std::array<bool, 2> depth_used{};
+    std::array<VideoCore::ImageId, 2> depth_of{}; ///< the game's mask buffer each one follows
     VAddr display_address = 0;
     bool display_valid = false;
     bool flipped = false;           ///< the display image was presented since it was drawn
@@ -220,6 +224,10 @@ Jittered DrawJitter(VideoCore::TextureCache& texture_cache, const SceneDraw& dra
         if (!draw.depth || draw.depth != scene.depth) {
             return {};
         }
+        if (scene.depth != s.known_depth) {
+            s.phase = Phase::Done; // it changed inside the frame: earlier draws had no jitter
+            return {};
+        }
         s.phase = Phase::Scene;
         s.jittered_depth = scene.depth;
     }
@@ -313,8 +321,10 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         UpscaledScene upscaled;
         const bool ready = scene_id && draw.color &&
                            UpscaleSceneForTonemap(rasterizer, scene_id, upscaled);
-        s.last_jitter = s.phase == Phase::Idle ? std::array<float, 2>{} : CurrentJitter(GetProviderScene());
+        s.last_jitter = s.jittered_depth ? CurrentJitter(GetProviderScene()) : std::array<float, 2>{};
         s.phase = Phase::Idle;
+        s.jittered_depth = {};
+        s.known_depth = GetProviderScene().depth;
         ++s.frame;
         if (!ready) {
             return false;
@@ -322,7 +332,7 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         s.guest = {size.width, size.height};
         const auto format = HostFormat(instance, texture_cache.GetImage(draw.color),
                                        draw.color_view->format);
-        s.tone.Ensure(instance, format, {upscaled.width, upscaled.height},
+        s.tone.Ensure(instance, scheduler, format, {upscaled.width, upscaled.height},
                       color_usage | vk::ImageUsageFlagBits::eTransferSrc);
         Barrier(scheduler, *s.tone.image, color_aspect);
         target(s.tone, format);
@@ -339,11 +349,11 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         if (draw.ps_hash == FxaaPsHash && draw.color && Contains(draw.images, s.tone_id)) {
             const auto format = HostFormat(instance, texture_cache.GetImage(draw.color),
                                            draw.color_view->format);
-            s.ldr.Ensure(instance, format, s.tone.size,
+            s.ldr.Ensure(instance, scheduler, format, s.tone.size,
                          color_usage | vk::ImageUsageFlagBits::eTransferDst);
             CopyToned(scheduler, s);
             s.ldr_id = draw.color;
-            s.depth_used = {};
+            s.depth_of = {};
             s.stage = Stage::Scene;
         }
         return false;
@@ -358,8 +368,14 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
             return false;
         }
         const auto& image = texture_cache.GetImage(draw.color);
-        const auto format = HostFormat(instance, image, image.info.pixel_format);
-        s.display.Ensure(instance, format,
+        if (vk::blockSize(image.info.pixel_format) != 4) {
+            s.Note("the display buffer is not a 32-bit colour format");
+            s.stage = Stage::None;
+            return false;
+        }
+        // One format for every 32-bit display buffer (views reinterpret it): buffers that differ in
+        // format alone must not make it a new image every frame (vk_order_hdr.cpp, #66).
+        s.display.Ensure(instance, scheduler, vk::Format::eR8G8B8A8Unorm,
                          OutputExtent(image.info.size.width, image.info.size.height),
                          color_usage | vk::ImageUsageFlagBits::eTransferSrc);
         Barrier(scheduler, *s.display.image, color_aspect);
@@ -407,11 +423,11 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         vk::ImageAspectFlags aspect = image.aspect_mask & (vk::ImageAspectFlagBits::eDepth |
                                                            vk::ImageAspectFlagBits::eStencil);
         auto& depth = s.depth[on_display];
-        depth.Ensure(instance, format, own.size,
-                     vk::ImageUsageFlagBits::eDepthStencilAttachment |
-                         vk::ImageUsageFlagBits::eTransferDst);
-        Barrier(scheduler, s.depth_used[on_display] ? vk::Image{} : vk::Image{*depth.image}, aspect);
-        s.depth_used[on_display] = true;
+        const bool created = depth.Ensure(instance, scheduler, format, own.size,
+                                          vk::ImageUsageFlagBits::eDepthStencilAttachment |
+                                              vk::ImageUsageFlagBits::eTransferDst);
+        const bool other = std::exchange(s.depth_of[on_display], draw.depth) != draw.depth;
+        Barrier(scheduler, created || other ? vk::Image{*depth.image} : vk::Image{}, aspect);
         auto& attachment = replay.state.depth_stencil_attachment;
         attachment.image_view = depth.View(instance, format, aspect);
         attachment.image_layout = General;
@@ -435,8 +451,13 @@ bool DisplayOverride(VAddr address, Display& display) {
     }
     auto& s = S();
     s.stage = Stage::None;
+    if (address != s.display_address) {
+        // Another buffer after ours was shown (movies, loading): ours is an old frame by now.
+        s.display_valid = s.display_valid && !s.flipped;
+        return false;
+    }
     s.flipped = true;
-    if (!s.display_valid || address != s.display_address || !GetProviderScene().running) {
+    if (!s.display_valid || !GetProviderScene().running) {
         return false;
     }
     display = {vk::Image{*s.display.image}, s.display.size.width, s.display.size.height};

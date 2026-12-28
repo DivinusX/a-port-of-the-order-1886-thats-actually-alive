@@ -675,6 +675,9 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // scaled upscaler presets: the output-size display buffer drawn by the port.
     TemporalUpscaler::Display display{};
     OrderTsr::Display tsr_display{};
+    if (OrderTsr::Enabled()) {
+        draw_scheduler.CommandBuffer(); // the recorder has run: a provider failure is known
+    }
     const bool upscaled = OrderTsr::DisplayOverride(cpu_address, tsr_display);
     if (upscaled) {
         display.image = tsr_display.image;
