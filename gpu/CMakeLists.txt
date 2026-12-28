@@ -32,6 +32,13 @@ if (ORDER1886_PGO STREQUAL "generate")
     add_compile_options(-fprofile-generate=${ORDER1886_PGO_DIR} -fprofile-update=atomic)
     add_link_options(-fprofile-generate=${ORDER1886_PGO_DIR})
     add_compile_definitions(PS4_PGO_GENERATE)
+elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Clang reads one file, merged by llvm-profdata from what the instrumented build wrote.
+    if (NOT EXISTS "${ORDER1886_PGO_DIR}/order1886.profdata")
+        message(FATAL_ERROR "ORDER1886_PGO=use needs ${ORDER1886_PGO_DIR}/order1886.profdata")
+    endif()
+    add_compile_options(-fprofile-use=${ORDER1886_PGO_DIR}/order1886.profdata
+                        -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date)
 elseif (ORDER1886_PGO STREQUAL "use")
     # Partial training keeps unprofiled code optimized normally; counters from concurrent
     # threads can be slightly inconsistent (correction). Functions changed since the profile

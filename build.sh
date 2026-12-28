@@ -8,7 +8,7 @@ mkdir -p out
 # Initialize before uname so it cannot fall through to the Unix build branch.
 source ./msys2-env.sh
 # Windows: MSYS2 CLANG64 (packages in docs/order1886-build.md). The GPU library is static
-# there and CMake links order1886-runtime.exe as well; no PGO (GCC-only flags), LTO off by default.
+# there and CMake links order1886-runtime.exe as well; LTO and PGO are off unless asked for.
 case $(uname -s) in
 MINGW*|MSYS*)
     # shellcheck source=msys2-env.sh
@@ -26,14 +26,19 @@ MINGW*|MSYS*)
         git submodule update --init --recursive
     fi
     lto_request=${ORDER1886_LTO:-OFF}
-    cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DORDER1886_PGO=off \
+    # ORDER1886_PGO: generate (writes pgo/*.profraw while the game runs; merge them with
+    # llvm-profdata into pgo/order1886.profdata), use, off (default).
+    pgo=${ORDER1886_PGO:-off}
+    case $pgo in off|generate|use) ;; *) echo "ORDER1886_PGO must be off, generate or use, not '$pgo'." >&2; exit 1 ;; esac
+    cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DORDER1886_PGO="$pgo" \
+        -DORDER1886_PGO_DIR="$(cygpath -m "$PWD/pgo")" \
         -DORDER1886_LTO="$lto_request" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ >/dev/null
     # Report what CMake generated, not what was asked for. A failed check_ipo_supported only
     # warns (gpu/CMakeLists.txt) and the build silently goes on without LTO. Also, an MSYS2
     # bash started from Git Bash, or a nested "bash" that resolves to Git's, never receives
     # ORDER1886_LTO. Use MSYS2's own /usr/bin/bash there. Requested LTO that did not take is fatal.
     if grep -q -- '-flto' out/gpu/build.ninja; then lto_effective=ON; else lto_effective=OFF; fi
-    echo "GPU library and loader: LTO requested $lto_request, effective $lto_effective"
+    echo "GPU library and loader: LTO requested $lto_request, effective $lto_effective; PGO $pgo"
     case ${lto_request^^} in
     ON|TRUE|YES|Y|1)
         if [[ $lto_effective != ON ]]; then

@@ -195,8 +195,21 @@ u32 Ps4DisplayRefreshHz() {
 }
 
 #ifdef PS4_PGO_GENERATE
+#ifdef __clang__
+extern "C" int __llvm_profile_write_file(void); // merges into default_%m.profraw
+extern "C" void __llvm_profile_reset_counters(void);
+static void WriteProfile() {
+    if (__llvm_profile_write_file() != 0) std::printf("PGO: could not write the profile\n");
+    __llvm_profile_reset_counters();
+}
+#else
 extern "C" void __gcov_dump(void);
 extern "C" void __gcov_reset(void);
+static void WriteProfile() {
+    __gcov_dump();
+    __gcov_reset();
+}
+#endif
 // Instrumented build (ORDER1886_PGO=generate): the game often ends through _exit (watchdog, guest
 // exit), which skips the profile write at exit. Write every 30 s and reset: the files sum the
 // intervals.
@@ -205,8 +218,7 @@ static void StartProfileWriter() {
         Common::SetCurrentThreadName("ps4:pgo");
         for (;;) {
             std::this_thread::sleep_for(std::chrono::seconds(30));
-            __gcov_dump();
-            __gcov_reset();
+            WriteProfile();
             std::printf("PGO: profile written\n");
         }
     }).detach();
