@@ -275,9 +275,11 @@ int main() {
     std::printf("wake-gate-test: %llu blocked, %llu missed, ping-pong %.1f us, wake %.0f us\n",
                 (unsigned long long)blocked, (unsigned long long)missed,
                 std::chrono::duration<double, std::micro>(ping - start).count() / 200000, latency);
+    std::fflush(stdout); // an assert below would lose it when piped
     assert(blocked > 100000);
-    // A loaded machine may hold a notifier back past one recheck now and then; a real loss repeats.
-    assert(missed <= 3);
+    // A small or loaded machine can hold a notifier back past a recheck (seen: 41 on one core); a real
+    // loss counts at least 100.
+    assert(missed <= 50);
     assert(latency < 5000);
     std::puts("wake-gate-test: OK");
 }

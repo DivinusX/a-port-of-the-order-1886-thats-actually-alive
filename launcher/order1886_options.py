@@ -214,9 +214,9 @@ field("async_shaders", "Asynchronous shaders", "performance", "boolean", True,
 field("replay_srt_fallback", "Enhanced Replay — PROJECT SMOOTH", "performance", "boolean", sys.platform == "win32",
       "Reduces shader recompilation and related stuttering by reusing more cached pipelines. Enabled by default on Windows; optional on Linux. First-time shader compilation may still cause stuttering. Technical: replays the cached shader variants the conservative policy refuses (SRT-offset fallback, #79). Prompt glyphs drawn by replayed variants were checked on Windows; turn it off if a prompt or texture looks wrong. An ORDER1886_REPLAY_SRT_FALLBACK value set for the launcher environment overrides this setting.")
 field("native_frame_pacing", "Native Frame Pacing — PROJECT SMOOTH (experimental)", "performance", "boolean", False,
-      "Off by default. Spaces frames with one precise clock, so frame times vary less when the frame rate is held by a limit. It does not raise the frame rate. Applies at the next launch.")
+      "Off by default. Spaces frames with one precise clock, so frame times can vary less when the frame rate is held by a limit. It does not raise the frame rate. Measured on one Windows laptop only. Applies at the next launch.")
 field("native_thread_sync", "Native Thread Synchronization — PROJECT SMOOTH (experimental)", "performance", "boolean", False,
-      "Off by default. The runtime's own threads wake each other as soon as work is done instead of checking again after a short sleep. It can raise the frame rate when the CPU is the limit. Needs a processor with 12 or more threads; with fewer it stays off. Applies at the next launch.")
+      "Off by default. The runtime's own threads wake each other as soon as work is done instead of checking again after a short sleep. It can raise the frame rate when the CPU is the limit. Needs a processor with 12 or more threads; with fewer it stays off. Measured on one Windows laptop only. Applies at the next launch.")
 UNQUALIFIED = "Off by default: the correctness baseline. Turning it on is unqualified for stability and visuals; use it to help measure the path."
 for key, label, detail in (
         ("background_warmup", "Background pipeline warmup (unqualified)",

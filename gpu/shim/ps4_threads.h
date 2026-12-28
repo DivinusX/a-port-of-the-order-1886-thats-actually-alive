@@ -54,7 +54,8 @@ inline void MakeBackground() {
 }
 #endif
 
-/// Direct wake-ups (ps4_wait.h): with fewer hardware threads they gained nothing or cost speed (NPO-CP-022).
+/// Direct wake-ups (ps4_wait.h). On one Windows laptop limited to fewer threads they gained about 2% (8) and
+/// nothing (6), so they are not offered there.
 constexpr unsigned WakeMinThreads = 12;
 constexpr bool WakeAllowed(unsigned threads) {
     return threads >= WakeMinThreads;
