@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+Newest: TSR-CP-005, compute pipe behind an OFF switch, branch `research/tsr-cp005-compute-pipe`: [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md). PROJECT FORGE is separate and not started.
+
 Newest: TSR-CP-004, bottleneck and upstream audit, branch `research/tsr-cp004-bottleneck`: [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md). No code change yet.
 
 Newest: TSR-CP-003, live switching, branch `research/tsr-live-switching`: [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).

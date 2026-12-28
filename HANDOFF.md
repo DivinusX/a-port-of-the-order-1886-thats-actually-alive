@@ -1,5 +1,15 @@
 # Handoff
 
+## PROJECT TSR: TSR-CP-005 compute pipe, waiting for the owner's play test (2026-12-28)
+
+- Branch `research/tsr-cp005-compute-pipe`, on the sealed CP-004. Local only; no push, merge, tag or release. [Report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
+- Memory walk: never runs in the measured street, not changed. Compute pipe (`ORDER1886_COMPUTE_PIPE`, launcher setting `compute_pipe`):
+  about 3% lower frame time, just under the agreed 3% bar. Experimental, **off by default, not recommended for release**.
+- Owner kit B is `v0.2.86-tsr-preview.6` with Native Thread Sync on and the compute pipe off. The previous B is in
+  `C:\Projects\order1886-tsr-evidence\kit-B-preview5`.
+- PROJECT FORGE (broader CPU rendering backend modernization) is a separate future initiative. Not started.
+- Seal: `C:\Projects\TSR-CP-005-RECOVERY-20261228`.
+
 ## PROJECT TSR: TSR-CP-004 bottleneck and upstream audit, waiting for the owner's choice (2026-12-28)
 
 - Branch `research/tsr-cp004-bottleneck`, documents only, on the sealed CP-003. Local only.

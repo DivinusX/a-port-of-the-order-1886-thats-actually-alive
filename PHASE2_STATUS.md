@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+TSR-CP-005 (memory walk, compute pipe): complete, about 3% and under the bar, off by default; waiting for the owner's play test. See [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
+
 TSR-CP-004 (bottleneck and upstream audit): complete, CPU-limited; next optimization needs the owner's approval. See [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md).
 
 TSR-CP-003 (live switching in F1): implemented and tested on one Windows laptop, waiting for the owner's play test. See [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
