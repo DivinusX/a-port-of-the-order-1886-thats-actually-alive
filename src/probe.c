@@ -839,6 +839,8 @@ int main(int argc, char **argv) {
         if (camera) runtime_menu_hooks_setup(image, size, menu_stubs, menu_area);
         if (!camera && !aim) printf("The Order profile: original executable, no game-specific injection hooks\n");
     }
+    if (order_profile && gpu_enabled && !ps4gpu_render_size_install(image, size))
+        printf("Render size: this executable cannot change it while running\n");
     if (camera_area) protect(camera_stubs, camera_area, 5);
     if (menu_area) protect(menu_stubs, menu_area, 5);
     protect(aim_stubs, aim_area, 5);
