@@ -1851,7 +1851,7 @@ std::vector<Row> BuildRows(int tab) {
                         "The game renders its scene smaller (the width in brackets) and FSR 3.1 or DLSS "
                         "rebuilds the output size from several frames, so the graphics card does less "
                         "work. It raises the frame rate only where the graphics card is the limit. The "
-                        "game cannot render below 1280 wide. The picture pauses briefly at a change. "
+                        "game cannot render below 1280 wide. The picture pauses at a change, a few seconds for DLSS. "
                         "Experimental.",
                         note, ApplySuperResolution});
         if (pending) {
