@@ -38,7 +38,9 @@ elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         message(FATAL_ERROR "ORDER1886_PGO=use needs ${ORDER1886_PGO_DIR}/order1886.profdata")
     endif()
     add_compile_options(-fprofile-use=${ORDER1886_PGO_DIR}/order1886.profdata
-                        -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date)
+                        -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date
+                        # The -Werror tests have their own main(), which never matches the game's.
+                        -Wno-error=backend-plugin)
 elseif (ORDER1886_PGO STREQUAL "use")
     # Partial training keeps unprofiled code optimized normally; counters from concurrent
     # threads can be slightly inconsistent (correction). Functions changed since the profile
