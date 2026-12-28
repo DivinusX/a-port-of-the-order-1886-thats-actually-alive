@@ -55,6 +55,13 @@ The GPU clock was lower in the scaled runs (2.38 and 2.27 against 2.73 GHz), so 
 - F1 opens, closes and shows the mode's render width; a changed setting was in `runtime.ini` after the session. F7, F8 and F10
   wrote their captures; F9 hides and shows the overlay.
 
+## Stability
+
+Two 15-minute runs of automated combat, 1920 to 3840: FSR 54,000 frames, DLSS 50,400 frames. Both closed normally, with no device
+loss, and used 3.06 and 3.16 GB of VRAM on average. Ammunition, prompts, subtitles and damage effects were drawn. The player
+dies repeatedly there: about 7 seconds of black before the reload, the same as in v0.2.86, recorded for comparison.
+No longer run, and no owner play, yet.
+
 ## Tests
 
 - Native checks 78 of 78. `blob-index-test` failed once and passed on the next run: a known intermittent failure in v0.2.86.
