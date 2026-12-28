@@ -1703,11 +1703,11 @@ std::vector<Row> BuildRows(int tab) {
     // Render resolution: what the game itself renders at (next launch).
     {
         render_choices.assign(std::begin(RenderWidths), std::end(RenderWidths));
-        const int next = s.launcher_render_width.load();
         const int reconstructed = s.tsr_render_width.load();
         const int now = reconstructed > 0 ? reconstructed : s.image_width.load();
         // The launcher's super resolution mode chooses the render width itself.
         const bool chosen = s.startup_requested_upscaler != Ps4Settings::UpscalerOff && s.tsr > now;
+        const int next = chosen ? now : s.launcher_render_width.load();
         if (next > 0 && std::find(render_choices.begin(), render_choices.end(), next) == render_choices.end()) {
             render_choices.push_back(next);
             std::sort(render_choices.begin(), render_choices.end());
