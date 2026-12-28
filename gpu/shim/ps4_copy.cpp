@@ -84,9 +84,6 @@ public:
             {
                 std::scoped_lock lk{mutex};
                 if (Idle()) {
-                    if (spins >= Ps4Threads::SpinLimit) {
-                        Ps4Threads::Gate::LogLatency(idle_since);
-                    }
                     return;
                 }
                 if (!async_tasks.empty()) {
@@ -97,8 +94,7 @@ public:
             if (task.run) {
                 RunAsync(task);
                 spins = 0;
-            } else if (spins < Ps4Threads::SpinLimit ||
-                       Ps4Threads::WaitMode() != Ps4Threads::Wait::Wake) {
+            } else if (spins < Ps4Threads::SpinLimit || !Ps4Threads::WakeUps()) {
                 Ps4Threads::Backoff(spins);
             } else {
                 BlockUntilIdle();
@@ -150,7 +146,7 @@ private:
         return pending == 0 && epochs.size() == 1 && !draining;
     }
 
-    /// Wait::Wake: until Idle() or there is a copy to help with.
+    /// With wake-ups: until Idle() or there is a copy to help with.
     void BlockUntilIdle() {
         using Ps4Threads::Gate;
         Gate::blocked.fetch_add(1, std::memory_order_relaxed);
@@ -204,13 +200,8 @@ private:
         draining = false;
         // The only place Idle() becomes true: a task retired meanwhile returned above and left
         // the rest to this thread.
-        if (Idle()) {
-            if (Ps4Timeline::Log::Get()) {
-                idle_since = Ps4Timeline::Now();
-            }
-            if (waiting) {
-                idle_cv.notify_all();
-            }
+        if (waiting && Idle()) {
+            idle_cv.notify_all();
         }
     }
 
@@ -264,9 +255,8 @@ private:
     u64 epoch_base = 0;       ///< epoch number of epochs.front()
     std::size_t pending = 0;
     bool draining = false;
-    std::condition_variable idle_cv; ///< WaitAll() in Wait::Wake
+    std::condition_variable idle_cv; ///< WaitAll() with wake-ups
     unsigned waiting = 0;            ///< threads on idle_cv
-    std::uint64_t idle_since = 0;    ///< ns; only with the timeline
     Ps4Threads::Gate job_gate;
 };
 

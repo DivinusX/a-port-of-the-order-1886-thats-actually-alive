@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Direct wake-ups for waits inside the runtime (NPO-CP-022), off unless ORDER1886_WAKE=1 or
-// ORDER1886_AB kind wait asks for them.
+// Direct wake-ups for waits inside the runtime (NPO-CP-022), off unless ORDER1886_WAKE=1 and the
+// machine has enough hardware threads (Ps4Threads::WakeUps).
 //
 // Ps4Threads::Backoff sleeps between polls. On Windows its 100 us sleep lasts about 550 us, so a
 // waiter often sleeps on after the work is done. Where the runtime itself finishes that work, a
@@ -29,11 +29,8 @@ public:
 
     /// The thread that made the condition true, after it did.
     void Notify() {
-        if (!WakeAvailable()) [[likely]] {
+        if (!WakeUps()) [[likely]] {
             return;
-        }
-        if (Ps4Timeline::Log::Get()) {
-            completed.store(Ps4Timeline::Now(), std::memory_order_relaxed);
         }
         // Pairs with the fence in Block(): either this load sees the waiter, or the waiter sees
         // the condition. Without it both can miss each other.
@@ -52,25 +49,10 @@ public:
     /// timed sleep.
     template <typename Done>
     void Poll(unsigned& spins, Done&& done) {
-        if (spins < SpinLimit || WaitMode() != Wait::Wake) {
+        if (spins < SpinLimit || !WakeUps()) {
             Backoff(spins);
         } else {
             Block(done);
-        }
-    }
-
-    /// After a wait: logs how long after the completion a waiter that got past its spins noticed.
-    void Finished(unsigned spins) const {
-        if (spins >= SpinLimit) {
-            LogLatency(completed.load(std::memory_order_relaxed));
-        }
-    }
-
-    static void LogLatency(std::uint64_t completed) {
-        if (auto* log = Ps4Timeline::Log::Get(); log && completed) {
-            const auto now = Ps4Timeline::Now();
-            log->Add(Ps4Timeline::WakeLatency, completed < now ? completed : now, now,
-                     std::uint64_t(WaitMode()));
         }
     }
 
@@ -94,7 +76,6 @@ private:
     std::mutex mutex;
     std::condition_variable cv;
     std::atomic<unsigned> waiters{0};
-    std::atomic<std::uint64_t> completed{0}; ///< ns; only with the timeline
 };
 
 /// Numbered work finished by another thread, and the wait for it.
@@ -120,7 +101,6 @@ public:
             help();
             gate.Poll(spins, [&] { return Reached(target); });
         }
-        gate.Finished(spins);
     }
 
 private:

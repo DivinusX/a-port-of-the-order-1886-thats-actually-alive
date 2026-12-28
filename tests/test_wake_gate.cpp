@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Ps4Threads::Gate and the copy pool in Wait::Wake (NPO-CP-022): no lost wake-up, no hang, order
-// and memory visibility kept. A lost wake-up costs one Gate::Recheck
+// Ps4Threads::Gate and the copy pool with wake-ups on (default here) and off (ORDER1886_WAKE=0):
+// no lost wake-up, no hang, order and memory visibility kept. A lost wake-up costs one Gate::Recheck
 // and is counted, so it fails here instead of hanging.
 #undef NDEBUG
 #include <cassert>
@@ -118,13 +118,11 @@ static void SameEvent() {
 }
 
 /// Stage B, the recorder and the copy threads as Scheduler wires them: numbered copies done on a
-/// recorder thread, fences signalled from AfterCopies(), and a wait for either. `switching`
-/// flips between timed sleeps and wake-ups underneath.
-static void SchedulerWaits(unsigned rounds, bool switching) {
+/// recorder thread, fences signalled from AfterCopies(), and a wait for either.
+static void SchedulerWaits(unsigned rounds) {
     Progress copies;
     const auto fences = std::make_shared<Progress>();
     std::atomic<unsigned> queued{0};
-    std::atomic<bool> stop{false};
     std::vector<unsigned> label(rounds + 1);
     std::thread recorder{[&] {
         unsigned random = 3;
@@ -148,12 +146,6 @@ static void SchedulerWaits(unsigned rounds, bool switching) {
             });
         }
     }};
-    std::thread flipper{[&] {
-        while (switching && !stop.load()) {
-            Ps4Timeline::Ab::Get().phase.fetch_xor(1);
-            std::this_thread::sleep_for(std::chrono::microseconds(200));
-        }
-    }};
     for (unsigned i = 1; i <= rounds; ++i) {
         queued.store(i, std::memory_order_release);
         if (i % 2) {
@@ -163,10 +155,7 @@ static void SchedulerWaits(unsigned rounds, bool switching) {
         fences->WaitFor(i, [] { Ps4Copy::WaitAsync(); });
         assert(label[i] == 3); // the copy came before its fence, both before the wait returned
     }
-    stop = true;
     recorder.join();
-    flipper.join();
-    Ps4Timeline::Ab::Get().phase = 0;
 }
 
 /// Copies, ordered callbacks and WaitAsync() from two threads at once, as stages A and B do.
@@ -224,24 +213,30 @@ static void Pool() {
 }
 
 int main() {
+    static_assert(!WakeAllowed(11) && WakeAllowed(12), "wake-ups are for 12 or more hardware threads");
     // Set before the first use of either: both are read once.
 #ifdef _WIN32
-    _putenv_s("ORDER1886_WAKE", "1");
     _putenv_s("ORDER1886_COPY_THREADS", "2");
-    _putenv_s("ORDER1886_AB", "2000:wait:0"); // phase 1: timed sleeps
+    if (!std::getenv("ORDER1886_WAKE")) {
+        _putenv_s("ORDER1886_WAKE", "1");
+    }
 #else
-    setenv("ORDER1886_WAKE", "1", 1);
     setenv("ORDER1886_COPY_THREADS", "2", 1);
-    setenv("ORDER1886_AB", "2000:wait:0", 1); // phase 1: timed sleeps
+    setenv("ORDER1886_WAKE", "1", 0);
 #endif
-    assert(WaitMode() == Wait::Wake && WakeAvailable());
+    if (!WakeUps()) { // the default: the same waits on timed sleeps, and nothing ever blocks
+        SchedulerWaits(300);
+        Pool();
+        assert(Gate::blocked.load() == 0 && Gate::missed.load() == 0);
+        std::puts("wake-gate-test: OK with wake-ups off");
+        return 0;
+    }
     const auto start = Clock::now();
     PingPong(200000);
     const auto ping = Clock::now();
     ManyWaiters();
     SameEvent();
-    SchedulerWaits(4000, false);
-    SchedulerWaits(2000, true);
+    SchedulerWaits(6000);
     Pool();
 
     // Wakes soon after the work is done.

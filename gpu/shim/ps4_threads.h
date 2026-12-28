@@ -4,9 +4,9 @@
 // SCHED_IDLE: they use cores the game leaves idle and never take time from its threads.
 
 #pragma once
-#include "ps4_timeline.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <thread>
 #ifdef _WIN32
 #include <bit>
@@ -54,32 +54,23 @@ inline void MakeBackground() {
 }
 #endif
 
-/// How a long wait goes on after its spins (NPO-CP-022). ORDER1886_WAKE sets it, ORDER1886_AB kind
-/// wait alternates it inside one run.
-enum class Wait : unsigned {
-    Sleep = 0, ///< default: poll every timed sleep
-    Wake = 1,  ///< block until the finishing thread notifies, where there is one (ps4_wait.h)
-    Yield = 2, ///< diagnostic only: keep yielding for up to 2 ms, then sleep
-};
-inline Wait ChosenWait() {
-    static const Wait chosen = [] {
-        const char* env = std::getenv("ORDER1886_WAKE");
-        if (!env || (env[0] != '1' && env[0] != '2') || env[1]) {
-            return Wait::Sleep;
-        }
-        return Wait(env[0] - '0');
-    }();
-    return chosen;
+/// Direct wake-ups (ps4_wait.h): with fewer hardware threads they gained nothing or cost speed (NPO-CP-022).
+constexpr unsigned WakeMinThreads = 12;
+constexpr bool WakeAllowed(unsigned threads) {
+    return threads >= WakeMinThreads;
 }
-inline Wait WaitMode() {
-    const auto& ab = Ps4Timeline::Ab::Get();
-    return ab.Active(Ps4Timeline::Inject::Wait) ? Wait(ab.amount) : ChosenWait();
+inline bool WakeRequested() {
+    const char* env = std::getenv("ORDER1886_WAKE");
+    return env && env[0] == '1' && !env[1];
 }
-/// Whether this process may use Wait::Wake at all; else notifying is one check.
-inline bool WakeAvailable() {
-    static const bool available =
-        ChosenWait() == Wait::Wake || Ps4Timeline::Ab::Get().kind == Ps4Timeline::Inject::Wait;
-    return available;
+/// Whether long waits block until the finishing thread notifies. Off: they poll every timed sleep.
+inline bool WakeUps() {
+#ifdef PS4_WAKE_ON_ANY_CPU // wake-gate-test only: it also runs on small build machines
+    static const bool on = WakeRequested();
+#else
+    static const bool on = WakeRequested() && WakeAllowed(Available());
+#endif
+    return on;
 }
 
 constexpr unsigned PauseSpins = 64, SpinLimit = PauseSpins + 256;
@@ -103,39 +94,20 @@ inline void Backoff(unsigned& spins) {
 #endif
         return;
     }
-    if (WaitMode() == Wait::Yield) {
-        static thread_local std::uint64_t began;
-        if (spins == SpinLimit) {
-            ++spins;
-            began = Ps4Timeline::Now();
-        }
-        if (Ps4Timeline::Now() - began < 2'000'000) {
-#ifdef _WIN32
-            SwitchToThread();
-#else
-            sched_yield();
-#endif
-            return;
-        }
-    }
 #ifdef _WIN32
     // A plain Sleep() waits for the system timer (1 to 15.6 ms); this timer keeps 100 µs.
     static thread_local HANDLE timer = CreateWaitableTimerExW(
         nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     LARGE_INTEGER due;
     due.QuadPart = -1000; // relative, 100 ns units
-    const Ps4Timeline::Span timeline{Ps4Timeline::TimedSleep};
     if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
         WaitForSingleObject(timer, INFINITE);
-        Ps4Timeline::Ab::Get().Spin(Ps4Timeline::Inject::Sleep);
     } else {
         SwitchToThread();
     }
 #else
-    const Ps4Timeline::Span timeline{Ps4Timeline::TimedSleep};
     const timespec due{0, 100000};
     nanosleep(&due, nullptr);
-    Ps4Timeline::Ab::Get().Spin(Ps4Timeline::Inject::Sleep);
 #endif
 }
 

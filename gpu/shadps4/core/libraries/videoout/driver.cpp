@@ -821,11 +821,16 @@ void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_
     // the draw-pipe drain). Host-only repaints (DrawLastFrame, DrawBlankFrame on the present thread),
     // swapchain recreation, skipped/failed presents and a minimized window never advance it.
     // Age only: GPU completion stays the timeline semaphore's job.
-    const u64 frame_number = Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed);
-    if (Ps4Threads::WakeAvailable() && frame_number % 1024 == 0) {
-        std::printf("Wake-ups: %llu waits blocked, %llu missed\n",
-                    static_cast<unsigned long long>(Ps4Threads::Gate::blocked.load()),
-                    static_cast<unsigned long long>(Ps4Threads::Gate::missed.load()));
+    Ps4Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed);
+    // One line when wake-ups are first used, then only when a notification looks lost.
+    if (Ps4Threads::WakeUps()) {
+        static std::atomic<u64> reported{~0ull};
+        const u64 blocked = Ps4Threads::Gate::blocked.load(std::memory_order_relaxed);
+        const u64 missed = Ps4Threads::Gate::missed.load(std::memory_order_relaxed);
+        if (blocked && reported.exchange(missed, std::memory_order_relaxed) != missed) {
+            std::printf("Native thread sync: %llu waits blocked, %llu missed\n",
+                        static_cast<unsigned long long>(blocked), static_cast<unsigned long long>(missed));
+        }
     }
     Vulkan::Frame* frame;
     if (index == -1) {
@@ -906,13 +911,17 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
     // with a frame limit (uncapped presets) a queued flip is presented as soon as it
     // arrives and its slot allows, between vblanks, instead of on the next vblank tick.
     bool immediate_flips = frame_limit != 0;
-    // ORDER1886_NATIVE_FRAME_PACING=1 (private experimental, OFF by default):
+    // ORDER1886_NATIVE_FRAME_PACING=1 (launcher setting, experimental, off by default):
     // single monotonic pacing path on immediate_flips with high-res waitable timer
     // and burst-free deadline advancement.
     static const bool native_pacing =
         EmulatorSettingsImpl::Flag("ORDER1886_NATIVE_FRAME_PACING", false);
-    std::printf("VideoOut: native frame pacing %s, wake-ups %s\n", native_pacing ? "on" : "off",
-                Ps4Threads::ChosenWait() == Ps4Threads::Wait::Wake ? "on" : "off");
+    std::printf("VideoOut: native frame pacing %s, native thread sync %s\n", native_pacing ? "on" : "off",
+                Ps4Threads::WakeUps() ? "on" : "off");
+    if (Ps4Threads::WakeRequested() && !Ps4Threads::WakeUps()) {
+        std::printf("VideoOut: native thread sync needs %u hardware threads, this process has %u\n",
+                    Ps4Threads::WakeMinThreads, Ps4Threads::Available());
+    }
     const auto advance_flip_deadline = [](std::chrono::steady_clock::time_point prev,
                                           std::chrono::steady_clock::time_point now,
                                           std::chrono::nanoseconds period) {

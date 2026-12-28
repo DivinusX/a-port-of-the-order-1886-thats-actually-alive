@@ -74,6 +74,9 @@ MINGW*|MSYS*)
                 selective-readbacks)
                     for mode in 0 1 2 3 999; do ORDER1886_READBACKS=$mode "out/gpu/$test-test.exe"; done
                     continue ;;
+                wake-gate)
+                    for wake in 0 1; do ORDER1886_WAKE=$wake "out/gpu/$test-test.exe"; done
+                    continue ;;
                 mp3) args=(tests/data/sine.mp3) ;;
                 videodec) args=(tests/data/tiny.h264) ;;
                 isa-stub) args=(tests/data/isa_fixture.bin) ;;
@@ -164,7 +167,8 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test unorm-decode-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test amm-trace-test amm-trace-subprocess-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test
+    cmake --build out/gpu --target order-shader-math-test order-spirv-test unorm-decode-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test amm-trace-test amm-trace-subprocess-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test wake-gate-test
+    for wake in 0 1; do ORDER1886_WAKE=$wake out/gpu/wake-gate-test; done
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test
     out/gpu/unorm-decode-test

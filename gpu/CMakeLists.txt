@@ -450,6 +450,7 @@ target_compile_options(srt-descriptor-validation-test PRIVATE -UNDEBUG -Wall -We
 target_link_libraries(srt-descriptor-validation-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
 add_executable(wake-gate-test EXCLUDE_FROM_ALL ../tests/test_wake_gate.cpp
     shim/ps4_copy.cpp)
+target_compile_definitions(wake-gate-test PRIVATE PS4_WAKE_ON_ANY_CPU=1)
 target_include_directories(wake-gate-test PRIVATE shim shadps4)
 target_link_libraries(wake-gate-test PRIVATE fmt::fmt Boost::headers)
 add_executable(record-data-test EXCLUDE_FROM_ALL ../tests/test_record_data.cpp)
