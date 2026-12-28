@@ -212,6 +212,8 @@ $licensesRoot = Join-Path $projectRoot 'LICENSES'
 if (Test-Path -LiteralPath $licensesRoot) {
     Copy-Item -LiteralPath $licensesRoot -Destination (Join-Path $noticeRoot 'LICENSES') -Recurse -Force
 }
+& $buildPython (Join-Path $projectRoot 'packaging/order1886_library_notices.py') (Join-Path $destination 'bin') $dependencyPath $noticeRoot
+if ($LASTEXITCODE) { throw 'Library notices generation failed.' }
 & $buildPython (Join-Path $PSScriptRoot 'order1886_notices.py') (Join-Path $noticeRoot 'python')
 if ($LASTEXITCODE) { throw 'Python notices generation failed.' }
 

@@ -7,7 +7,7 @@ modules are shipped as data files by an explicit list in each builder. A missing
 packaged smoke noticed it — which is exactly how `order1886_patches.py` was nearly lost.
 """
 import runpy
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import tempfile
 from types import SimpleNamespace
@@ -67,6 +67,65 @@ class PythonNoticeTests(unittest.TestCase):
                 destination = Path(tmp) / 'notices'
                 collect(destination)
             self.assertEqual((destination / 'CPython-LICENSE.txt').read_text(encoding='utf-8'), text)
+
+
+class LibraryNoticeTests(unittest.TestCase):
+    """packaging/order1886_library_notices.py: every bundled library is named with its package and license."""
+
+    def setUp(self):
+        self.notices = runpy.run_path(str(ROOT / 'packaging/order1886_library_notices.py'))
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / 'msys64'
+        self.dependencies = self.root / 'clang64/bin'
+        self.shipped = Path(folder.name) / 'The Order 1886/bin'
+        self.target = Path(folder.name) / 'The Order 1886/notices'
+        for path in (self.dependencies, self.shipped, self.root / 'clang64/share/licenses/one'):
+            path.mkdir(parents=True)
+        entry = self.root / 'var/lib/pacman/local/pkg-one-1.2-3'
+        entry.mkdir(parents=True)
+        (entry / 'desc').write_text('%NAME%\npkg-one\n\n%VERSION%\n1.2-3\n\n%URL%\nhttps://one.example\n\n'
+                                    '%LICENSE%\nspdx:MIT\n\n', encoding='utf-8')
+        (entry / 'files').write_text('%FILES%\nclang64/bin/one.dll\nclang64/share/licenses/one/COPYING\n\n',
+                                     encoding='utf-8')
+        (self.root / 'clang64/share/licenses/one/COPYING').write_text('terms', encoding='utf-8')
+        for folder in (self.dependencies, self.shipped):
+            (folder / 'one.dll').write_bytes(b'one')
+
+    def collect(self):
+        self.notices['windows'](self.shipped, self.dependencies, self.target)
+        return (self.target / 'LIBRARIES.md').read_text(encoding='utf-8')
+
+    def test_package_version_license_and_text_are_recorded(self):
+        self.assertIn('| `one.dll` | pkg-one 1.2-3 | MIT | https://one.example | `libraries/pkg-one/` |', self.collect())
+        self.assertEqual((self.target / 'libraries/pkg-one/COPYING').read_text(encoding='utf-8'), 'terms')
+
+    def test_a_library_nobody_owns_stops_the_build(self):
+        (self.shipped / 'stray.dll').write_bytes(b'?')
+        with self.assertRaisesRegex(SystemExit, 'stray.dll'):
+            self.collect()
+
+    def test_a_library_from_elsewhere_stops_the_build(self):
+        (self.shipped / 'one.dll').write_bytes(b'another build')
+        with self.assertRaisesRegex(SystemExit, 'one.dll'):
+            self.collect()
+
+    def test_linux_libraries_come_from_the_package_database(self):
+        def query(command, **_):
+            if command[:2] == ['dpkg', '-S']:  # known under /lib only, as on a merged-/usr system
+                known = command[2].replace(chr(92), '/') == '/lib/x/libone.so.1.2'
+                return SimpleNamespace(returncode=0 if known else 1, stdout='libone1:amd64: /lib/x/libone.so.1.2')
+            return SimpleNamespace(returncode=0, stdout='1.2-3ubuntu1|https://one.example')
+        with patch.dict(self.notices['linux'].__globals__, {'subprocess': SimpleNamespace(run=query)}):
+            self.notices['linux']({'libone.so.1': PurePosixPath('/usr/lib/x/libone.so.1.2'),
+                                   'libSDL3.so.0': PurePosixPath('/usr/local/lib/libSDL3.so.0')}, self.target)
+        text = (self.target / 'LIBRARIES.md').read_text(encoding='utf-8')
+        self.assertIn('| `libone.so.1` | libone1 1.2-3ubuntu1 | see the text | https://one.example |', text)
+        self.assertIn('`LICENSES/SDL3/`', text)
+
+    def test_both_package_builders_use_it(self):
+        for builder in (WINDOWS, ROOT / 'packaging/linux/order1886-go-package.py'):
+            self.assertIn('order1886_library_notices', builder.read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

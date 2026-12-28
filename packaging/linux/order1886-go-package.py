@@ -32,6 +32,9 @@ import sys
 import tarfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import order1886_library_notices
+
 # Libraries every Linux desktop with a Vulkan driver provides, and that must come from the system:
 # the C/C++ runtime, the Vulkan loader and the graphics, display and audio stacks the drivers and
 # SDL load. Everything else the runtime links is bundled, so the package does not depend on the
@@ -74,10 +77,11 @@ def elf_or_fail(path: Path, what: str) -> None:
         fail(f'{what} is not executable: {path}')
 
 
-def bundle_libraries(binaries: list[Path], target: Path) -> list[str]:
+def bundle_libraries(binaries: list[Path], target: Path) -> dict[str, Path]:
     """Copy the non-system shared-library closure of `binaries` into `target` (bin/gpu, already on
-    the runtime's RUNPATH) and point every bundled library's RUNPATH at its own directory."""
-    pending, seen, bundled = list(binaries), set(), []
+    the runtime's RUNPATH) and point every bundled library's RUNPATH at its own directory. Returns
+    each library with the file it was copied from."""
+    pending, seen, bundled = list(binaries), set(), {}
     while pending:
         binary = pending.pop()
         result = subprocess.run(['ldd', str(binary)], capture_output=True, text=True, check=True)
@@ -97,11 +101,11 @@ def bundle_libraries(binaries: list[Path], target: Path) -> list[str]:
             if source.parent == target:
                 continue  # libps4gpu.so itself
             shutil.copy2(source.resolve(), target / lib_name)
-            bundled.append(lib_name)
+            bundled[lib_name] = source.resolve()
             pending.append(target / lib_name)
     for library in (*[target / name for name in bundled], target / 'libps4gpu.so'):
         subprocess.run(['patchelf', '--set-rpath', '$ORIGIN', str(library)], check=True)
-    return sorted(bundled)
+    return bundled
 
 
 def main() -> None:
@@ -192,7 +196,7 @@ def main() -> None:
     # The runtime stays byte-identical to its receipt; its RUNPATH already starts with $ORIGIN/gpu.
     bundled = bundle_libraries([runtime_elf, destination / 'bin/gpu/libps4gpu.so', *providers],
                                destination / 'bin/gpu')
-    print(f'Bundled {len(bundled)} libraries: {", ".join(bundled)}', flush=True)
+    print(f'Bundled {len(bundled)} libraries: {", ".join(sorted(bundled))}', flush=True)
     # The backend verifies the file it executes, bin/order1886-runtime, against the receipt's
     # runtime_sha256. With the wrapper in that place the receipt names the wrapper's hash and keeps
     # the ELF's under runtime_elf_sha256; the package manifest below says the same.
@@ -230,6 +234,7 @@ def main() -> None:
             shutil.copy2(notices / source, destination / target)
     if (project / 'THIRD_PARTY_NOTICES.md').is_file():
         shutil.copy2(project / 'THIRD_PARTY_NOTICES.md', destination / 'notices/THIRD_PARTY_NOTICES.md')
+    order1886_library_notices.linux(bundled, destination / 'notices')
     if (project / 'LICENSES').is_dir():
         shutil.copytree(project / 'LICENSES', destination / 'notices/LICENSES', dirs_exist_ok=True)
     shutil.copy2(project / 'packaging/linux/QUICKSTART-Linux.txt', destination / 'QUICKSTART.txt')
