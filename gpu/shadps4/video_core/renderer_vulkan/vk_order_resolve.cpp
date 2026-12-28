@@ -15,6 +15,7 @@
 #include "video_core/host_shaders/order_resolve_prep_comp.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_order_resolve.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
@@ -33,6 +34,7 @@ struct Push {
     float log2_exposure;
     u32 samples;
     u32 exposure_from_texture;
+    float jitter_x, jitter_y;
     u32 invert_depth; ///< flip reversed depth for the fixed-permutation FSR 4 v07 model
 };
 
@@ -58,8 +60,13 @@ struct Resolve {
     vk::UniquePipeline pipeline;
     std::array<Target, 4> targets; // color, motion, depth, output
     u32 width = 0, height = 0;
+    u32 output_width = 0, output_height = 0;
 
     bool reset = true;
+    /// R < T: this frame's depth and motion wait for the tonemap (UpscaleSceneForTonemap).
+    bool pending = false;
+    float pending_ms = 0.0f;
+    std::array<float, 2> pending_jitter{};
     std::chrono::steady_clock::time_point last_time{};
     std::atomic<u64> frames{0};
     u32 skips_logged = 0;
@@ -133,8 +140,10 @@ struct Resolve {
         targets[3].usage |= vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
     }
 
-    /// Images and provider context for a w x h scene. The caller has waited for the GPU.
-    bool Resize(const Instance& instance, u32 w, u32 h) {
+    /// Images and provider context for a w x h scene reconstructed at `out`. The caller has
+    /// waited for the GPU.
+    bool Resize(const Instance& instance, u32 w, u32 h, OrderTsr::Extent out) {
+        pending = false;
         if (context) {
             provider->api.destroy(context);
             context = nullptr;
@@ -142,12 +151,13 @@ struct Resolve {
         dispatches_issued = 0; // a new context numbers its frames from 1 again
         dispatches_completed = 0;
         for (auto& target : targets) {
+            const bool result = &target == &targets[3];
             target.view.reset();
             target.image.emplace(device, instance.GetAllocator());
             target.image->Create(vk::ImageCreateInfo{
                 .imageType = vk::ImageType::e2D,
                 .format = target.format,
-                .extent = {w, h, 1},
+                .extent = {result ? out.width : w, result ? out.height : h, 1},
                 .mipLevels = 1,
                 .arrayLayers = 1,
                 .samples = vk::SampleCountFlagBits::e1,
@@ -163,6 +173,8 @@ struct Resolve {
         }
         width = w;
         height = h;
+        output_width = out.width;
+        output_height = out.height;
         context_inverted = depth_inverted;
         reset = true;
         const auto& dispatch = VULKAN_HPP_DEFAULT_DISPATCHER;
@@ -181,8 +193,8 @@ struct Resolve {
         const OrderUpscaleConfig config{
             .max_render_width = w,
             .max_render_height = h,
-            .output_width = w,
-            .output_height = h,
+            .output_width = out.width,
+            .output_height = out.height,
             .flags = ORDER_UPSCALE_HDR | ORDER_UPSCALE_DEPTH_INFINITE |
                      (depth_inverted ? ORDER_UPSCALE_DEPTH_INVERTED : 0u),
         };
@@ -195,11 +207,70 @@ struct Resolve {
             failed = true;
             return false;
         }
-        std::printf("Upscaler: %s %s replaces The Order's temporal resolve at %ux%u "
-                    "(native, depth inverted %d)\n",
-                    provider->name.c_str(), provider->version.c_str(), w, h,
-                    depth_inverted ? 1 : 0);
+        if (out.width > w) {
+            std::printf("Upscaler: %s %s reconstructs The Order's %ux%u scene at %ux%u "
+                        "(depth inverted %d)\n",
+                        provider->name.c_str(), provider->version.c_str(), w, h, out.width,
+                        out.height, depth_inverted ? 1 : 0);
+        } else {
+            std::printf("Upscaler: %s %s replaces The Order's temporal resolve at %ux%u "
+                        "(native, depth inverted %d)\n",
+                        provider->name.c_str(), provider->version.c_str(), w, h,
+                        depth_inverted ? 1 : 0);
+        }
         std::fflush(stdout);
+        return true;
+    }
+
+    /// Records the provider: `color` (w x h) with this frame's depth and motion into targets[3].
+    bool Dispatch(vk::CommandBuffer cmdbuf, const OrderUpscaleImage& color, float frame_ms,
+                  bool restart, std::array<float, 2> jitter, u64 completed) {
+        const auto image = [&](u32 i, vk::ImageLayout layout) {
+            const auto& target = targets[i];
+            const bool result = i == 3;
+            return OrderUpscaleImage{static_cast<VkImage>(vk::Image{*target.image}),
+                                     static_cast<VkImageView>(*target.view),
+                                     static_cast<VkFormat>(target.format),
+                                     result ? output_width : width, result ? output_height : height,
+                                     static_cast<VkImageUsageFlags>(target.usage),
+                                     static_cast<VkImageLayout>(layout)};
+        };
+        const auto read_only = vk::ImageLayout::eShaderReadOnlyOptimal;
+        // ORDER1886_TSR_JITTER (diagnostics): -1 reports the wrong direction, 0 hides the jitter.
+        static const float reported = [] {
+            const char* env = std::getenv("ORDER1886_TSR_JITTER");
+            return env && env[0] ? float(std::atof(env)) : 1.0f;
+        }();
+        const OrderUpscaleFrame frame{
+            .command_buffer = static_cast<VkCommandBuffer>(cmdbuf),
+            .color = color,
+            .depth = image(2, read_only),
+            .motion = image(1, read_only),
+            .output = image(3, vk::ImageLayout::eGeneral),
+            .render_width = width,
+            .render_height = height,
+            .jitter_x = jitter[0] * reported, // zero unless vk_order_tsr.h shifts the scene draws
+            .jitter_y = jitter[1] * reported,
+            .motion_scale_x = 1.0f, // motion is already in pixels
+            .motion_scale_y = 1.0f,
+            .frame_time_ms = frame_ms,
+            .pre_exposure = 1.0f,
+            // ponytail: placeholders until the game's camera constants are located.
+            .camera_near = 0.1f,
+            .camera_far = 1000.0f, // finite: DLSS checks far > near even with infinite depth
+            .vertical_fov = 0.7f,
+            .reset_history = restart ? 1u : 0u,
+            .gpu_frames_completed = static_cast<uint64_t>(completed),
+        };
+        char error[256]{};
+        if (provider->api.dispatch(context, &frame, error, sizeof(error)) != ORDER_UPSCALE_OK) {
+            // The game's result is still in its output; it stays from now on.
+            std::printf("Upscaler: %s failed (%s); the game's temporal resolve takes over\n",
+                        provider->key, error);
+            std::fflush(stdout);
+            failed = true;
+            return false;
+        }
         return true;
     }
 
@@ -426,10 +497,12 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
         !(output.usage_flags & vk::ImageUsageFlagBits::eTransferDst)) {
         return resolve.Skip("resource sizes, samples or usage differ");
     }
+    const auto out = OrderTsr::Enabled() ? OrderTsr::OutputExtent(w, h) : OrderTsr::Extent{w, h};
+    const bool scaled = out.width > w;
     if (w != resolve.width || h != resolve.height ||
         resolve.depth_inverted != resolve.context_inverted) {
         scheduler.Finish(); // the previous images and context may still be in use
-        if (!resolve.Resize(instance, w, h)) {
+        if (!resolve.Resize(instance, w, h, out)) {
             return;
         }
     }
@@ -466,6 +539,7 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
                     vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferWrite);
     runtime.FlushBarriers();
 
+    const auto jitter = OrderTsr::FrameJitter(resolve.scene_depth);
     const Push push{
         .width = w,
         .height = h,
@@ -473,6 +547,8 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
         .log2_exposure = Float(flatbuf, 60),
         .samples = color.info.num_samples,
         .exposure_from_texture = Float(flatbuf, 61) != 0.0f ? 1u : 0u,
+        .jitter_x = jitter[0],
+        .jitter_y = jitter[1],
         .invert_depth = (fsr4 && resolve.depth_inverted) ? 1u : 0u,
     };
     std::array<vk::Image, 4> own;
@@ -482,11 +558,20 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
         own_views[i] = *resolve.targets[i].view;
     }
     const vk::Image game_output = output.GetImage();
-    const bool reset = resolve.reset;
-    resolve.reset = false;
+    bool reset = false;
+    u64 dispatches_completed = 0;
     scheduler.EndRendering();
-    // After EndRendering: the dispatch below lands in the submission at CurrentTick().
-    const u64 dispatches_completed = resolve.BeginDispatch(scheduler);
+    if (scaled) {
+        // The provider runs at the tonemap; until then the game continues with the clean image.
+        resolve.pending = true;
+        resolve.pending_ms = frame_ms;
+        resolve.pending_jitter = jitter;
+    } else {
+        reset = std::exchange(resolve.reset, false);
+        // After EndRendering: the dispatch below lands in the submission at CurrentTick().
+        dispatches_completed = resolve.BeginDispatch(scheduler);
+        OrderTsr::EndScene();
+    }
     scheduler.Record([=, &resolve](vk::CommandBuffer cmdbuf) {
         const auto barrier = [&](vk::Image image, vk::ImageLayout from, vk::ImageLayout to,
                                  vk::PipelineStageFlags2 src_stage, vk::AccessFlags2 src_access,
@@ -545,46 +630,18 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
         }
         cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 3, .pImageMemoryBarriers = inputs.data()});
 
-        const auto image = [&](u32 i, vk::ImageLayout layout) {
-            const auto& target = resolve.targets[i];
-            return OrderUpscaleImage{static_cast<VkImage>(own[i]), static_cast<VkImageView>(own_views[i]),
-                                     static_cast<VkFormat>(target.format),
-                                     w, h, static_cast<VkImageUsageFlags>(target.usage),
-                                     static_cast<VkImageLayout>(layout)};
-        };
-        const auto read_only = vk::ImageLayout::eShaderReadOnlyOptimal;
-        const OrderUpscaleFrame frame{
-            .command_buffer = static_cast<VkCommandBuffer>(cmdbuf),
-            .color = image(0, read_only),
-            .depth = image(2, read_only),
-            .motion = image(1, read_only),
-            .output = image(3, vk::ImageLayout::eGeneral),
-            .render_width = w,
-            .render_height = h,
-            .jitter_x = 0.0f, // the game renders without projection jitter
-            .jitter_y = 0.0f,
-            .motion_scale_x = 1.0f, // motion is already in pixels
-            .motion_scale_y = 1.0f,
-            .frame_time_ms = frame_ms,
-            .pre_exposure = 1.0f,
-            // ponytail: placeholders until the game's camera constants are located.
-            .camera_near = 0.1f,
-            .camera_far = 1000.0f, // finite: DLSS checks far > near even with infinite depth
-            .vertical_fov = 0.7f,
-            .reset_history = reset ? 1u : 0u,
-            .gpu_frames_completed = static_cast<uint64_t>(dispatches_completed),
-        };
-        char error[256]{};
-        if (resolve.provider->api.dispatch(resolve.context, &frame, error, sizeof(error)) !=
-            ORDER_UPSCALE_OK) {
-            // The game's result is still in its output; it stays from now on.
-            std::printf("Upscaler: %s failed (%s); the game's temporal resolve takes over\n",
-                        resolve.provider->key, error);
-            std::fflush(stdout);
-            resolve.failed = true;
+        const auto& input = resolve.targets[0];
+        const OrderUpscaleImage scene{static_cast<VkImage>(own[0]), static_cast<VkImageView>(own_views[0]),
+                                      static_cast<VkFormat>(input.format), w, h,
+                                      static_cast<VkImageUsageFlags>(input.usage),
+                                      static_cast<VkImageLayout>(vk::ImageLayout::eShaderReadOnlyOptimal)};
+        if (!scaled && !resolve.Dispatch(cmdbuf, scene, frame_ms, reset, jitter, dispatches_completed)) {
             return;
         }
-        const auto copy = barrier(own[3], vk::ImageLayout::eGeneral,
+        // Native: the provider's result; scaled: this frame's samples resolved without history.
+        const vk::Image result = own[scaled ? 0 : 3];
+        const auto copy = barrier(result, scaled ? vk::ImageLayout::eShaderReadOnlyOptimal
+                                                 : vk::ImageLayout::eGeneral,
                                   vk::ImageLayout::eTransferSrcOptimal, all, rw,
                                   vk::PipelineStageFlagBits2::eTransfer,
                                   vk::AccessFlagBits2::eTransferRead);
@@ -594,8 +651,11 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
             .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
             .extent = {w, h, 1},
         };
-        cmdbuf.copyImage(own[3], vk::ImageLayout::eTransferSrcOptimal, game_output,
+        cmdbuf.copyImage(result, vk::ImageLayout::eTransferSrcOptimal, game_output,
                          vk::ImageLayout::eTransferDstOptimal, region);
+        if (scaled) {
+            return; // counted when the provider runs
+        }
         const u64 count = ++resolve.frames;
         if (count == 1 || count % 1800 == 0) {
             std::printf("Upscaler: %s reconstructed %llu frames (%ux%u, %u samples, velocity "
@@ -605,6 +665,79 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
             std::fflush(stdout);
         }
     });
+}
+
+ProviderScene GetProviderScene() {
+    const auto& resolve = State();
+    if (!resolve.context || resolve.failed) {
+        return {};
+    }
+    return {true, resolve.scene_depth, resolve.width, resolve.height, resolve.output_width,
+            resolve.output_height};
+}
+
+bool UpscaleSceneForTonemap(Rasterizer& rasterizer, VideoCore::ImageId scene_id, UpscaledScene& out) {
+    auto& resolve = State();
+    if (!resolve.pending || resolve.failed) {
+        return false;
+    }
+    resolve.pending = false;
+    auto& scene = rasterizer.GetTextureCache().GetImage(scene_id);
+    auto& scheduler = rasterizer.GetRuntime().GetScheduler();
+    const auto layout = scene.backing->state.layout;
+    if (scene.info.size.width != resolve.width || scene.info.size.height != resolve.height ||
+        (layout != vk::ImageLayout::eShaderReadOnlyOptimal && layout != vk::ImageLayout::eGeneral)) {
+        resolve.Skip("the tonemap reads another image");
+        resolve.reset = true;
+        return false;
+    }
+    VideoCore::ImageViewInfo info{};
+    info.format = scene.info.pixel_format;
+    const OrderUpscaleImage color{static_cast<VkImage>(scene.GetImage()),
+                                  static_cast<VkImageView>(*scene.FindView(info).image_view),
+                                  static_cast<VkFormat>(scene.info.pixel_format), resolve.width,
+                                  resolve.height, static_cast<VkImageUsageFlags>(scene.usage_flags),
+                                  static_cast<VkImageLayout>(layout)};
+    scheduler.EndRendering();
+    const u64 completed = resolve.BeginDispatch(scheduler);
+    const bool reset = std::exchange(resolve.reset, false);
+    const float frame_ms = resolve.pending_ms;
+    const auto jitter = resolve.pending_jitter;
+    scheduler.Record([=, &resolve](vk::CommandBuffer cmdbuf) {
+        const auto all = vk::PipelineStageFlagBits2::eAllCommands;
+        const auto access = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite;
+        const vk::MemoryBarrier2 memory{.srcStageMask = all,
+                                        .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
+                                        .dstStageMask = all,
+                                        .dstAccessMask = access};
+        const vk::ImageMemoryBarrier2 result{
+            .srcStageMask = all,
+            .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
+            .dstStageMask = all,
+            .dstAccessMask = access,
+            .oldLayout = vk::ImageLayout::eUndefined,
+            .newLayout = vk::ImageLayout::eGeneral,
+            .image = *resolve.targets[3].image,
+            .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+        };
+        cmdbuf.pipelineBarrier2({.memoryBarrierCount = 1,
+                                 .pMemoryBarriers = &memory,
+                                 .imageMemoryBarrierCount = 1,
+                                 .pImageMemoryBarriers = &result});
+        if (!resolve.Dispatch(cmdbuf, color, frame_ms, reset, jitter, completed)) {
+            return; // the presenter sees `failed` and shows the game's own image
+        }
+        cmdbuf.pipelineBarrier2({.memoryBarrierCount = 1, .pMemoryBarriers = &memory});
+        const u64 count = ++resolve.frames;
+        if (count == 1 || count % 1800 == 0) {
+            std::printf("Upscaler: %s reconstructed %llu frames (%ux%u -> %ux%u)\n",
+                        resolve.provider->key, static_cast<unsigned long long>(count), resolve.width,
+                        resolve.height, resolve.output_width, resolve.output_height);
+            std::fflush(stdout);
+        }
+    });
+    out = {*resolve.targets[3].view, resolve.output_width, resolve.output_height};
+    return true;
 }
 
 bool CleanResolveWanted() {

@@ -3,7 +3,9 @@
 // Ported from IgorAugustoHH/The-Order-1886-PC-Port (host_shaders/order_dlss_prep.comp).
 //  - color: the MSAA HDR scene, resolved with the game's inverse-luminance weighting;
 //  - motion: the prepass velocity (A2B10G10R10: |x|, |y| in rg, signs in a) decoded as the game's
-//    resolve decodes it, in pixels, previous position minus current;
+//    resolve decodes it, in pixels, previous position minus current. The game's velocity shaders
+//    take the current position from FragCoord, so the camera jitter of this frame is in it (the
+//    previous position comes from an interpolated clip position and has none): it is taken out;
 //  - depth: sample 0 of the depth target drawn with the scene color.
 #version 450
 #extension GL_EXT_samplerless_texture_functions : require
@@ -24,6 +26,7 @@ layout(push_constant) uniform Constants {
     float log2_exposure;        // resolve constant 60, used unless exposure_from_texture
     uint samples;
     uint exposure_from_texture; // resolve constant 61 != 0
+    float jitter_x, jitter_y;   // pixels the scene was shifted by, 0 without TSR
     uint invert_depth;          // 1 for the fixed-permutation FSR 4 v07 model (standard depth)
 };
 
@@ -48,7 +51,9 @@ void main() {
     const uint signs = uint(round(v.a * 3.0));
     const float vx = -v.x * ((signs & 1u) != 0u ? -1.0 : 1.0);
     const float vy = v.y * ((signs & 2u) != 0u ? 1.0 : -1.0);
-    imageStore(motion_out, p, vec4(vec2(vx, vy) * velocity_scale, 0.0, 0.0));
+    // Exactly zero is the clear value: nothing was drawn there, so nothing was shifted.
+    const vec2 jitter = any(notEqual(v.xy, vec2(0.0))) ? vec2(jitter_x, jitter_y) : vec2(0.0);
+    imageStore(motion_out, p, vec4(vec2(vx, vy) * velocity_scale + jitter, 0.0, 0.0));
 
     float d = texelFetch(depth_tex, p, 0).r;
     if (invert_depth != 0u) {

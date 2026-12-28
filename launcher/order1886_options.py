@@ -18,8 +18,6 @@ DLSS_LINUX = ("The Linux runtime has no NVIDIA DLSS bridge: DLAA needs the Windo
               "runtime and an RTX GPU (#11).")
 FSR4 = ""
 FSR3_LINUX = ""
-NATIVE_ONLY = ("Every provider renders at the game's own size for now; lower render sizes need "
-               "render-target scaling (#3).")
 RENDERER = "This setting is not exposed by the validated Order launch profile yet; backend wiring and qualification are pending."
 PATCH = "No hash-verified recipe for this executable is available yet."
 FG = "Frame-generation presentation, synchronization and latency qualification are pending."
@@ -119,8 +117,11 @@ field("output_resolution", "Output resolution", "graphics", "select", "automatic
       [("automatic", "Match the window", ""), ("1280x720", "1280 × 720 output", ""),
        ("1920x1080", "1920 × 1080 output", ""), ("2560x1440", "2560 × 1440 output", ""),
        ("3840x2160", "3840 × 2160 output (upscaled, not native 4K)", "")])
-field("upscale_preset", "Upscaler quality", "graphics", "select", "native", "Quality presets render the scene below the output size and let the temporal provider reconstruct it.",
-      [(x, x.title(), NATIVE_ONLY) for x in ("native", "quality", "balanced", "performance")], reason=NATIVE_ONLY)
+field("upscale_preset", "Super resolution (experimental)", "graphics", "select", "native",
+      "With FSR 3.1 or DLSS selected above: the game renders below the output resolution and the provider rebuilds the full-size picture from several frames, so the graphics card does less work. The mode chooses the render size and replaces the Render resolution setting. It helps when the graphics card is the limit, such as at 4K; it cannot raise a frame rate the processor limits. The game cannot render below 1280 wide, so at a 1080p output every mode renders at 1280. Native AA keeps the render size and only improves edges. DLSS needs an NVIDIA GeForce RTX GPU. Experimental, off by default, applies on the next launch.",
+      [("native", "Off", ""), ("native_aa", "Native AA / DLAA with camera jitter", ""),
+       ("quality", "Quality (67% size)", ""), ("balanced", "Balanced (59% size)", ""),
+       ("performance", "Performance (50% size)", ""), ("ultra_performance", "Ultra Performance (33% size)", "")])
 field("sharpness", "Sharpening", "graphics", "number", 0,
       "RCAS sharpening strength in percent; 0 turns it off. It runs with FSR 1 upscaling, or when the output matches the game's size; with Linear upscaling to a larger output it has no pass to run in.",
       minimum=0, maximum=100)
@@ -295,7 +296,7 @@ LAYOUT = {
     "render_width": ("graphics", "Image quality", "The size the game renders at. Higher is sharper and slower."),
     "custom_render_width": ("graphics", "Image quality", "Width used when Render resolution is Custom."),
     "presentation_filter": ("graphics", "Image quality", "How the picture is anti-aliased and scaled."),
-    "upscale_preset": ("graphics", "Image quality", "Render below the output size and reconstruct it."),
+    "upscale_preset": ("graphics", "Image quality", "Render smaller and rebuild the picture. Needs FSR 3.1 or DLSS."),
     "sharpness": ("graphics", "Image quality", "Sharpening strength in percent; 0 is off."),
     "anisotropy": ("graphics", "Image quality", "Keeps floors and walls sharp at glancing angles."),
     "hdr": ("graphics", "HDR", "Brighter highlights on an HDR display."),

@@ -61,9 +61,12 @@ def save_settings(path: Path, values: dict) -> None:
 
 
 def render_width(values: dict) -> int:
-    """The width the game renders at: a preset, or the custom width when the preset is 0."""
+    """The width the game renders at: a preset, the custom width when the preset is 0, or what the
+    super resolution mode asks for."""
+    from order1886 import super_resolution
     width = values.get("render_width", 1920)
-    return values.get("custom_render_width", 3200) if width == 0 else width
+    width = values.get("custom_render_width", 3200) if width == 0 else width
+    return super_resolution({**values, "render_width": width})[0]
 
 
 def game_system_language(values: dict):

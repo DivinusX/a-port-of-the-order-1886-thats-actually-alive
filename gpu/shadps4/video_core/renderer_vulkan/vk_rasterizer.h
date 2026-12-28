@@ -226,6 +226,11 @@ private:
     void EliminateFastClear();
 
     void UpdateDynamicState(const GraphicsPipeline* pipeline, bool is_indexed) const;
+    /// Temporal super resolution (vk_order_tsr.h): classifies the draw before its textures are
+    /// bound, and records it again at output size when the composition needs it.
+    void PrepareTsrDraw(u32 num_indices, u32 num_instances);
+    void ReplayTsrDraw(const GraphicsPipeline* pipeline, const RenderState& state, bool is_indexed,
+                       u32 num_indices, u32 num_instances, u32 first_vertex, u32 first_instance);
     void UpdateViewportScissorState() const;
     void UpdateDepthStencilState(const GraphicsPipeline* pipeline) const;
     /// the squaring pipeline of a scaled MIN/MAX blend when this draw can use it.
@@ -374,6 +379,8 @@ private:
     bool gbuffer_draw = false;
     std::unique_ptr<TemporalUpscaler> upscaler; // FSR (docs/upscaler.md)
     std::array<float, 2> draw_jitter{};         ///< viewport offset of the current draw, pixels
+    std::array<float, 2> tsr_jitter{};          ///< the same, from PrepareTsrDraw
+    float tsr_lod_bias = 0.0f;                  ///< texture LOD bias of the current draw
     std::array<float, 2> target_scale{1.0f, 1.0f}; ///< pass drawn into the upscaler's output-size images
     const bool host_markers_enabled;
     const bool guest_markers_enabled;

@@ -19,6 +19,7 @@
 #include "ps4_graphics.h"
 #include "ps4_menu_pointer.h"
 #include "video_core/renderer_vulkan/vk_temporal_upscaler.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_upscale_providers.h"
 #include "video_core/renderer_vulkan/vk_warmup_inbox.h"
@@ -645,7 +646,21 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // as raw 32-bit pixels (menus and movies included; the upscaler dumps scene frames only).
     static const char* frame_dump_trigger = std::getenv("ORDER1886_FRAME_DUMP_TRIGGER");
     static int frame_dump_index = 0;
-    const bool env_dump = frame_dump_trigger && std::remove(frame_dump_trigger) == 0;
+    // ORDER1886_FRAME_DUMP_COUNT=<n>: that many frames in a row.
+    static const int frame_dump_count = [] {
+        const char* env = std::getenv("ORDER1886_FRAME_DUMP_COUNT");
+        return env ? std::max(1, std::atoi(env)) : 1;
+    }();
+    static int frame_dumps_left = 0;
+    if (frame_dump_trigger && std::remove(frame_dump_trigger) == 0) {
+        frame_dumps_left = frame_dump_count;
+    }
+    const bool env_dump = frame_dumps_left > 0;
+    if (env_dump) {
+        --frame_dumps_left;
+        const auto jitter = OrderTsr::LastJitter();
+        std::printf("Frame dump %d: scene jitter %.4f %.4f\n", frame_dump_index, jitter[0], jitter[1]);
+    }
     // Issue #27 (v0.2.73): F7/F8/F10 player-facing artifact capture burst (bounded; only
     // while a burst is active).
     const bool artifact_dump = ArtifactCapture::WantDump();
@@ -658,9 +673,17 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         cpu_address, false);
     // scaled upscaler presets: the output-size display buffer drawn by the port.
     TemporalUpscaler::Display display{};
-    const bool upscaled = rasterizer->GetUpscaler().DisplayOverride(cpu_address, display);
+    OrderTsr::Display tsr_display{};
+    const bool upscaled = OrderTsr::DisplayOverride(cpu_address, tsr_display);
+    if (upscaled) {
+        display.image = tsr_display.image;
+        display.width = tsr_display.width;
+        display.height = tsr_display.height;
+    }
+    // HDR finds the HUD and the highlights in the game's own display buffer.
+    const bool order_hdr = OrderHdr::Active();
     VideoCore::ImageId image_id{};
-    if (!upscaled) {
+    if (!upscaled || order_hdr) {
         auto desc = VideoCore::TextureCache::ImageDesc{attribute, cpu_address};
         image_id = texture_cache.FindImage(desc);
         texture_cache.UpdateImage(image_id);
@@ -699,7 +722,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // Exclude alpha from output frame to avoid blending with UI.
     view_info.mapping.a = vk::ComponentSwizzle::eOne;
 
-    vk::ImageView image_view{};
+    vk::ImageView image_view{}, guest_view{};
     vk::Extent2D image_size{};
     if (upscaled) {
         const auto device = instance.GetDevice();
@@ -713,6 +736,16 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         }));
         draw_scheduler.DeferOperation([device, image_view] { device.destroyImageView(image_view); });
         image_size = vk::Extent2D{display.width, display.height};
+        if (frame_dump) {
+            const vk::MemoryBarrier2 drawn{.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+                                           .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
+                                           .dstStageMask = vk::PipelineStageFlagBits2::eTransfer,
+                                           .dstAccessMask = vk::AccessFlagBits2::eTransferRead};
+            cmdbuf.pipelineBarrier2({.memoryBarrierCount = 1, .pMemoryBarriers = &drawn});
+            DumpRaw(instance, draw_scheduler, cmdbuf, display.image, vk::ImageLayout::eGeneral,
+                    display.width, display.height, "display",
+                    artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
+        }
         const vk::ImageMemoryBarrier2 to_read{
             .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
             .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -724,6 +757,14 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
             .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
         };
         cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &to_read});
+        if (order_hdr) {
+            auto& image = texture_cache.GetImage(image_id);
+            guest_view = *image.FindView(view_info).image_view;
+            runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
+                            vk::PipelineStageFlagBits2::eComputeShader,
+                            vk::AccessFlagBits2::eShaderRead);
+            runtime.FlushBarriers();
+        }
     } else {
         auto& image = texture_cache.GetImage(image_id);
         if (frame_dump) {
@@ -735,7 +776,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
                     image.info.size.height, "display",
                     artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
         }
-        image_view = *image.FindView(view_info).image_view;
+        image_view = guest_view = *image.FindView(view_info).image_view;
         image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
         runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
                         vk::PipelineStageFlagBits2::eFragmentShader,
@@ -746,11 +787,10 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
 
     // HDR (#66): this frame's boost, from the display buffer before FSR 1 resamples it. The
     // display buffer itself stays SDR; post_process.frag applies the boost and encodes HDR.
-    const bool order_hdr = OrderHdr::Active();
     vk::ImageView boost_view{};
-    if (order_hdr && !upscaled) {
+    if (order_hdr) {
         boost_view = OrderHdr::Compose(*rasterizer, cmdbuf, cpu_address,
-                                       texture_cache.GetImage(image_id), image_view,
+                                       texture_cache.GetImage(image_id), guest_view,
                                        view_info.format);
     }
 
@@ -783,6 +823,20 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         settings.use_boost = boost_view ? 1u : 0u;
     }
     pp_pass.Render(cmdbuf, image_view, image_size, *frame, settings, boost_view);
+    if (upscaled) {
+        // The game may flip the same buffer again without drawing: leave the image as it was.
+        const vk::ImageMemoryBarrier2 back{
+            .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .srcAccessMask = vk::AccessFlagBits2::eShaderRead,
+            .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .dstAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite,
+            .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+            .newLayout = vk::ImageLayout::eGeneral,
+            .image = display.image,
+            .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+        };
+        cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &back});
+    }
     if (frame_dump) {
         // The presented image as the swapchain blit reads it (General after the pass).
         const vk::MemoryBarrier2 done{.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,

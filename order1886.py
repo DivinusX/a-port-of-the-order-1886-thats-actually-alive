@@ -600,7 +600,7 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         env['ORDER1886_PIPELINE_CACHE'] = '0'
         print(f'order1886: shader cache disabled for this launch: {error}')
     env['ORDER1886_GPU_USER_DIR'] = str(user / 'gpu' / cache_abi)
-    render_width = resolution.validate_width(settings.get('render_width', resolution.NATIVE_WIDTH))
+    render_width = resolution.validate_width(super_resolution(settings)[0])
     if render_width != resolution.NATIVE_WIDTH:
         # The render-target stack and the GPU heap that holds it grow with the frame.
         env['ORDER1886_DMEM_MB'] = str(resolution.dmem_mb(render_width, settings.get('aspect_ratio', 'original')))
@@ -632,6 +632,47 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
 # presentation.
 TEMPORAL_PROVIDERS = ('fsr3', 'fsr4', 'dlss')
 PRESENTATION_FILTERS = ('linear', 'fsr1', 'fsr3', 'fsr4', 'dlss')
+# Temporal super resolution (docs/tsr/): output size / render size per quality mode, the ratios both
+# SDKs use. native keeps the provider at the render size without camera jitter (v0.2.86);
+# native_aa adds the jitter. Only these providers are qualified for it.
+UPSCALE_RATIOS = {'native_aa': 1.0, 'quality': 1.5, 'balanced': 1.7, 'performance': 2.0,
+                  'ultra_performance': 3.0}
+UPSCALE_PRESETS = ('native', *UPSCALE_RATIOS)
+SUPER_RESOLUTION_PROVIDERS = ('fsr3', 'dlss')
+
+
+def display_width():
+    """Width of the primary display in pixels, or None when it is not known (Linux)."""
+    if sys.platform != 'win32':
+        return None
+    import ctypes
+    device = ctypes.windll.gdi32.CreateDCW('DISPLAY', None, None, None)
+    if not device:
+        return None
+    try:
+        return ctypes.windll.gdi32.GetDeviceCaps(device, 118) or None  # DESKTOPHORZRES, unscaled
+    finally:
+        ctypes.windll.gdi32.DeleteDC(device)
+
+
+def super_resolution(settings):
+    """(render width, output width) for this launch; output width 0 is off.
+
+    A quality mode sets the render width itself, from the output resolution. The game cannot render
+    below resolution.MIN_WIDTH, so at a small output the modes meet there.
+    """
+    preset = settings.get('upscale_preset', 'native')
+    width = settings.get('render_width', resolution.NATIVE_WIDTH)
+    if preset not in UPSCALE_PRESETS:
+        raise ValueError(f'Invalid upscaler quality: {preset!r}')
+    if preset == 'native' or settings.get('presentation_filter', 'fsr1') not in SUPER_RESOLUTION_PROVIDERS:
+        return width, 0
+    if preset == 'native_aa':
+        return width, width
+    output = settings.get('output_resolution', 'automatic')
+    wanted = int(output.split('x')[0]) if output != 'automatic' else display_width() or resolution.NATIVE_WIDTH
+    wanted = min(max(wanted, resolution.MIN_WIDTH), 3840)
+    return max(resolution.MIN_WIDTH, round(wanted / UPSCALE_RATIOS[preset] / 16) * 16), wanted
 
 
 # Ranges of the integer HDR settings (#66); the runtime (gpu/shim/ps4_settings.h) clamps to the same.
@@ -884,7 +925,7 @@ def ensure_speaker_layout_setting(user, layout):
         return False
     return True
 # Launcher key -> default. Booleans arrive as bool from settings.json and as 0/1 from the CLI.
-GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotropy': 1, 'frames_queued': 1,
+GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'upscale_preset': 'native', 'sharpness': 0, 'anisotropy': 1, 'frames_queued': 1,
                      'overlay_frametime': True, 'overlay_gpu': False, 'overlay_cpu': False,
                      'overlay_memory': False, 'async_shaders': True, 'background_warmup': False,
                      'parallel_warmup': False, 'speculative_readbacks': False,
@@ -906,6 +947,7 @@ def graphics_settings(settings):
     values = {key: settings.get(key, default) for key, default in GRAPHICS_DEFAULTS.items()}
     if values['output_resolution'] not in OUTPUT_RESOLUTIONS:
         raise ValueError('Invalid output resolution')
+    super_resolution(values)
     for key, allowed in (('sharpness', range(0, 101)), ('anisotropy', (1, 2, 4, 8, 16)),
                          ('frames_queued', (0, 1, 2)), ('sun_sync', (0, 1, 2)),
                          *((key, range(lo, hi + 1)) for key, (lo, hi) in HDR_RANGES.items())):
@@ -944,7 +986,8 @@ def write_runtime_config(user, settings):
     # The upscaling choice applies at every render size: a temporal provider replaces the game's
     # resolve at the scene size it finds (verified at 2560x1067 with FSR 3.1), and FSR 1 scales the
     # result to the output. Only the render size itself is a preparation patch.
-    render_width = resolution.validate_width(settings.get('render_width', resolution.NATIVE_WIDTH))
+    render_width, tsr = super_resolution(settings)
+    render_width = resolution.validate_width(render_width)
     render_resolution = 'native'
     if render_width != resolution.NATIVE_WIDTH:
         render_resolution = '{}x{}'.format(*resolution.scene_size(render_width, settings.get('aspect_ratio', 'original')))
@@ -956,7 +999,7 @@ def write_runtime_config(user, settings):
               'show_fps': int(bool(settings.get('show_fps', False))),
               'fps_limit': profile['fps_limit'] if profile['fps_limit'] is not None else 0,
               'render_resolution': render_resolution, 'presentation_filter': presentation_filter,
-              **({'upscaler': upscaler} if upscaler else {}),
+              **({'upscaler': upscaler} if upscaler else {}), **({'tsr': tsr} if tsr else {}),
               'output_res': graphics['output_resolution'],
               'rcas': int(graphics['sharpness'] > 0), 'rcas_strength': graphics['sharpness'],
               # The sun-shadow chain (theorder1886-port#26): staging readback sync (1) plus the
@@ -977,7 +1020,7 @@ def write_runtime_config(user, settings):
     # Runtime-owned keys (G3-F16) stay as the runtime last saved them; read before overwriting.
     values.update(runtime_owned_settings(user))
     mouse_controls.update_ini(user, values,
-                              remove=('upscaler', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
+                              remove=('upscaler', 'tsr', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
 
 
 def dlc_folders(folder):
@@ -1219,6 +1262,9 @@ def argument_parser():
     parser.add_argument('--show-fps', type=int, choices=[0, 1], default=0)
     parser.add_argument('--output-resolution', choices=OUTPUT_RESOLUTIONS, default='automatic',
                         help='Presented image size before it is fitted to the window; not an internal render size')
+    parser.add_argument('--upscale-preset', choices=UPSCALE_PRESETS, default='native',
+                        help='Experimental super resolution with fsr3 or dlss: sets the render width from '
+                             'the output resolution; native_aa only adds camera jitter')
     parser.add_argument('--sharpness', type=int, choices=range(0, 101), default=0,
                         help='RCAS sharpening strength in percent; 0 is off')
     parser.add_argument('--anisotropy', type=int, choices=[1, 2, 4, 8, 16], default=1)
@@ -1333,6 +1379,10 @@ def main(argv=None):
                 emit_status(timing.recipe(args.frame_rate)['warning'], fallback=diagnostic_log)
             if args.aspect_ratio == '16:9':
                 emit_status(display.WARNING, fallback=diagnostic_log)
+            args.render_width, tsr = super_resolution(vars(args))
+            if tsr:
+                emit_status(f'Super resolution ({args.upscale_preset}): the game renders {args.render_width} '
+                            f'wide, {args.presentation_filter} reconstructs {tsr}.', fallback=diagnostic_log)
             if args.render_width != resolution.NATIVE_WIDTH:
                 emit_status(resolution.WARNING, fallback=diagnostic_log)
             selected = [name.strip() for name in str(args.patches).split(',') if name.strip()]

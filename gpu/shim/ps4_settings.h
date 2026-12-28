@@ -43,6 +43,9 @@ struct Values {
     std::atomic<int> upscaler{UpscalerOff};
     /// The upscaler runtime.ini or ORDER1886_UPSCALER asked for, before Load forces it off.
     std::atomic<int> requested_upscaler{UpscalerOff};
+    /// Temporal super resolution (experimental, vk_order_tsr.h): the output width the provider
+    /// reconstructs, 0 off. At or below the render width: native AA with camera jitter. Restart.
+    std::atomic<int> tsr{0};
     std::atomic<int> preset{NativeAA};
     std::atomic<bool> sharpen{false};
     std::atomic<float> sharpness{0.3f};

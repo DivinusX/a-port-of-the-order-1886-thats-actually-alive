@@ -157,6 +157,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         // Percent; a fraction (0.8, the test builds' ORDER1886_HDR_KNEE) is accepted too.
         const int percent = f > 0.0f && f <= 1.0f ? int(f * 100.0f + 0.5f) : i;
         v.hdr_knee = std::clamp(percent, HdrKneeMin, HdrKneeMax);
+    } else if (key == "tsr") {
+        v.tsr = std::clamp(i, 0, 7680);
     } else if (key == "live_resolution") {
         v.live_resolution = value == "auto" ? -1 : std::clamp(i, 0, 1);
     } else if (key == "output_res") {
@@ -212,6 +214,7 @@ void Load() {
         {"ORDER1886_SUN_SYNC", "sun_sync"},                {"ORDER1886_HTILE_DRAW_EXPAND", "htile_expand"},
         {"ORDER1886_HDR", "hdr"},                          {"ORDER1886_HDR_PAPER_WHITE", "hdr_paper_white"},
         {"ORDER1886_HDR_PEAK", "hdr_peak"},                {"ORDER1886_HDR_KNEE", "hdr_knee"},
+        {"ORDER1886_TSR", "tsr"},
     };
     for (const auto& [env, key] : env_keys) {
         if (const char* value = std::getenv(env); value && value[0]) {
