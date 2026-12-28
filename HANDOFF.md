@@ -1,9 +1,14 @@
 # Handoff
 
-## PROJECT FORGE: plan written, waiting for the owner's approval (2026-12-28)
+## PROJECT FORGE: stages 1 and 2 done, PGO passes, waiting for the owner (2026-12-28)
+
+- Profile-guided Windows build: frame time -8.4% [-9.5, -7.3] in the street; full checks pass; **off by default**, not release-ready. [Report](docs/forge/FORGE_CP001_CP002_REPORT.md).
+- Code: worktree `C:\Projects\order1886-forge`, branch `research/forge-cp002-pgo` from `v0.2.86`. Local only. Stages 3 and 4 not started.
+- Owner kit B was built without LTO (`build.sh` reported it wrongly; fixed on the FORGE branch only). Not rebuilt.
+- Test traps: chapter select moves the test copy's save; moving routes need `cheats=unlimited-health` or death screens look like black frames.
 
 - Branch `research/forge-plan`, documents only, on TSR-CP-005 (`b28409b1`). Local only. [Plan](docs/forge/FORGE_PLAN.md).
-- Order: function profile of stages A and B, then a profile-guided Windows build, then conditional work. No stage has started.
+- Order: function profile of stages A and B, then a profile-guided Windows build, then conditional work.
 
 ## PROJECT TSR: TSR-CP-005 compute pipe, waiting for the owner's play test (2026-12-28)
 

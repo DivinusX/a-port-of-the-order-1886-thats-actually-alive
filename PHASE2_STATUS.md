@@ -1,6 +1,6 @@
 # PROJECT TSR status
 
-PROJECT FORGE (separate from TSR): plan written, no stage started; waiting for the owner. See [plan](docs/forge/FORGE_PLAN.md).
+PROJECT FORGE (separate from TSR): stages 1 and 2 complete, profile-guided build passes the 3% rule, off by default; waiting for the owner. See [report](docs/forge/FORGE_CP001_CP002_REPORT.md).
 
 TSR-CP-005 (memory walk, compute pipe): complete, about 3% and under the bar, off by default; waiting for the owner's play test. See [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
 

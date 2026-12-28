@@ -1,6 +1,6 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
-Newest: PROJECT FORGE plan, branch `research/forge-plan`, documents only: [plan](docs/forge/FORGE_PLAN.md). Nothing implemented; wait for the owner.
+Newest: PROJECT FORGE stages 1 and 2, code on `research/forge-cp002-pgo`: [report](docs/forge/FORGE_CP001_CP002_REPORT.md), [plan](docs/forge/FORGE_PLAN.md). Wait for the owner before stage 3.
 
 Newest: TSR-CP-005, compute pipe behind an OFF switch, branch `research/tsr-cp005-compute-pipe`: [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md). PROJECT FORGE is separate and not started.
 
