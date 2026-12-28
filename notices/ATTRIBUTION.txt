@@ -34,7 +34,9 @@ The adaptation uses this project's own settings, session worker and runtime ABI.
 Renderer fixes come from TOport by Igor Augusto (GPL-2.0):
 memory-table SRW lock (a15cf8b), deferred readbacks (32efe96, e03c9e9),
 draw-pipe drain (888c546, 5534ce9), redraw depth bias (6bbcc57) and the
-diagnosis that HTILE reads see every tile as cleared (94e3c22, dfc66af):
+diagnosis that HTILE reads see every tile as cleared (94e3c22, dfc66af).
+The optional compute pipe is adapted from ed9f27d5, 5351b7b5, 8a6309c9,
+7400e788, 323724f3 and 0c5bc7c3:
 https://github.com/IgorAugustoHH/The-Order-1886-PC-Port
 
 The optional experimental timing recipe derives from illusion's published

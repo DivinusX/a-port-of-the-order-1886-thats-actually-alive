@@ -218,6 +218,8 @@ field("native_frame_pacing", "Native Frame Pacing — PROJECT SMOOTH (experiment
       "Off by default. Spaces frames with one precise clock, so frame times can vary less when the frame rate is held by a limit. It does not raise the frame rate. Measured on one Windows laptop only. Applies at the next launch.")
 field("native_thread_sync", "Native Thread Synchronization — PROJECT SMOOTH (experimental)", "performance", "boolean", False,
       "Off by default. The runtime's own threads wake each other as soon as work is done instead of checking again after a short sleep. It can raise the frame rate when the CPU is the limit. Needs a processor with 12 or more threads; with fewer it stays off. Measured on one Windows laptop only. Applies at the next launch.")
+field("compute_pipe", "Compute pipe (experimental)", "performance", "boolean", False,
+      "Off by default. The two threads that prepare each frame wait for each other less often. The gain is small and only appears when the CPU is the limit. Turn it off if anything looks wrong or a loading screen does not finish. Applies at the next launch.")
 UNQUALIFIED = "Off by default: the correctness baseline. Turning it on is unqualified for stability and visuals; use it to help measure the path."
 for key, label, detail in (
         ("background_warmup", "Background pipeline warmup (unqualified)",
@@ -363,6 +365,7 @@ LAYOUT = {
     "speculative_readbacks": ("system", "Advanced", "Copy GPU images back to memory in batches.", {"advanced": True}),
     "native_frame_pacing": ("system", "Advanced", "Space frames with a more precise clock (PROJECT SMOOTH).", {"advanced": True}),
     "native_thread_sync": ("system", "Advanced", "Wake runtime threads directly (PROJECT SMOOTH, 12+ CPU threads).", {"advanced": True}),
+    "compute_pipe": ("system", "Advanced", "Fewer waits between the frame preparation threads.", {"advanced": True}),
 }
 for _item in FIELDS:
     _place = LAYOUT.get(_item["key"])
