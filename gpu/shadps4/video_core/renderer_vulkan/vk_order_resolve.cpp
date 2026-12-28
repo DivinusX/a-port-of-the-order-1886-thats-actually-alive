@@ -291,27 +291,20 @@ Resolve& State() {
     return resolve;
 }
 
-/// The provider for the launcher's upscaler, when it loads on this device.
+/// The provider of the running upscaler, when it loads on this device.
 const UpscaleProvider* Selected(const Instance& instance) {
-    static const UpscaleProvider* selected = [&]() -> const UpscaleProvider* {
-        const int requested = Ps4Settings::Get().requested_upscaler;
-        if (requested == Ps4Settings::UpscalerOff) {
-            return nullptr;
+    const std::string_view key = Ps4Settings::UpscalerName(Ps4Settings::Get().running_upscaler);
+    for (const auto& provider : DetectUpscaleProviders(instance)) {
+        if (provider.available && key == provider.key) {
+            return &provider;
         }
-        const std::string_view key = Ps4Settings::UpscalerName(requested);
-        for (const auto& provider : DetectUpscaleProviders(instance)) {
-            if (provider.available && key == provider.key) {
-                return &provider;
-            }
-        }
-        return nullptr;
-    }();
-    return selected;
+    }
+    return nullptr;
 }
 
 bool Wanted() {
-    static const bool wanted = Ps4Settings::Get().requested_upscaler != Ps4Settings::UpscalerOff;
-    return wanted;
+    return Ps4Settings::Get().running_upscaler.load(std::memory_order_relaxed) !=
+           Ps4Settings::UpscalerOff;
 }
 
 float Float(std::span<const u32> flatbuf, size_t index) {
@@ -462,7 +455,9 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
             resolve.failed = true; // ReportUpscalerFallback already logged why
             return;
         }
-        resolve.CreatePipeline(instance);
+        if (!resolve.pipeline) {
+            resolve.CreatePipeline(instance);
+        }
     }
 
     VideoCore::ImageId exposure_id{}, velocity_id{}, color_id{}, output_id{};
@@ -669,6 +664,28 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
             std::fflush(stdout);
         }
     });
+}
+
+void ReleaseProvider() {
+    auto& resolve = State();
+    if (resolve.context) {
+        resolve.provider->api.destroy(resolve.context);
+        resolve.context = nullptr;
+    }
+    for (auto& target : resolve.targets) {
+        target.view.reset();
+        target.image.reset();
+    }
+    resolve.provider = nullptr;
+    resolve.width = resolve.height = resolve.output_width = resolve.output_height = 0;
+    resolve.scene_color = resolve.scene_depth = {};
+    resolve.pending = resolve.resolved = false;
+    resolve.reset = true;
+    resolve.failed = false;
+}
+
+bool ProviderFailed() {
+    return State().failed;
 }
 
 ProviderScene GetProviderScene() {

@@ -600,7 +600,7 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         env['ORDER1886_PIPELINE_CACHE'] = '0'
         print(f'order1886: shader cache disabled for this launch: {error}')
     env['ORDER1886_GPU_USER_DIR'] = str(user / 'gpu' / cache_abi)
-    render_width = resolution.validate_width(super_resolution(settings)[0])
+    render_width = resolution.validate_width(prepared_width(settings))
     if render_width != resolution.NATIVE_WIDTH:
         # The render-target stack and the GPU heap that holds it grow with the frame.
         env['ORDER1886_DMEM_MB'] = str(resolution.dmem_mb(render_width, settings.get('aspect_ratio', 'original')))
@@ -714,6 +714,16 @@ def super_resolution(settings):
     return max(resolution.MIN_WIDTH, round(wanted / UPSCALE_RATIOS[preset] / 16) * 16), wanted
 
 
+def prepared_width(settings):
+    """The width the game is prepared for: the largest the in-game menu can switch to without a
+    restart, that is the player's own render width and the Quality mode of this launch's output."""
+    width, output = super_resolution(settings)
+    if not output:
+        return width
+    quality = super_resolution({**settings, 'upscale_preset': 'quality'})[0]
+    return max(width, quality, settings.get('render_width', resolution.NATIVE_WIDTH))
+
+
 # Ranges of the integer HDR settings (#66); the runtime (gpu/shim/ps4_settings.h) clamps to the same.
 HDR_RANGES = {'hdr_paper_white': (80, 500), 'hdr_peak': (400, 4000), 'hdr_knee': (50, 95)}
 # Keys the in-game menu can change that also exist as launcher settings. The runtime writes
@@ -724,6 +734,7 @@ MENU_SETTING_MAP = {
     'vsync': ('vsync', None),
     'show_fps': ('show_fps', None),
     'presentation_filter': ('presentation_filter', PRESENTATION_FILTERS),
+    'upscale_preset': ('upscale_preset', UPSCALE_PRESETS),
     # HDR10 (#66): F1 > Graphics > HDR.
     'hdr': ('hdr', None),
     'hdr_paper_white': ('hdr_paper_white', None),
@@ -1039,6 +1050,11 @@ def write_runtime_config(user, settings):
               'fps_limit': profile['fps_limit'] if profile['fps_limit'] is not None else 0,
               'render_resolution': render_resolution, 'presentation_filter': presentation_filter,
               **({'upscaler': upscaler} if upscaler else {}), **({'tsr': tsr} if tsr else {}),
+              # What the in-game menu switches between while the game runs (ps4_render_size.h).
+              'upscale_preset': settings.get('upscale_preset', 'native'),
+              'render_width': settings.get('render_width', resolution.NATIVE_WIDTH),
+              'sr_output': super_resolution({**settings, 'presentation_filter': 'fsr3', 'output_resolution': 'automatic',
+                                             'upscale_preset': 'quality'})[1],
               'output_res': graphics['output_resolution'],
               'rcas': int(graphics['sharpness'] > 0), 'rcas_strength': graphics['sharpness'],
               # The sun-shadow chain (theorder1886-port#26): staging readback sync (1) plus the
@@ -1421,11 +1437,12 @@ def main(argv=None):
             if (args.upscale_preset != 'native' and args.presentation_filter in SUPER_RESOLUTION_PROVIDERS
                     and (refusal := super_resolution_refusal(args.presentation_filter))):
                 emit_status(f'Super resolution is off for this launch: {refusal}', fallback=diagnostic_log)
-            args.render_width, tsr = super_resolution(vars(args))
+            scene_width, tsr = super_resolution(vars(args))
+            image_width = prepared_width(vars(args))
             if tsr:
-                emit_status(f'Super resolution ({args.upscale_preset}): the game renders {args.render_width} '
+                emit_status(f'Super resolution ({args.upscale_preset}): the game renders {scene_width} '
                             f'wide, {args.presentation_filter} reconstructs {tsr}.', fallback=diagnostic_log)
-            if args.render_width != resolution.NATIVE_WIDTH:
+            if image_width != resolution.NATIVE_WIDTH:
                 emit_status(resolution.WARNING, fallback=diagnostic_log)
             selected = [name.strip() for name in str(args.patches).split(',') if name.strip()]
             disabled_effects = [name.strip() for name in str(args.disable_effects).split(',') if name.strip()]
@@ -1433,10 +1450,10 @@ def main(argv=None):
                 emit_status(post_effects.WARNING, fallback=diagnostic_log)
             prepared = prepare_game(game, user / 'prepared', frame_rate=args.frame_rate,
                                     aspect_ratio=args.aspect_ratio, patches=selected,
-                                    disabled_effects=disabled_effects, render_width=args.render_width)
-            if args.render_width != resolution.NATIVE_WIDTH and not (
+                                    disabled_effects=disabled_effects, render_width=image_width)
+            if image_width != resolution.NATIVE_WIDTH and not (
                     prepared.get('resolution_profile', {}).get('applied') is True
-                    and prepared['resolution_profile'].get('recipe_sha256') == resolution.recipe_sha256(args.render_width, args.aspect_ratio)):
+                    and prepared['resolution_profile'].get('recipe_sha256') == resolution.recipe_sha256(image_width, args.aspect_ratio)):
                 raise ValueError('A non-original render size requires a verified prepared resolution recipe')
             if disabled_effects and not (prepared.get('post_effects_profile', {}).get('applied') is True
                     and prepared['post_effects_profile'].get('recipe_sha256') == post_effects.recipe_sha256(disabled_effects)):
@@ -1535,7 +1552,8 @@ def main(argv=None):
                                     'performance_capture': bool(args.performance_capture),
                                     'frame_rate': args.frame_rate,
                                     'fps_limit': timing_values['fps_limit'],
-                                    'aspect_ratio': args.aspect_ratio, 'render_width': args.render_width,
+                                    'aspect_ratio': args.aspect_ratio, 'render_width': scene_width,
+                                    'prepared_width': image_width,
                                     'system_language': args.system_language,
                                     'speaker_layout': args.speaker_layout,
                                     **graphics_settings(vars(args))}}

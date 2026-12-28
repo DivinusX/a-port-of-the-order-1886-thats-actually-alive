@@ -12,13 +12,16 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
 #include "core/memory.h"
 #include "video_core/amdgpu/liverpool.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
+#include "ps4_settings.h"
 
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
 
@@ -64,9 +67,11 @@ constexpr Code Verified[] = {
 // got when the game first made it, which is large enough for every size up to Capacity.
 constexpr std::size_t AllocateSlot = 0x1651a00; ///< stack function table, entry +0x30
 constexpr std::size_t AllocateRva = 0xca5fb0;
-// Return addresses of the calls that allocate a depth target (tile metadata, then the planes);
-// they do not have the target at hand, but a resize makes them in the order they were first made.
-constexpr std::size_t DepthCalls[] = {0x873adb, 0x873b50};
+// Return addresses of the calls that allocate a depth target (tile metadata, then the planes) and
+// the two buffers of lights per tile; they do not have the target at hand, but a resize makes them
+// in the order they were first made.
+constexpr std::size_t OrderedCalls[] = {0x873adb, 0x873b50, 0xc7bf3d};
+constexpr std::size_t Ordered = std::size(OrderedCalls);
 
 struct TargetMemory {
     using AllocateFn = unsigned char*(GUEST_ABI*)(unsigned char*, std::uint64_t, std::uint64_t);
@@ -78,8 +83,8 @@ struct TargetMemory {
     const unsigned char* image{};
     std::mutex mutex;
     std::map<std::pair<std::size_t, std::uint64_t>, Block> color; ///< by call and target object
-    std::array<std::vector<Block>, 2> depth;
-    std::array<std::size_t, 2> next_depth{};
+    std::array<std::vector<Block>, Ordered> ordered;
+    std::array<std::size_t, Ordered> next{};
     std::thread::id resizing{}; ///< the thread making targets again, none outside Apply
     int misses = 0;
 
@@ -87,13 +92,13 @@ struct TargetMemory {
                             std::uint64_t target, const unsigned char* caller) {
         const std::scoped_lock lock{mutex};
         const std::size_t call = std::size_t(caller - image);
-        const std::size_t plane = call == DepthCalls[0] ? 0 : call == DepthCalls[1] ? 1 : 2;
+        const std::size_t kind = std::size_t(std::ranges::find(OrderedCalls, call) - std::begin(OrderedCalls));
         const bool again = resizing == std::this_thread::get_id();
         if (again) {
-            const Block* block = nullptr;
-            if (plane < 2) {
-                if (next_depth[plane] < depth[plane].size()) {
-                    block = &depth[plane][next_depth[plane]++];
+            Block* block = nullptr;
+            if (kind < Ordered) {
+                if (next[kind] < ordered[kind].size()) {
+                    block = &ordered[kind][next[kind]++];
                 }
             } else if (const auto it = color.find({call, target}); it != color.end()) {
                 block = &it->second;
@@ -102,11 +107,16 @@ struct TargetMemory {
                 return block->address;
             }
             ++misses;
+            const Block made{original(stack, alignment, size), size};
+            if (block) {
+                *block = made; // from now on, or every such change would take more of the stack
+            }
+            return made.address;
         }
         const Block made{original(stack, alignment, size), size};
-        if (!again && plane < 2) {
-            depth[plane].push_back(made);
-        } else if (!again) {
+        if (kind < Ordered) {
+            ordered[kind].push_back(made);
+        } else {
             color[{call, target}] = made;
         }
         return made.address;
@@ -122,29 +132,22 @@ struct TargetMemory {
         for (const auto& [key, block] : color) {
             add(block);
         }
-        for (const auto& planes : depth) {
+        for (const auto& planes : ordered) {
             std::ranges::for_each(planes, add);
         }
         return (end + 15) & ~std::uint64_t{15};
     }
 
-    /// A smaller texture at an old target's address would be taken for a view into that target's
-    /// cached image, so the renderer has to drop those images first.
-    void Forget() {
+    std::vector<Block> Blocks() {
+        const std::scoped_lock lock{mutex};
         std::vector<Block> blocks;
-        {
-            const std::scoped_lock lock{mutex};
-            for (const auto& [key, block] : color) {
-                blocks.push_back(block);
-            }
-            for (const auto& planes : depth) {
-                blocks.insert(blocks.end(), planes.begin(), planes.end());
-            }
+        for (const auto& [key, block] : color) {
+            blocks.push_back(block);
         }
-        auto* const rasterizer = Core::Memory::Instance()->GetRasterizer();
-        for (const auto& block : blocks) {
-            rasterizer->ForgetMemory(VAddr(block.address), block.size);
+        for (const auto& planes : ordered) {
+            blocks.insert(blocks.end(), planes.begin(), planes.end());
         }
+        return blocks;
     }
 } target_memory;
 
@@ -162,8 +165,9 @@ unsigned char* GUEST_ABI AllocateTarget(unsigned char* stack, std::uint64_t alig
 BeginFrameFn begin_frame{};
 ReleaseTargetsFn release_targets{};
 ResizeFn resize{};
-std::atomic<int> wanted{0}, current{0}, capacity{0};
-std::atomic<unsigned> changes{0};
+std::atomic<int> current{0}, capacity{0};
+unsigned applied_generation = 0; ///< render thread only
+std::atomic<int> held_flips{0};
 bool letterboxed = true; ///< the scene is 2.4:1 inside the frame
 
 /// Everything the game submitted has run, including fences the runtime deferred: the memory of
@@ -214,6 +218,30 @@ std::vector<Description> Descriptions(const unsigned char* device) {
     return result;
 }
 
+/// A smaller texture at an old target's address would be taken for a view into that target's
+/// cached image, so the renderer has to drop those images. Targets that are as they were (shadow
+/// maps, the exposure of the last frame) keep their contents.
+int ForgetChanged(const std::vector<TargetMemory::Block>& blocks, const std::vector<Description>& old) {
+    auto* const rasterizer = Core::Memory::Instance()->GetRasterizer();
+    int kept = 0;
+    for (const auto& block : blocks) {
+        bool described = false, same = true;
+        for (const auto& d : old) {
+            const std::uint64_t at = (std::uint64_t(d.words[1] & 0x3f) << 32 | d.words[0]) << 8;
+            if (at >= std::uint64_t(block.address) && at < std::uint64_t(block.address) + block.size) {
+                described = true;
+                same = same && std::memcmp(d.source, d.words.data(), sizeof(d.words)) == 0;
+            }
+        }
+        if (described && same) {
+            ++kept;
+        } else {
+            rasterizer->ForgetMemory(VAddr(block.address), block.size);
+        }
+    }
+    return kept;
+}
+
 /// The post-processing passes copied the descriptions of the targets they read into tables of
 /// their own when they were made, and the game never refreshes those (it never resizes). Replaces
 /// every exact copy in the graphics heap the targets and those tables come from.
@@ -242,20 +270,18 @@ int RefreshCopies(const std::vector<Description>& old) {
     return copies;
 }
 
+/// The GPU has finished everything (WaitIdle).
 [[gnu::noinline]] void Apply(unsigned char* device, int width) {
-    if (!WaitIdle()) {
-        return; // the next frame tries again
-    }
     const auto start = std::chrono::steady_clock::now();
     const std::uint64_t w = std::uint64_t(width);
     const std::uint64_t frame[2] = {w, std::uint64_t(HeightFor(width))};
     const std::uint64_t scene[2] = {w, letterboxed ? std::uint64_t(SceneHeightFor(width)) : frame[1]};
     const auto old = Descriptions(device);
+    const auto blocks = target_memory.Blocks();
     release_targets(device);
-    target_memory.Forget();
     {
         const std::scoped_lock lock{target_memory.mutex};
-        target_memory.next_depth = {};
+        target_memory.next = {};
         target_memory.misses = 0;
         target_memory.resizing = std::this_thread::get_id();
     }
@@ -266,6 +292,7 @@ int RefreshCopies(const std::vector<Description>& old) {
         const std::scoped_lock lock{target_memory.mutex};
         target_memory.resizing = {};
     }
+    const int kept = ForgetChanged(blocks, old);
     const float size[2] = {float(width), float(HeightFor(width))};
     for (const auto offset : ViewsInDevice) {
         unsigned char* view;
@@ -281,31 +308,86 @@ int RefreshCopies(const std::vector<Description>& old) {
         }
     }
     const int before = current.exchange(width);
-    ++changes;
+    held_flips = 3;
     const int copies = RefreshCopies(old);
-    std::printf("Render size: %d -> %dx%d (result %d, %d targets moved, %.1f ms)\n", before, width,
-                HeightFor(width), result, target_memory.misses,
+    std::printf("Render size: %d -> %dx%d (result %d, %d targets moved, %d kept, %.1f ms)\n", before, width,
+                HeightFor(width), result, target_memory.misses, kept,
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
     std::fflush(stdout);
 }
 
+/// Applies the menu's upscaling choices (Ps4Settings::ChangeUpscaling) once they have settled:
+/// scrolling through a list must not rebuild everything at each step.
+[[gnu::noinline]] void ApplyChoices(unsigned char* device, unsigned generation) {
+    auto& s = Ps4Settings::Get();
+    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                         std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (now - s.upscaling_changed_ms < 400) {
+        return;
+    }
+    auto next = Ps4Settings::WantedUpscaling();
+    const bool can_start = next.upscaler == Ps4Settings::UpscalerOff ||
+                           (s.upscaler_live_mask >> next.upscaler & 1u);
+    if (!can_start) {
+        applied_generation = generation; // F1 says it needs a restart
+        return;
+    }
+    const bool fits = next.render_width <= capacity;
+    const int width = next.render_width == 0 || !fits ? current.load() : next.render_width;
+    if (!fits && next.output_width == next.render_width) {
+        next.output_width = width; // native AA at the size that runs
+    }
+    const bool provider = next.upscaler != s.running_upscaler || next.output_width != s.running_tsr ||
+                          s.upscaler_failed;
+    if (!provider && width == current) {
+        applied_generation = generation;
+        return;
+    }
+    if (!WaitIdle()) {
+        return; // the next frame tries again
+    }
+    liverpool->SendCommand<true>([&] {
+        // A new render size also starts the history again.
+        Vulkan::OrderTsr::Switch(*Core::Memory::Instance()->GetRasterizer(), next.upscaler,
+                                 std::uint32_t(next.output_width));
+    });
+    if (width != current) {
+        Apply(device, width);
+    }
+    applied_generation = generation;
+}
+
 void TestCycle() {
-    // ORDER1886_RENDER_SIZE_CYCLE=<seconds>:<width>/<width>/... (diagnostics)
-    static const char* env = std::getenv("ORDER1886_RENDER_SIZE_CYCLE");
+    // ORDER1886_UPSCALING_CYCLE=<seconds>:<upscaler>+<mode>/... (diagnostics): the menu's choices
+    static const char* env = std::getenv("ORDER1886_UPSCALING_CYCLE");
     if (!env) {
         return;
     }
     static const double period = std::atof(env);
     static const auto start = std::chrono::steady_clock::now();
-    static const char* next = std::strchr(env, ':');
+    static const std::string steps = std::strchr(env, ':') ? std::strchr(env, ':') + 1 : "";
+    static std::size_t at = 0;
     static int done = 0;
     const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    if (next && t > period * (done + 1)) {
-        ++done;
-        Request(std::atoi(next + 1));
-        const char* comma = std::strchr(next + 1, '/');
-        next = comma ? comma : std::strchr(env, ':');
+    if (steps.empty() || t <= period * (done + 1)) {
+        return;
     }
+    ++done;
+    const std::size_t end = std::min(steps.find('/', at), steps.size());
+    const std::string step = steps.substr(at, end - at);
+    at = end < steps.size() ? end + 1 : 0;
+    const std::size_t plus = std::min(step.find('+'), step.size());
+    auto& s = Ps4Settings::Get();
+    for (int u = 0; u < Ps4Settings::UpscalerCount; ++u) {
+        if (step.substr(0, plus) == Ps4Settings::UpscalerName(u)) {
+            s.requested_upscaler = u;
+        }
+    }
+    if (plus < step.size()) {
+        s.sr_mode = Ps4Settings::SrModeFromKey(step.substr(plus + 1));
+    }
+    std::printf("Upscaling cycle: %s\n", step.c_str());
+    Ps4Settings::ChangeUpscaling();
 }
 
 void GUEST_ABI BeginFrame(unsigned char* device) {
@@ -318,9 +400,10 @@ void GUEST_ABI BeginFrame(unsigned char* device) {
         std::printf("Render size: live changes ready up to %d\n", width);
     }
     TestCycle();
-    if (const int width = wanted.load(std::memory_order_relaxed);
-        width && width != current.load(std::memory_order_relaxed)) {
-        Apply(device, width);
+    if (const unsigned generation =
+            Ps4Settings::Get().upscaling_generation.load(std::memory_order_acquire);
+        generation != applied_generation) {
+        ApplyChoices(device, generation);
     }
     begin_frame(device);
 }
@@ -354,20 +437,14 @@ bool Install(unsigned char* image, std::size_t size) {
     return true;
 }
 
-void Request(int width) {
-    const int limit = capacity.load();
-    if (width >= 1280 && width % 16 == 0 && (limit == 0 || width <= limit)) {
-        wanted = width;
-    }
-}
 int Current() {
     return current.load(std::memory_order_relaxed);
 }
 int Capacity() {
     return capacity.load(std::memory_order_relaxed);
 }
-unsigned Changes() {
-    return changes.load();
+bool HoldFlip() {
+    return held_flips.load(std::memory_order_relaxed) > 0 && held_flips.fetch_sub(1) > 0;
 }
 
 } // namespace Ps4RenderSize

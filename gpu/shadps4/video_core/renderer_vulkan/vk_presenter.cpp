@@ -15,6 +15,7 @@
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "ps4_overlay.h"
+#include "ps4_render_size.h"
 #include "ps4_settings.h"
 #include "ps4_graphics.h"
 #include "ps4_menu_pointer.h"
@@ -382,7 +383,7 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
         // whose library loaded but whose instance or device extensions are only enabled once it
         // is the selected upscaler (DLSS needs instance extensions, FSR 4 device extensions).
         // Without the instance case DLSS vanished from the menu once deselected (#33).
-        unsigned mask = 0;
+        unsigned mask = 0, live = 0;
         for (const auto& provider : providers) {
             const bool next_launch = provider.loaded &&
                                      (provider.reason.find("(offered") != std::string::npos ||
@@ -390,9 +391,12 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
                                           std::string::npos);
             if (!provider.available && !next_launch) continue;
             for (int u = 1; u < Ps4Settings::UpscalerCount; ++u) {
-                if (std::string_view(provider.key) == Ps4Settings::UpscalerName(u)) mask |= 1u << u;
+                if (std::string_view(provider.key) != Ps4Settings::UpscalerName(u)) continue;
+                mask |= 1u << u;
+                if (provider.available) live |= 1u << u;
             }
         }
+        Ps4Settings::Get().upscaler_live_mask = live;
         Ps4Settings::Get().upscaler_available_mask = mask;
     }
     pp_pass.Create(device, swapchain.GetSurfaceFormat().format);
@@ -635,6 +639,75 @@ static void DumpRaw(const Instance& instance, Scheduler& scheduler, vk::CommandB
     });
 }
 
+vk::ImageView Presenter::CropFrame(vk::CommandBuffer cmdbuf, VideoCore::Image& image,
+                                   vk::Extent2D part, const VideoCore::ImageViewInfo& view_info) {
+    const auto device = instance.GetDevice();
+    const auto format = image.info.pixel_format;
+    if (!cropped_frame || cropped_size != part || cropped_format != format) {
+        if (cropped_frame) {
+            draw_scheduler.DeferOperation([old = std::move(*cropped_frame)]() mutable {});
+        }
+        cropped_frame.emplace(device, instance.GetAllocator());
+        cropped_frame->Create(vk::ImageCreateInfo{
+            .flags = vk::ImageCreateFlagBits::eMutableFormat,
+            .imageType = vk::ImageType::e2D,
+            .format = format,
+            .extent = {part.width, part.height, 1},
+            .mipLevels = 1,
+            .arrayLayers = 1,
+            .samples = vk::SampleCountFlagBits::e1,
+            .usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst |
+                     vk::ImageUsageFlagBits::eTransferSrc,
+            .initialLayout = vk::ImageLayout::eUndefined,
+        });
+        cropped_size = part;
+        cropped_format = format;
+    }
+    runtime.Transit(&image, vk::ImageLayout::eTransferSrcOptimal,
+                    vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
+    runtime.FlushBarriers();
+    const vk::Image target = *cropped_frame;
+    const auto all = vk::PipelineStageFlagBits2::eAllCommands;
+    const auto transfer = vk::PipelineStageFlagBits2::eTransfer;
+    const vk::ImageMemoryBarrier2 write{
+        .srcStageMask = all,
+        .srcAccessMask = vk::AccessFlagBits2::eNone,
+        .dstStageMask = transfer,
+        .dstAccessMask = vk::AccessFlagBits2::eTransferWrite,
+        .oldLayout = vk::ImageLayout::eUndefined,
+        .newLayout = vk::ImageLayout::eTransferDstOptimal,
+        .image = target,
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    };
+    cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &write});
+    const vk::ImageCopy region{.srcSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                               .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                               .extent = {part.width, part.height, 1}};
+    cmdbuf.copyImage(image.GetImage(), vk::ImageLayout::eTransferSrcOptimal, target,
+                     vk::ImageLayout::eTransferDstOptimal, region);
+    const vk::ImageMemoryBarrier2 read{
+        .srcStageMask = transfer,
+        .srcAccessMask = vk::AccessFlagBits2::eTransferWrite,
+        .dstStageMask = all,
+        .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
+        .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+        .newLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+        .image = target,
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    };
+    cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &read});
+    const vk::ImageView view = Check(device.createImageView({
+        .image = target,
+        .viewType = vk::ImageViewType::e2D,
+        .format = view_info.format,
+        .components = {vk::ComponentSwizzle::eIdentity, vk::ComponentSwizzle::eIdentity,
+                       vk::ComponentSwizzle::eIdentity, vk::ComponentSwizzle::eOne},
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    }));
+    draw_scheduler.DeferOperation([device, view] { device.destroyImageView(view); });
+    return view;
+}
+
 Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& attribute,
                                VAddr cpu_address) {
     // CPU-submitted (non-EOP) flips run between GPU commands (Liverpool::SendCommand), possibly
@@ -653,7 +726,8 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         return env ? std::max(1, std::atoi(env)) : 1;
     }();
     static int frame_dumps_left = 0;
-    if (frame_dump_trigger && std::remove(frame_dump_trigger) == 0) {
+    const bool held = Ps4RenderSize::HoldFlip();
+    if (!held && frame_dump_trigger && std::remove(frame_dump_trigger) == 0) {
         frame_dumps_left = frame_dump_count;
     }
     const bool env_dump = frame_dumps_left > 0;
@@ -678,6 +752,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     if (OrderTsr::Enabled()) {
         draw_scheduler.CommandBuffer(); // the recorder has run: a provider failure is known
     }
+    Ps4Settings::Get().upscaler_failed = ProviderFailed();
     const bool upscaled = OrderTsr::DisplayOverride(cpu_address, tsr_display);
     if (upscaled) {
         display.image = tsr_display.image;
@@ -695,6 +770,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     }
 
     Frame* frame = GetRenderFrame();
+    frame->held = held;
 
     const auto frame_subresources = vk::ImageSubresourceRange{
         .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -772,7 +848,17 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         }
     } else {
         auto& image = texture_cache.GetImage(image_id);
-        if (frame_dump) {
+        const auto part = OrderTsr::FrameExtent(image.info.size.width, image.info.size.height);
+        const bool cropped = part.width < image.info.size.width;
+        if (cropped) {
+            image_view = CropFrame(cmdbuf, image, {part.width, part.height}, view_info);
+        }
+        if (frame_dump && cropped) {
+            DumpRaw(instance, draw_scheduler, cmdbuf, *cropped_frame,
+                    vk::ImageLayout::eTransferSrcOptimal,
+                    part.width, part.height, "display",
+                    artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
+        } else if (frame_dump) {
             runtime.Transit(&image, vk::ImageLayout::eTransferSrcOptimal,
                             vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
             runtime.FlushBarriers();
@@ -781,8 +867,11 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
                     image.info.size.height, "display",
                     artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
         }
-        image_view = guest_view = *image.FindView(view_info).image_view;
-        image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
+        guest_view = *image.FindView(view_info).image_view;
+        if (!cropped) {
+            image_view = guest_view;
+        }
+        image_size = vk::Extent2D{part.width, part.height};
         runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
                         vk::PipelineStageFlagBits2::eFragmentShader,
                         vk::AccessFlagBits2::eShaderRead);
@@ -1048,6 +1137,14 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
             free_cv.notify_one();
         }
     };
+
+    if (frame->held) {
+        frame->held = false;
+        std::scoped_lock fl{free_mutex};
+        free_queue.push(frame);
+        free_cv.notify_one();
+        return;
+    }
 
     // a minimized window has no pixels on Windows (0x0); keep the swapchain and skip
     // presenting until the window is restored.

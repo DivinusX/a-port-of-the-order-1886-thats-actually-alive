@@ -29,4 +29,12 @@ int main() {
     assert(LodBias(1920, 1920) == 0.0f && LodBias(3840, 1920) == 0.0f);
     assert((Output(1920, 800, 3840) == std::array<uint32_t, 2>{3840, 1600}));
     assert((Output(1920, 1080, 3840) == std::array<uint32_t, 2>{3840, 2160}));
+    // The launcher's widths (tests/test_order1886_super_resolution.py) for each output and mode.
+    constexpr int outputs[] = {3840, 2560, 1920};
+    constexpr int widths[3][4] = {{2560, 2256, 1920, 1280}, {1712, 1504, 1280, 1280}, {1280, 1280, 1280, 1280}};
+    for (int o = 0; o < 3; ++o) {
+        for (int mode = 1; mode <= 4; ++mode) {
+            assert(OrderTsrMath::RenderWidth(outputs[o], mode) == widths[o][mode - 1]);
+        }
+    }
 }

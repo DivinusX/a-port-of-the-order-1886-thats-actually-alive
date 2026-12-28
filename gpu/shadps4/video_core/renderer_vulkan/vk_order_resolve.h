@@ -48,6 +48,12 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
 bool RecordCleanResolve(Rasterizer& rasterizer, std::span<const VideoCore::ImageId> images,
                         std::span<const u32> flatbuf);
 
+/// Destroys the provider's context and images, so that the next resolve starts the running upscaler
+/// afresh, without history. The caller has waited for the GPU.
+void ReleaseProvider();
+/// The running provider could not start or stopped; the game's own resolve is used.
+[[nodiscard]] bool ProviderFailed();
+
 /// The scene the running provider reconstructs (vk_order_tsr.h).
 struct ProviderScene {
     bool running = false; ///< a provider context exists and has not failed

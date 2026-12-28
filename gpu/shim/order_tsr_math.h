@@ -41,4 +41,12 @@ constexpr std::array<uint32_t, 2> Output(uint32_t w, uint32_t h, uint32_t output
     return {output_width, uint32_t((uint64_t(h) * output_width + w / 2) / std::max(w, 1u))};
 }
 
+/// Render width of quality mode 0-4 (Ps4Settings::Preset) for an output width: a multiple of 16, at
+/// least the 1280 the game can do. order1886.py super_resolution() has the same rule.
+inline int RenderWidth(int output_width, int mode) {
+    constexpr double ratios[] = {1.0, 1.5, 1.7, 2.0, 3.0};
+    const double ratio = ratios[std::clamp(mode, 0, 4)];
+    return std::max(1280, int(std::nearbyint(output_width / ratio / 16.0)) * 16);
+}
+
 } // namespace OrderTsrMath

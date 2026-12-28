@@ -20,6 +20,7 @@ inline bool IsFsr4(int upscaler) {
     return upscaler == UpscalerFsr4 || upscaler == UpscalerFsr411;
 }
 enum Preset : int { NativeAA = 0, Quality, Balanced, Performance, UltraPerformance, PresetCount };
+inline constexpr int SrOff = -1, SrUnmanaged = -2;
 enum DebugView : int { DebugNone = 0, DebugReactive = 1, DebugMotion = 2, DebugViewCount };
 
 /// Live output resolutions: the upscaler's output and the UI host targets.
@@ -159,6 +160,20 @@ struct Values {
     /// The provider requested_upscaler held at startup: the renderer picks it once, so a menu
     /// change takes effect at the next launch.
     int startup_requested_upscaler = UpscalerOff;
+    /// Live upscaling (Ps4RenderSize): the choices are requested_upscaler, sr_mode, sr_native_width
+    /// and output_res; ChangeUpscaling() has the game thread apply them between two frames.
+    /// sr_mode: a Preset, SrOff, or SrUnmanaged when the launcher did not send one (tsr rules then).
+    std::atomic<int> sr_mode{SrUnmanaged};
+    std::atomic<int> sr_native_width{0}; ///< render width without super resolution, 0 unknown
+    std::atomic<int> sr_output{0};       ///< output width for output_res automatic, 0 unavailable
+    std::atomic<unsigned> upscaling_generation{0};
+    std::atomic<long long> upscaling_changed_ms{0};
+    /// What runs now: the provider and the width it reconstructs (0: no super resolution).
+    std::atomic<int> running_upscaler{UpscalerOff}, running_tsr{0};
+    /// Bit (1 << Upscaler) per provider that can start in this session.
+    std::atomic<unsigned> upscaler_live_mask{0};
+    /// The running provider failed; the game's own image is shown.
+    std::atomic<bool> upscaler_failed{false};
     /// Bit (1 << Upscaler) per temporal provider that loads on this device, set by the renderer.
     std::atomic<unsigned> upscaler_available_mask{0};
     /// The launcher's render width for the next launch (settings.json), 0 when unknown.
@@ -308,5 +323,19 @@ bool CinematicFillVisible();
 float PresetScale(int preset);
 const char* PresetName(int preset);
 const char* UpscalerName(int upscaler);
+
+/// The upscaling a frame should run with: provider, render width (0: as it is), output width of
+/// super resolution (0: off).
+struct Upscaling {
+    int upscaler, render_width, output_width;
+    bool operator==(const Upscaling&) const = default;
+};
+/// What the current choices ask for.
+Upscaling WantedUpscaling();
+/// After changing one of the choices: applied a moment later, once they stay the same.
+void ChangeUpscaling();
+/// The launcher's name of an sr_mode ("native" for SrOff), and back (SrUnmanaged: unknown).
+const char* SrModeKey(int mode);
+int SrModeFromKey(const std::string& key);
 
 } // namespace Ps4Settings

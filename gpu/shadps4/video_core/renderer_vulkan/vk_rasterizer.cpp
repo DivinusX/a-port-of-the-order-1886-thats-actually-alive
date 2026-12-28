@@ -1264,6 +1264,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
 
 void Rasterizer::PrepareTsrDraw(u32 num_indices, u32 num_instances) {
     if (!OrderTsr::Enabled()) {
+        tsr_lod_bias = 0.0f;
         return;
     }
     const auto depth = GetEffectiveDepthStencilState(Regs());

@@ -313,7 +313,7 @@ vk::UniqueInstance CreateInstance(Frontend::WindowSystemType window_type, bool e
     if (const auto [result, offered] = vk::enumerateInstanceExtensionProperties();
         result == vk::Result::eSuccess) {
         std::vector<VkExtensionProperties> available(offered.begin(), offered.end());
-        for (const char* name : SelectedProviderInstanceExtensions(available)) {
+        for (const char* name : ProviderInstanceExtensions(available)) {
             if (std::ranges::none_of(extensions, [&](const char* e) { return std::strcmp(e, name) == 0; })) {
                 extensions.push_back(name);
             }

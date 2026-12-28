@@ -3,9 +3,11 @@
 #include "ps4_cheats.h"
 #include "ps4_graphics.h"
 #include "ps4_mouse_settings.h"
+#include "order_tsr_math.h"
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -159,6 +161,12 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.hdr_knee = std::clamp(percent, HdrKneeMin, HdrKneeMax);
     } else if (key == "tsr") {
         v.tsr = std::clamp(i, 0, 7680);
+    } else if (key == "upscale_preset") {
+        v.sr_mode = SrModeFromKey(value);
+    } else if (key == "render_width") {
+        v.sr_native_width = i >= 1280 && i % 16 == 0 ? i : 0;
+    } else if (key == "sr_output") {
+        v.sr_output = i >= 1280 ? std::min(i, 3840) : 0;
     } else if (key == "live_resolution") {
         v.live_resolution = value == "auto" ? -1 : std::clamp(i, 0, 1);
     } else if (key == "output_res") {
@@ -214,7 +222,8 @@ void Load() {
         {"ORDER1886_SUN_SYNC", "sun_sync"},                {"ORDER1886_HTILE_DRAW_EXPAND", "htile_expand"},
         {"ORDER1886_HDR", "hdr"},                          {"ORDER1886_HDR_PAPER_WHITE", "hdr_paper_white"},
         {"ORDER1886_HDR_PEAK", "hdr_peak"},                {"ORDER1886_HDR_KNEE", "hdr_knee"},
-        {"ORDER1886_TSR", "tsr"},
+        {"ORDER1886_TSR", "tsr"},                          {"ORDER1886_SR_MODE", "upscale_preset"},
+        {"ORDER1886_SR_OUTPUT", "sr_output"},              {"ORDER1886_SR_NATIVE_WIDTH", "render_width"},
     };
     for (const auto& [env, key] : env_keys) {
         if (const char* value = std::getenv(env); value && value[0]) {
@@ -247,6 +256,11 @@ void Load() {
     v.startup_preset = v.preset;
     v.startup_upscaler = v.upscaler;
     v.startup_requested_upscaler = v.requested_upscaler;
+    if (v.sr_mode != SrUnmanaged) {
+        v.upscaling_generation = 1; // the first frame brings the scene to its size
+    }
+    v.running_upscaler = v.requested_upscaler.load();
+    v.running_tsr = v.requested_upscaler != UpscalerOff ? v.tsr.load() : 0;
     v.startup_object_motion = v.object_motion;
     v.startup_output_res = v.output_res;
     v.startup_live_resolution = v.live_resolution;
@@ -367,6 +381,9 @@ void Save() {
     // switch the player back to the game's own resolve at the next launch.
     if (v.requested_upscaler != UpscalerOff) {
         std::fprintf(file, "upscaler=%s\n", UpscalerName(v.requested_upscaler));
+    }
+    if (v.sr_mode != SrUnmanaged) {
+        std::fprintf(file, "upscale_preset=%s\n", SrModeKey(v.sr_mode));
     }
     // F1 > Output resolution, in the launcher's own format (output_resolution).
     const int out = v.output_res;
@@ -787,6 +804,47 @@ const char* PresetName(int preset) {
     static constexpr const char* names[PresetCount] = {"Native AA", "Quality", "Balanced",
                                                        "Performance", "Ultra Performance"};
     return names[std::clamp(preset, 0, PresetCount - 1)];
+}
+
+namespace {
+constexpr const char* SrModeKeys[PresetCount] = {"native_aa", "quality", "balanced", "performance",
+                                                 "ultra_performance"};
+}
+
+const char* SrModeKey(int mode) {
+    return mode < 0 ? "native" : SrModeKeys[std::min(mode, PresetCount - 1)];
+}
+
+int SrModeFromKey(const std::string& key) {
+    for (int mode = 0; mode < PresetCount; ++mode) {
+        if (key == SrModeKeys[mode]) return mode;
+    }
+    return key == "native" ? SrOff : SrUnmanaged;
+}
+
+Upscaling WantedUpscaling() {
+    const auto& v = Get();
+    const int upscaler = v.requested_upscaler, mode = v.sr_mode, native = v.sr_native_width;
+    if (mode == SrUnmanaged) {
+        return {upscaler, 0, upscaler == UpscalerOff ? 0 : v.tsr.load()};
+    }
+    // The providers order1886.py qualifies for it (SUPER_RESOLUTION_PROVIDERS).
+    if (mode == SrOff || v.sr_output == 0 || (upscaler != UpscalerFsr3 && upscaler != UpscalerDlss)) {
+        return {upscaler, native, 0};
+    }
+    if (mode == NativeAA) {
+        return {upscaler, native, native};
+    }
+    const int choice = v.output_res;
+    const int output = choice >= 0 && choice < OutputCount ? OutputWidths[choice] : v.sr_output.load();
+    return {upscaler, OrderTsrMath::RenderWidth(output, mode), output};
+}
+
+void ChangeUpscaling() {
+    auto& v = Get();
+    v.upscaling_changed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now().time_since_epoch()).count();
+    v.upscaling_generation.fetch_add(1, std::memory_order_release);
 }
 
 const char* UpscalerName(int upscaler) {

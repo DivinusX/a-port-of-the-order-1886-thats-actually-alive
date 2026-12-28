@@ -32,18 +32,24 @@ class Rasterizer;
 
 namespace OrderTsr {
 
-/// The presented width asked for (runtime.ini tsr, ORDER1886_TSR), 0 when the feature is off or
-/// no provider was chosen. Read once: a change needs a restart.
+/// The width super resolution presents now, 0 when it is off. Changes only in Switch().
 [[nodiscard]] u32 OutputWidth();
 [[nodiscard]] inline bool Enabled() {
     return OutputWidth() != 0;
 }
+
+/// Changes the provider and the presented width between two frames. On the GPU thread, with no
+/// frame in flight; everything of the old choice, its history included, is dropped.
+void Switch(Rasterizer& rasterizer, int upscaler, u32 output_width);
 
 /// T for a w x h image of the game.
 struct Extent {
     u32 width, height;
 };
 [[nodiscard]] Extent OutputExtent(u32 w, u32 h);
+/// The part of a w x h display buffer the game draws: the top-left corner while it renders below
+/// the size it was started with (ps4_render_size.h), otherwise all of it.
+[[nodiscard]] Extent FrameExtent(u32 w, u32 h);
 
 /// What a graphics draw is, for DrawJitter.
 struct SceneDraw {

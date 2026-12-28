@@ -61,12 +61,15 @@ def save_settings(path: Path, values: dict) -> None:
 
 
 def render_width(values: dict) -> int:
-    """The width the game renders at: a preset, the custom width when the preset is 0, or what the
-    super resolution mode asks for."""
-    from order1886 import super_resolution
+    """The player's own render width: a preset, or the custom width when the preset is 0."""
     width = values.get("render_width", 1920)
-    width = values.get("custom_render_width", 3200) if width == 0 else width
-    return super_resolution({**values, "render_width": width})[0]
+    return values.get("custom_render_width", 3200) if width == 0 else width
+
+
+def prepared_width(values: dict) -> int:
+    """The width the game is prepared for; super resolution modes render at or below it."""
+    from order1886 import prepared_width as launch_width
+    return launch_width({**values, "render_width": render_width(values)})
 
 
 def game_system_language(values: dict):
@@ -299,13 +302,13 @@ def validate_launch_game(game: Path, values: dict) -> None:
                                   values.get("mod_order", []))
     # Size and framing first, so a width the framing cannot reach says so rather than looking
     # like an executable mismatch below.
-    order1886.resolution.recipe(render_width(values), values.get("aspect_ratio", "original"))
+    order1886.resolution.recipe(prepared_width(values), values.get("aspect_ratio", "original"))
     game = (game if game.is_absolute() else ROOT / game).resolve()
     metadata = order1886.inspect_game(game)
     try:
         order1886.timing.validate_source(game / "eboot.bin", values.get("frame_rate", 30), metadata)
         order1886.display.validate_source(game / "eboot.bin", values.get("aspect_ratio", "original"), metadata)
-        order1886.resolution.validate_source(game / "eboot.bin", render_width(values), metadata,
+        order1886.resolution.validate_source(game / "eboot.bin", prepared_width(values), metadata,
                                              values.get("aspect_ratio", "original"))
         order1886.post_effects.validate_source(
             game / "eboot.bin", [key for key in order1886.post_effects.EFFECTS if values.get(key, True) is False],

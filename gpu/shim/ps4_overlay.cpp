@@ -16,6 +16,8 @@
 #include <SDL3/SDL.h>
 #include "ps4_settings.h"
 #include "ps4_graphics.h"
+#include "ps4_render_size.h"
+#include "order_tsr_math.h"
 #include "ps4_perf_stats.h"
 #include "ps4_guest_image.h"
 #include "ps4_cheats.h"
@@ -1040,10 +1042,18 @@ void ApplyQualityAnisotropy(int index) {
 }
 
 // ---- Render resolution, upscaling and sharpening (Screen) ---------------------------------
-// The render width is a patch the launcher applies when it prepares the game, so the menu
-// stores it in the launcher's settings.json for the next launch. Linear/FSR 1 and sharpening
-// are read by the presenter every frame; a temporal provider (FSR 3.1, FSR 4, DLAA) is picked
-// once at startup, so it is written to runtime.ini (the launcher imports it) for the next launch.
+// The launcher prepares the game for the largest size it may need; up to that the render width,
+// the provider (FSR 3.1, DLSS) and the super resolution mode change while the game runs
+// (ps4_render_size.h). A larger width and FSR 4 wait for the next launch. The width is stored in
+// the launcher's settings.json, the rest in runtime.ini, which the launcher imports.
+bool LiveUpscaling() {
+    return Ps4RenderSize::Current() > 0 && Ps4Settings::Get().sr_mode != Ps4Settings::SrUnmanaged;
+}
+bool LiveProvider(int upscaler) {
+    return LiveUpscaling() && (upscaler == Ps4Settings::UpscalerOff ||
+                               (Ps4Settings::Get().upscaler_live_mask.load() >> upscaler & 1u));
+}
+
 constexpr int RenderWidths[] = {1280, 1600, 1920, 2560, 3200, 3840};
 std::vector<int> render_choices;
 
@@ -1052,6 +1062,11 @@ void ApplyRenderWidth(int index) {
     const int width = render_choices[size_t(index)];
     if (!Ps4Settings::StoreForNextLaunch(width, 0, -1)) {
         ShowNotice("Could not save the render resolution: set it in the launcher.", 6000);
+        return;
+    }
+    if (LiveUpscaling() && width <= Ps4RenderSize::Capacity()) {
+        Ps4Settings::Get().sr_native_width = width;
+        Ps4Settings::ChangeUpscaling();
         return;
     }
     ShowNotice("Render resolution " + std::to_string(width) +
@@ -1103,7 +1118,13 @@ void ApplyUpscaling(int index) {
     auto& s = Ps4Settings::Get();
     const UpscalingChoice& choice = upscaling_choices[size_t(index)];
     s.fsr1 = choice.fsr1;                 // live: the presenter reads it every frame
-    s.requested_upscaler = choice.upscaler; // next launch: runtime.ini upscaler= on close
+    s.requested_upscaler = choice.upscaler; // runtime.ini upscaler= on close
+    Ps4Settings::ChangeUpscaling();
+}
+
+void ApplySuperResolution(int index) { // 0 Off, then Ps4Settings::Preset
+    Ps4Settings::Get().sr_mode = std::clamp(index, 0, int(Ps4Settings::PresetCount)) - 1;
+    Ps4Settings::ChangeUpscaling();
 }
 
 constexpr int SharpenSteps = 5; // Off, 25, 50, 75, 100 %
@@ -1698,15 +1719,20 @@ std::vector<Row> BuildRows(int tab) {
                     "Output resolution",
                     "The size the finished picture is scaled to before it is fitted to the window. "
                     "Automatic follows the window. The game still renders its scene at its own size.",
-                    size_note, [](int index) { Ps4Settings::Get().output_res = OutputChoices[index]; }});
+                    size_note, [](int index) {
+                        Ps4Settings::Get().output_res = OutputChoices[index];
+                        Ps4Settings::ChangeUpscaling();
+                    }});
 
     // Render resolution: what the game itself renders at (next launch).
     {
         render_choices.assign(std::begin(RenderWidths), std::end(RenderWidths));
         const int reconstructed = s.tsr_render_width.load();
         const int now = reconstructed > 0 ? reconstructed : s.image_width.load();
-        // The launcher's super resolution mode chooses the render width itself.
-        const bool chosen = s.startup_requested_upscaler != Ps4Settings::UpscalerOff && s.tsr > now;
+        // The super resolution mode chooses the render width itself.
+        const auto wanted = Ps4Settings::WantedUpscaling();
+        const bool chosen = wanted.output_width > 0 && s.sr_mode != Ps4Settings::NativeAA;
+        const bool live = LiveUpscaling();
         const int next = chosen ? now : s.launcher_render_width.load();
         if (next > 0 && std::find(render_choices.begin(), render_choices.end(), next) == render_choices.end()) {
             render_choices.push_back(next);
@@ -1723,10 +1749,13 @@ std::vector<Row> BuildRows(int tab) {
         if (now > 0) {
             note = "The game renders " + std::to_string(now) + " wide now.";
         }
-        const bool pending = !chosen && next > 0 && now > 0 && next != now;
+        const bool pending = !chosen && next > 0 && now > 0 &&
+                             (live ? next > Ps4RenderSize::Capacity() : next != now);
         if (chosen) {
-            note += " Super resolution rebuilds it at " + std::to_string(s.tsr.load()) +
-                    " wide. Change its quality mode in the launcher.";
+            note += " Super resolution picks this size and rebuilds the picture at " +
+                    std::to_string(wanted.output_width) + " wide.";
+        } else if (live) {
+            note += " Sizes up to " + std::to_string(Ps4RenderSize::Capacity()) + " wide change right away.";
         }
         if (pending) {
             note += " Restart the game to render at " + std::to_string(next) + " wide (the launcher prepares the game again once).";
@@ -1736,8 +1765,8 @@ std::vector<Row> BuildRows(int tab) {
                         "The size the game itself renders at: every pass, from the scene to the final "
                         "image, runs at this width, and the height follows the framing. Higher is "
                         "sharper and costs GPU time and memory; Output resolution only scales the "
-                        "finished picture. Applies at the next launch: the launcher prepares the game "
-                        "for the new size. Sizes other than 1920 are experimental.",
+                        "finished picture. A size above the one the launcher prepared the game for "
+                        "applies at the next launch. Sizes other than 1920 are experimental.",
                         next > 0 ? note : std::string("Not available: the launcher's settings file was not found. Set it in the launcher."),
                         ApplyRenderWidth});
         if (pending) {
@@ -1757,19 +1786,22 @@ std::vector<Row> BuildRows(int tab) {
         };
         offer(Ps4Settings::UpscalerFsr3, "FSR 3.1 AA + FSR 1");
         offer(Ps4Settings::UpscalerFsr4, "FSR 4 + FSR 1");
-        offer(Ps4Settings::UpscalerDlss, "DLSS (DLAA) + FSR 1");
+        offer(Ps4Settings::UpscalerDlss, "DLSS + FSR 1");
         std::vector<std::string> labels;
         int current = s.fsr1 ? 1 : 0;
         for (size_t i = 0; i < upscaling_choices.size(); ++i) {
             labels.push_back(upscaling_choices[i].label);
             if (requested != Ps4Settings::UpscalerOff && upscaling_choices[i].upscaler == requested) current = int(i);
         }
-        const int running = s.startup_requested_upscaler;
-        const bool pending = requested != running;
+        const int running = s.running_upscaler;
+        const bool pending = requested != running && !LiveProvider(requested);
         std::string note;
         if (running != Ps4Settings::UpscalerOff) {
-            note = std::string("Running now: ") + (running == Ps4Settings::UpscalerFsr3 ? "FSR 3.1" : running == Ps4Settings::UpscalerDlss ? "DLSS (DLAA)" : "FSR 4") +
+            note = std::string("Running now: ") + (running == Ps4Settings::UpscalerFsr3 ? "FSR 3.1" : running == Ps4Settings::UpscalerDlss ? "DLSS" : "FSR 4") +
                    " replaces the game's temporal anti-aliasing.";
+        }
+        if (s.upscaler_failed) {
+            note = "The selected upscaler could not run: the game's own anti-aliasing is used.";
         }
         if (pending) {
             note += std::string(note.empty() ? "" : " ") + "Restart the game to " +
@@ -1777,12 +1809,51 @@ std::vector<Row> BuildRows(int tab) {
         }
         rows.push_back({nullptr, "Upscaling", Kind::Choice, labels, current, true, "Upscaling",
                         "How the game's picture reaches the output size. Linear stretches it; FSR 1 "
-                        "scales it with edge-aware upsampling (both change right away). FSR 3.1, "
-                        "FSR 4 and DLSS (DLAA) also replace the game's temporal anti-aliasing at the render "
-                        "size, then FSR 1 scales the result; they start at the next launch. When the "
+                        "scales it with edge-aware upsampling . FSR 3.1, "
+                        "FSR 4 and DLSS also replace the game's temporal anti-aliasing, then FSR 1 scales "
+                        "what is left. Changes apply after a short pause; FSR 4 needs a restart. When the "
                         "output matches the render size, FSR 1 has nothing to scale and does not run. "
                         "Only the ones this GPU supports are listed (DLSS: Windows with an RTX GPU).",
                         note, ApplyUpscaling});
+        if (pending) {
+            rows.back().badge = "Restart";
+        }
+    }
+
+    // Temporal super resolution (vk_order_tsr.h): the scene renders smaller, the provider rebuilds it.
+    if (LiveUpscaling()) {
+        const int provider = s.requested_upscaler, mode = s.sr_mode;
+        const bool can = (provider == Ps4Settings::UpscalerFsr3 || provider == Ps4Settings::UpscalerDlss) &&
+                         LiveProvider(provider) && s.sr_output > 0;
+        const int choice = s.output_res;
+        const int output = choice >= 0 && choice < Ps4Settings::OutputCount ? Ps4Settings::OutputWidths[choice]
+                                                                            : s.sr_output.load();
+        std::vector<std::string> labels{"Off"};
+        for (int m = 0; m < Ps4Settings::PresetCount; ++m) {
+            const int width = m == Ps4Settings::NativeAA ? s.sr_native_width.load() : OrderTsrMath::RenderWidth(output, m);
+            labels.push_back((m == Ps4Settings::NativeAA && provider == Ps4Settings::UpscalerDlss
+                                  ? std::string("DLAA") : std::string(Ps4Settings::PresetName(m))) +
+                             " (" + std::to_string(width) + ")");
+        }
+        const auto wanted = Ps4Settings::WantedUpscaling();
+        const bool pending = can && wanted.render_width > Ps4RenderSize::Capacity();
+        std::string note;
+        if (!can) {
+            note = "Choose FSR 3.1 or DLSS under Upscaling first.";
+        } else if (pending) {
+            note = "This mode renders larger than the game was prepared for: restart to use it.";
+        } else if (s.running_tsr > 0 && !s.upscaler_failed) {
+            note = "Running now: " + std::to_string(Ps4RenderSize::Current()) + " wide rebuilt to " +
+                   std::to_string(s.running_tsr.load()) + ".";
+        }
+        rows.push_back({nullptr, "Super resolution", Kind::Choice, labels, std::max(mode, -1) + 1, can,
+                        "Super resolution",
+                        "The game renders its scene smaller (the width in brackets) and FSR 3.1 or DLSS "
+                        "rebuilds the output size from several frames, so the graphics card does less "
+                        "work. It raises the frame rate only where the graphics card is the limit. The "
+                        "game cannot render below 1280 wide. The picture pauses briefly at a change. "
+                        "Experimental.",
+                        note, ApplySuperResolution});
         if (pending) {
             rows.back().badge = "Restart";
         }

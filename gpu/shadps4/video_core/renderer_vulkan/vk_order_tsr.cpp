@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "order_tsr_math.h"
+#include "ps4_render_size.h"
 #include "ps4_settings.h"
 #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -66,6 +67,12 @@ struct OwnImage {
         format = f;
         size = wanted;
         return true;
+    }
+
+    /// The caller has waited for the GPU.
+    void Release() {
+        views.clear();
+        image.reset();
     }
 
     vk::ImageView View(const Instance& instance, vk::Format f, vk::ImageAspectFlags aspect) {
@@ -193,16 +200,41 @@ vk::Format HostFormat(const Instance& instance, const VideoCore::Image& image, v
 } // namespace
 
 u32 OutputWidth() {
-    static const u32 width = [] {
-        const auto& settings = Ps4Settings::Get();
-        const int wanted = settings.tsr;
-        if (wanted <= 0 || settings.startup_requested_upscaler == Ps4Settings::UpscalerOff) {
-            return 0u;
-        }
-        std::printf("TSR: on, output width %d (experimental)\n", wanted);
-        return u32(wanted);
-    }();
-    return width;
+    return u32(Ps4Settings::Get().running_tsr.load(std::memory_order_relaxed));
+}
+
+void Switch(Rasterizer& rasterizer, int upscaler, u32 output_width) {
+    rasterizer.DrainDrawPipe();
+    rasterizer.GetRuntime().GetScheduler().Finish();
+    ReleaseProvider();
+    auto& s = S();
+    for (OwnImage* image : {&s.tone, &s.ldr, &s.display, &s.depth[0], &s.depth[1]}) {
+        image->Release();
+    }
+    s.phase = Phase::Idle;
+    s.jittered_depth = s.known_depth = {};
+    s.last_jitter = {};
+    s.stage = Stage::None;
+    s.tone_id = s.ldr_id = s.display_id = {};
+    s.depth_of = {};
+    s.display_address = 0;
+    s.display_valid = s.flipped = false;
+    s.composed = 0;
+    auto& settings = Ps4Settings::Get();
+    settings.running_upscaler = upscaler;
+    settings.running_tsr = int(output_width);
+    settings.upscaler_failed = false;
+    std::printf("Upscaler: running %s, output width %u (0: no super resolution)\n",
+                Ps4Settings::UpscalerName(upscaler), output_width);
+    std::fflush(stdout);
+}
+
+Extent FrameExtent(u32 w, u32 h) {
+    const int width = Ps4RenderSize::Current();
+    if (width == 0 || width >= Ps4RenderSize::Capacity() || w != u32(Ps4RenderSize::Capacity())) {
+        return {w, h};
+    }
+    return {u32(width), std::min(h, u32(Ps4RenderSize::HeightFor(width)))};
 }
 
 Extent OutputExtent(u32 w, u32 h) {
@@ -375,12 +407,12 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         }
         // One format for every 32-bit display buffer (views reinterpret it): buffers that differ in
         // format alone must not make it a new image every frame (vk_order_hdr.cpp, #66).
+        const auto size = FrameExtent(image.info.size.width, image.info.size.height);
         s.display.Ensure(instance, scheduler, vk::Format::eR8G8B8A8Unorm,
-                         OutputExtent(image.info.size.width, image.info.size.height),
+                         OutputExtent(size.width, size.height),
                          color_usage | vk::ImageUsageFlagBits::eTransferSrc);
         Barrier(scheduler, *s.display.image, color_aspect);
         target(s.display, HostFormat(instance, image, draw.color_view->format));
-        const auto& size = image.info.size;
         replay.scale = {float(s.display.size.width) / float(size.width),
                         float(s.display.size.height) / float(size.height)};
         replay.from = s.ldr_id;
@@ -402,7 +434,9 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
 
     const auto base = on_display ? s.display_id : s.ldr_id;
     auto& own = on_display ? s.display : s.ldr;
-    const auto& base_size = texture_cache.GetImage(base).info.size;
+    const auto& base_image = texture_cache.GetImage(base).info.size;
+    const auto base_size = on_display ? FrameExtent(base_image.width, base_image.height)
+                                      : Extent{base_image.width, base_image.height};
     const bool draws_color = bool(draw.color);
     if (draws_color ? draw.color != base : !draw.depth) {
         return false; // an off-screen HUD layer keeps the game's size
@@ -415,8 +449,10 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
     if (draw.depth) {
         // The masks (stencil) of HUD movies are drawn right before what they clip.
         const auto& image = texture_cache.GetImage(draw.depth);
-        if (image.info.size.width != base_size.width || image.info.size.height != base_size.height ||
-            image.info.num_samples != 1) {
+        const auto& size = image.info.size;
+        const bool same = (size.width == base_size.width && size.height == base_size.height) ||
+                          (size.width == base_image.width && size.height == base_image.height);
+        if (!same || image.info.num_samples != 1) {
             return false;
         }
         const auto format = HostFormat(instance, image, image.info.pixel_format);

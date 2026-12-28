@@ -63,7 +63,23 @@ class SuperResolutionTests(unittest.TestCase):
         settings = {'presentation_filter': 'fsr3', 'output_resolution': '3840x2160', 'upscale_preset': 'quality'}
         values = ini(settings)
         self.assertEqual((values['tsr'], values['upscaler'], values['render_resolution']), ('3840', 'fsr3', '2560x1067'))
-        self.assertEqual(common.render_width({**settings, 'render_width': 0, 'custom_render_width': 3200}), 2560)
+        self.assertEqual((values['upscale_preset'], values['render_width'], values['sr_output']),
+                         ('quality', '1920', str(order1886.super_resolution({**settings, 'output_resolution': 'automatic'})[1])))
+
+    def test_the_game_is_prepared_for_every_size_the_menu_switches_to(self):
+        for settings, want in (({}, 1920), ({'upscale_preset': 'performance'}, 2560),
+                               ({'upscale_preset': 'performance', 'render_width': 3840}, 3840),
+                               ({'upscale_preset': 'quality', 'presentation_filter': 'fsr1'}, 1920),
+                               ({'upscale_preset': 'quality', 'render_width': 0, 'custom_render_width': 3200}, 3200)):
+            with self.subTest(settings=settings):
+                values = {'presentation_filter': 'dlss', 'output_resolution': '3840x2160', **settings}
+                self.assertEqual(common.prepared_width(values), want)
+
+    def test_the_menu_mode_comes_back_to_the_launcher(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'runtime.ini').write_text('upscaler=dlss\npresentation_filter=fsr1\nupscale_preset=balanced\nmenu_settings=2\n')
+            self.assertEqual(order1886.menu_settings_import(folder, {'presentation_filter': 'fsr1', 'upscale_preset': 'native'}),
+                             {'presentation_filter': 'dlss', 'upscale_preset': 'balanced'})
 
     def test_an_unknown_mode_is_refused(self):
         with self.assertRaises(ValueError):

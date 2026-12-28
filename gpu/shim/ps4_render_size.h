@@ -6,7 +6,7 @@
 // Retail never calls it, and its display part fails (it opens the display again), so the
 // runtime calls the other parts, in the same order. The runtime points the device's begin-frame method (one entry of its
 // function table, called on the render thread before anything of the frame is recorded) at
-// itself; when another size is wanted it waits until the GPU has finished all submitted work and
+// itself; when the player chose other upscaling (Ps4Settings::ChangeUpscaling) it waits until the GPU has finished all submitted work and
 // runs that path. Otherwise a frame pays one comparison.
 //
 // The display buffers cannot follow (their resize is a stub on this platform): they keep the
@@ -34,14 +34,12 @@ constexpr int SceneHeightFor(int width) {
 /// verified build. Before the image's pages are protected.
 bool Install(unsigned char* image, std::size_t size);
 
-/// Asks for a render width; it applies at the next frame. Ignored above Capacity().
-void Request(int width);
-
 /// The width of the frames drawn now, 0 until the first frame or without the method installed.
 int Current();
 /// The width the display buffers and memory pools were made for, 0 as above.
 int Capacity();
-/// Number of size changes done.
-unsigned Changes();
+/// True for the few flips after a change: the last frame of the old size arrives late, and the
+/// first of the new one has no history (its exposure flashes). Once per flip.
+bool HoldFlip();
 
 } // namespace Ps4RenderSize
