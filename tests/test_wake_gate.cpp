@@ -190,6 +190,20 @@ static void Pool() {
     }
     stop = true;
     other.join();
+    // A copy thread already has the only copy: the waiter cannot help, so it blocks every round.
+    for (unsigned round = 0; round < 100; ++round) {
+        std::atomic<bool> started{false};
+        Ps4Copy::Async([&] {
+            started = true;
+            const auto until = Clock::now() + std::chrono::microseconds(900);
+            while (Clock::now() < until) {
+            }
+        });
+        while (!started.load()) {
+            __builtin_ia32_pause();
+        }
+        Ps4Copy::WaitAsync();
+    }
     // The caller runs out of items while a copy thread still has one: it has to wait for it.
     const auto caller = std::this_thread::get_id();
     for (unsigned round = 0; round < 300; ++round) {
@@ -224,6 +238,7 @@ int main() {
     setenv("ORDER1886_COPY_THREADS", "2", 1);
     setenv("ORDER1886_WAKE", "1", 0);
 #endif
+    assert(WakeUps() == (std::getenv("ORDER1886_WAKE")[0] == '1'));
     if (!WakeUps()) { // the default: the same waits on timed sleeps, and nothing ever blocks
         SchedulerWaits(300);
         Pool();
