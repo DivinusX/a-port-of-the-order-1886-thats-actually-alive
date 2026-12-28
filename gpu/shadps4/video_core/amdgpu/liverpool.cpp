@@ -26,6 +26,7 @@
 #include "core/libraries/videoout/driver.h"
 #include "core/memory.h"
 #include "core/platform.h"
+#include "video_core/amdgpu/compute_pipe.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "ps4_write_log.h"
 #include "video_core/amdgpu/pm4_cmds.h"
@@ -105,11 +106,7 @@ namespace {
 // Unlike TOport, b and c are handed over before WaitHostCopies(), which drains the pipe itself,
 // f is new, and every other command still drains after a pipelined one.
 bool ComputePart(char part) {
-    static const std::string parts = [] {
-        const char* env = std::getenv("ORDER1886_COMPUTE_PIPE");
-        const std::string value = env ? env : "0";
-        return value == "1" ? std::string("abcdefg") : value;
-    }();
+    static const std::string parts = ParseComputeParts(std::getenv("ORDER1886_COMPUTE_PIPE"));
     return parts.find(part) != std::string::npos && !Ps4Toggle::Disabled(Ps4Toggle::ComputePipe);
 }
 
@@ -409,11 +406,6 @@ struct ComputeRelease {
     u32 pipe_id;
 };
 
-bool HasImmediateLabel(const PM4CmdReleaseMem& release) {
-    return release.data_sel.Value() == DataSelect::Data32Low ||
-           release.data_sel.Value() == DataSelect::Data64;
-}
-
 void RunComputeReleaseMem(Vulkan::Rasterizer& rasterizer, const u8* data) {
     const auto job = *reinterpret_cast<const ComputeRelease*>(data);
     // Not deferred to the Vulkan recording thread as graphics fences are: TOport saw loading
@@ -426,34 +418,6 @@ void RunComputeReleaseMem(Vulkan::Rasterizer& rasterizer, const u8* data) {
             Platform::IrqC::Instance()->Signal(static_cast<Platform::InterruptId>(job.pipe_id));
         },
         [](VAddr, u16, u16) { UNREACHABLE_MSG("GDS release handed to the draw pipe"); });
-}
-
-/// Whether the compute packet at the front of `acb` may run while the draw recording thread is
-/// still busy. Packets that write a label here wait themselves unless their part is on.
-bool ComputePacketPipelined(std::span<const u32> acb) {
-    const auto* header = reinterpret_cast<const PM4Header*>(acb.data());
-    if (header->type != 3 || header->type3.NumWords() + 1 > acb.size()) {
-        return false;
-    }
-    switch (header->type3.opcode) {
-    case PM4ItOpcode::Nop:
-    case PM4ItOpcode::SetShReg:
-    case PM4ItOpcode::SetQueueReg:
-    case PM4ItOpcode::DispatchDirect:
-    case PM4ItOpcode::DispatchIndirect:
-    case PM4ItOpcode::AcquireMem:
-    case PM4ItOpcode::EventWrite:
-    case PM4ItOpcode::WaitRegMem:
-    case PM4ItOpcode::WriteData:
-    case PM4ItOpcode::IndirectBuffer:
-        return true;
-    case PM4ItOpcode::DmaData:
-        return ComputePart('f');
-    case PM4ItOpcode::ReleaseMem:
-        return HasImmediateLabel(*reinterpret_cast<const PM4CmdReleaseMem*>(header));
-    default:
-        return false;
-    }
 }
 
 void RunEventWriteEos(Vulkan::Rasterizer& rasterizer, const u8* data) {
@@ -513,6 +477,28 @@ void Liverpool::NotePendingValue(VAddr address, u64 data, u32 num_bytes) {
     }
     pending_fences.push_back({address, data, num_bytes, rasterizer->DrawPipeHead()});
     rasterizer->NotePendingGpuWrite(address, num_bytes);
+}
+
+void Liverpool::NotePendingUnknown(VAddr address, u64 size) {
+    if (ComputePart('a')) {
+        std::erase_if(pending_fences, [&](const PendingFence& fence) {
+            return fence.address < address + size && address < fence.address + fence.num_bytes;
+        });
+    }
+}
+
+bool Liverpool::WaitMetInOrder(const PM4CmdWaitRegMem& wait) {
+    if (rasterizer && wait.mem_space.Value() == PM4CmdWaitRegMem::MemSpace::Memory) {
+        const VAddr address = wait.Address<VAddr>();
+        if (u32 value; !Ps4Toggle::Disabled(Ps4Toggle::PendingFenceWaits) &&
+                       PendingFenceValue(address, value)) {
+            return wait.TestValue(value);
+        }
+        if (rasterizer->PendingWriteOverlaps(address, sizeof(u32))) {
+            rasterizer->DrainDrawPipe(static_cast<u32>(PM4ItOpcode::WaitRegMem));
+        }
+    }
+    return wait.Test(regs.reg_array);
 }
 
 bool Liverpool::PendingFenceValue(VAddr address, u32& value) {
@@ -867,6 +853,10 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
     }
 
     const auto base_addr = reinterpret_cast<uintptr_t>(dcb.data());
+    if (rasterizer && ComputePart('a') && !dcb.empty() &&
+        rasterizer->PendingWriteOverlaps(base_addr, dcb.size_bytes())) {
+        rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute);
+    }
     while (!dcb.empty()) {
         ProcessCommands();
 
@@ -1320,6 +1310,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                      dma_data->dst_sel == DmaDataDst::MemoryUsingL2)) {
                     rasterizer->NotePendingGpuWrite(dma_data->DstAddress<VAddr>(),
                                                     dma_data->NumBytes());
+                    NotePendingUnknown(dma_data->DstAddress<VAddr>(), dma_data->NumBytes());
                     if (ComputePart('d') && dma_data->src_sel == DmaDataSrc::Data &&
                         (dma_data->NumBytes() == 4 || dma_data->NumBytes() == 8)) {
                         NotePendingValue(dma_data->DstAddress<VAddr>(),
@@ -1340,7 +1331,10 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                                            Ps4WriteLog::WriteDataIntent);
                     if (rasterizer->RunInOrder(&RunWriteData, header, (count + 1) * sizeof(u32),
                                                Ps4Toggle::PipelinedMemoryWrites)) {
-                        NotePendingWrite(*write_data, (count - 2) * sizeof(u32));
+                        // `count` is one more than the data: kept as it was with the pipe off.
+                        const u32 noted = (count - (ComputePart('a') ? 3 : 2)) * sizeof(u32);
+                        NotePendingUnknown(write_data->Address<VAddr>(), noted);
+                        NotePendingWrite(*write_data, noted);
                         rasterizer->NotePendingGpuWrite(write_data->Address<VAddr>(),
                                                         (count - 2) * sizeof(u32));
                     }
@@ -1401,6 +1395,25 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                     vo_port->WaitVoLabel([&] { return wait_reg_mem->Test(regs.reg_array); });
                     break;
                 }
+                if (rasterizer && ComputePart('a')) {
+                    bool yielded = !ComputePart('e');
+                    for (bool polled = false; !WaitMetInOrder(*wait_reg_mem);) {
+                        if (yielded && !rasterizer->DrawPipeIdle()) {
+                            rasterizer->DrainDrawPipe(static_cast<u32>(opcode));
+                            continue;
+                        }
+                        g_wait_stalled = yielded && polled;
+                        polled = yielded;
+                        yielded = true;
+                        YIELD_GFX();
+                    }
+                    // Met by a value still queued: so may be a patch of the commands after it.
+                    if (rasterizer->PendingWriteOverlaps(reinterpret_cast<VAddr>(dcb.data()),
+                                                         dcb.size_bytes())) {
+                        rasterizer->DrainDrawPipe(static_cast<u32>(opcode));
+                    }
+                    break;
+                }
                 // a fence handed to the draw recording thread counts as written: that
                 // thread runs everything in stream order.
                 if (u32 value; wait_reg_mem->mem_space.Value() ==
@@ -1413,19 +1426,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 // Else the value may come from a fence that thread has yet to write: let it
                 // catch up before yielding to other queues.
                 bool polled = false;
-                bool yielded = !ComputePart('e');
                 while (!wait_reg_mem->Test(regs.reg_array)) {
-                    if (!yielded) {
-                        yielded = true;
-                        YIELD_GFX();
-                        if (u32 value; wait_reg_mem->mem_space.Value() ==
-                                           PM4CmdWaitRegMem::MemSpace::Memory &&
-                                       PendingFenceValue(wait_reg_mem->Address<VAddr>(), value) &&
-                                       wait_reg_mem->TestValue(value)) {
-                            break;
-                        }
-                        continue;
-                    }
                     if (rasterizer && !rasterizer->DrawPipeIdle()) {
                         rasterizer->DrainDrawPipe(static_cast<u32>(opcode));
                         continue;
@@ -1557,7 +1558,11 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
     while (!acb.empty()) {
         ProcessCommands();
         if (rasterizer &&
-            !(ComputePart('a') && queue.tmp_dwords == 0 && ComputePacketPipelined(acb))) {
+            // A packet a queued write is about to patch is read after that write.
+            !(ComputePart('a') && queue.tmp_dwords == 0 && ComputePacketPipelined(acb, ComputePart('f')) &&
+              !rasterizer->PendingWriteOverlaps(
+                  reinterpret_cast<VAddr>(acb.data()),
+                  PacketBytes(*reinterpret_cast<const PM4Header*>(acb.data()))))) {
             rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute); // compute work uses the caches
         }
 
@@ -1640,6 +1645,7 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
                                          num_bytes);
                     } else {
                         rasterizer->NotePendingGpuWrite(patched, num_bytes);
+                        NotePendingUnknown(patched, num_bytes);
                     }
                 }
                 break;
@@ -1776,9 +1782,11 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
             if (ComputePart('c') && rasterizer &&
                 !reinterpret_cast<const PM4CmdWriteData*>(header)->wr_one_addr.Value()) {
                 const auto* write_data = reinterpret_cast<const PM4CmdWriteData*>(header);
+                ASSERT(write_data->dst_sel.Value() == 2 || write_data->dst_sel.Value() == 5);
                 const u32 count = header->type3.count.Value();
-                if (rasterizer->RunInOrder(&RunWriteData, header, (count + 1) * sizeof(u32),
+                if (rasterizer->RunInOrder(&RunWriteData, header, PacketBytes(*header),
                                            Ps4Toggle::PipelinedMemoryWrites)) {
+                    NotePendingUnknown(write_data->Address<VAddr>(), (count - 2) * sizeof(u32));
                     NotePendingWrite(*write_data, (count - 2) * sizeof(u32));
                     rasterizer->NotePendingGpuWrite(write_data->Address<VAddr>(),
                                                     (count - 2) * sizeof(u32));
@@ -1816,14 +1824,9 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
         case PM4ItOpcode::WaitRegMem: {
             const auto* wait_reg_mem = reinterpret_cast<const PM4CmdWaitRegMem*>(header);
             ASSERT(wait_reg_mem->engine.Value() == PM4CmdWaitRegMem::Engine::Me);
-            for (bool polled = false; !wait_reg_mem->Test(regs.reg_array); polled = true) {
-                if (u32 value; ComputePart('a') &&
-                               wait_reg_mem->mem_space.Value() ==
-                                   PM4CmdWaitRegMem::MemSpace::Memory &&
-                               PendingFenceValue(wait_reg_mem->Address<VAddr>(), value) &&
-                               wait_reg_mem->TestValue(value)) {
-                    break;
-                }
+            for (bool polled = false; !(ComputePart('a') ? WaitMetInOrder(*wait_reg_mem)
+                                                         : wait_reg_mem->Test(regs.reg_array));
+                 polled = true) {
                 g_wait_stalled = polled;
                 YIELD_ASC(vqid);
             }

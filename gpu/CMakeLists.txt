@@ -451,6 +451,10 @@ target_include_directories(srt-descriptor-validation-test PRIVATE shim shadps4 t
 target_compile_definitions(srt-descriptor-validation-test PRIVATE ORDER1886_RUNTIME=1 NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(srt-descriptor-validation-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(srt-descriptor-validation-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
+add_executable(compute-pipe-test EXCLUDE_FROM_ALL ../tests/test_compute_pipe.cpp)
+target_include_directories(compute-pipe-test PRIVATE shim shadps4 third_party/gcn/include)
+target_compile_definitions(compute-pipe-test PRIVATE ORDER1886_RUNTIME=1 NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(compute-pipe-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
 add_executable(wake-gate-test EXCLUDE_FROM_ALL ../tests/test_wake_gate.cpp
     shim/ps4_copy.cpp)
 target_compile_definitions(wake-gate-test PRIVATE PS4_WAKE_ON_ANY_CPU=1)
