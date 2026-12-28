@@ -48,6 +48,13 @@ The GPU clock was lower in the scaled runs (2.38 and 2.27 against 2.73 GHz), so 
 - **Validation layer:** 0 errors with DLSS and with FSR, 1920 to 3840.
 - Viewed: street standing and moving, cutscene, letterbox and subtitles. Known differences are listed in the implementation record.
 
+## Packaged launcher, menu and hotkeys
+
+- Played from the packaged launcher: official at 3840; DLSS Performance (1920x800 to 3840x1600), FSR Balanced (2256x940 to
+  3840x1600), DLSS Quality at a 1920 output (1280x533 to 1920x800), and Off, which writes no `tsr` line. All closed normally.
+- F1 opens, closes and shows the mode's render width; a changed setting was in `runtime.ini` after the session. F7, F8 and F10
+  wrote their captures; F9 hides and shows the overlay.
+
 ## Tests
 
 - Native checks 78 of 78. `blob-index-test` failed once and passed on the next run: a known intermittent failure in v0.2.86.
