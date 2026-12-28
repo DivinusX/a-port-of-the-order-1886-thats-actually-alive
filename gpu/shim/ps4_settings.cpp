@@ -579,7 +579,8 @@ void SaveQuality() {
 
 namespace {
 // Replace the numbers after "key": in place; the launcher owns the rest of the file.
-bool EditLauncherNumbers(std::initializer_list<std::pair<const char*, int>> values) {
+// A key the file does not have is refused, or added first with `add`.
+bool EditLauncherNumbers(std::initializer_list<std::pair<const char*, int>> values, bool add = false) {
     const std::string path = SiblingPath("settings.json");
     std::string text;
     if (FILE* file = std::fopen(path.c_str(), "rb")) {
@@ -593,6 +594,13 @@ bool EditLauncherNumbers(std::initializer_list<std::pair<const char*, int>> valu
     const auto set = [&](const char* key, int value) {
         const std::string quoted = std::string("\"") + key + "\"";
         size_t at = text.find(quoted);
+        if (at == std::string::npos && add && value >= 0) {
+            const size_t open = text.find_first_not_of(" \t\r\n");
+            const size_t next = open == std::string::npos ? open : text.find_first_not_of(" \t\r\n", open + 1);
+            if (next == std::string::npos || text[open] != '{' || text[next] != '"') return false;
+            text.insert(open + 1, quoted + ": " + std::to_string(value) + ",");
+            return true;
+        }
         if (at == std::string::npos || value < 0) return false;
         at = text.find(':', at + quoted.size());
         if (at == std::string::npos) return false;
@@ -642,7 +650,7 @@ bool StoreForNextLaunch(int render_width, int frame_rate, int anisotropy) {
 }
 
 bool StoreLauncherNumber(const char* key, int value) {
-    return EditLauncherNumbers({{key, value}});
+    return EditLauncherNumbers({{key, value}}, true);
 }
 
 int ParseEffectiveAspect(const std::string& prepared_json) {

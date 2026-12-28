@@ -154,7 +154,7 @@ UI_KEYS = [
     'Dansk',
     'Enhanced Replay — PROJECT SMOOTH',
     'Ultra Performance (33% size)',
-    'With FSR 3.1 or DLSS selected above: the game renders below the output resolution and the provider rebuilds the full-size picture from several frames, so the graphics card does less work. The mode chooses the render size and replaces the Render resolution setting. It helps when the graphics card is the limit, such as at 4K; it cannot raise a frame rate the processor limits. The game cannot render below 1280 wide, so at a 1080p output every mode renders at 1280. On Linux choose an Output resolution: the automatic one counts as 1920. Native AA keeps the render size and only improves edges. DLSS needs an NVIDIA GeForce RTX GPU. Experimental, off by default, applies on the next launch.',
+    'With FSR 3.1 or DLSS selected above: the game renders below the output resolution and the provider rebuilds the full-size picture from several frames, so the graphics card does less work. The mode chooses the render size and replaces the Render resolution setting. It helps when the graphics card is the limit, such as at 4K; it cannot raise a frame rate the processor limits. The game cannot render below 1280 wide, so at a 1080p output every mode renders at 1280. On Linux choose an Output resolution: the automatic one counts as 1920. Native AA keeps the render size and only improves edges. DLSS needs an NVIDIA GeForce RTX GPU. Experimental, off by default, applies on the next launch; the in-game menu (F1) changes it while you play.',
     '繁體中文',
     'Game default',
     'Game files found (experimental edition)',
