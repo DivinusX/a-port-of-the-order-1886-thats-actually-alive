@@ -82,6 +82,8 @@ struct Liverpool {
     void NotePendingFences(const auto& event);
     bool PendingFenceValue(VAddr address, u32& value);
     void NotePendingWrite(const struct PM4CmdWriteData& write_data, u32 num_bytes);
+    /// A label value handed to the draw pipe (compute releases, small DMA fills).
+    void NotePendingValue(VAddr address, u64 data, u32 num_bytes);
     /// running checksum of graphics-register packets (see ApplyGraphicsRegisterPacket).
     u64 gfx_reg_checksum{};
     /// Top-level graphics submissions, numbered for the draw preparation workers.
@@ -130,23 +132,26 @@ public:
         rasterizer = rasterizer_;
     }
 
-    template <bool wait_done = false>
+    /// readback: may run on the draw recording thread, in order with the work handed to it, instead
+    /// of draining that thread first (ORDER1886_COMPUTE_PIPE part g).
+    template <bool wait_done = false, bool readback = false>
     void SendCommand(auto&& func) {
         if constexpr (wait_done) {
             std::binary_semaphore sem{0};
             {
                 std::scoped_lock lk{submit_mutex};
-                command_queue.emplace([&sem, &func] {
-                    func();
-                    sem.release();
-                });
+                command_queue.emplace(Common::UniqueFunction<void>([&sem, &func] {
+                                          func();
+                                          sem.release();
+                                      }),
+                                      readback);
                 ++num_commands;
                 submit_cv.notify_one();
             }
             sem.acquire();
         } else {
             std::scoped_lock lk{submit_mutex};
-            command_queue.emplace(std::move(func));
+            command_queue.emplace(Common::UniqueFunction<void>(std::move(func)), readback);
             ++num_commands;
             submit_cv.notify_one();
         }
@@ -275,7 +280,7 @@ private:
     std::atomic<bool> submit_done{};
     std::mutex submit_mutex;
     std::condition_variable_any submit_cv;
-    std::queue<Common::UniqueFunction<void>> command_queue{};
+    std::queue<std::pair<Common::UniqueFunction<void>, bool>> command_queue{};
     std::thread::id gpu_id;
 #if defined(__linux__) || defined(_WIN32)
     u32 gpu_tid{};
