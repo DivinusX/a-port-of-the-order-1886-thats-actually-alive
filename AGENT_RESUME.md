@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+Newest: TSR-CP-003, live switching, branch `research/tsr-live-switching`: [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
+
 Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md). State: TSR-CP-002 is
 implemented and waits for the owner's play test. No push, merge, tag or release. The sections below belong to older projects.
 

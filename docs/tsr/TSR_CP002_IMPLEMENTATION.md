@@ -1,5 +1,7 @@
 # TSR-CP-002: native temporal super resolution, implementation
 
+> Settings and relaunch rules below were replaced by [TSR-CP-003](TSR_CP003_LIVE_SWITCHING.md).
+
 2026-12-28. Branch `research/tsr-v0286`, from tag `v0.2.86` (`4178fc9b`). Experimental, **off by default**.
 Measurements and images: [docs/verification/2026-12-28-tsr-super-resolution.md](../verification/2026-12-28-tsr-super-resolution.md).
 Design background: [TSR_CP001_ARCHITECTURE.md](TSR_CP001_ARCHITECTURE.md).

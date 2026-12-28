@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+TSR-CP-003 (live switching in F1): implemented and tested on one Windows laptop, waiting for the owner's play test. See [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
+
 TSR-CP-001 (architecture audit): complete, CONDITIONAL GO. See [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md).
 
 TSR-CP-002 (implementation, DLSS and FSR 3.1, off by default): implemented and tested on one Windows laptop. Waiting for the owner's play

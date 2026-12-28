@@ -1,5 +1,12 @@
 # Handoff
 
+## PROJECT TSR: TSR-CP-003 live switching, waiting for the owner's play test (2026-12-28)
+
+- Branch `research/tsr-live-switching`, on the sealed CP-002, same worktree. Local only; no push, merge, tag or release.
+- Upscaler, quality mode, render size, output size and sharpening change in F1 while playing and are kept.
+  [How and limits](docs/tsr/TSR_CP003_LIVE_SWITCHING.md), [tests](docs/verification/2026-12-28-tsr-live-switching.md).
+- Owner kit B is `v0.2.86-tsr-preview.5`, prepared at 3840. Seal: `C:\Projects\TSR-CP-003-RECOVERY-20261228`.
+
 ## PROJECT TSR: TSR-CP-002 implemented, waiting for the owner's play test (2026-12-28)
 
 - Baseline `v0.2.86` (`4178fc9b`), branch `research/tsr-v0286`, worktree `C:\Projects\order1886-tsr-v0286`. Local only.
