@@ -137,6 +137,7 @@ struct Resolve {
             target.usage = sampled;
         }
         // DLSS clears its output with a transfer, so the output is also a transfer destination.
+        targets[0].usage |= vk::ImageUsageFlagBits::eTransferSrc; // R < T: copied to the game's output
         targets[3].usage |= vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
     }
 

@@ -10,7 +10,6 @@
 
 #include "order_tsr_math.h"
 #include "ps4_settings.h"
-#include "video_core/host_shaders/order_tsr_copy_comp.h"
 #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_order_hdr.h"
@@ -19,7 +18,6 @@
 #include "video_core/renderer_vulkan/vk_platform.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
-#include "video_core/renderer_vulkan/vk_shader_util.h"
 #include "video_core/texture_cache/texture_cache.h"
 
 namespace Vulkan::OrderTsr {
@@ -107,10 +105,6 @@ struct State {
     u64 composed = 0;
     u32 notes = 0;
 
-    vk::UniqueDescriptorSetLayout set_layout;
-    vk::UniquePipelineLayout layout;
-    vk::UniquePipeline copy;
-
     void Note(const char* what) {
         if (notes < 8) {
             ++notes;
@@ -133,36 +127,6 @@ std::array<float, 2> CurrentJitter(const ProviderScene& scene) {
     }
     return OrderTsrMath::Jitter(S().frame,
                                 OrderTsrMath::PhaseCount(scene.width, scene.output_width));
-}
-
-void CreateCopy(const Instance& instance, State& s) {
-    const vk::Device device = instance.GetDevice();
-    std::array<vk::DescriptorSetLayoutBinding, 2> bindings{};
-    for (u32 i = 0; i < 2; ++i) {
-        bindings[i] = {.binding = i,
-                       .descriptorType = i ? vk::DescriptorType::eStorageImage
-                                           : vk::DescriptorType::eSampledImage,
-                       .descriptorCount = 1,
-                       .stageFlags = vk::ShaderStageFlagBits::eCompute};
-    }
-    s.set_layout = Check(device.createDescriptorSetLayoutUnique({
-        .flags = vk::DescriptorSetLayoutCreateFlagBits::ePushDescriptorKHR,
-        .bindingCount = 2,
-        .pBindings = bindings.data(),
-    }));
-    s.layout = Check(device.createPipelineLayoutUnique({
-        .setLayoutCount = 1,
-        .pSetLayouts = &*s.set_layout,
-    }));
-    const auto module = CompileSPV(ORDER_TSR_COPY_COMP, device);
-    s.copy = Check(device.createComputePipelineUnique(
-        {}, vk::ComputePipelineCreateInfo{
-                .stage = {.stage = vk::ShaderStageFlagBits::eCompute,
-                          .module = module,
-                          .pName = "main"},
-                .layout = *s.layout,
-            }));
-    device.destroyShaderModule(module);
 }
 
 /// Everything written so far is visible to what follows; `fresh` starts over (old contents gone),
@@ -197,28 +161,19 @@ void Barrier(Scheduler& scheduler, vk::Image fresh = {}, vk::ImageAspectFlags as
     });
 }
 
-/// The tonemapped image as the game's FXAA pass would hand it on, without its filtering.
-void CopyToned(Scheduler& scheduler, const Instance& instance, State& s) {
-    if (!s.copy) {
-        CreateCopy(instance, s);
-    }
+/// The tonemapped image as the game's FXAA pass would hand it on (same colour, other format),
+/// without its filtering: the provider already removed the edges.
+void CopyToned(Scheduler& scheduler, State& s) {
     Barrier(scheduler, *s.ldr.image, vk::ImageAspectFlagBits::eColor);
-    const auto from = s.tone.View(instance, s.tone.format, vk::ImageAspectFlagBits::eColor);
-    const auto to = s.ldr.View(instance, s.ldr.format, vk::ImageAspectFlagBits::eColor);
-    scheduler.Record([from, to, pipeline = *s.copy, layout = *s.layout,
+    scheduler.Record([from = vk::Image{*s.tone.image}, to = vk::Image{*s.ldr.image},
                       size = s.ldr.size](vk::CommandBuffer cmdbuf) {
-        const std::array<vk::DescriptorImageInfo, 2> infos{{{{}, from, General}, {{}, to, General}}};
-        std::array<vk::WriteDescriptorSet, 2> writes{};
-        for (u32 i = 0; i < 2; ++i) {
-            writes[i] = {.dstBinding = i,
-                         .descriptorCount = 1,
-                         .descriptorType = i ? vk::DescriptorType::eStorageImage
-                                             : vk::DescriptorType::eSampledImage,
-                         .pImageInfo = &infos[i]};
-        }
-        cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, pipeline);
-        cmdbuf.pushDescriptorSetKHR(vk::PipelineBindPoint::eCompute, layout, 0, writes);
-        cmdbuf.dispatch((size.width + 7) / 8, (size.height + 7) / 8, 1);
+        const vk::ImageSubresourceLayers layers{vk::ImageAspectFlagBits::eColor, 0, 0, 1};
+        const vk::Offset3D end{s32(size.width), s32(size.height), 1};
+        const vk::ImageBlit region{.srcSubresource = layers,
+                                   .srcOffsets = {{vk::Offset3D{}, end}},
+                                   .dstSubresource = layers,
+                                   .dstOffsets = {{vk::Offset3D{}, end}}};
+        cmdbuf.blitImage(from, General, to, General, region, vk::Filter::eNearest);
     });
 }
 
@@ -367,7 +322,8 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         s.guest = {size.width, size.height};
         const auto format = HostFormat(instance, texture_cache.GetImage(draw.color),
                                        draw.color_view->format);
-        s.tone.Ensure(instance, format, {upscaled.width, upscaled.height}, color_usage);
+        s.tone.Ensure(instance, format, {upscaled.width, upscaled.height},
+                      color_usage | vk::ImageUsageFlagBits::eTransferSrc);
         Barrier(scheduler, *s.tone.image, color_aspect);
         target(s.tone, format);
         replay.scale = {float(upscaled.width) / float(size.width),
@@ -383,14 +339,9 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
         if (draw.ps_hash == FxaaPsHash && draw.color && Contains(draw.images, s.tone_id)) {
             const auto format = HostFormat(instance, texture_cache.GetImage(draw.color),
                                            draw.color_view->format);
-            if (format != vk::Format::eA2B10G10R10UnormPack32) {
-                s.Note("unexpected format after the tonemap; the game's own image is shown");
-                s.stage = Stage::None;
-                return false;
-            }
             s.ldr.Ensure(instance, format, s.tone.size,
-                         color_usage | vk::ImageUsageFlagBits::eStorage);
-            CopyToned(scheduler, instance, s);
+                         color_usage | vk::ImageUsageFlagBits::eTransferDst);
+            CopyToned(scheduler, s);
             s.ldr_id = draw.color;
             s.depth_used = {};
             s.stage = Stage::Scene;
@@ -402,6 +353,7 @@ bool AfterDraw(Rasterizer& rasterizer, const Draw& draw, Replay& replay) {
     const bool on_display = letterbox || s.stage == Stage::Display;
     if (letterbox) {
         if (s.stage != Stage::Scene || !Contains(draw.images, s.ldr_id)) {
+            s.Note("the letterbox reads another image; the game's own image is shown");
             s.stage = Stage::None;
             return false;
         }
