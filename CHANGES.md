@@ -5,10 +5,10 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 ## v0.2.86 — Native Synchronization & Frame Pacing — December 28, 2026 (UTC, Windows and Linux)
 
 - **Rare permanent freeze fixed (Guest Mutex Correction):** the runtime accepted a wait on a lock the calling thread did not own, which could leave two game threads waiting for each other forever. It now tracks lock ownership and refuses the call, as the PS4 does. Always on.
-- **Native Frame Pacing (optional, experimental, off by default):** spaces frames with one precise clock when a frame limit holds the frame rate. It does not raise the frame rate.
+- **Native Frame Pacing (optional, experimental, off by default):** spaces frames with one precise clock when a frame limit holds the frame rate. It does not raise the frame rate. Steadier in menu and loading tests; a gain during play is not shown.
 - **Native Thread Synchronization (optional, experimental, off by default):** the runtime's own threads wake each other directly instead of polling with short sleeps. Needs 12 or more processor threads; it stays off below that.
 - **Settings:** both are separate switches in the launcher, *System > Advanced*, and apply at the next launch.
-- **License notices:** each package lists every bundled library with its version and license, read from the build machine's package database.
+- **License notices:** each package lists its bundled libraries with their versions and licenses or license texts, read from the build machine's package database.
 - **Known limitations:** play on a physical Linux/AMD machine is not qualified; the older start-up crash (about 1 launch in 13 on the test laptop) is still open; the wake-up test failed once under load and its original cause was not established; all speed measurements come from one Windows laptop.
 - **Shader cache:** rebuilt at the first launch.
 - **Release notes:** [v0.2.86](https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/tag/v0.2.86).
