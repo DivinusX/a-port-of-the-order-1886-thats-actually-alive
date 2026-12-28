@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+PROJECT FORGE (separate from TSR): plan written, no stage started; waiting for the owner. See [plan](docs/forge/FORGE_PLAN.md).
+
 TSR-CP-005 (memory walk, compute pipe): complete, about 3% and under the bar, off by default; waiting for the owner's play test. See [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
 
 TSR-CP-004 (bottleneck and upstream audit): complete, CPU-limited; next optimization needs the owner's approval. See [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md).

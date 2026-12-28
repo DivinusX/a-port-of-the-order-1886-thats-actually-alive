@@ -1,5 +1,10 @@
 # Handoff
 
+## PROJECT FORGE: plan written, waiting for the owner's approval (2026-12-28)
+
+- Branch `research/forge-plan`, documents only, on TSR-CP-005 (`b28409b1`). Local only. [Plan](docs/forge/FORGE_PLAN.md).
+- Order: function profile of stages A and B, then a profile-guided Windows build, then conditional work. No stage has started.
+
 ## PROJECT TSR: TSR-CP-005 compute pipe, waiting for the owner's play test (2026-12-28)
 
 - Branch `research/tsr-cp005-compute-pipe`, on the sealed CP-004. Local only; no push, merge, tag or release. [Report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).

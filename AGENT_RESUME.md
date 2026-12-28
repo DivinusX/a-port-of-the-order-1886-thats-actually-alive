@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+Newest: PROJECT FORGE plan, branch `research/forge-plan`, documents only: [plan](docs/forge/FORGE_PLAN.md). Nothing implemented; wait for the owner.
+
 Newest: TSR-CP-005, compute pipe behind an OFF switch, branch `research/tsr-cp005-compute-pipe`: [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md). PROJECT FORGE is separate and not started.
 
 Newest: TSR-CP-004, bottleneck and upstream audit, branch `research/tsr-cp004-bottleneck`: [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md). No code change yet.
