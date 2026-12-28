@@ -108,8 +108,17 @@ struct TargetMemory {
             }
             ++misses;
             const Block made{original(stack, alignment, size), size};
+            if (!made.address) {
+                return nullptr; // the stack is full: the remembered block stays good for its size
+            }
+            // Remembered from now on, or every such change would take more of the stack.
             if (block) {
-                *block = made; // from now on, or every such change would take more of the stack
+                *block = made;
+            } else if (kind < Ordered) {
+                ordered[kind].push_back(made);
+                ++next[kind];
+            } else {
+                color[{call, target}] = made;
             }
             return made.address;
         }
@@ -167,6 +176,7 @@ ReleaseTargetsFn release_targets{};
 ResizeFn resize{};
 std::atomic<int> current{0}, capacity{0};
 unsigned applied_generation = 0; ///< render thread only
+int busy_tries = 0;              ///< render thread only
 std::atomic<int> held_flips{0};
 bool letterboxed = true; ///< the scene is 2.4:1 inside the frame
 
@@ -292,6 +302,7 @@ int RefreshCopies(const std::vector<Description>& old) {
         const std::scoped_lock lock{target_memory.mutex};
         target_memory.resizing = {};
     }
+    // On this thread, as the game's own unmaps: the buffer cache sends commands and waits for them.
     const int kept = ForgetChanged(blocks, old);
     const float size[2] = {float(width), float(HeightFor(width))};
     for (const auto offset : ViewsInDevice) {
@@ -316,6 +327,22 @@ int RefreshCopies(const std::vector<Description>& old) {
     std::fflush(stdout);
 }
 
+/// Changes the provider, its output size and the scene's width; false when the GPU stays busy.
+bool Change(unsigned char* device, int upscaler, int output_width, int width) {
+    if (!WaitIdle()) {
+        return false;
+    }
+    liverpool->SendCommand<true>([&] {
+        // A new render size also starts the history again.
+        Vulkan::OrderTsr::Switch(*Core::Memory::Instance()->GetRasterizer(), upscaler,
+                                 std::uint32_t(output_width));
+    });
+    if (width != current) {
+        Apply(device, width);
+    }
+    return true;
+}
+
 /// Applies the menu's upscaling choices (Ps4Settings::ChangeUpscaling) once they have settled:
 /// scrolling through a list must not rebuild everything at each step.
 [[gnu::noinline]] void ApplyChoices(unsigned char* device, unsigned generation) {
@@ -328,11 +355,16 @@ int RefreshCopies(const std::vector<Description>& old) {
     auto next = Ps4Settings::WantedUpscaling();
     const bool can_start = next.upscaler == Ps4Settings::UpscalerOff ||
                            (s.upscaler_live_mask >> next.upscaler & 1u);
-    if (!can_start) {
+    const bool fits = next.render_width <= capacity;
+    const bool rebuilds = next.output_width > next.render_width;
+    if ((!can_start && s.running_tsr > 0) || (!fits && rebuilds)) {
         applied_generation = generation; // F1 says it needs a restart
         return;
     }
-    const bool fits = next.render_width <= capacity;
+    if (!can_start) {
+        next.upscaler = s.running_upscaler; // only the width changes now
+        next.output_width = 0;
+    }
     const int width = next.render_width == 0 || !fits ? current.load() : next.render_width;
     if (!fits && next.output_width == next.render_width) {
         next.output_width = width; // native AA at the size that runs
@@ -343,18 +375,28 @@ int RefreshCopies(const std::vector<Description>& old) {
         applied_generation = generation;
         return;
     }
-    if (!WaitIdle()) {
-        return; // the next frame tries again
+    if (!Change(device, next.upscaler, next.output_width, width)) {
+        s.upscaling_changed_ms = now + 1600; // tried again in two seconds, five times
+        const bool stop = ++busy_tries >= 5;
+        std::printf("Upscaling: the GPU did not finish in time; %s\n", stop ? "not changed" : "trying again");
+        std::fflush(stdout);
+        if (!stop) {
+            return;
+        }
     }
-    liverpool->SendCommand<true>([&] {
-        // A new render size also starts the history again.
-        Vulkan::OrderTsr::Switch(*Core::Memory::Instance()->GetRasterizer(), next.upscaler,
-                                 std::uint32_t(next.output_width));
-    });
-    if (width != current) {
-        Apply(device, width);
-    }
+    busy_tries = 0;
     applied_generation = generation;
+}
+
+/// The provider could not start: the game's own anti-aliasing would leave the small scene
+/// stretched, so the scene goes back to the player's own size, without super resolution.
+[[gnu::noinline]] void LeaveSuperResolution(unsigned char* device) {
+    auto& s = Ps4Settings::Get();
+    const int native = s.sr_native_width;
+    if (Change(device, s.running_upscaler, 0, native > 0 ? std::min(native, capacity.load()) : current.load())) {
+        std::printf("Upscaling: super resolution is off, its provider could not run\n");
+        std::fflush(stdout);
+    }
 }
 
 void TestCycle() {
@@ -404,6 +446,9 @@ void GUEST_ABI BeginFrame(unsigned char* device) {
             Ps4Settings::Get().upscaling_generation.load(std::memory_order_acquire);
         generation != applied_generation) {
         ApplyChoices(device, generation);
+    } else if (Ps4Settings::Get().upscaler_failed.load(std::memory_order_relaxed) &&
+               Ps4Settings::Get().running_tsr > 0 && Ps4Settings::Get().sr_mode != Ps4Settings::SrUnmanaged) {
+        LeaveSuperResolution(device);
     }
     begin_frame(device);
 }

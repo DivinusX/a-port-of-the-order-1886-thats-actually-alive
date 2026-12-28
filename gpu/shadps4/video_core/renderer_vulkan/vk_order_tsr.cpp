@@ -207,6 +207,7 @@ void Switch(Rasterizer& rasterizer, int upscaler, u32 output_width) {
     rasterizer.DrainDrawPipe();
     rasterizer.GetRuntime().GetScheduler().Finish();
     ReleaseProvider();
+    OrderHdr::ReleaseRetired();
     auto& s = S();
     for (OwnImage* image : {&s.tone, &s.ldr, &s.display, &s.depth[0], &s.depth[1]}) {
         image->Release();

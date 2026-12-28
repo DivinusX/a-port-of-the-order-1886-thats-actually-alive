@@ -842,6 +842,9 @@ Upscaling WantedUpscaling() {
 
 void ChangeUpscaling() {
     auto& v = Get();
+    if (v.sr_mode == SrUnmanaged) {
+        return; // started without the launcher's settings: everything waits for a restart
+    }
     v.upscaling_changed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                  std::chrono::steady_clock::now().time_since_epoch()).count();
     v.upscaling_generation.fetch_add(1, std::memory_order_release);

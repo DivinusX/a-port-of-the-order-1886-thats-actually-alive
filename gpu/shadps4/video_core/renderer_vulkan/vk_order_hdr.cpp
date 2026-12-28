@@ -149,6 +149,9 @@ struct Pass {
     }
 };
 
+/// Images replaced by ones of another size, which commands in flight may still use.
+std::vector<std::pair<VideoCore::UniqueImage, vk::UniqueImageView>> retired;
+
 /// A host image this feature owns.
 struct OwnImage {
     std::optional<VideoCore::UniqueImage> image;
@@ -164,10 +167,9 @@ struct OwnImage {
     void Create(const Instance& instance, vk::Format f, u32 w, u32 h, vk::ImageUsageFlags usage,
                 bool mutable_format) {
         const vk::Device device = instance.GetDevice();
-        // Commands still in flight may use the previous image: it is kept, not destroyed (sizes
-        // change rarely; waiting for the GPU from the draw recording thread is not allowed).
+        // Commands still in flight may use the previous image: it is kept until ReleaseRetired
+        // (waiting for the GPU from the draw recording thread is not allowed).
         if (image) {
-            static std::vector<std::pair<VideoCore::UniqueImage, vk::UniqueImageView>> retired;
             retired.emplace_back(std::move(*image), std::move(view));
         }
         view.reset();
@@ -301,6 +303,10 @@ void DumpImage(const Instance& instance, Scheduler& scheduler, vk::CommandBuffer
 }
 
 } // namespace
+
+void ReleaseRetired() {
+    retired.clear();
+}
 
 bool Wanted() {
     return Cfg().wanted;

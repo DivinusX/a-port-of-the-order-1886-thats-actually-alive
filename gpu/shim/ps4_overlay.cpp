@@ -1809,7 +1809,7 @@ std::vector<Row> BuildRows(int tab) {
         }
         rows.push_back({nullptr, "Upscaling", Kind::Choice, labels, current, true, "Upscaling",
                         "How the game's picture reaches the output size. Linear stretches it; FSR 1 "
-                        "scales it with edge-aware upsampling . FSR 3.1, "
+                        "scales it with edge-aware upsampling. FSR 3.1, "
                         "FSR 4 and DLSS also replace the game's temporal anti-aliasing, then FSR 1 scales "
                         "what is left. Changes apply after a short pause; FSR 4 needs a restart. When the "
                         "output matches the render size, FSR 1 has nothing to scale and does not run. "
@@ -1845,6 +1845,8 @@ std::vector<Row> BuildRows(int tab) {
         } else if (s.running_tsr > 0 && !s.upscaler_failed) {
             note = "Running now: " + std::to_string(Ps4RenderSize::Current()) + " wide rebuilt to " +
                    std::to_string(s.running_tsr.load()) + ".";
+        } else if (mode != Ps4Settings::SrOff) {
+            note = "Not running now. If this stays, the upscaler could not run it.";
         }
         rows.push_back({nullptr, "Super resolution", Kind::Choice, labels, std::max(mode, -1) + 1, can,
                         "Super resolution",
