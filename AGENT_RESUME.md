@@ -1,3 +1,10 @@
+# AGENT_RESUME: PROJECT TSR (current)
+
+Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md). State: stopped at the implementation gate; do not start TSR-CP-002
+without owner approval. No push, merge, tag or release. The sections below belong to older projects.
+
+---
+
 # AGENT_RESUME — `CL-E86` Pre-Reboot (`release/v0.2.82-rc`, `CLARITY-CP-113`)
 
 **Active task:** `CL-E86` — Clean Environment Qualification (**post-reboot**). Publication remains on **HOLD**.

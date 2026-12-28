@@ -1,5 +1,14 @@
 # Handoff
 
+## PROJECT TSR: TSR-CP-001 complete, stopped at the implementation gate (2026-12-28)
+
+- Baseline `v0.2.86` (`4178fc9b`), branch `research/tsr-v0286`, worktree `C:\Projects\order1886-tsr-v0286`. Documentation only.
+- Report: [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md). **CONDITIONAL GO** for one prototype, default OFF: FSR 3.1 and DLSS, 1920 -> 3840.
+- DLSS and FSR run at 1:1 today. Proposed cut: just before the tonemap. Missing input: camera jitter.
+- Next, only with owner approval: TSR-CP-002, gate 1 (jitter at 1:1), then gate 2 (scaling).
+- Submodules are not initialised here. Evidence: `C:\Projects\order1886-tsr-evidence`. Earlier notes: `C:\Projects\order1886-tsr`.
+- The v0.2.86 release and NPO handoff is on local branch `research/npo-cp027-native-integration`. Everything below is older.
+
 ## PROJECT CLARITY Phase I — `v0.2.82-rc` (`release/v0.2.82-rc`, pre-reboot `CLARITY-CP-113`)
 
 **Publication on HOLD.** Both validated *Native by Necessity* fixes (`CLARITY-01A` `VS 0x1077f760` and `CLARITY-01B` `VS 0x5c48f680`) are integrated default-ON with independent `=0` rollback switches and isolated cache namespace `CUSA00785-vs1077pi-vs5c48pi` (`order1886-runtime.exe` SHA-256 `5d1e3e5f2b4682a03ba394af9129fd175a9d500966a605568b9a7a762fda80c9`, `74/74` native checks PASS, both `.spv` shaders verified `spirv-val rc=0`, `Broadcast=0`).

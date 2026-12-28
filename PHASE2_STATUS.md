@@ -1,3 +1,9 @@
+# PROJECT TSR status
+
+TSR-CP-001 (architecture audit): complete, CONDITIONAL GO. Waiting for owner approval of TSR-CP-002. See [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md).
+
+---
+
 # Native PC mouse research status (Issue #109)
 
 **Current private phase:** NM-6-R3-E (CP-134), v0.2.77 **STRICT NO-GO**, at the implementation
