@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHOSEN = {'output_resolution': '3840x2160', 'sharpness': 40, 'anisotropy': 16, 'frames_queued': 2,
           'overlay_frametime': False, 'overlay_gpu': True, 'overlay_cpu': True, 'overlay_memory': True,
           'async_shaders': True, 'background_warmup': True, 'parallel_warmup': True,
-          'speculative_readbacks': True}
+          'speculative_readbacks': True, 'native_frame_pacing': True, 'native_thread_sync': True}
 
 
 def launcher_values(**overrides):
@@ -60,7 +60,7 @@ class GraphicsWiringTests(unittest.TestCase):
     def test_chosen_values_reach_the_runtime_environment(self):
         env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
                                             through_backend(launcher_values(**CHOSEN)), {})
-        for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK'):
+        for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK', 'NATIVE_FRAME_PACING', 'WAKE'):
             self.assertEqual(env['ORDER1886_' + name], '1', name)
 
     def test_defaults_keep_the_baseline(self):
@@ -70,8 +70,23 @@ class GraphicsWiringTests(unittest.TestCase):
                           values['async_shaders']), ('0', '0', '1', '1'))
         env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
                                             through_backend(launcher_values()), {})
-        for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK'):
+        for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK', 'NATIVE_FRAME_PACING', 'WAKE'):
             self.assertEqual(env['ORDER1886_' + name], '0', name)
+
+    def test_native_features_are_independent_and_saved(self):
+        # Each switch reaches its own variable only; an inherited variable never turns one on.
+        inherited = {'ORDER1886_NATIVE_FRAME_PACING': '1', 'ORDER1886_WAKE': '1'}
+        for pacing, sync in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            with self.subTest(pacing=pacing, sync=sync):
+                chosen = {'native_frame_pacing': bool(pacing), 'native_thread_sync': bool(sync)}
+                with tempfile.TemporaryDirectory() as state:
+                    launcher.save_settings(Path(state) / 'settings.json', chosen)
+                    loaded = launcher.load_launch_settings(Path(state))
+                self.assertEqual({key: loaded[key] for key in chosen}, chosen)
+                env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
+                                                    through_backend(launcher_values(**chosen)), inherited)
+                self.assertEqual((env['ORDER1886_NATIVE_FRAME_PACING'], env['ORDER1886_WAKE']),
+                                 (str(pacing), str(sync)))
 
     def test_hdr_settings_reach_runtime_ini(self):
         # HDR10 output (#66): off by default, and every launcher value reaches the runtime.

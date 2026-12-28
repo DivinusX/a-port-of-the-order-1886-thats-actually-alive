@@ -213,6 +213,10 @@ field("async_shaders", "Asynchronous shaders", "performance", "boolean", True,
       "Compile new shaders and pipelines off the GPU thread. A draw whose pipeline is still compiling is skipped for that frame, so a first-time effect can be missing for a moment instead of the game stopping. Compute dispatches and tessellated draws still compile in place. Turn it off to wait for every compile.")
 field("replay_srt_fallback", "Enhanced Replay — PROJECT SMOOTH", "performance", "boolean", sys.platform == "win32",
       "Reduces shader recompilation and related stuttering by reusing more cached pipelines. Enabled by default on Windows; optional on Linux. First-time shader compilation may still cause stuttering. Technical: replays the cached shader variants the conservative policy refuses (SRT-offset fallback, #79). Prompt glyphs drawn by replayed variants were checked on Windows; turn it off if a prompt or texture looks wrong. An ORDER1886_REPLAY_SRT_FALLBACK value set for the launcher environment overrides this setting.")
+field("native_frame_pacing", "Native Frame Pacing — PROJECT SMOOTH (experimental)", "performance", "boolean", False,
+      "Off by default. Spaces frames with one precise clock, so frame times vary less when the frame rate is held by a limit. It does not raise the frame rate. Applies at the next launch.")
+field("native_thread_sync", "Native Thread Synchronization — PROJECT SMOOTH (experimental)", "performance", "boolean", False,
+      "Off by default. The runtime's own threads wake each other as soon as work is done instead of checking again after a short sleep. It can raise the frame rate when the CPU is the limit. Needs a processor with 12 or more threads; with fewer it stays off. Applies at the next launch.")
 UNQUALIFIED = "Off by default: the correctness baseline. Turning it on is unqualified for stability and visuals; use it to help measure the path."
 for key, label, detail in (
         ("background_warmup", "Background pipeline warmup (unqualified)",
@@ -356,6 +360,8 @@ LAYOUT = {
     "parallel_warmup": ("system", "Advanced", "Build cached pipelines on several threads.", {"advanced": True}),
     "replay_srt_fallback": ("system", "Advanced", "Reuse more cached shader pipelines (PROJECT SMOOTH).", {"advanced": True}),
     "speculative_readbacks": ("system", "Advanced", "Copy GPU images back to memory in batches.", {"advanced": True}),
+    "native_frame_pacing": ("system", "Advanced", "Space frames with a more precise clock (PROJECT SMOOTH).", {"advanced": True}),
+    "native_thread_sync": ("system", "Advanced", "Wake runtime threads directly (PROJECT SMOOTH, 12+ CPU threads).", {"advanced": True}),
 }
 for _item in FIELDS:
     _place = LAYOUT.get(_item["key"])
