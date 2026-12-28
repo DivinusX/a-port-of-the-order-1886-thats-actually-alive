@@ -137,6 +137,8 @@ public:
     /// Stage A: guest memory the recording thread will write for work handed to it (storage
     /// buffers, DMA, WriteData, fences); constants overlapping it are bound there, not copied here.
     void NotePendingGpuWrite(VAddr address, u64 size);
+    /// Stage A: a write in this range was handed to the recording thread and may not have run.
+    bool PendingWriteOverlaps(VAddr address, u64 size);
     /// Before a guest-visible write: fences deferred earlier are written first.
     void WaitDeferredSignals() {
         scheduler.WaitDeferredSignals();
@@ -155,6 +157,9 @@ public:
     bool IsMapped(VAddr addr, u64 size);
     void MapMemory(VAddr addr, u64 size);
     void RegisterMemory(VAddr addr, u64 size);
+    /// The guest is about to use this memory for something else: drops the images and buffer data
+    /// cached for it. The memory stays mapped.
+    void ForgetMemory(VAddr addr, u64 size);
     void UnmapMemory(VAddr addr, u64 size);
 
     u64 Flush();
@@ -226,6 +231,11 @@ private:
     void EliminateFastClear();
 
     void UpdateDynamicState(const GraphicsPipeline* pipeline, bool is_indexed) const;
+    /// Temporal super resolution (vk_order_tsr.h): classifies the draw before its textures are
+    /// bound, and records it again at output size when the composition needs it.
+    void PrepareTsrDraw(u32 num_indices, u32 num_instances);
+    void ReplayTsrDraw(const GraphicsPipeline* pipeline, const RenderState& state, bool is_indexed,
+                       u32 num_indices, u32 num_instances, u32 first_vertex, u32 first_instance);
     void UpdateViewportScissorState() const;
     void UpdateDepthStencilState(const GraphicsPipeline* pipeline) const;
     /// the squaring pipeline of a scaled MIN/MAX blend when this draw can use it.
@@ -374,6 +384,8 @@ private:
     bool gbuffer_draw = false;
     std::unique_ptr<TemporalUpscaler> upscaler; // FSR (docs/upscaler.md)
     std::array<float, 2> draw_jitter{};         ///< viewport offset of the current draw, pixels
+    std::array<float, 2> tsr_jitter{};          ///< the same, from PrepareTsrDraw
+    float tsr_lod_bias = 0.0f;                  ///< texture LOD bias of the current draw
     std::array<float, 2> target_scale{1.0f, 1.0f}; ///< pass drawn into the upscaler's output-size images
     const bool host_markers_enabled;
     const bool guest_markers_enabled;
@@ -545,7 +557,6 @@ private:
     u64 proxy_samples = 0; ///< texture bindings that read a scene proxy (statistics)
     float sampler_lod_bias = 0.0f; ///< extra bias of this draw's samplers
     bool scene_debug_frame = false; ///< ORDER1886_SCENE_DEBUG: this frame's passes are printed
-    bool PendingWriteOverlaps(VAddr address, u64 size);
     /// Stage B: the ring bindings of the stages of the packet being recorded.
     struct RingStage {
         const Shader::Info* info;

@@ -445,6 +445,9 @@ add_executable(aliasing-test EXCLUDE_FROM_ALL ../tests/test_aliasing.cpp
 target_compile_options(aliasing-test PRIVATE -UNDEBUG)
 target_include_directories(aliasing-test PRIVATE shim shadps4 third_party/gcn/include)
 target_link_libraries(aliasing-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
+add_executable(order-tsr-math-test EXCLUDE_FROM_ALL ../tests/test_order_tsr_math.cpp)
+target_include_directories(order-tsr-math-test PRIVATE shim)
+target_compile_options(order-tsr-math-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 add_executable(depth-stencil-state-test EXCLUDE_FROM_ALL ../tests/test_depth_stencil_state.cpp)
 add_executable(order-render-baseline-test EXCLUDE_FROM_ALL ../tests/test_order1886_render_baseline.cpp
     shim/ps4_settings.cpp shim/ps4_cheats.cpp)
@@ -457,6 +460,10 @@ target_include_directories(srt-descriptor-validation-test PRIVATE shim shadps4 t
 target_compile_definitions(srt-descriptor-validation-test PRIVATE ORDER1886_RUNTIME=1 NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(srt-descriptor-validation-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(srt-descriptor-validation-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
+add_executable(compute-pipe-test EXCLUDE_FROM_ALL ../tests/test_compute_pipe.cpp)
+target_include_directories(compute-pipe-test PRIVATE shim shadps4 third_party/gcn/include)
+target_compile_definitions(compute-pipe-test PRIVATE ORDER1886_RUNTIME=1 NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(compute-pipe-test PRIVATE Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum)
 add_executable(wake-gate-test EXCLUDE_FROM_ALL ../tests/test_wake_gate.cpp
     shim/ps4_copy.cpp)
 target_compile_definitions(wake-gate-test PRIVATE PS4_WAKE_ON_ANY_CPU=1)

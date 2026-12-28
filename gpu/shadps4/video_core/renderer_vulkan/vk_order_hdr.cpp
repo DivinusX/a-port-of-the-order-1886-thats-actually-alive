@@ -20,6 +20,7 @@
 #include "video_core/host_shaders/order_hdr_gain_comp.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_order_hdr.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
@@ -148,6 +149,9 @@ struct Pass {
     }
 };
 
+/// Images replaced by ones of another size, which commands in flight may still use.
+std::vector<std::pair<VideoCore::UniqueImage, vk::UniqueImageView>> retired;
+
 /// A host image this feature owns.
 struct OwnImage {
     std::optional<VideoCore::UniqueImage> image;
@@ -163,10 +167,9 @@ struct OwnImage {
     void Create(const Instance& instance, vk::Format f, u32 w, u32 h, vk::ImageUsageFlags usage,
                 bool mutable_format) {
         const vk::Device device = instance.GetDevice();
-        // Commands still in flight may use the previous image: it is kept, not destroyed (sizes
-        // change rarely; waiting for the GPU from the draw recording thread is not allowed).
+        // Commands still in flight may use the previous image: it is kept until ReleaseRetired
+        // (waiting for the GPU from the draw recording thread is not allowed).
         if (image) {
-            static std::vector<std::pair<VideoCore::UniqueImage, vk::UniqueImageView>> retired;
             retired.emplace_back(std::move(*image), std::move(view));
         }
         view.reset();
@@ -300,6 +303,10 @@ void DumpImage(const Instance& instance, Scheduler& scheduler, vk::CommandBuffer
 }
 
 } // namespace
+
+void ReleaseRetired() {
+    retired.clear();
+}
 
 bool Wanted() {
     return Cfg().wanted;
@@ -634,11 +641,12 @@ vk::ImageView Compose(Rasterizer& rasterizer, vk::CommandBuffer cmdbuf, VAddr ad
                        !Cfg().skip_compose;
     st.gain_fresh = false;
     st.snapshot_fresh = false;
-    const u32 dw = display.info.size.width, dh = display.info.size.height;
-    if (!fresh || !st.gain.image || !st.snapshot.image || st.snapshot.width != dw ||
-        st.snapshot.height != dh) {
+    if (!fresh || !st.gain.image || !st.snapshot.image ||
+        st.snapshot.width != display.info.size.width ||
+        st.snapshot.height != display.info.size.height) {
         return {}; // menus, movies, loading screens: SDR at paper white
     }
+    const auto [dw, dh] = OrderTsr::FrameExtent(display.info.size.width, display.info.size.height);
     auto& runtime = rasterizer.GetRuntime();
     const auto& instance = runtime.GetInstance();
     auto& scheduler = runtime.GetScheduler();

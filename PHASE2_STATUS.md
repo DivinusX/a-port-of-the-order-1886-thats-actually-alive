@@ -1,3 +1,20 @@
+# PROJECT TSR status
+
+PROJECT FORGE (separate from TSR): stages 1 and 2 complete, profile-guided build passes the 3% rule, off by default; waiting for the owner. See [report](docs/forge/FORGE_CP001_CP002_REPORT.md).
+
+TSR-CP-005 (memory walk, compute pipe): complete, about 3% and under the bar, off by default; waiting for the owner's play test. See [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
+
+TSR-CP-004 (bottleneck and upstream audit): complete, CPU-limited; next optimization needs the owner's approval. See [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md).
+
+TSR-CP-003 (live switching in F1): implemented and tested on one Windows laptop, waiting for the owner's play test. See [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
+
+TSR-CP-001 (architecture audit): complete, CONDITIONAL GO. See [docs/tsr/TSR_CP001_ARCHITECTURE.md](docs/tsr/TSR_CP001_ARCHITECTURE.md).
+
+TSR-CP-002 (implementation, DLSS and FSR 3.1, off by default): implemented and tested on one Windows laptop. Waiting for the owner's play
+test. See [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md).
+
+---
+
 # Native PC mouse research status (Issue #109)
 
 **Current private phase:** NM-6-R3-E (CP-134), v0.2.77 **STRICT NO-GO**, at the implementation

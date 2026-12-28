@@ -10,6 +10,7 @@
 #include <span>
 #include "common/types.h"
 #include "video_core/amdgpu/regs_depth.h"
+#include "video_core/renderer_vulkan/vk_common.h"
 #include "video_core/texture_cache/types.h"
 
 namespace VideoCore {
@@ -46,5 +47,28 @@ void ReplaceTemporalResolve(Rasterizer& rasterizer, std::span<const VideoCore::I
 /// when the game's resolve must run instead (images not recognised, device cannot compile).
 bool RecordCleanResolve(Rasterizer& rasterizer, std::span<const VideoCore::ImageId> images,
                         std::span<const u32> flatbuf);
+
+/// Destroys the provider's context and images, so that the next resolve starts the running upscaler
+/// afresh, without history. The caller has waited for the GPU.
+void ReleaseProvider();
+/// The running provider could not start or stopped; the game's own resolve is used.
+[[nodiscard]] bool ProviderFailed();
+
+/// The scene the running provider reconstructs (vk_order_tsr.h).
+struct ProviderScene {
+    bool running = false; ///< a provider context exists and has not failed
+    VideoCore::ImageId depth{};
+    u32 width = 0, height = 0;               ///< R
+    u32 output_width = 0, output_height = 0; ///< T
+};
+[[nodiscard]] ProviderScene GetProviderScene();
+
+struct UpscaledScene {
+    vk::ImageView view; ///< RGBA16F in eGeneral, readable by the fragment stage
+    u32 width = 0, height = 0;
+};
+/// R < T: turns `scene`, the HDR image the tonemap just sampled, into a T-sized one with the
+/// inputs this frame's temporal resolve prepared. False when there are none.
+bool UpscaleSceneForTonemap(Rasterizer& rasterizer, VideoCore::ImageId scene, UpscaledScene& out);
 
 } // namespace Vulkan

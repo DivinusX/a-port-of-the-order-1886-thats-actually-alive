@@ -53,6 +53,9 @@ enum OutputMode : u32 {
     OutputFalseColor = 4, ///< this feature on an SDR swapchain: boosted pixels tinted
 };
 
+/// Destroys the images earlier sizes left behind. The GPU has finished all recorded work.
+void ReleaseRetired();
+
 /// ORDER1886_HDR=1.
 [[nodiscard]] bool Wanted();
 /// Called once by the swapchain: whether the surface offers HDR10 (A2B10G10R10, ST2084). Pins

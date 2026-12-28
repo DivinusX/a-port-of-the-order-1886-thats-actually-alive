@@ -24,20 +24,20 @@ struct UpscaleProvider {
     std::string name, version;
     std::string reason; ///< why it is unavailable; empty when available
     OrderUpscaleProviderApi api{};
-    /// Extensions it asked for and whether every one was enabled. Only the provider the launcher
-    /// selected gets its extensions: they change the instance and device for every other path.
+    /// Extensions it asked for and whether every one was enabled. FSR 4 gets its extensions only when
+    /// the launcher selected it; the others can be switched to while the game runs.
     std::vector<std::string> instance_extensions, device_extensions;
     bool instance_extensions_enabled = false, device_extensions_enabled = false;
 };
 
-/// Before the Vulkan instance exists: the instance extensions the selected provider needs and
-/// that `available` offers. Loads that provider's DLL; an empty list when none is selected.
-std::vector<const char*> SelectedProviderInstanceExtensions(
+/// Before the Vulkan instance exists: the instance extensions of every provider this session may run
+/// and whose extensions `available` offers. Loads their DLLs.
+std::vector<const char*> ProviderInstanceExtensions(
     std::span<const VkExtensionProperties> available);
 
-/// Before the device exists: passes each device extension the selected provider needs to
+/// Before the device exists: passes each device extension those providers need to
 /// `enable`, which returns whether the device offers it.
-void EnableSelectedProviderDeviceExtensions(VkInstance instance, VkPhysicalDevice physical,
+void EnableProviderDeviceExtensions(VkInstance instance, VkPhysicalDevice physical,
                                             const std::function<bool(std::string_view)>& enable);
 
 /// Loads and checks every known provider once, logs one line each, and returns them.

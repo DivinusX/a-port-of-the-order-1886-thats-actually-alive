@@ -129,18 +129,18 @@ bool Load(UpscaleProvider& provider) {
 #endif
 }
 
-UpscaleProvider* Selected() {
-    const int requested = Ps4Settings::Get().requested_upscaler;
-    if (requested == Ps4Settings::UpscalerOff) {
-        return nullptr;
-    }
-    const std::string_view key = Ps4Settings::UpscalerName(requested);
+/// The providers this session may run: FSR 3.1 and DLSS, which the in-game menu switches between,
+/// and FSR 4 only when it was selected (its features change shader compilation).
+std::vector<UpscaleProvider*> Switchable() {
+    const std::string_view selected = Ps4Settings::UpscalerName(Ps4Settings::Get().requested_upscaler);
+    std::vector<UpscaleProvider*> result;
     for (auto& provider : Providers()) {
-        if (key == provider.key) {
-            return Load(provider) ? &provider : nullptr;
+        const std::string_view key = provider.key;
+        if ((key != "fsr4" || key == selected) && Load(provider)) {
+            result.push_back(&provider);
         }
     }
-    return nullptr;
+    return result;
 }
 
 void Check(UpscaleProvider& provider, const Instance& instance) {
@@ -195,59 +195,59 @@ void Check(UpscaleProvider& provider, const Instance& instance) {
 
 } // namespace
 
-std::vector<const char*> SelectedProviderInstanceExtensions(
-    std::span<const VkExtensionProperties> available) {
-    UpscaleProvider* provider = Selected();
-    if (!provider || !provider->api.required_instance_extensions) {
-        return {};
-    }
-    u32 count = 0;
-    const char* const* names = nullptr;
-    char error[256]{};
-    if (provider->api.required_instance_extensions(&count, &names, error, sizeof(error)) !=
-        ORDER_UPSCALE_OK) {
-        std::printf("Upscaler provider %s: cannot list its instance extensions (%s)\n",
-                    provider->key, error);
-        return {};
-    }
+std::vector<const char*> ProviderInstanceExtensions(std::span<const VkExtensionProperties> available) {
     std::vector<const char*> enabled;
-    for (u32 i = 0; i < count; ++i) {
-        provider->instance_extensions.emplace_back(names[i]);
-        const bool offered = std::ranges::any_of(available, [&](const VkExtensionProperties& p) {
-            return std::strcmp(p.extensionName, names[i]) == 0;
-        });
-        if (offered) {
-            enabled.push_back(names[i]); // owned by the provider DLL, which stays loaded
-        } else {
-            std::printf("Upscaler provider %s: instance extension %s is not offered\n",
-                        provider->key, names[i]);
+    for (UpscaleProvider* provider : Switchable()) {
+        if (!provider->api.required_instance_extensions) {
+            continue;
+        }
+        u32 count = 0;
+        const char* const* names = nullptr;
+        char error[256]{};
+        if (provider->api.required_instance_extensions(&count, &names, error, sizeof(error)) !=
+            ORDER_UPSCALE_OK) {
+            std::printf("Upscaler provider %s: cannot list its instance extensions (%s)\n",
+                        provider->key, error);
+            continue;
+        }
+        const auto offered = [&](const char* name) {
+            return std::ranges::any_of(available, [&](const VkExtensionProperties& p) {
+                return std::strcmp(p.extensionName, name) == 0;
+            });
+        };
+        const std::span wanted{names, count};
+        provider->instance_extensions.assign(wanted.begin(), wanted.end());
+        provider->instance_extensions_enabled = std::ranges::all_of(wanted, offered);
+        if (provider->instance_extensions_enabled) {
+            // Owned by the provider DLL, which stays loaded.
+            enabled.insert(enabled.end(), wanted.begin(), wanted.end());
         }
     }
-    provider->instance_extensions_enabled = enabled.size() == count;
     return enabled;
 }
 
-void EnableSelectedProviderDeviceExtensions(VkInstance instance, VkPhysicalDevice physical,
-                                            const std::function<bool(std::string_view)>& enable) {
-    UpscaleProvider* provider = Selected();
-    if (!provider || !provider->api.required_device_extensions) {
-        return;
+void EnableProviderDeviceExtensions(VkInstance instance, VkPhysicalDevice physical,
+                                    const std::function<bool(std::string_view)>& enable) {
+    for (UpscaleProvider* provider : Switchable()) {
+        if (!provider->api.required_device_extensions) {
+            continue;
+        }
+        u32 count = 0;
+        const char* const* names = nullptr;
+        char error[256]{};
+        if (provider->api.required_device_extensions(instance, physical, &count, &names, error,
+                                                     sizeof(error)) != ORDER_UPSCALE_OK) {
+            std::printf("Upscaler provider %s: cannot list its device extensions (%s)\n",
+                        provider->key, error);
+            continue;
+        }
+        bool all = true;
+        for (u32 i = 0; i < count; ++i) {
+            provider->device_extensions.emplace_back(names[i]);
+            all = enable(names[i]) && all; // names stay valid: the provider DLL stays loaded
+        }
+        provider->device_extensions_enabled = all;
     }
-    u32 count = 0;
-    const char* const* names = nullptr;
-    char error[256]{};
-    if (provider->api.required_device_extensions(instance, physical, &count, &names, error,
-                                                 sizeof(error)) != ORDER_UPSCALE_OK) {
-        std::printf("Upscaler provider %s: cannot list its device extensions (%s)\n",
-                    provider->key, error);
-        return;
-    }
-    bool all = true;
-    for (u32 i = 0; i < count; ++i) {
-        provider->device_extensions.emplace_back(names[i]);
-        all = enable(names[i]) && all; // names stay valid: the provider DLL stays loaded
-    }
-    provider->device_extensions_enabled = all;
 }
 
 std::span<const UpscaleProvider> DetectUpscaleProviders(const Instance& instance) {

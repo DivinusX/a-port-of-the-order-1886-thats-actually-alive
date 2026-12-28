@@ -443,6 +443,8 @@ function homePage() {
   ${update.error ? `<span role="alert" class="error">${escape(update.error)}</span>` : ""}
   <button data-page="system">${escape(t("Open updates"))}</button></div>` : "";
     const hdrField = snapshot.fields.find((f) => f.key === "hdr" && f.available);
+    // The provider's name while a super resolution mode chooses the render size; undefined otherwise.
+    const rebuilt = (settings.upscale_preset ?? "native") !== "native" ? { fsr3: "AMD FSR 3.1", dlss: "NVIDIA DLSS" }[settings.presentation_filter] : undefined;
     return `<section class="home" aria-labelledby="home-title">
  <div class="home-main">${pill}
   <h1 id="home-title">${escape(t("Return to Whitechapel"))}</h1>
@@ -454,8 +456,8 @@ function homePage() {
  ${updateNotice}
  <div class="home-strip" role="group" aria-label="${escape(t("Launch configuration"))}">
   ${chip("graphics", "Display", t(choiceLabel("display_mode")))}
-  ${chip("graphics", "Render resolution", t(choiceLabel("render_width")))}
-  ${chip("graphics", "Upscaling", t(choiceLabel("presentation_filter")))}
+  ${rebuilt ? chip("graphics", "Super resolution (experimental)", t(choiceLabel("upscale_preset"))) : chip("graphics", "Render resolution", t(choiceLabel("render_width")))}
+  ${chip("graphics", "Upscaling", rebuilt || t(choiceLabel("presentation_filter")))}
   ${chip("game", "Game frame rate", `${settings.frame_rate} FPS`)}
   ${hdrField ? chip("graphics", "HDR", t(settings.hdr ? "On" : "Off")) : ""}
   ${languageLabel ? chip("game", "Game language", languageLabel) : ""}

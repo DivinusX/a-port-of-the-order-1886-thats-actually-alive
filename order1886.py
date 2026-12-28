@@ -577,6 +577,7 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         'ORDER1886_DEFERRED_READBACK': '1' if graphics['speculative_readbacks'] else '0',
         'ORDER1886_NATIVE_FRAME_PACING': '1' if graphics['native_frame_pacing'] else '0',
         'ORDER1886_WAKE': '1' if graphics['native_thread_sync'] else '0',
+        'ORDER1886_COMPUTE_PIPE': '1' if graphics['compute_pipe'] else '0',
         # Keep unverified speculative SRT work off the normal Order launch path.
         'ORDER1886_PREP_WORKERS': '0',
         # Opt-in: the in-game menu and the settings it edits live are unqualified.
@@ -600,7 +601,7 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         env['ORDER1886_PIPELINE_CACHE'] = '0'
         print(f'order1886: shader cache disabled for this launch: {error}')
     env['ORDER1886_GPU_USER_DIR'] = str(user / 'gpu' / cache_abi)
-    render_width = resolution.validate_width(settings.get('render_width', resolution.NATIVE_WIDTH))
+    render_width = resolution.validate_width(prepared_width(settings))
     if render_width != resolution.NATIVE_WIDTH:
         # The render-target stack and the GPU heap that holds it grow with the frame.
         env['ORDER1886_DMEM_MB'] = str(resolution.dmem_mb(render_width, settings.get('aspect_ratio', 'original')))
@@ -632,6 +633,96 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
 # presentation.
 TEMPORAL_PROVIDERS = ('fsr3', 'fsr4', 'dlss')
 PRESENTATION_FILTERS = ('linear', 'fsr1', 'fsr3', 'fsr4', 'dlss')
+# Temporal super resolution (docs/tsr/): output size / render size per quality mode, the ratios both
+# SDKs use. native keeps the provider at the render size without camera jitter (v0.2.86);
+# native_aa adds the jitter. Only these providers are qualified for it.
+UPSCALE_RATIOS = {'native_aa': 1.0, 'quality': 1.5, 'balanced': 1.7, 'performance': 2.0,
+                  'ultra_performance': 3.0}
+UPSCALE_PRESETS = ('native', *UPSCALE_RATIOS)
+SUPER_RESOLUTION_PROVIDERS = ('fsr3', 'dlss')
+
+
+def display_width():
+    """Width of the primary display in pixels, or None when it is not known (Linux)."""
+    if sys.platform != 'win32':
+        return None
+    import ctypes
+    device = ctypes.windll.gdi32.CreateDCW('DISPLAY', None, None, None)
+    if not device:
+        return None
+    try:
+        return ctypes.windll.gdi32.GetDeviceCaps(device, 118) or None  # DESKTOPHORZRES, unscaled
+    finally:
+        ctypes.windll.gdi32.DeleteDC(device)
+
+
+def display_adapters():
+    """Names of the installed display adapters (Windows), or an empty list."""
+    if sys.platform != 'win32':
+        return []
+    import winreg
+    names = []
+    # shortcut: a removed card's driver entry still counts; the runtime then falls back and logs it.
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Class'
+                        r'\{4d36e968-e325-11ce-bfc1-08002be10318}') as parent:
+        for index in range(winreg.QueryInfoKey(parent)[0]):
+            try:
+                with winreg.OpenKey(parent, winreg.EnumKey(parent, index)) as key:
+                    names.append(str(winreg.QueryValueEx(key, 'DriverDesc')[0]))
+            except OSError:
+                continue
+    return names
+
+
+def super_resolution_refusal(provider):
+    """Why this PC cannot run super resolution with provider, or an empty string.
+
+    Without the provider the game would show its small scene stretched, so the mode is not applied.
+    """
+    if sys.platform != 'win32':
+        return 'DLSS is only available on Windows.' if provider == 'dlss' else ''
+    try:
+        names = display_adapters()
+    except OSError:
+        return ''
+    if provider == 'dlss' and names and not any('RTX' in name.upper() for name in names):
+        return 'DLSS needs an NVIDIA GeForce RTX GPU.'
+    text = ' '.join(names).upper()  # virtual adapters (remote desktop, VR) are listed too
+    if ('AMD' in text or 'RADEON' in text) and 'NVIDIA' not in text and 'INTEL' not in text:
+        return "The runtime cannot give FSR the scene on AMD's Windows driver yet."
+    return ''
+
+
+def super_resolution(settings):
+    """(render width, output width) for this launch; output width 0 is off.
+
+    A quality mode sets the render width itself, from the output resolution. The game cannot render
+    below resolution.MIN_WIDTH, so at a small output the modes meet there.
+    """
+    preset = settings.get('upscale_preset', 'native')
+    width = settings.get('render_width', resolution.NATIVE_WIDTH)
+    if preset not in UPSCALE_PRESETS:
+        raise ValueError(f'Invalid upscaler quality: {preset!r}')
+    if preset == 'native' or settings.get('presentation_filter', 'fsr1') not in SUPER_RESOLUTION_PROVIDERS:
+        return width, 0
+    if super_resolution_refusal(settings['presentation_filter']):
+        return width, 0
+    if preset == 'native_aa':
+        return width, width
+    output = settings.get('output_resolution', 'automatic')
+    wanted = int(output.split('x')[0]) if output != 'automatic' else display_width() or resolution.NATIVE_WIDTH
+    wanted = min(max(wanted, resolution.MIN_WIDTH), 3840)
+    return max(resolution.MIN_WIDTH, round(wanted / UPSCALE_RATIOS[preset] / 16) * 16), wanted
+
+
+def prepared_width(settings):
+    """The width the game is prepared for: the largest the in-game menu can switch to without a
+    restart, that is the player's own render width and the Quality mode of this launch's output."""
+    width, output = super_resolution(settings)
+    if not output:
+        return width
+    quality = super_resolution({**settings, 'upscale_preset': 'quality'})[0]
+    return max(width, quality, settings.get('render_width', resolution.NATIVE_WIDTH))
 
 
 # Ranges of the integer HDR settings (#66); the runtime (gpu/shim/ps4_settings.h) clamps to the same.
@@ -644,6 +735,7 @@ MENU_SETTING_MAP = {
     'vsync': ('vsync', None),
     'show_fps': ('show_fps', None),
     'presentation_filter': ('presentation_filter', PRESENTATION_FILTERS),
+    'upscale_preset': ('upscale_preset', UPSCALE_PRESETS),
     # HDR10 (#66): F1 > Graphics > HDR.
     'hdr': ('hdr', None),
     'hdr_paper_white': ('hdr_paper_white', None),
@@ -884,7 +976,7 @@ def ensure_speaker_layout_setting(user, layout):
         return False
     return True
 # Launcher key -> default. Booleans arrive as bool from settings.json and as 0/1 from the CLI.
-GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotropy': 1, 'frames_queued': 1,
+GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'upscale_preset': 'native', 'sharpness': 0, 'anisotropy': 1, 'frames_queued': 1,
                      'overlay_frametime': True, 'overlay_gpu': False, 'overlay_cpu': False,
                      'overlay_memory': False, 'async_shaders': True, 'background_warmup': False,
                      'parallel_warmup': False, 'speculative_readbacks': False,
@@ -895,6 +987,7 @@ GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'sharpness': 0, 'anisotro
                      # PROJECT SMOOTH, experimental: read once at launch. The runtime refuses thread sync
                      # below 12 hardware threads (Ps4Threads::WakeMinThreads).
                      'native_frame_pacing': False, 'native_thread_sync': False,
+                     'compute_pipe': False,
                      'sun_sync': 1, 'htile_expand': True,
                      # HDR10 output (#66): on/off applies at the next launch; paper white and peak
                      # (nits) and the highlight start (percent of SDR white) the runtime reads live.
@@ -906,6 +999,7 @@ def graphics_settings(settings):
     values = {key: settings.get(key, default) for key, default in GRAPHICS_DEFAULTS.items()}
     if values['output_resolution'] not in OUTPUT_RESOLUTIONS:
         raise ValueError('Invalid output resolution')
+    super_resolution(values)
     for key, allowed in (('sharpness', range(0, 101)), ('anisotropy', (1, 2, 4, 8, 16)),
                          ('frames_queued', (0, 1, 2)), ('sun_sync', (0, 1, 2)),
                          *((key, range(lo, hi + 1)) for key, (lo, hi) in HDR_RANGES.items())):
@@ -944,7 +1038,8 @@ def write_runtime_config(user, settings):
     # The upscaling choice applies at every render size: a temporal provider replaces the game's
     # resolve at the scene size it finds (verified at 2560x1067 with FSR 3.1), and FSR 1 scales the
     # result to the output. Only the render size itself is a preparation patch.
-    render_width = resolution.validate_width(settings.get('render_width', resolution.NATIVE_WIDTH))
+    render_width, tsr = super_resolution(settings)
+    render_width = resolution.validate_width(render_width)
     render_resolution = 'native'
     if render_width != resolution.NATIVE_WIDTH:
         render_resolution = '{}x{}'.format(*resolution.scene_size(render_width, settings.get('aspect_ratio', 'original')))
@@ -956,7 +1051,12 @@ def write_runtime_config(user, settings):
               'show_fps': int(bool(settings.get('show_fps', False))),
               'fps_limit': profile['fps_limit'] if profile['fps_limit'] is not None else 0,
               'render_resolution': render_resolution, 'presentation_filter': presentation_filter,
-              **({'upscaler': upscaler} if upscaler else {}),
+              **({'upscaler': upscaler} if upscaler else {}), **({'tsr': tsr} if tsr else {}),
+              # What the in-game menu switches between while the game runs (ps4_render_size.h).
+              'upscale_preset': settings.get('upscale_preset', 'native'),
+              'render_width': settings.get('render_width', resolution.NATIVE_WIDTH),
+              'sr_output': super_resolution({**settings, 'presentation_filter': 'fsr3', 'output_resolution': 'automatic',
+                                             'upscale_preset': 'quality'})[1],
               'output_res': graphics['output_resolution'],
               'rcas': int(graphics['sharpness'] > 0), 'rcas_strength': graphics['sharpness'],
               # The sun-shadow chain (theorder1886-port#26): staging readback sync (1) plus the
@@ -977,7 +1077,7 @@ def write_runtime_config(user, settings):
     # Runtime-owned keys (G3-F16) stay as the runtime last saved them; read before overwriting.
     values.update(runtime_owned_settings(user))
     mouse_controls.update_ini(user, values,
-                              remove=('upscaler', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
+                              remove=('upscaler', 'tsr', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
 
 
 def dlc_folders(folder):
@@ -1219,6 +1319,9 @@ def argument_parser():
     parser.add_argument('--show-fps', type=int, choices=[0, 1], default=0)
     parser.add_argument('--output-resolution', choices=OUTPUT_RESOLUTIONS, default='automatic',
                         help='Presented image size before it is fitted to the window; not an internal render size')
+    parser.add_argument('--upscale-preset', choices=UPSCALE_PRESETS, default='native',
+                        help='Experimental super resolution with fsr3 or dlss: sets the render width from '
+                             'the output resolution; native_aa only adds camera jitter')
     parser.add_argument('--sharpness', type=int, choices=range(0, 101), default=0,
                         help='RCAS sharpening strength in percent; 0 is off')
     parser.add_argument('--anisotropy', type=int, choices=[1, 2, 4, 8, 16], default=1)
@@ -1227,7 +1330,7 @@ def argument_parser():
     for name, default in (('overlay-frametime', 1), ('overlay-gpu', 0), ('overlay-cpu', 0),
                           ('overlay-memory', 0), ('async-shaders', 1), ('background-warmup', 0),
                           ('parallel-warmup', 0), ('speculative-readbacks', 0), ('htile-expand', 1),
-                          ('native-frame-pacing', 0), ('native-thread-sync', 0),
+                          ('native-frame-pacing', 0), ('native-thread-sync', 0), ('compute-pipe', 0),
                           ('replay-srt-fallback', 0), ('hdr', 0)):
         parser.add_argument('--' + name, type=int, choices=[0, 1], default=default)
     # HDR10 (#66): ranges are checked with the other graphics settings (HDR_RANGES).
@@ -1333,7 +1436,15 @@ def main(argv=None):
                 emit_status(timing.recipe(args.frame_rate)['warning'], fallback=diagnostic_log)
             if args.aspect_ratio == '16:9':
                 emit_status(display.WARNING, fallback=diagnostic_log)
-            if args.render_width != resolution.NATIVE_WIDTH:
+            if (args.upscale_preset != 'native' and args.presentation_filter in SUPER_RESOLUTION_PROVIDERS
+                    and (refusal := super_resolution_refusal(args.presentation_filter))):
+                emit_status(f'Super resolution is off for this launch: {refusal}', fallback=diagnostic_log)
+            scene_width, tsr = super_resolution(vars(args))
+            image_width = prepared_width(vars(args))
+            if tsr:
+                emit_status(f'Super resolution ({args.upscale_preset}): the game renders {scene_width} '
+                            f'wide, {args.presentation_filter} reconstructs {tsr}.', fallback=diagnostic_log)
+            if image_width != resolution.NATIVE_WIDTH:
                 emit_status(resolution.WARNING, fallback=diagnostic_log)
             selected = [name.strip() for name in str(args.patches).split(',') if name.strip()]
             disabled_effects = [name.strip() for name in str(args.disable_effects).split(',') if name.strip()]
@@ -1341,10 +1452,10 @@ def main(argv=None):
                 emit_status(post_effects.WARNING, fallback=diagnostic_log)
             prepared = prepare_game(game, user / 'prepared', frame_rate=args.frame_rate,
                                     aspect_ratio=args.aspect_ratio, patches=selected,
-                                    disabled_effects=disabled_effects, render_width=args.render_width)
-            if args.render_width != resolution.NATIVE_WIDTH and not (
+                                    disabled_effects=disabled_effects, render_width=image_width)
+            if image_width != resolution.NATIVE_WIDTH and not (
                     prepared.get('resolution_profile', {}).get('applied') is True
-                    and prepared['resolution_profile'].get('recipe_sha256') == resolution.recipe_sha256(args.render_width, args.aspect_ratio)):
+                    and prepared['resolution_profile'].get('recipe_sha256') == resolution.recipe_sha256(image_width, args.aspect_ratio)):
                 raise ValueError('A non-original render size requires a verified prepared resolution recipe')
             if disabled_effects and not (prepared.get('post_effects_profile', {}).get('applied') is True
                     and prepared['post_effects_profile'].get('recipe_sha256') == post_effects.recipe_sha256(disabled_effects)):
@@ -1443,7 +1554,8 @@ def main(argv=None):
                                     'performance_capture': bool(args.performance_capture),
                                     'frame_rate': args.frame_rate,
                                     'fps_limit': timing_values['fps_limit'],
-                                    'aspect_ratio': args.aspect_ratio, 'render_width': args.render_width,
+                                    'aspect_ratio': args.aspect_ratio, 'render_width': scene_width,
+                                    'prepared_width': image_width,
                                     'system_language': args.system_language,
                                     'speaker_layout': args.speaker_layout,
                                     **graphics_settings(vars(args))}}

@@ -537,7 +537,7 @@ bool Instance::CreateDevice() {
     vk12_features = feature_chain.get<vk::PhysicalDeviceVulkan12Features>();
     vk13_features = feature_chain.get<vk::PhysicalDeviceVulkan13Features>();
     // The upscaler the launcher selected may need its own device extensions (DLSS does).
-    EnableSelectedProviderDeviceExtensions(
+    EnableProviderDeviceExtensions(
         static_cast<VkInstance>(*instance), static_cast<VkPhysicalDevice>(physical_device),
         [&](std::string_view extension) {
             if (std::ranges::any_of(enabled_extensions,

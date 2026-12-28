@@ -1,5 +1,52 @@
 # Handoff
 
+## PROJECT FORGE: stages 1 and 2 done, PGO passes, waiting for the owner (2026-12-28)
+
+- Profile-guided Windows build: frame time -8.4% [-9.5, -7.3] in the street; full checks pass; **off by default**, not release-ready. [Report](docs/forge/FORGE_CP001_CP002_REPORT.md).
+- Code: worktree `C:\Projects\order1886-forge`, branch `research/forge-cp002-pgo` from `v0.2.86`. Local only. Stages 3 and 4 not started.
+- Owner kit B was built without LTO (`build.sh` reported it wrongly; fixed on the FORGE branch only). Not rebuilt.
+- Test traps: chapter select moves the test copy's save; moving routes need `cheats=unlimited-health` or death screens look like black frames.
+
+- Branch `research/forge-plan`, documents only, on TSR-CP-005 (`b28409b1`). Local only. [Plan](docs/forge/FORGE_PLAN.md).
+- Order: function profile of stages A and B, then a profile-guided Windows build, then conditional work.
+
+## PROJECT TSR: TSR-CP-005 compute pipe, waiting for the owner's play test (2026-12-28)
+
+- Branch `research/tsr-cp005-compute-pipe`, on the sealed CP-004. Local only; no push, merge, tag or release. [Report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
+- Memory walk: never runs in the measured street, not changed. Compute pipe (`ORDER1886_COMPUTE_PIPE`, launcher setting `compute_pipe`):
+  about 3% lower frame time, just under the agreed 3% bar. Experimental, **off by default, not recommended for release**.
+- Owner kit B is `v0.2.86-tsr-preview.6` with Native Thread Sync on and the compute pipe off. The previous B is in
+  `C:\Projects\order1886-tsr-evidence\kit-B-preview5`.
+- PROJECT FORGE (broader CPU rendering backend modernization) is a separate future initiative. Not started.
+- Seal: `C:\Projects\TSR-CP-005-RECOVERY-20261228`.
+
+## PROJECT TSR: TSR-CP-004 bottleneck and upstream audit, waiting for the owner's choice (2026-12-28)
+
+- Branch `research/tsr-cp004-bottleneck`, documents only, on the sealed CP-003. Local only.
+- Owner play test: looks right, no faster. Cause: CPU limit of about 46-50 FPS in the test street; GPU work does fall. No regression. [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md).
+- Next, if approved: count the DMA memory walk, then try TOport's compute pipe behind an OFF switch. Native Settings not started.
+- Seal: `C:\Projects\TSR-CP-004-RECOVERY-20261228`.
+
+## PROJECT TSR: TSR-CP-003 live switching, waiting for the owner's play test (2026-12-28)
+
+- Branch `research/tsr-live-switching`, on the sealed CP-002, same worktree. Local only; no push, merge, tag or release.
+- Upscaler, quality mode, render size, output size and sharpening change in F1 while playing and are kept.
+  [How and limits](docs/tsr/TSR_CP003_LIVE_SWITCHING.md), [tests](docs/verification/2026-12-28-tsr-live-switching.md).
+- Owner kit B is `v0.2.86-tsr-preview.5`, prepared at 3840. Seal: `C:\Projects\TSR-CP-003-RECOVERY-20261228`.
+
+## PROJECT TSR: TSR-CP-002 implemented, waiting for the owner's play test (2026-12-28)
+
+- Baseline `v0.2.86` (`4178fc9b`), branch `research/tsr-v0286`, worktree `C:\Projects\order1886-tsr-v0286`. Local only.
+- Super resolution with DLSS and FSR 3.1: camera jitter, scene at a smaller size, tonemap, HUD and letterbox at the output size.
+  **Off by default**, chosen in the launcher (`upscale_preset`), needs a relaunch.
+- How it works, decisions, limits: [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md).
+  Measurements: [docs/verification/2026-12-28-tsr-super-resolution.md](docs/verification/2026-12-28-tsr-super-resolution.md).
+- Owner kit: `C:\Projects\order1886-tsr-owner-test` (A official, B candidate). Evidence: `C:\Projects\order1886-tsr-evidence`.
+- Open: owner play test; Linux and AMD; HDR; 16:9 mode; FSR 4; depth of field and motion blur at scene size.
+- No push, merge, tag or release without the owner. Submodules here have CRLF files, so runtime receipts say `source_dirty`;
+  build a release from an LF checkout.
+- The v0.2.86 release and NPO handoff is on local branch `research/npo-cp027-native-integration`. Everything below is older.
+
 ## PROJECT CLARITY Phase I — `v0.2.82-rc` (`release/v0.2.82-rc`, pre-reboot `CLARITY-CP-113`)
 
 **Publication on HOLD.** Both validated *Native by Necessity* fixes (`CLARITY-01A` `VS 0x1077f760` and `CLARITY-01B` `VS 0x5c48f680`) are integrated default-ON with independent `=0` rollback switches and isolated cache namespace `CUSA00785-vs1077pi-vs5c48pi` (`order1886-runtime.exe` SHA-256 `5d1e3e5f2b4682a03ba394af9129fd175a9d500966a605568b9a7a762fda80c9`, `74/74` native checks PASS, both `.spv` shaders verified `spirv-val rc=0`, `Broadcast=0`).

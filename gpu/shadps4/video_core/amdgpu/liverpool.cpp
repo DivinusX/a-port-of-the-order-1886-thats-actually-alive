@@ -11,6 +11,9 @@
 #include "ps4_threads.h"
 #include "ps4_toggles.h"
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
 #include <boost/preprocessor/stringize.hpp>
 
 #include "common/assert.h"
@@ -23,6 +26,7 @@
 #include "core/libraries/videoout/driver.h"
 #include "core/memory.h"
 #include "core/platform.h"
+#include "video_core/amdgpu/compute_pipe.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "ps4_write_log.h"
 #include "video_core/amdgpu/pm4_cmds.h"
@@ -88,6 +92,32 @@ Liverpool::~Liverpool() {
     process_thread.join();
 }
 
+namespace {
+// Compute pipe, ported from IgorAugustoHH/The-Order-1886-PC-Port (TOport): ed9f27d5, 5351b7b5,
+// 8a6309c9, 7400e788, 323724f3 and 0c5bc7c3. ORDER1886_COMPUTE_PIPE=1 turns every part on, letters
+// only those parts, unset or 0 is off:
+//   a  compute packets that reach memory only through the draw pipe do not drain it first;
+//      the order checks for waits and patched commands belong to it: the others need it
+//   b  compute ReleaseMem labels are written in order by the draw recording thread
+//   c  so is compute WriteData
+//   d  a 4 or 8 byte DMA fill is a known pending value for label waits
+//   e  a graphics label wait lets the other queues run before it drains
+//   f  compute DMA copies and fills run in order on that thread, as the graphics queue's do
+//   g  so do guest readback commands
+// Unlike TOport, b and c are handed over before WaitHostCopies(), which drains the pipe itself,
+// f is new, and every other command still drains after a pipelined one.
+bool ComputePart(char part) {
+    static const std::string parts = ParseComputeParts(std::getenv("ORDER1886_COMPUTE_PIPE"));
+    return parts.find(part) != std::string::npos && !Ps4Toggle::Disabled(Ps4Toggle::ComputePipe);
+}
+
+void RunQueuedCommand(Vulkan::Rasterizer&, const u8* data) {
+    const std::unique_ptr<Common::UniqueFunction<void>> command{
+        *reinterpret_cast<Common::UniqueFunction<void>* const*>(data)};
+    (*command)();
+}
+} // namespace
+
 void Liverpool::ProcessCommands() {
     if (num_commands == 0) {
         return;
@@ -95,17 +125,28 @@ void Liverpool::ProcessCommands() {
     // Commands touch the caches and the scheduler. No command may run before the drain: one
     // queued by a guest thread after a check that saw none would run beside the draw recording
     // thread (both recording into the scheduler: null record chunk).
-    if (rasterizer) {
+    const bool pipe_readbacks = rasterizer && ComputePart('g');
+    if (rasterizer && !pipe_readbacks) {
         rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCommands);
     }
     // Process incoming commands with high priority
     while (num_commands) {
         Common::UniqueFunction<void> callback{};
+        bool readback{};
         {
             std::scoped_lock lk{submit_mutex};
-            callback = std::move(command_queue.front());
+            callback = std::move(command_queue.front().first);
+            readback = command_queue.front().second;
             command_queue.pop();
             --num_commands;
+        }
+        if (pipe_readbacks) {
+            if (readback) {
+                auto* command = new Common::UniqueFunction<void>(std::move(callback));
+                rasterizer->RunInOrder(&RunQueuedCommand, &command, sizeof(command));
+                continue;
+            }
+            rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCommands);
         }
         callback();
     }
@@ -361,6 +402,25 @@ void RunWriteData(Vulkan::Rasterizer& rasterizer, const u8* data) {
                 (header->type3.count.Value() - 2) * sizeof(u32));
 }
 
+struct ComputeRelease {
+    PM4CmdReleaseMem release;
+    u32 pipe_id;
+};
+
+void RunComputeReleaseMem(Vulkan::Rasterizer& rasterizer, const u8* data) {
+    const auto job = *reinterpret_cast<const ComputeRelease*>(data);
+    // Not deferred to the Vulkan recording thread as graphics fences are: TOport saw loading
+    // screens hang, the guest submits nothing more until this label is written.
+    rasterizer.WaitHostCopies();
+    rasterizer.WaitDeferredSignals();
+    rasterizer.ProcessDownloadImages();
+    job.release.SignalFence(
+        [&job] {
+            Platform::IrqC::Instance()->Signal(static_cast<Platform::InterruptId>(job.pipe_id));
+        },
+        [](VAddr, u16, u16) { UNREACHABLE_MSG("GDS release handed to the draw pipe"); });
+}
+
 void RunEventWriteEos(Vulkan::Rasterizer& rasterizer, const u8* data) {
     const auto& event_eos = *reinterpret_cast<const PM4CmdEventWriteEos*>(data);
     // Copies deferred to the recording thread precede writes the guest sees.
@@ -410,6 +470,36 @@ void Liverpool::NotePendingWrite(const PM4CmdWriteData& write_data, u32 num_byte
     std::memcpy(&data, write_data.data, num_bytes);
     pending_fences.push_back(
         {write_data.Address<VAddr>(), data, num_bytes, rasterizer->DrawPipeHead()});
+}
+
+void Liverpool::NotePendingValue(VAddr address, u64 data, u32 num_bytes) {
+    while (!pending_fences.empty() && rasterizer->DrawPipeReached(pending_fences.front().position)) {
+        pending_fences.pop_front();
+    }
+    pending_fences.push_back({address, data, num_bytes, rasterizer->DrawPipeHead()});
+    rasterizer->NotePendingGpuWrite(address, num_bytes);
+}
+
+void Liverpool::NotePendingUnknown(VAddr address, u64 size) {
+    if (ComputePart('a')) {
+        std::erase_if(pending_fences, [&](const PendingFence& fence) {
+            return fence.address < address + size && address < fence.address + fence.num_bytes;
+        });
+    }
+}
+
+bool Liverpool::WaitMetInOrder(const PM4CmdWaitRegMem& wait) {
+    if (rasterizer && wait.mem_space.Value() == PM4CmdWaitRegMem::MemSpace::Memory) {
+        const VAddr address = wait.Address<VAddr>();
+        if (u32 value; !Ps4Toggle::Disabled(Ps4Toggle::PendingFenceWaits) &&
+                       PendingFenceValue(address, value)) {
+            return wait.TestValue(value);
+        }
+        if (rasterizer->PendingWriteOverlaps(address, sizeof(u32))) {
+            rasterizer->DrainDrawPipe(static_cast<u32>(PM4ItOpcode::WaitRegMem));
+        }
+    }
+    return wait.Test(regs.reg_array);
 }
 
 bool Liverpool::PendingFenceValue(VAddr address, u32& value) {
@@ -756,6 +846,17 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
     // TODO: potentially, ASCs also can depend on CE and in this case the
     // CE task should be moved into more global scope
     Task ce_task{};
+
+    // Compute pipe: commands a queued write is about to patch are read after that write.
+    const auto drain_patches = [this](std::span<const u32> commands) {
+        if (rasterizer && ComputePart('a') && !commands.empty() &&
+            rasterizer->PendingWriteOverlaps(reinterpret_cast<VAddr>(commands.data()),
+                                             commands.size_bytes())) {
+            rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute);
+        }
+    };
+    drain_patches(ccb);
+    drain_patches(dcb);
 
     if (!ccb.empty()) {
         // In case of CCB provided kick off CE asap to have the constant heap ready to use
@@ -1192,6 +1293,11 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 if (rasterizer &&
                     rasterizer->RunInOrder(&RunEventWriteEos, event_eos, sizeof(*event_eos))) {
                     NotePendingFences(*event_eos);
+                    if (ComputePart('a') &&
+                        event_eos->command == PM4CmdEventWriteEos::Command::GdsStore) {
+                        rasterizer->NotePendingGpuWrite(event_eos->Address<VAddr>(), sizeof(u32));
+                        NotePendingUnknown(event_eos->Address<VAddr>(), sizeof(u32));
+                    }
                 }
                 break;
             }
@@ -1217,6 +1323,13 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                      dma_data->dst_sel == DmaDataDst::MemoryUsingL2)) {
                     rasterizer->NotePendingGpuWrite(dma_data->DstAddress<VAddr>(),
                                                     dma_data->NumBytes());
+                    NotePendingUnknown(dma_data->DstAddress<VAddr>(), dma_data->NumBytes());
+                    if (ComputePart('d') && dma_data->src_sel == DmaDataSrc::Data &&
+                        (dma_data->NumBytes() == 4 || dma_data->NumBytes() == 8)) {
+                        NotePendingValue(dma_data->DstAddress<VAddr>(),
+                                         u64(dma_data->data) | (u64(dma_data->data) << 32),
+                                         dma_data->NumBytes());
+                    }
                 }
                 break;
             }
@@ -1231,7 +1344,10 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                                            Ps4WriteLog::WriteDataIntent);
                     if (rasterizer->RunInOrder(&RunWriteData, header, (count + 1) * sizeof(u32),
                                                Ps4Toggle::PipelinedMemoryWrites)) {
-                        NotePendingWrite(*write_data, (count - 2) * sizeof(u32));
+                        // `count` is one more than the data: kept as it was with the pipe off.
+                        const u32 noted = (count - (ComputePart('a') ? 3 : 2)) * sizeof(u32);
+                        NotePendingUnknown(write_data->Address<VAddr>(), noted);
+                        NotePendingWrite(*write_data, noted);
                         rasterizer->NotePendingGpuWrite(write_data->Address<VAddr>(),
                                                         (count - 2) * sizeof(u32));
                     }
@@ -1292,6 +1408,22 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                     vo_port->WaitVoLabel([&] { return wait_reg_mem->Test(regs.reg_array); });
                     break;
                 }
+                if (rasterizer && ComputePart('a')) {
+                    bool yielded = !ComputePart('e');
+                    for (bool polled = false; !WaitMetInOrder(*wait_reg_mem);) {
+                        if (yielded && !rasterizer->DrawPipeIdle()) {
+                            rasterizer->DrainDrawPipe(static_cast<u32>(opcode));
+                            continue;
+                        }
+                        g_wait_stalled = yielded && polled;
+                        polled = yielded;
+                        yielded = true;
+                        YIELD_GFX();
+                    }
+                    // Met by a value still queued: so may be a patch of the commands after it.
+                    drain_patches(dcb);
+                    break;
+                }
                 // a fence handed to the draw recording thread counts as written: that
                 // thread runs everything in stream order.
                 if (u32 value; wait_reg_mem->mem_space.Value() ==
@@ -1328,6 +1460,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                     YIELD_GFX();
                     RESUME_GFX(task);
                 }
+                drain_patches(dcb); // a wait in the nested buffer saw only its own commands
                 break;
             }
             case PM4ItOpcode::IncrementDeCounter: {
@@ -1435,7 +1568,12 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
     size_t acb_size = acb.size_bytes();
     while (!acb.empty()) {
         ProcessCommands();
-        if (rasterizer) {
+        if (rasterizer &&
+            // A packet a queued write is about to patch is read after that write.
+            !(ComputePart('a') && queue.tmp_dwords == 0 && ComputePacketPipelined(acb, ComputePart('f')) &&
+              !rasterizer->PendingWriteOverlaps(
+                  reinterpret_cast<VAddr>(acb.data()),
+                  PacketBytes(*reinterpret_cast<const PM4Header*>(acb.data()))))) {
             rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute); // compute work uses the caches
         }
 
@@ -1504,6 +1642,28 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
                 break;
             }
             ASSERT(dma_data->command.das == 0);
+            const auto to_memory = dma_data->dst_sel == DmaDataDst::Memory ||
+                                   dma_data->dst_sel == DmaDataDst::MemoryUsingL2;
+            // A copy into this command buffer patches a dispatch below: that is handled here.
+            const VAddr patched = to_memory ? dma_data->DstAddress<VAddr>() : 0;
+            if (ComputePart('f') && !(patched >= base_addr && patched < base_addr + acb_size)) {
+                if (rasterizer->RunInOrder(&RunDmaData, dma_data, sizeof(PM4DmaData),
+                                           Ps4Toggle::PipelinedMemoryWrites) &&
+                    to_memory) {
+                    const u32 num_bytes = dma_data->NumBytes();
+                    if (dma_data->src_sel == DmaDataSrc::Data && (num_bytes == 4 || num_bytes == 8)) {
+                        NotePendingValue(patched, u64(dma_data->data) | (u64(dma_data->data) << 32),
+                                         num_bytes);
+                    } else {
+                        rasterizer->NotePendingGpuWrite(patched, num_bytes);
+                        NotePendingUnknown(patched, num_bytes);
+                    }
+                }
+                break;
+            }
+            if (ComputePart('f')) {
+                rasterizer->DrainDrawPipe(Vulkan::DrawPipe::ReasonCompute);
+            }
             if (dma_data->src_sel == DmaDataSrc::Data && dma_data->dst_sel == DmaDataDst::Gds) {
                 rasterizer->FillBuffer(dma_data->dst_addr_lo, dma_data->NumBytes(), dma_data->data,
                                        true);
@@ -1630,6 +1790,20 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
             break;
         }
         case PM4ItOpcode::WriteData: {
+            if (ComputePart('c') && rasterizer &&
+                !reinterpret_cast<const PM4CmdWriteData*>(header)->wr_one_addr.Value()) {
+                const auto* write_data = reinterpret_cast<const PM4CmdWriteData*>(header);
+                ASSERT(write_data->dst_sel.Value() == 2 || write_data->dst_sel.Value() == 5);
+                const u32 count = header->type3.count.Value();
+                if (rasterizer->RunInOrder(&RunWriteData, header, PacketBytes(*header),
+                                           Ps4Toggle::PipelinedMemoryWrites)) {
+                    NotePendingUnknown(write_data->Address<VAddr>(), (count - 2) * sizeof(u32));
+                    NotePendingWrite(*write_data, (count - 2) * sizeof(u32));
+                    rasterizer->NotePendingGpuWrite(write_data->Address<VAddr>(),
+                                                    (count - 2) * sizeof(u32));
+                }
+                break;
+            }
             // copies deferred to the recording thread precede writes the guest sees, and
             // so do graphics fences deferred to it (the pipe was drained before this packet).
             if (rasterizer) {
@@ -1661,15 +1835,28 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid) {
         case PM4ItOpcode::WaitRegMem: {
             const auto* wait_reg_mem = reinterpret_cast<const PM4CmdWaitRegMem*>(header);
             ASSERT(wait_reg_mem->engine.Value() == PM4CmdWaitRegMem::Engine::Me);
-            for (bool polled = false; !wait_reg_mem->Test(regs.reg_array); polled = true) {
+            for (bool polled = false; !(ComputePart('a') ? WaitMetInOrder(*wait_reg_mem)
+                                                         : wait_reg_mem->Test(regs.reg_array));
+                 polled = true) {
                 g_wait_stalled = polled;
                 YIELD_ASC(vqid);
             }
             break;
         }
         case PM4ItOpcode::ReleaseMem: {
+            if (const auto& release = *reinterpret_cast<const PM4CmdReleaseMem*>(header);
+                ComputePart('b') && rasterizer && HasImmediateLabel(release)) {
+                const ComputeRelease job{release, queue.pipe_id};
+                if (rasterizer->RunInOrder(&RunComputeReleaseMem, &job, sizeof(job))) {
+                    const bool qword = release.data_sel.Value() == DataSelect::Data64;
+                    NotePendingValue(release.Address<VAddr>(),
+                                     qword ? release.DataQWord() : release.DataDWord(),
+                                     qword ? 8u : 4u);
+                }
+                break;
+            }
             // copies deferred to the recording thread precede writes the guest sees, and
-            // so do graphics fences deferred to it (the pipe was drained before this packet).
+            // so do graphics fences deferred to it (WaitHostCopies drains the pipe first).
             if (rasterizer) {
                 rasterizer->WaitHostCopies();
                 rasterizer->WaitDeferredSignals();

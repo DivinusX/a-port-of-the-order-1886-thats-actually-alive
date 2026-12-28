@@ -72,6 +72,7 @@ enum : std::uint64_t {
     IndirectIndexClamp = 1ull << 56,
     SceneMipBias = 1ull << 57, ///< negative LOD bias of G-buffer samplers at reduced scene sizes
     DeferredReadbacks = 1ull << 58, ///< CPU writes beside GPU-written bytes skip the GPU wait
+    ComputePipe = 1ull << 59,       ///< only with ORDER1886_COMPUTE_PIPE (off by default)
     // Bits 20-29 are used as raw debug toggles by the camera/object motion and the upscaler.
 };
 inline bool Disabled(std::uint64_t bit) {
@@ -165,6 +166,8 @@ inline std::atomic<std::uint64_t> t_b_pre{0}, t_b_disp{0}, t_b_spec{0}, t_b_ind{
 /// Round 3: inside DispatchRecord — poll, the two WatchWrittenBuffers passes, binding,
 /// descriptor writes (ns; per dispatch).
 inline std::atomic<std::uint64_t> t_d_watch{0}, t_d_bind{0}, t_d_desc{0}, t_d_poll{0};
+/// Walks over every resident range before a draw whose shaders read memory by address.
+inline std::atomic<std::uint64_t> t_dma_walk{0}, dma_walks{0};
 /// Round 4: the per-packet Ps4Copy::FlushBatch() that closes every stage-B packet.
 inline std::atomic<std::uint64_t> t_b_flush{0};
 /// Round 5: how often that flush was non-empty and how many copies it handed over.

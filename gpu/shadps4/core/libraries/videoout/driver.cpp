@@ -571,6 +571,13 @@ void VideoOutDriver::Flip(const Request& req) {
                             g_ns / 1e6, g_lock / 1e6, d_ns / 1e6, d_lock / 1e6, r_ns / 1e6,
                             r_lock / 1e6, p_lock / 1e6);
             }
+            if (Ps4Stats::enabled) {
+                const double walks = double(Ps4Stats::dma_walks.exchange(0));
+                const double walk_ns = double(Ps4Stats::t_dma_walk.exchange(0));
+                std::printf("       DMA walk: %.0f/s, %.2f us each, %.2f%% of stage B\n",
+                            walks / window, walks ? walk_ns / walks / 1e3 : 0.0,
+                            walk_ns / (window * 1e7));
+            }
             // Upload-burst attribution: per-frame distribution, reasons, staging/detile
             // counts and CPU stage times (live-session stalls: 130-650 ms, renderer-side,
             // co-timed with 112-166 MB/5s upload windows).

@@ -1,3 +1,18 @@
+# AGENT_RESUME: PROJECT TSR (current)
+
+Newest: PROJECT FORGE stages 1 and 2, code on `research/forge-cp002-pgo`: [report](docs/forge/FORGE_CP001_CP002_REPORT.md), [plan](docs/forge/FORGE_PLAN.md). Wait for the owner before stage 3.
+
+Newest: TSR-CP-005, compute pipe behind an OFF switch, branch `research/tsr-cp005-compute-pipe`: [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md). PROJECT FORGE is separate and not started.
+
+Newest: TSR-CP-004, bottleneck and upstream audit, branch `research/tsr-cp004-bottleneck`: [report](docs/tsr/TSR_CP004_BOTTLENECK_AND_UPSTREAM.md). No code change yet.
+
+Newest: TSR-CP-003, live switching, branch `research/tsr-live-switching`: [docs/tsr/TSR_CP003_LIVE_SWITCHING.md](docs/tsr/TSR_CP003_LIVE_SWITCHING.md).
+
+Read the top section of `HANDOFF.md`, then [docs/tsr/TSR_CP002_IMPLEMENTATION.md](docs/tsr/TSR_CP002_IMPLEMENTATION.md). State: TSR-CP-002 is
+implemented and waits for the owner's play test. No push, merge, tag or release. The sections below belong to older projects.
+
+---
+
 # AGENT_RESUME — `CL-E86` Pre-Reboot (`release/v0.2.82-rc`, `CLARITY-CP-113`)
 
 **Active task:** `CL-E86` — Clean Environment Qualification (**post-reboot**). Publication remains on **HOLD**.

@@ -15,10 +15,13 @@
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_device_loss.h"
 #include "ps4_overlay.h"
+#include "ps4_render_size.h"
 #include "ps4_settings.h"
 #include "ps4_graphics.h"
 #include "ps4_menu_pointer.h"
 #include "video_core/renderer_vulkan/vk_temporal_upscaler.h"
+#include "video_core/renderer_vulkan/vk_order_resolve.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_upscale_providers.h"
 #include "video_core/renderer_vulkan/vk_warmup_inbox.h"
@@ -380,7 +383,7 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
         // whose library loaded but whose instance or device extensions are only enabled once it
         // is the selected upscaler (DLSS needs instance extensions, FSR 4 device extensions).
         // Without the instance case DLSS vanished from the menu once deselected (#33).
-        unsigned mask = 0;
+        unsigned mask = 0, live = 0;
         for (const auto& provider : providers) {
             const bool next_launch = provider.loaded &&
                                      (provider.reason.find("(offered") != std::string::npos ||
@@ -388,9 +391,12 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
                                           std::string::npos);
             if (!provider.available && !next_launch) continue;
             for (int u = 1; u < Ps4Settings::UpscalerCount; ++u) {
-                if (std::string_view(provider.key) == Ps4Settings::UpscalerName(u)) mask |= 1u << u;
+                if (std::string_view(provider.key) != Ps4Settings::UpscalerName(u)) continue;
+                mask |= 1u << u;
+                if (provider.available) live |= 1u << u;
             }
         }
+        Ps4Settings::Get().upscaler_live_mask = live;
         Ps4Settings::Get().upscaler_available_mask = mask;
     }
     pp_pass.Create(device, swapchain.GetSurfaceFormat().format);
@@ -633,6 +639,75 @@ static void DumpRaw(const Instance& instance, Scheduler& scheduler, vk::CommandB
     });
 }
 
+vk::ImageView Presenter::CropFrame(vk::CommandBuffer cmdbuf, VideoCore::Image& image,
+                                   vk::Extent2D part, const VideoCore::ImageViewInfo& view_info) {
+    const auto device = instance.GetDevice();
+    const auto format = image.info.pixel_format;
+    if (!cropped_frame || cropped_size != part || cropped_format != format) {
+        if (cropped_frame) {
+            draw_scheduler.DeferOperation([old = std::move(*cropped_frame)]() mutable {});
+        }
+        cropped_frame.emplace(device, instance.GetAllocator());
+        cropped_frame->Create(vk::ImageCreateInfo{
+            .flags = vk::ImageCreateFlagBits::eMutableFormat,
+            .imageType = vk::ImageType::e2D,
+            .format = format,
+            .extent = {part.width, part.height, 1},
+            .mipLevels = 1,
+            .arrayLayers = 1,
+            .samples = vk::SampleCountFlagBits::e1,
+            .usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst |
+                     vk::ImageUsageFlagBits::eTransferSrc,
+            .initialLayout = vk::ImageLayout::eUndefined,
+        });
+        cropped_size = part;
+        cropped_format = format;
+    }
+    runtime.Transit(&image, vk::ImageLayout::eTransferSrcOptimal,
+                    vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
+    runtime.FlushBarriers();
+    const vk::Image target = *cropped_frame;
+    const auto all = vk::PipelineStageFlagBits2::eAllCommands;
+    const auto transfer = vk::PipelineStageFlagBits2::eTransfer;
+    const vk::ImageMemoryBarrier2 write{
+        .srcStageMask = all,
+        .srcAccessMask = vk::AccessFlagBits2::eNone,
+        .dstStageMask = transfer,
+        .dstAccessMask = vk::AccessFlagBits2::eTransferWrite,
+        .oldLayout = vk::ImageLayout::eUndefined,
+        .newLayout = vk::ImageLayout::eTransferDstOptimal,
+        .image = target,
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    };
+    cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &write});
+    const vk::ImageCopy region{.srcSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                               .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                               .extent = {part.width, part.height, 1}};
+    cmdbuf.copyImage(image.GetImage(), vk::ImageLayout::eTransferSrcOptimal, target,
+                     vk::ImageLayout::eTransferDstOptimal, region);
+    const vk::ImageMemoryBarrier2 read{
+        .srcStageMask = transfer,
+        .srcAccessMask = vk::AccessFlagBits2::eTransferWrite,
+        .dstStageMask = all,
+        .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
+        .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+        .newLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+        .image = target,
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    };
+    cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &read});
+    const vk::ImageView view = Check(device.createImageView({
+        .image = target,
+        .viewType = vk::ImageViewType::e2D,
+        .format = view_info.format,
+        .components = {vk::ComponentSwizzle::eIdentity, vk::ComponentSwizzle::eIdentity,
+                       vk::ComponentSwizzle::eIdentity, vk::ComponentSwizzle::eOne},
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    }));
+    draw_scheduler.DeferOperation([device, view] { device.destroyImageView(view); });
+    return view;
+}
+
 Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& attribute,
                                VAddr cpu_address) {
     // CPU-submitted (non-EOP) flips run between GPU commands (Liverpool::SendCommand), possibly
@@ -645,7 +720,22 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // as raw 32-bit pixels (menus and movies included; the upscaler dumps scene frames only).
     static const char* frame_dump_trigger = std::getenv("ORDER1886_FRAME_DUMP_TRIGGER");
     static int frame_dump_index = 0;
-    const bool env_dump = frame_dump_trigger && std::remove(frame_dump_trigger) == 0;
+    // ORDER1886_FRAME_DUMP_COUNT=<n>: that many frames in a row.
+    static const int frame_dump_count = [] {
+        const char* env = std::getenv("ORDER1886_FRAME_DUMP_COUNT");
+        return env ? std::max(1, std::atoi(env)) : 1;
+    }();
+    static int frame_dumps_left = 0;
+    const bool held = Ps4RenderSize::HoldFlip();
+    if (!held && frame_dump_trigger && std::remove(frame_dump_trigger) == 0) {
+        frame_dumps_left = frame_dump_count;
+    }
+    const bool env_dump = frame_dumps_left > 0;
+    if (env_dump) {
+        --frame_dumps_left;
+        const auto jitter = OrderTsr::LastJitter();
+        std::printf("Frame dump %d: scene jitter %.4f %.4f\n", frame_dump_index, jitter[0], jitter[1]);
+    }
     // Issue #27 (v0.2.73): F7/F8/F10 player-facing artifact capture burst (bounded; only
     // while a burst is active).
     const bool artifact_dump = ArtifactCapture::WantDump();
@@ -658,15 +748,29 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         cpu_address, false);
     // scaled upscaler presets: the output-size display buffer drawn by the port.
     TemporalUpscaler::Display display{};
-    const bool upscaled = rasterizer->GetUpscaler().DisplayOverride(cpu_address, display);
+    OrderTsr::Display tsr_display{};
+    if (OrderTsr::Enabled()) {
+        draw_scheduler.CommandBuffer(); // the recorder has run: a provider failure is known
+    }
+    Ps4Settings::Get().upscaler_failed = ProviderFailed();
+    const bool upscaled = OrderTsr::DisplayOverride(cpu_address, tsr_display);
+    if (upscaled) {
+        display.image = tsr_display.image;
+        display.width = tsr_display.width;
+        display.height = tsr_display.height;
+    }
+    Ps4Settings::Get().tsr_render_width = upscaled ? int(GetProviderScene().width) : 0;
+    // HDR finds the HUD and the highlights in the game's own display buffer.
+    const bool order_hdr = OrderHdr::Active();
     VideoCore::ImageId image_id{};
-    if (!upscaled) {
+    if (!upscaled || order_hdr) {
         auto desc = VideoCore::TextureCache::ImageDesc{attribute, cpu_address};
         image_id = texture_cache.FindImage(desc);
         texture_cache.UpdateImage(image_id);
     }
 
     Frame* frame = GetRenderFrame();
+    frame->held = held;
 
     const auto frame_subresources = vk::ImageSubresourceRange{
         .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -699,7 +803,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // Exclude alpha from output frame to avoid blending with UI.
     view_info.mapping.a = vk::ComponentSwizzle::eOne;
 
-    vk::ImageView image_view{};
+    vk::ImageView image_view{}, guest_view{};
     vk::Extent2D image_size{};
     if (upscaled) {
         const auto device = instance.GetDevice();
@@ -713,6 +817,16 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         }));
         draw_scheduler.DeferOperation([device, image_view] { device.destroyImageView(image_view); });
         image_size = vk::Extent2D{display.width, display.height};
+        if (frame_dump) {
+            const vk::MemoryBarrier2 drawn{.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+                                           .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
+                                           .dstStageMask = vk::PipelineStageFlagBits2::eTransfer,
+                                           .dstAccessMask = vk::AccessFlagBits2::eTransferRead};
+            cmdbuf.pipelineBarrier2({.memoryBarrierCount = 1, .pMemoryBarriers = &drawn});
+            DumpRaw(instance, draw_scheduler, cmdbuf, display.image, vk::ImageLayout::eGeneral,
+                    display.width, display.height, "display",
+                    artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
+        }
         const vk::ImageMemoryBarrier2 to_read{
             .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
             .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -724,9 +838,40 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
             .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
         };
         cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &to_read});
+        if (order_hdr) {
+            auto& image = texture_cache.GetImage(image_id);
+            guest_view = *image.FindView(view_info).image_view;
+            runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
+                            vk::PipelineStageFlagBits2::eComputeShader,
+                            vk::AccessFlagBits2::eShaderRead);
+            runtime.FlushBarriers();
+        }
     } else {
         auto& image = texture_cache.GetImage(image_id);
-        if (frame_dump) {
+        const auto part = OrderTsr::FrameExtent(image.info.size.width, image.info.size.height);
+        const bool cropped = part.width < image.info.size.width;
+        if (cropped) {
+            image_view = CropFrame(cmdbuf, image, {part.width, part.height}, view_info);
+        }
+        if (frame_dump && cropped) {
+            vk::ImageMemoryBarrier2 barrier{
+                .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+                .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
+                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+                .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
+                .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+                .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+                .image = *cropped_frame,
+                .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+            };
+            cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier});
+            DumpRaw(instance, draw_scheduler, cmdbuf, *cropped_frame,
+                    vk::ImageLayout::eTransferSrcOptimal,
+                    part.width, part.height, "display",
+                    artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
+            std::swap(barrier.oldLayout, barrier.newLayout);
+            cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier});
+        } else if (frame_dump) {
             runtime.Transit(&image, vk::ImageLayout::eTransferSrcOptimal,
                             vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
             runtime.FlushBarriers();
@@ -735,8 +880,11 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
                     image.info.size.height, "display",
                     artifact_dump ? ArtifactCapture::DumpIndex() : frame_dump_index, artifact_dir);
         }
-        image_view = *image.FindView(view_info).image_view;
-        image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
+        guest_view = *image.FindView(view_info).image_view;
+        if (!cropped) {
+            image_view = guest_view;
+        }
+        image_size = vk::Extent2D{part.width, part.height};
         runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
                         vk::PipelineStageFlagBits2::eFragmentShader,
                         vk::AccessFlagBits2::eShaderRead);
@@ -746,11 +894,10 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
 
     // HDR (#66): this frame's boost, from the display buffer before FSR 1 resamples it. The
     // display buffer itself stays SDR; post_process.frag applies the boost and encodes HDR.
-    const bool order_hdr = OrderHdr::Active();
     vk::ImageView boost_view{};
-    if (order_hdr && !upscaled) {
+    if (order_hdr) {
         boost_view = OrderHdr::Compose(*rasterizer, cmdbuf, cpu_address,
-                                       texture_cache.GetImage(image_id), image_view,
+                                       texture_cache.GetImage(image_id), guest_view,
                                        view_info.format);
     }
 
@@ -783,6 +930,20 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         settings.use_boost = boost_view ? 1u : 0u;
     }
     pp_pass.Render(cmdbuf, image_view, image_size, *frame, settings, boost_view);
+    if (upscaled) {
+        // The game may flip the same buffer again without drawing: leave the image as it was.
+        const vk::ImageMemoryBarrier2 back{
+            .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .srcAccessMask = vk::AccessFlagBits2::eShaderRead,
+            .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .dstAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite,
+            .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+            .newLayout = vk::ImageLayout::eGeneral,
+            .image = display.image,
+            .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+        };
+        cmdbuf.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &back});
+    }
     if (frame_dump) {
         // The presented image as the swapchain blit reads it (General after the pass).
         const vk::MemoryBarrier2 done{.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
@@ -989,6 +1150,14 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
             free_cv.notify_one();
         }
     };
+
+    if (frame->held) {
+        frame->held = false;
+        std::scoped_lock fl{free_mutex};
+        free_queue.push(frame);
+        free_cv.notify_one();
+        return;
+    }
 
     // a minimized window has no pixels on Windows (0x0); keep the swapchain and skip
     // presenting until the window is restored.

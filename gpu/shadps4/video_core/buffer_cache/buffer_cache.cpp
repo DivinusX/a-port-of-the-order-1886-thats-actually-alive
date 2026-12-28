@@ -324,7 +324,7 @@ void BufferCache::ReadMemory(VAddr device_addr, u64 size, bool is_write, bool as
     if (assume_locks) {
         flush_request();
     } else {
-        liverpool->SendCommand<true>(std::move(flush_request));
+        liverpool->SendCommand<true, true>(std::move(flush_request));
     }
 }
 
@@ -995,6 +995,8 @@ void BufferCache::ProcessFaultBuffer() {
 }
 
 void BufferCache::SynchronizeDmaBuffers() {
+    Ps4Stats::Timer timer{Ps4Stats::t_dma_walk};
+    Ps4Stats::dma_walks.fetch_add(1, std::memory_order_relaxed);
     for (const auto& range : resident_ranges) {
         const u64 page = range.start >> (arena_page_bits - block_shift);
         const VAddr device_addr = range.start << block_shift;

@@ -87,9 +87,21 @@ int main() {
     assert(text.find("\"game_dir\": \"aspect_ratio\"") != std::string::npos);  // value untouched
     assert(text.find("\"runtime\": \"\"") != std::string::npos);               // neighbour untouched
     assert(text.find("\"aspect_ratio\": \"16:9\"") != std::string::npos);      // real key updated
+    // --- StoreLauncherNumber: adds a key the file does not have yet (sharpness set in F1 before
+    // the launcher ever saved it), and still refuses what is not a settings object.
+    WriteFile("settings.json", "{\n \"render_width\": 1920\n}");
+    assert(Ps4Settings::StoreLauncherNumber("sharpness", 50));
+    assert(ReadFile("settings.json") == "{\"sharpness\": 50,\n \"render_width\": 1920\n}");
+    assert(Ps4Settings::StoreLauncherNumber("sharpness", 0));
+    assert(ReadFile("settings.json") == "{\"sharpness\": 0,\n \"render_width\": 1920\n}");
+    for (const char* bad : {"{}", "[1]", "x"}) {
+        WriteFile("settings.json", bad);
+        assert(!Ps4Settings::StoreLauncherNumber("sharpness", 50) && ReadFile("settings.json") == bad);
+    }
     fs::remove("settings.json");
     assert(!Ps4Settings::StoreLauncherString("aspect_ratio", "16:9"));
     assert(!fs::exists("settings.json"));
+    fs::current_path(fs::temp_directory_path()); // Windows keeps the current folder
     fs::remove_all(dir);
 
     // --- V278-CP-008: "Cinematic picture fills the window" follows the EFFECTIVE framing only

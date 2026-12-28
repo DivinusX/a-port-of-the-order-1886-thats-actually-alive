@@ -4,6 +4,7 @@
 #pragma once
 
 #include <deque>
+#include <optional>
 #include <atomic>
 
 #include <condition_variable>
@@ -40,6 +41,7 @@ struct Frame {
     bool is_hdr{false};
     u8 id{};
     vk::Format format{}; ///< of `image` (screenshots)
+    bool held{};         ///< not shown: the previous picture stays (Ps4RenderSize::HoldFlip)
 };
 
 enum SchedulerType {
@@ -116,6 +118,11 @@ public:
 private:
     Frame* GetRenderFrame();
 
+    /// Copies the `part` of the display buffer the game drew into cropped_frame and returns a view
+    /// of it for this frame.
+    vk::ImageView CropFrame(vk::CommandBuffer cmdbuf, VideoCore::Image& image, vk::Extent2D part,
+                            const VideoCore::ImageViewInfo& view_info);
+
     /// Recreates the swapchain at the window size under Scheduler::submit_mutex (G6-F02). The
     /// caller must not hold that mutex.
     void RecreateSwapchain();
@@ -147,6 +154,9 @@ private:
     Runtime runtime;
     std::unique_ptr<Rasterizer> rasterizer;
     VideoCore::TextureCache& texture_cache;
+    std::optional<VideoCore::UniqueImage> cropped_frame; ///< see CropFrame
+    vk::Extent2D cropped_size{};
+    vk::Format cropped_format{};
     vk::UniqueCommandPool command_pool;
     std::vector<Frame> present_frames;
     std::queue<Frame*> free_queue;

@@ -44,6 +44,7 @@
 #include "video_core/host_shaders/indirect_index_clamp_comp.h"
 #include "video_core/renderer_vulkan/vk_order_hdr.h"
 #include "video_core/renderer_vulkan/vk_order_resolve.h"
+#include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_breadcrumbs.h"
 #include "video_core/renderer_vulkan/vk_temporal_probe.h"
 #include "video_core/texture_cache/image_rejection.h"
@@ -1101,6 +1102,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                          cb_descs[0].first, db_desc.first,
                          UiComposition::NativeViewport(viewport.xscale * 2, viewport.yscale * 2));
     }
+    PrepareTsrDraw(regs.num_indices, regs.num_instances.NumInstances());
     const PreparedDraw* draw_prepared = bind_prepared;
     // vertex and index buffers are resolved while the helper binds textures (their
     // commands are recorded after BeginRendering, as before).
@@ -1156,6 +1158,9 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     if (upscaler->Enabled() && db_desc.first && db_desc.first == camera_motion->Depth() &&
         (regs.num_indices > 6 || regs.num_instances.NumInstances() > 1)) {
         draw_jitter = upscaler->Jitter();
+    }
+    if (OrderTsr::Enabled()) {
+        draw_jitter = tsr_jitter;
     }
     {
         Ps4Stats::Timer state_time{Ps4Stats::t_b_state};
@@ -1234,6 +1239,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             }
         }
     }
+    if (OrderTsr::Enabled()) {
+        ReplayTsrDraw(pipeline, state, is_indexed, num_indices, num_instances, first_vertex,
+                      first_instance);
+    }
     if (FrameCapture::Active()) {
         const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
         FrameCapture::Draw(vs_info.pgm_hash, ps ? ps->pgm_hash : 0, num_indices, num_instances);
@@ -1251,6 +1260,85 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
 
     ResetBindings(false);
     scheduler.KickRecording();
+}
+
+void Rasterizer::PrepareTsrDraw(u32 num_indices, u32 num_instances) {
+    if (!OrderTsr::Enabled()) {
+        tsr_lod_bias = 0.0f;
+        return;
+    }
+    const auto depth = GetEffectiveDepthStencilState(Regs());
+    const auto jittered = OrderTsr::DrawJitter(
+        texture_cache,
+        {.color = cb_descs[0].first,
+         .depth = db_desc.first,
+         .num_indices = num_indices,
+         .num_instances = num_instances,
+         .depth_tested = depth.depth_test_enable &&
+                         Regs().depth_control.depth_func != AmdGpu::CompareFunc::Always});
+    tsr_jitter = jittered.offset;
+    tsr_lod_bias = jittered.lod_bias;
+}
+
+void Rasterizer::ReplayTsrDraw(const GraphicsPipeline* pipeline, const RenderState& state,
+                               bool is_indexed, u32 num_indices, u32 num_instances,
+                               u32 first_vertex, u32 first_instance) {
+    const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+    const bool has_color = state.num_color_attachments && state.color_attachments[0].image_view;
+    const auto color = has_color ? cb_descs[0].first : VideoCore::ImageId{};
+    const VAddr address = has_color ? Regs().color_buffers[0].Address() : 0;
+    // bound_images holds the attachments first, then every sampled image in descriptor order.
+    size_t targets = db_desc.first ? 1 : 0;
+    for (u32 cb = 0; cb < state.num_color_attachments; ++cb) {
+        targets += cb_descs[cb].first ? 1 : 0;
+    }
+    const std::span images{bound_images.data(), bound_images.size()};
+    OrderTsr::Replay replay;
+    if (!OrderTsr::AfterDraw(*this,
+                             {.ps_hash = ps ? ps->pgm_hash : 0,
+                              .color = color,
+                              .depth = db_desc.first,
+                              .color_view = &cb_descs[0].second.view_info,
+                              .display_address = FrameCapture::IsDisplayBuffer(address) ? address : 0,
+                              .state = &state,
+                              .images = images.subspan(std::min(targets, images.size()))},
+                             replay)) {
+        return;
+    }
+    if (replay.from) {
+        size_t next = targets;
+        for (auto& info : image_infos) { // samplers and unbound slots have no view
+            if (info.imageView && next < images.size() && images[next++] == replay.from) {
+                info.imageView = replay.to;
+                info.imageLayout = vk::ImageLayout::eGeneral;
+            }
+        }
+    }
+    // FragCoord goes back to the game's pixel grid (emit_spirv_context_get_set.cpp).
+    auto push = push_data;
+    push.scene_size = SceneResolution::Pack({u32(std::lround(1920.0f * replay.scale[0])),
+                                             u32(std::lround(1080.0f * replay.scale[1]))});
+    push.xscale *= replay.scale[0];
+    push.xoffset *= replay.scale[0];
+    push.yscale *= replay.scale[1];
+    push.yoffset *= replay.scale[1];
+    pipeline->BindResources(set_writes, push);
+    const auto guest_scale = std::exchange(target_scale, replay.scale);
+    draw_jitter = {};
+    UpdateDynamicState(pipeline, is_indexed);
+    if (auto* profiler = GpuProfiler::Get()) {
+        profiler->Mark(0x7512ull, [] { return std::string{"tsr output-size draws"}; });
+    }
+    scheduler.BeginRendering(replay.state);
+    target_scale = guest_scale;
+    scheduler.Record([=, handle = pipeline->Handle()](vk::CommandBuffer cmdbuf) {
+        cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+        if (is_indexed) {
+            cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex), first_instance);
+        } else {
+            cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
+        }
+    });
 }
 
 void Rasterizer::DrawIndirect(bool is_indexed, VAddr arg_address, u32 offset, u32 stride,
@@ -1308,6 +1396,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
                          cb_descs[0].first, db_desc.first,
                          UiComposition::NativeViewport(viewport.xscale * 2, viewport.yscale * 2));
     }
+    PrepareTsrDraw(max_count ? ~0u : 0u, 1);
     if (!BindResources(pipeline)) {
         return;
     }
@@ -1350,6 +1439,9 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     draw_jitter = {};
     if (upscaler->Enabled() && db_desc.first && db_desc.first == camera_motion->Depth()) {
         draw_jitter = upscaler->Jitter();
+    }
+    if (OrderTsr::Enabled()) {
+        draw_jitter = tsr_jitter;
     }
     UpdateDynamicState(pipeline, is_indexed);
     MarkPass(pipeline, state);
@@ -1975,7 +2067,7 @@ bool Rasterizer::BindResources(const Pipeline* pipeline) {
     // G-buffer passes sample material textures for a scene rendered below the output
     // size; the temporal upscaler restores the detail of the output's mip level (FSR guide:
     // log2(render / output)). Shadows, post-processing and UI keep the guest's bias.
-    sampler_lod_bias = 0.0f;
+    sampler_lod_bias = pipeline->IsCompute() ? 0.0f : tsr_lod_bias;
     if (!pipeline->IsCompute() && !Ps4Toggle::Disabled(Ps4Toggle::SceneMipBias) &&
         std::popcount(static_cast<const GraphicsPipeline*>(pipeline)->GetGraphicsKey().mrt_mask &
                       0xff) >= 5) {
@@ -4011,11 +4103,15 @@ void Rasterizer::RegisterMemory(VAddr addr, u64 size) {
     page_manager.OnGpuMap(addr, size);
 }
 
-void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
+void Rasterizer::ForgetMemory(VAddr addr, u64 size) {
     DrainDrawPipe();
     texture_cache.NoteMetaShaderWrite(addr, size);
     buffer_cache.InvalidateMemory(addr, size);
     texture_cache.UnmapMemory(addr, size);
+}
+
+void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
+    ForgetMemory(addr, size);
     {
         std::scoped_lock lock{mapped_ranges_mutex};
         mapped_ranges -= decltype(mapped_ranges)::interval_type::right_open(addr, addr + size);
