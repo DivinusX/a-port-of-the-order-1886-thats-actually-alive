@@ -1704,7 +1704,10 @@ std::vector<Row> BuildRows(int tab) {
     {
         render_choices.assign(std::begin(RenderWidths), std::end(RenderWidths));
         const int next = s.launcher_render_width.load();
-        const int now = s.image_width.load();
+        const int reconstructed = s.tsr_render_width.load();
+        const int now = reconstructed > 0 ? reconstructed : s.image_width.load();
+        // The launcher's super resolution mode chooses the render width itself.
+        const bool chosen = s.startup_requested_upscaler != Ps4Settings::UpscalerOff && s.tsr > now;
         if (next > 0 && std::find(render_choices.begin(), render_choices.end(), next) == render_choices.end()) {
             render_choices.push_back(next);
             std::sort(render_choices.begin(), render_choices.end());
@@ -1720,11 +1723,15 @@ std::vector<Row> BuildRows(int tab) {
         if (now > 0) {
             note = "The game renders " + std::to_string(now) + " wide now.";
         }
-        const bool pending = next > 0 && now > 0 && next != now;
+        const bool pending = !chosen && next > 0 && now > 0 && next != now;
+        if (chosen) {
+            note += " Super resolution rebuilds it at " + std::to_string(s.tsr.load()) +
+                    " wide. Change its quality mode in the launcher.";
+        }
         if (pending) {
             note += " Restart the game to render at " + std::to_string(next) + " wide (the launcher prepares the game again once).";
         }
-        rows.push_back({nullptr, "Render resolution", Kind::Choice, labels, current, next > 0,
+        rows.push_back({nullptr, "Render resolution", Kind::Choice, labels, current, next > 0 && !chosen,
                         "Render resolution",
                         "The size the game itself renders at: every pass, from the scene to the final "
                         "image, runs at this width, and the height follows the framing. Higher is "

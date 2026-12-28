@@ -655,6 +655,42 @@ def display_width():
         ctypes.windll.gdi32.DeleteDC(device)
 
 
+def display_adapters():
+    """Names of the installed display adapters (Windows), or an empty list."""
+    if sys.platform != 'win32':
+        return []
+    import winreg
+    names = []
+    # shortcut: a removed card's driver entry still counts; the runtime then falls back and logs it.
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Class'
+                        r'\{4d36e968-e325-11ce-bfc1-08002be10318}') as parent:
+        for index in range(winreg.QueryInfoKey(parent)[0]):
+            try:
+                with winreg.OpenKey(parent, winreg.EnumKey(parent, index)) as key:
+                    names.append(str(winreg.QueryValueEx(key, 'DriverDesc')[0]))
+            except OSError:
+                continue
+    return names
+
+
+def super_resolution_refusal(provider):
+    """Why this PC cannot run super resolution with provider, or an empty string.
+
+    Without the provider the game would show its small scene stretched, so the mode is not applied.
+    """
+    if sys.platform != 'win32':
+        return 'DLSS is only available on Windows.' if provider == 'dlss' else ''
+    try:
+        names = display_adapters()
+    except OSError:
+        return ''
+    if provider == 'dlss' and names and not any('RTX' in name.upper() for name in names):
+        return 'DLSS needs an NVIDIA GeForce RTX GPU.'
+    if names and all('AMD' in name.upper() or 'RADEON' in name.upper() for name in names):
+        return "The runtime cannot give FSR the scene on AMD's Windows driver yet."
+    return ''
+
+
 def super_resolution(settings):
     """(render width, output width) for this launch; output width 0 is off.
 
@@ -666,6 +702,8 @@ def super_resolution(settings):
     if preset not in UPSCALE_PRESETS:
         raise ValueError(f'Invalid upscaler quality: {preset!r}')
     if preset == 'native' or settings.get('presentation_filter', 'fsr1') not in SUPER_RESOLUTION_PROVIDERS:
+        return width, 0
+    if super_resolution_refusal(settings['presentation_filter']):
         return width, 0
     if preset == 'native_aa':
         return width, width
@@ -1379,6 +1417,9 @@ def main(argv=None):
                 emit_status(timing.recipe(args.frame_rate)['warning'], fallback=diagnostic_log)
             if args.aspect_ratio == '16:9':
                 emit_status(display.WARNING, fallback=diagnostic_log)
+            if (args.upscale_preset != 'native' and args.presentation_filter in SUPER_RESOLUTION_PROVIDERS
+                    and (refusal := super_resolution_refusal(args.presentation_filter))):
+                emit_status(f'Super resolution is off for this launch: {refusal}', fallback=diagnostic_log)
             args.render_width, tsr = super_resolution(vars(args))
             if tsr:
                 emit_status(f'Super resolution ({args.upscale_preset}): the game renders {args.render_width} '

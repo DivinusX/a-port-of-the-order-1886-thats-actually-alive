@@ -19,6 +19,7 @@
 #include "ps4_graphics.h"
 #include "ps4_menu_pointer.h"
 #include "video_core/renderer_vulkan/vk_temporal_upscaler.h"
+#include "video_core/renderer_vulkan/vk_order_resolve.h"
 #include "video_core/renderer_vulkan/vk_order_tsr.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_upscale_providers.h"
@@ -680,6 +681,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
         display.width = tsr_display.width;
         display.height = tsr_display.height;
     }
+    Ps4Settings::Get().tsr_render_width = upscaled ? int(GetProviderScene().width) : 0;
     // HDR finds the HUD and the highlights in the game's own display buffer.
     const bool order_hdr = OrderHdr::Active();
     VideoCore::ImageId image_id{};

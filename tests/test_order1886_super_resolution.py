@@ -20,6 +20,22 @@ def ini(settings):
 
 
 class SuperResolutionTests(unittest.TestCase):
+    def setUp(self):
+        for name, value in (('sys.platform', 'win32'), ('display_adapters', lambda: ['NVIDIA GeForce RTX 5050'])):
+            patch = mock.patch.object(order1886.sys, 'platform', value) if name == 'sys.platform' \
+                else mock.patch.object(order1886, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_gpu_without_the_provider_keeps_the_native_render(self):
+        for names, works in ((['NVIDIA GeForce RTX 5050', 'AMD Radeon 780M'], ('dlss', 'fsr3')),
+                             (['NVIDIA GeForce GTX 1660'], ('fsr3',)), (['AMD Radeon RX 9070 XT'], ())):
+            with mock.patch.object(order1886, 'display_adapters', lambda: names):
+                for provider in ('dlss', 'fsr3'):
+                    with self.subTest(names=names, provider=provider):
+                        got = plan(presentation_filter=provider, upscale_preset='performance')
+                        self.assertEqual(got, (1920, 3840 if provider in works else 0))
+
     def test_off_by_default_and_without_a_qualified_provider(self):
         self.assertEqual(order1886.super_resolution({}), (1920, 0))
         self.assertNotIn('tsr', ini({'presentation_filter': 'dlss'}))

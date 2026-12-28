@@ -46,6 +46,8 @@ struct Values {
     /// Temporal super resolution (experimental, vk_order_tsr.h): the output width the provider
     /// reconstructs, 0 off. At or below the render width: native AA with camera jitter. Restart.
     std::atomic<int> tsr{0};
+    /// The width the game rendered the frame on screen at while it is shown at `tsr`, else 0.
+    std::atomic<int> tsr_render_width{0};
     std::atomic<int> preset{NativeAA};
     std::atomic<bool> sharpen{false};
     std::atomic<float> sharpness{0.3f};
