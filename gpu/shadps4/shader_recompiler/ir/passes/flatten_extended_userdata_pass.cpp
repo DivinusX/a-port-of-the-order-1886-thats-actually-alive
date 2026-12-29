@@ -32,14 +32,18 @@
 
 #ifdef ARCH_X86_64
 
-static_assert(std::atomic<u64>::is_always_lock_free,
+static_assert(std::atomic<u64>::is_always_lock_free && std::atomic<size_t>::is_always_lock_free,
               "SRT fault invalidation must remain safe in a signal handler");
 
 using namespace Xbyak::util;
 
 static Xbyak::CodeGenerator g_srt_codegen(32_MB);
 static const u8* g_srt_codegen_start = nullptr;
+static std::atomic<size_t> g_srt_codegen_committed_size{0};
 static Shader::SrtWalkerCache<> g_srt_walker_cache;
+// Immutable original bytes recorded before a walker is published to any thread, used to
+// materialize disjoint never-patched worker clones outside g_srt_codegen.
+static std::unordered_map<const u8*, std::vector<u8>> g_srt_immutable_bytes;
 // the shader compiler and the background cache warm-up append walkers from different
 // threads.
 static std::mutex g_srt_codegen_mutex;
@@ -76,7 +80,41 @@ PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
     g_srt_codegen.db(ptr, size);
     g_srt_codegen.ready();
     g_srt_walker_cache.Store(reinterpret_cast<const u8*>(func_addr), size);
+    g_srt_immutable_bytes.try_emplace(reinterpret_cast<const u8*>(func_addr), ptr, ptr + size);
+    g_srt_codegen_committed_size.store(g_srt_codegen.getSize(), std::memory_order_release);
     return func_addr;
+}
+
+PFN_SrtWalker GetImmutableSrtWalker(PFN_SrtWalker gpu_walker) {
+    if (!gpu_walker) {
+        return nullptr;
+    }
+    std::scoped_lock lock{g_srt_codegen_mutex};
+    static std::unordered_map<const u8*, PFN_SrtWalker> g_srt_immutable_walkers;
+    const auto* key = reinterpret_cast<const u8*>(gpu_walker);
+    if (const auto it = g_srt_immutable_walkers.find(key); it != g_srt_immutable_walkers.end()) {
+        return it->second;
+    }
+    const auto bytes_it = g_srt_immutable_bytes.find(key);
+    if (bytes_it == g_srt_immutable_bytes.end() || bytes_it->second.empty()) {
+        return nullptr;
+    }
+    constexpr size_t WorkerArenaBytes = 4_MB;
+    static Xbyak::CodeGenerator g_srt_worker_codegen(WorkerArenaBytes);
+    const auto& bytes = bytes_it->second;
+    // Align to 64-byte cache lines so appending a new walker never shares a line with an executing one.
+    const size_t pad = (64u - (g_srt_worker_codegen.getSize() & 63u)) & 63u;
+    if (g_srt_worker_codegen.getSize() + pad + bytes.size() > WorkerArenaBytes) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < pad; ++i) {
+        g_srt_worker_codegen.db(0x90);
+    }
+    const auto worker_addr = g_srt_worker_codegen.getCurr<PFN_SrtWalker>();
+    g_srt_worker_codegen.db(bytes.data(), bytes.size());
+    g_srt_worker_codegen.ready();
+    g_srt_immutable_walkers.emplace(key, worker_addr);
+    return worker_addr;
 }
 
 } // namespace Shader
@@ -115,9 +153,13 @@ static bool SrtWalkerSignalHandler(void* context, void* fault_address) {
     if (runtime_fault_recover) {
         return false;
     }
-    // Only handle if the fault address is within the SRT code range
+    // Only handle if the fault address is within the committed GPU SRT code range
+    const size_t committed = g_srt_codegen_committed_size.load(std::memory_order_acquire);
+    if (committed == 0) {
+        return false;
+    }
     const u8* code_start = g_srt_codegen_start;
-    const u8* code_end = code_start + g_srt_codegen.getSize();
+    const u8* code_end = code_start + committed;
     const void* code = Common::GetRip(context);
     if (code < code_start || code >= code_end) {
         return false; // Not in SRT code range
@@ -872,6 +914,9 @@ static void GenerateSrtProgram(Info& info, PassInfo& pass_info) {
         info.srt_info.walker_func = reinterpret_cast<PFN_SrtWalker>(const_cast<u8*>(existing));
     } else {
         g_srt_walker_cache.Store(walker_code, info.srt_info.walker_func_size);
+        g_srt_immutable_bytes.try_emplace(walker_code, walker_code,
+                                          walker_code + info.srt_info.walker_func_size);
+        g_srt_codegen_committed_size.store(c.getSize(), std::memory_order_release);
     }
 
     if (EmulatorSettings.IsDumpShaders()) {
@@ -1249,6 +1294,10 @@ u64 SrtWalkerPatches() noexcept {
 
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
     UNREACHABLE_MSG("RegisterWalkerCode unimplemented for target architecture.");
+}
+
+PFN_SrtWalker GetImmutableSrtWalker(PFN_SrtWalker) {
+    return nullptr;
 }
 
 namespace Optimization {

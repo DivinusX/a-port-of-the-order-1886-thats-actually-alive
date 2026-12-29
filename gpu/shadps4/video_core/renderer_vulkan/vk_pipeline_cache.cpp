@@ -1456,6 +1456,7 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         auto& worker = *sel.worker;
         const Program* program = nullptr;
         Shader::Info* lookup_info = nullptr;
+        bool need_immutable_lookup_walker = false;
         {
             std::shared_lock lk{programs_mutex};
             const auto found_program = program_cache.find(params.hash);
@@ -1467,8 +1468,17 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
             auto [it_info, new_info] =
                 worker.lookup_infos.try_emplace(program, *program->info_template);
             lookup_info = &it_info->second;
+            need_immutable_lookup_walker = new_info && lookup_info->srt_info.walker_func != nullptr;
         }
         auto& info = *lookup_info;
+        if (need_immutable_lookup_walker) {
+            info.srt_info.walker_func = Shader::GetImmutableSrtWalker(info.srt_info.walker_func);
+            if (!info.srt_info.walker_func) {
+                worker.lookup_infos.erase(program);
+                worker.failed = true;
+                return {};
+            }
+        }
         info.pgm_base = params.Base();
         info.user_data = params.user_data;
         if (!TryRefreshFlatBufSpeculative(info)) {
@@ -1507,6 +1517,7 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
 
         const Shader::Info* effective_identity = nullptr;
         Shader::Info* effective_info_ptr = nullptr;
+        bool need_immutable_effective_walker = false;
         vk::ShaderModule matched_module{};
         std::optional<Shader::Gcn::FetchShaderData> matched_fetch;
         size_t perm_idx = 0;
@@ -1526,11 +1537,22 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
             auto [it_effective, new_effective] =
                 worker.infos.try_emplace(effective_identity, *it->info_template);
             effective_info_ptr = &it_effective->second;
+            need_immutable_effective_walker =
+                new_effective && effective_info_ptr->srt_info.walker_func != nullptr;
             matched_module = it->module;
             matched_fetch = it->spec.fetch_shader_data;
             perm_idx = std::distance(program->modules.begin(), it);
         }
         auto& effective_info = *effective_info_ptr;
+        if (need_immutable_effective_walker) {
+            effective_info.srt_info.walker_func =
+                Shader::GetImmutableSrtWalker(effective_info.srt_info.walker_func);
+            if (!effective_info.srt_info.walker_func) {
+                worker.infos.erase(effective_identity);
+                worker.failed = true;
+                return {};
+            }
+        }
         effective_info.pgm_base = params.Base();
         effective_info.user_data = params.user_data;
         if (!TryRefreshFlatBufSpeculative(effective_info)) {
@@ -1828,7 +1850,15 @@ void PipelineCache::Prepare(AsyncShaderCompilation& build) {
                                 std::chrono::steady_clock::now() - before)
                                 .count());
     if (whole_ahead) {
-        build.tables.walker = build.info.srt_info.walker_func;
+        if (build.info.srt_info.walker_func) {
+            build.tables.walker = Shader::GetImmutableSrtWalker(build.info.srt_info.walker_func);
+            if (!build.tables.walker) {
+                build.tables.state.store(TableCheck::Unreadable, std::memory_order_release);
+                return;
+            }
+        } else {
+            build.tables.walker = nullptr;
+        }
         build.tables.flat.resize(build.info.srt_info.flattened_bufsize_dw);
     }
     if (!whole_ahead) {

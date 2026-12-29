@@ -787,6 +787,10 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
             if (!srt.walker_func || snapshot.flat_size == 0 || snapshot.user_data_size == 0) {
                 continue;
             }
+            const auto verify_walker = Shader::GetImmutableSrtWalker(srt.walker_func);
+            if (!verify_walker) {
+                continue;
+            }
             std::vector<u32> flat(snapshot.flat_size);
             std::memcpy(flat.data(), snapshot.user_data,
                         std::min(snapshot.user_data_size, snapshot.flat_size) * sizeof(u32));
@@ -797,7 +801,7 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
                 continue;
             }
             runtime_fault_recover = &recover;
-            srt.walker_func(snapshot.user_data, flat.data());
+            verify_walker(snapshot.user_data, flat.data());
             runtime_fault_recover = nullptr;
             if (std::memcmp(flat.data(), snapshot.flat, snapshot.flat_size * sizeof(u32)) != 0) {
                 u32 first = 0, count = 0;

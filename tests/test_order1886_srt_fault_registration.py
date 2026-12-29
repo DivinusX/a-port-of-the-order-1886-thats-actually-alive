@@ -15,6 +15,7 @@ def registration_harness(source):
     globals_end = source.index('namespace Shader {', globals_start)
     globals_and_registration = source[globals_start:globals_end]
     load = function_body(source, 'PFN_SrtWalker RegisterWalkerCode(')
+    immutable = function_body(source, 'PFN_SrtWalker GetImmutableSrtWalker(')
     generate = function_body(source, 'static void GenerateSrtProgram(')
     # Skip the forward declaration when finding the actual handler definition.
     handlers = source[source.index('static void DumpSrtProgram('):]
@@ -61,6 +62,7 @@ static bool SrtWalkerSignalHandler(void*, void*);
 ''' + globals_and_registration + r'''
 namespace Shader {
 ''' + load + r'''
+''' + immutable + r'''
 }
 namespace {
 constexpr u32 NUM_USER_DATA_REGS = 16;
@@ -159,6 +161,45 @@ int main(int argc, char** argv) {
             "The handler must exclude the end of the generated code range");
     Require(Shader::RegisterWalkerCode(bytes.data(), bytes.size()) != loaded,
             "Fault patches must invalidate the existing byte cache");
+
+    // P1-5: Disjoint, write-once immutable worker walker must never be patched by the GPU handler.
+    Require(Shader::GetImmutableSrtWalker(nullptr) == nullptr,
+            "Null walker must resolve to null immutable walker");
+    PFN_SrtWalker worker_copy = Shader::GetImmutableSrtWalker(loaded);
+    Require(worker_copy != nullptr && worker_copy != loaded,
+            "Immutable worker walker must reside at a disjoint executable address");
+    Require(Shader::GetImmutableSrtWalker(loaded) == worker_copy,
+            "Repeated worker lookups must reuse the same immutable walker clone");
+    const auto* worker_bytes = reinterpret_cast<const u8*>(worker_copy);
+    Require(std::memcmp(worker_bytes, bytes.data(), bytes.size()) == 0,
+            "Immutable worker walker must contain the original unpatched bytes");
+    Require(!signals->handler(const_cast<u8*>(worker_bytes), nullptr),
+            "SrtWalkerSignalHandler must never cover or patch the immutable worker arena");
+    // Patching the GPU walker in g_srt_codegen must leave the worker clone completely untouched.
+    auto* loaded_bytes = reinterpret_cast<u8*>(loaded);
+    Require(signals->handler(loaded_bytes, nullptr),
+            "GPU walker fault must still patch g_srt_codegen");
+    Require(loaded_bytes[0] == 0x45 && loaded_bytes[1] == 0x31 && loaded_bytes[2] == 0xd2,
+            "GPU walker must receive the zero-register patch");
+    Require(std::memcmp(worker_bytes, bytes.data(), bytes.size()) == 0,
+            "Patching the GPU walker must never modify the immutable worker walker");
+    Require(Shader::GetImmutableSrtWalker(loaded) == worker_copy,
+            "Lookup after GPU patch must still return the untouched immutable clone");
+    // Also verify first-time GetImmutableSrtWalker lookup AFTER the GPU walker was already patched.
+    PFN_SrtWalker reemitted = Shader::RegisterWalkerCode(bytes.data(), bytes.size());
+    Require(reemitted != loaded, "Re-registered walker after patch must get a new GPU address");
+    auto* reemitted_bytes = reinterpret_cast<u8*>(reemitted);
+    Require(signals->handler(reemitted_bytes, nullptr),
+            "Patching re-emitted GPU walker before any worker lookup must succeed");
+    Require(reemitted_bytes[0] == 0x45 && reemitted_bytes[1] == 0x31 && reemitted_bytes[2] == 0xd2,
+            "Re-emitted GPU walker must be patched");
+    PFN_SrtWalker cold_worker_copy = Shader::GetImmutableSrtWalker(reemitted);
+    Require(cold_worker_copy != nullptr && cold_worker_copy != reemitted,
+            "First-time worker lookup after GPU patch must still materialize a disjoint clone");
+    Require((reinterpret_cast<uintptr_t>(cold_worker_copy) & 63u) == 0,
+            "Immutable worker walkers must be 64-byte cache-line aligned");
+    Require(std::memcmp(reinterpret_cast<const u8*>(cold_worker_copy), bytes.data(), bytes.size()) == 0,
+            "Cold post-patch worker lookup must materialize the original unpatched bytes");
     CheckRegistration();
 }
 '''

@@ -16,6 +16,10 @@ namespace Shader {
 
 using PFN_SrtWalker = void PS4_SYSV_ABI (*)(const u32* /*user_data*/, u32* /*flat_dst*/);
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size);
+/// Returns a disjoint, strictly write-once clone of `gpu_walker` for background/speculative
+/// threads so GPU-thread in-place patching in SrtWalkerSignalHandler can never cross-modify
+/// executable bytes while another core is executing them.
+PFN_SrtWalker GetImmutableSrtWalker(PFN_SrtWalker gpu_walker);
 /// How often a walker has been rewritten after a fault. One generated before the last time may read zeros now.
 u64 SrtWalkerPatches() noexcept;
 /// The messages about offsets that cannot be flattened are written after the lock all translations share is released.
