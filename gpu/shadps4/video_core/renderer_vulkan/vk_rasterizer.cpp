@@ -4122,7 +4122,6 @@ void Rasterizer::MapMemory(VAddr addr, u64 size) {
         mapped_ranges += decltype(mapped_ranges)::interval_type::right_open(addr, addr + size);
         mapped_ranges_generation.fetch_add(1, std::memory_order_release);
     }
-    buffer_cache.OnMapMemory(addr, size);
 }
 
 void Rasterizer::RegisterMemory(VAddr addr, u64 size) {

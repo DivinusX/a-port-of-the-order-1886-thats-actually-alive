@@ -46,14 +46,6 @@ public:
     }
     explicit RegionManager() = default;
 
-    static bool HotPagesEnabled() {
-        static const bool enabled = [] {
-            const char* env = std::getenv("ORDER1886_HOT_PAGES");
-            return env && env[0] == '1';
-        }();
-        return enabled && !Ps4Toggle::Disabled(Ps4Toggle::HotPages);
-    }
-
     /// Selective mode faults on reads of GPU-written pages containing small output buffers.
     void WatchReads(u64 address, u64 size, bool enable) {
         if (!size) return;
@@ -259,6 +251,13 @@ private:
     // Opt-in (ORDER1886_HOT_PAGES=1): in the test scene the set grew to ~14k pages (56 MB), each
     // re-uploaded on every binding, which cost far more than the faults (33 FPS) and preceded
     // a GPU ring timeout.
+    static bool HotPagesEnabled() {
+        static const bool enabled = [] {
+            const char* env = std::getenv("ORDER1886_HOT_PAGES");
+            return env && env[0] == '1';
+        }();
+        return enabled && !Ps4Toggle::Disabled(Ps4Toggle::HotPages);
+    }
     // A short period re-protects thousands of pages at once and each faults again before it is
     // hot, a fault storm (a 2 s period gave ~20k faults/s and frame spikes).
     static constexpr u8 HotFaults = 2;

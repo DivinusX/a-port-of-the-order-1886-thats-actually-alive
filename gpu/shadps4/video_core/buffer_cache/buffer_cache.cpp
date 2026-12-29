@@ -17,7 +17,6 @@
 #include "common/alignment.h"
 #include "core/memory.h"
 #include "video_core/amdgpu/liverpool.h"
-#include "video_core/amdgpu/shader_binary_cache.h"
 #include "video_core/buffer_cache/buffer.h"
 #include "video_core/buffer_cache/buffer_cache.h"
 #include "video_core/buffer_cache/deferred_readback_merge.h"
@@ -191,10 +190,6 @@ void BufferCache::ExtendWriteFault(VAddr device_addr) {
         return;
     }
     memory_tracker->ExtendWriteFault(Common::AlignDown(device_addr, window), window);
-}
-
-void BufferCache::OnMapMemory(VAddr device_addr, u64 size) {
-    memory_tracker->CpuEpochs().BumpRange(device_addr, size);
 }
 
 namespace {
@@ -659,8 +654,7 @@ bool BufferCache::DeferReadback(const Buffer* arena, VAddr device_addr, u64 size
             pending_readbacks.Add(item.addr, item.size);
         }
         deferred_readbacks.push_back(std::move(batch));
-        has_pending_readbacks.store(true, std::memory_order_release);
-        buf_readback_epoch.fetch_add(1, std::memory_order_release);
+        has_pending_readbacks.store(true, std::memory_order_relaxed);
     }
     memory_tracker->UnmarkRegionAsGpuModified(device_addr, size);
     return true;
@@ -705,15 +699,11 @@ void BufferCache::ApplyDeferredReadbacks() {
                     pending_readbacks.Add(item.addr, item.size);
                 }
             }
-            has_pending_readbacks.store(!deferred_readbacks.empty(), std::memory_order_release);
-            buf_readback_epoch.fetch_add(1, std::memory_order_release);
+            has_pending_readbacks.store(!deferred_readbacks.empty(), std::memory_order_relaxed);
         }
     }
     for (const auto& [addr, size] : reupload) {
         memory_tracker->MarkRegionAsCpuModified(addr, size);
-    }
-    if (!reupload.empty()) {
-        buf_readback_epoch.fetch_add(1, std::memory_order_release);
     }
 }
 
@@ -865,27 +855,8 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
     if (Ps4Stats::enabled) {
         Ps4Stats::x_ob_calls.fetch_add(1, std::memory_order_relaxed);
     }
-    const bool stats = BufferStatsEnabled();
-    const bool memo_eligible = AmdGpu::ForgeRoBufMemoEnabled() && !is_written && !is_texel_buffer &&
-                               !stats && !EmulatorSettings.HtileEnabled() &&
-                               !RegionManager::HotPagesEnabled() &&
-                               !has_pending_readbacks.load(std::memory_order_acquire) &&
-                               !texture_cache.HasPendingReadbacks();
-    u64 cpu_epoch_before = 0;
-    u64 arena_epoch_before = 0;
-    u64 rb_epoch_before = 0;
-    if (memo_eligible) {
-        arena_epoch_before = arena_migration_epoch.load(std::memory_order_acquire);
-        rb_epoch_before = buf_readback_epoch.load(std::memory_order_acquire);
-        if (const auto hit = ro_buffer_memo.Lookup(device_addr, size, memory_tracker->CpuEpochs(),
-                                                   arena_epoch_before, rb_epoch_before)) {
-            Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
-            return *hit;
-        }
-        cpu_epoch_before = memory_tracker->CpuEpochs().Load(device_addr);
-    }
     texture_cache.ResolveReadbacks(device_addr, size, true, ReadbackSource::BufferObtain);
-    if (!is_written && (!AmdGpu::ForgeRoBufMemoEnabled() || EmulatorSettings.HtileEnabled())) {
+    if (!is_written) {
         if (texture_cache.HtileReadValue(device_addr, size)) {
             const u64 first_block = device_addr >> block_shift;
             const u64 last_block = (device_addr + size - 1) >> block_shift;
@@ -898,6 +869,7 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         }
     }
     Ps4Stats::StatAdd(Ps4Stats::t_o_pre, pre_t);
+    const bool stats = BufferStatsEnabled();
     if (stats) {
         PrintBufferStats();
         NoteHotUse(device_addr, size);
@@ -965,13 +937,6 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         texture_cache.NoteMetaShaderWrite(device_addr, size);
         std::scoped_lock lock{gpu_ranges_mutex};
         gpu_modified_ranges.Add(device_addr, size);
-    } else if (memo_eligible && !has_pending_readbacks.load(std::memory_order_acquire) &&
-               !texture_cache.HasPendingReadbacks()) {
-        const u64 arena_epoch_after = arena_migration_epoch.load(std::memory_order_acquire);
-        const u64 rb_epoch_after = buf_readback_epoch.load(std::memory_order_acquire);
-        ro_buffer_memo.Store(device_addr, size, arena, arena->Offset(device_addr),
-                             memory_tracker->CpuEpochs(), cpu_epoch_before, arena_epoch_before,
-                             arena_epoch_after, rb_epoch_before, rb_epoch_after);
     }
     Ps4Stats::StatAdd(Ps4Stats::t_o_arena, arena_t);
     return {arena, arena->Offset(device_addr)};
@@ -1062,7 +1027,6 @@ const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
     }
 
     LOG_WARNING(Render, "Migrating arena");
-    arena_migration_epoch.fetch_add(1, std::memory_order_release);
 
     const u64 first_addr = first_arena ? first_arena->cpu_addr : (first_page << arena_page_bits);
     const u64 first_size = first_arena ? first_arena->size_bytes : arena_page_size;

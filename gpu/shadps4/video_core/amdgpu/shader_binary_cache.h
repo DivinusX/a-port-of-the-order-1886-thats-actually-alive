@@ -44,15 +44,6 @@ inline bool ForgeTexSetEnabled() noexcept {
     return enabled;
 }
 
-/// FR-CP-007A: Per-region-epoch validated read-only arena buffer binding memo (OFF by default).
-inline bool ForgeRoBufMemoEnabled() noexcept {
-    static const bool enabled = [] {
-        const char* env = std::getenv("ORDER1886_FORGE_RO_BUF_MEMO");
-        return env && env[0] == '1';
-    }();
-    return enabled;
-}
-
 /// Thread-local direct-mapped offset cache for AmdGpu::SearchBinaryInfo.
 /// Never trusts a matching pointer alone: every hit validates the live BinaryInfo header
 /// (OrbShdr signature, shader_hash, length, crc32), offset bounds (< SearchLimit), boundary

@@ -17,7 +17,6 @@
 #include "video_core/buffer_cache/buffer.h"
 #include "video_core/buffer_cache/fault_manager.h"
 #include "video_core/buffer_cache/range_set.h"
-#include "video_core/buffer_cache/ro_buffer_memo.h"
 #include "video_core/renderer_vulkan/vk_semaphore.h"
 #include "video_core/renderer_vulkan/vk_staging_buffer_pool.h"
 
@@ -88,9 +87,6 @@ public:
 
     /// Invalidates any buffer in the logical page range.
     void InvalidateMemory(VAddr device_addr, u64 size, bool assume_locks = false);
-
-    /// FR-CP-007A: Notify read-only buffer memo when a host mapping is newly created/replaced.
-    void OnMapMemory(VAddr device_addr, u64 size);
 
     /// a guest write fault at `device_addr` was handled; unprotect its neighbourhood.
     void ExtendWriteFault(VAddr device_addr);
@@ -256,9 +252,6 @@ private:
     std::deque<DeferredBatch> deferred_readbacks; ///< oldest first
     RangeSet pending_readbacks; ///< GPU bytes of deferred_readbacks (guarded by deferred_mutex)
     std::atomic<bool> has_pending_readbacks{false};
-    std::atomic<u64> buf_readback_epoch{1};
-    std::atomic<u64> arena_migration_epoch{1};
-    RoBufferMemo<const Buffer*> ro_buffer_memo;
     bool deferred_readbacks_enabled = true; ///< ORDER1886_DEFER_BUFFER_READBACK=0 turns it off
     /// Set while binding a dispatch whose small output buffers the CPU reads back: under the
     /// relaxed policy those buffers alone are fetched on a CPU read (aim autofocus).
