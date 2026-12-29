@@ -132,6 +132,9 @@ public:
     void ProcessDownloadImages();
     bool ResolveReadbacks(VAddr address, u64 size, bool assume_locks = true,
                           ReadbackSource source = ReadbackSource::Unknown);
+    bool HasPendingReadbacks() const noexcept {
+        return deferred_readbacks && has_pending_readbacks.load(std::memory_order_acquire);
+    }
     void CancelReadbacks(VAddr address, u64 size);
 
     /// Retrieves the image handle of the image with the provided attributes.

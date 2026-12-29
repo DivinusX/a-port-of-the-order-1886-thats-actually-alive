@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "core/emulator_settings.h"
 #include "video_core/buffer_cache/region_manager.h"
+#include "video_core/buffer_cache/ro_buffer_memo.h"
 
 namespace VideoCore {
 
@@ -26,6 +27,13 @@ public:
 public:
     explicit MemoryTracker(PageManager& tracker_) : tracker{&tracker_} {}
     ~MemoryTracker() = default;
+
+    [[nodiscard]] const RoBufCpuEpochs& CpuEpochs() const noexcept {
+        return cpu_epochs;
+    }
+    [[nodiscard]] RoBufCpuEpochs& CpuEpochs() noexcept {
+        return cpu_epochs;
+    }
 
     /// Returns true if a region has been modified from the CPU
     bool IsRegionCpuModified(VAddr query_cpu_addr, u64 query_size) noexcept {
@@ -51,6 +59,7 @@ public:
                                 manager->template ChangeRegionState<Type::CPU, true>(
                                     manager->GetCpuAddr() + offset, size);
                             });
+        cpu_epochs.BumpRange(dirty_cpu_addr, query_size);
     }
 
     /// see RegionManager::ExtendWriteFault.
@@ -60,6 +69,7 @@ public:
                                 std::scoped_lock lk{manager->lock};
                                 manager->ExtendWriteFault(manager->GetCpuAddr() + offset, size);
                             });
+        cpu_epochs.BumpRange(window_addr, size);
     }
 
     /// Enable or cancel selective read protection across all affected regions.
@@ -102,6 +112,7 @@ public:
                     on_flush();
                 }
             });
+        cpu_epochs.BumpRange(cpu_addr, size);
     }
 
     /// Call 'func' for each CPU modified range and unmark those pages as CPU modified
@@ -212,6 +223,7 @@ private:
     }
 
     PageManager* tracker;
+    RoBufCpuEpochs cpu_epochs;
     std::deque<std::array<RegionManager, MANAGER_POOL_SIZE>> manager_pool;
     std::vector<RegionManager*> free_managers;
     std::array<RegionManager*, NUM_HIGH_PAGES> top_tier{};
