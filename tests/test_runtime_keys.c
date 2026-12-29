@@ -5,6 +5,7 @@
 
 int32_t *runtime_errno(void) { abort(); }
 void runtime_report(void) { abort(); }
+void runtime_exit(int status) { (void)status; abort(); }
 uintptr_t runtime_lookup(const RuntimeExport *table,size_t count,const char *name) {
     (void)table; (void)count; (void)name;
     abort();

@@ -254,7 +254,8 @@ static void FinishGpu(int default_timeout_ms = 5000) {
             done.store(true, std::memory_order_release);
         }).detach();
     }
-    for (int ms = 0; ms < timeout_ms && !done.load(std::memory_order_acquire); ++ms) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    while (!done.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     if (!done.load(std::memory_order_acquire)) {
@@ -332,8 +333,13 @@ extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
     // GnmDriver creates the presenter that the VideoOut present thread uses.
     Libraries::GnmDriver::RegisterLib(&resolver);
     Libraries::VideoOut::RegisterLib(&resolver);
-    // Cover guest exit(), raise_exception (exit 23), unwind_resume (exit 23), and GPU asserts.
-    std::atexit(ps4gpu_shutdown);
+    // Any other exit(), such as a host error stop (21). End here: destructors would free objects the
+    // GPU threads still use (heap corruption). Exits that need their own code use runtime_exit().
+    std::atexit([] {
+        FinishGpu();
+        std::fflush(nullptr);
+        std::_Exit(21);
+    });
     Ps4AssertRecover::on_fatal_exit = ps4gpu_shutdown_fast;
     return 0;
 }

@@ -25,6 +25,8 @@ void runtime_report(void);
 /* Called at the end of runtime_report (the loader adds its own counters). */
 void runtime_set_report_hook(void (*hook)(void));
 void runtime_finalize(void *dso);
+/* Ends the process with this code after the GPU is idle, without destructors: other threads still run. */
+__attribute__((noreturn)) void runtime_exit(int status);
 uintptr_t runtime_mutex_resolve(const char *name);
 void runtime_mutex_report(void);
 uintptr_t runtime_memory_resolve(const char *name);

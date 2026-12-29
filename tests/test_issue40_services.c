@@ -24,6 +24,7 @@ UNUSED_RESOLVER(runtime_rtc_resolve)
 UNUSED_RESOLVER(runtime_savedata_resolve)
 UNUSED_RESOLVER(runtime_file_resolve)
 UNUSED_RESOLVER(ps4gpu_resolve)
+void ps4gpu_shutdown(void) { abort(); }
 #undef UNUSED_RESOLVER
 #define UNUSED_REPORT(name) void name(void) { abort(); }
 UNUSED_REPORT(runtime_thread_report)

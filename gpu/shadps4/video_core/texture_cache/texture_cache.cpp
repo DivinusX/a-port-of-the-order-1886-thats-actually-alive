@@ -1222,7 +1222,10 @@ ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc
         }
         Image& stencil_image = slot_images[stencil_id];
         TouchImage(stencil_image);
-        stencil_image.AssociateDepth(image_id, image.image_uid);
+        if (stencil_image.depth_id != image_id || stencil_image.depth_uid != image.image_uid) {
+            stencil_image.AssociateDepth(image_id, image.image_uid);
+            ++registry_generation; // remembered texture sets hold the depth image of a stencil read
+        }
     }
 
     return image.FindView(desc.view_info, false);

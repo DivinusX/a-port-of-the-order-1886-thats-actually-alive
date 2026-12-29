@@ -160,9 +160,14 @@ static ABI void guard_release(uint64_t *guard) {
 static ABI void guard_abort(uint64_t *guard) {
     atomic_fetch_and_explicit((_Atomic uint64_t *)guard, UINT64_C(0xffffffff), memory_order_release);
 }
+void runtime_exit(int status) {
+    ps4gpu_shutdown();
+    fflush(NULL);
+    _Exit(status);
+}
 static ABI __attribute__((noreturn)) void stack_fail(void) {
     fputs("STOP: guest stack protector detected corruption\n", stderr);
-    exit(22);
+    runtime_exit(22);
 }
 static ABI void *guest_memset(void *dst, int value, size_t size) {
     atomic_fetch_add_explicit(&memory_calls,1,memory_order_relaxed); return memset(dst, value, size);
@@ -181,7 +186,7 @@ static ABI __attribute__((noreturn)) void guest_libc_exit(int status) {
     printf("Runtime: guest requested exit(%d)\n", status);
     runtime_finalize(NULL);
     runtime_report();
-    exit(status);
+    runtime_exit(status);
 }
 /* Imports are spelled NID#library by link_modules.py, the same for every game. libScePosix
  * exports libkernel's symbols with the same contracts, so both share the libkernel key. */
