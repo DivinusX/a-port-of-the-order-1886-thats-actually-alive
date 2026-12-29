@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+PROJECT FORGE II (FR-CP-001 audit, FR-CP-002 design): authorized, not started, suspended for the move to Antigravity. See [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).
+
 TSR-CP-007 (copy B preview.8 with both fixes): installed, waiting for the owner's play test. See [report](docs/tsr/TSR_CP007_TEST_COPY.md).
 
 TSR-CP-006 (two owner-test faults): fixed and tested. See [report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md).

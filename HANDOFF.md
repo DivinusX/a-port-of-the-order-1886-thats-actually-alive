@@ -1,5 +1,12 @@
 # Handoff
 
+## FORGE2-AGY-MIGRATION-CP-001: development moves to Google Antigravity (2026-12-28)
+
+- **Read [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md) first.** It is complete without any conversation.
+- Workspace `C:\Projects\order1886-forge2`, branch `research/forge2-renderer`. Game code equals `bd8116e5` (owner copy B, preview.8).
+- PROJECT FORGE II: audit and design authorized, **not started**. [Owner's brief](docs/forge2/OWNER_BRIEF_FORGE2.md).
+- Seal: `C:\Projects\FORGE2-AGY-MIGRATION-CP-001`.
+
 ## TSR-CP-007: copy B is preview.8 with both fixes (2026-12-28)
 
 - [Report](docs/tsr/TSR_CP007_TEST_COPY.md). Waiting for the owner's play test.

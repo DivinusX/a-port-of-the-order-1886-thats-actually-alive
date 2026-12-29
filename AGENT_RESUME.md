@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+**Current: development moved to Google Antigravity. Start with [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).** Next action: FR-CP-001, documents only, when the owner says to resume.
+
 Newest: TSR-CP-007, copy B preview.8 installed: [report](docs/tsr/TSR_CP007_TEST_COPY.md). Wait for the owner's play test.
 
 Newest: TSR-CP-006, both owner-test faults fixed, branch `research/tsr-cp006-owner-faults`: [report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md).
