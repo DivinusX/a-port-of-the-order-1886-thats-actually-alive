@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+FORGE-CP-003 (test copy with TSR, LTO and PGO): ready, waiting for the owner's play test. See [report](docs/forge/FORGE_CP003_TEST_COPY.md).
+
 PROJECT FORGE (separate from TSR): stages 1 and 2 complete, profile-guided build passes the 3% rule, off by default; waiting for the owner. See [report](docs/forge/FORGE_CP001_CP002_REPORT.md).
 
 TSR-CP-005 (memory walk, compute pipe): complete, about 3% and under the bar, off by default; waiting for the owner's play test. See [report](docs/tsr/TSR_CP005_COMPUTE_PIPE.md).
