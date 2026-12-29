@@ -4105,6 +4105,7 @@ void Rasterizer::RegisterMemory(VAddr addr, u64 size) {
 
 void Rasterizer::ForgetMemory(VAddr addr, u64 size) {
     DrainDrawPipe();
+    AmdGpu::ShaderBinaryCache::InvalidateAll();
     texture_cache.NoteMetaShaderWrite(addr, size);
     buffer_cache.InvalidateMemory(addr, size);
     texture_cache.UnmapMemory(addr, size);

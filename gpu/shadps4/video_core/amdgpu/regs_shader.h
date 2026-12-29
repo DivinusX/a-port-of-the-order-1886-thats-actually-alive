@@ -6,6 +6,7 @@
 #include "common/assert.h"
 #include "common/types.h"
 #include "shader_recompiler/params.h"
+#include "video_core/amdgpu/shader_binary_cache.h"
 
 namespace AmdGpu {
 
@@ -240,9 +241,14 @@ static constexpr const BinaryInfo& SearchBinaryInfo(const u32* code) {
     UNREACHABLE_MSG("Shader binary info not found.");
 }
 
-static constexpr Shader::ShaderParams GetParams(const auto& sh) {
+static inline Shader::ShaderParams GetParams(const auto& sh) {
     const auto* code = sh.template Address<u32*>();
-    const auto& bininfo = SearchBinaryInfo(code);
+    const auto& bininfo = ForgeBinaryCacheEnabled()
+                              ? ShaderBinaryCache::ThreadLocal().Lookup<BinaryInfo>(
+                                    code, [](const u32* p) -> const BinaryInfo& {
+                                        return SearchBinaryInfo(p);
+                                    })
+                              : SearchBinaryInfo(code);
     return {
         .user_data = sh.user_data,
         .code = std::span{code, bininfo.length / sizeof(u32)},
