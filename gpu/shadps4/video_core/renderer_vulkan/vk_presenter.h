@@ -110,10 +110,25 @@ public:
 
     Frame* PrepareBlankFrame(bool present_thread);
 
-    /// The process ends next: no new submissions (the lock is kept), and the GPU is done.
-    void FinishForExit() {
-        Scheduler::submit_mutex.lock();
-        static_cast<void>(instance.GetDevice().waitIdle());
+    /// The process ends next: block all new submissions/presents and wait for GPU idle.
+    /// `stage_out`: 1=acquiring submit_mutex, 2=vkDeviceWaitIdle, 3=idle confirmed, 4=wait error.
+    bool FinishForExit(std::atomic<u32>* stage_out = nullptr, bool take_submit_lock = true) {
+        Scheduler::shutting_down.store(true, std::memory_order_release);
+        if (stage_out) {
+            stage_out->store(1, std::memory_order_release);
+        }
+        if (take_submit_lock) {
+            // Kept locked intentionally: process exits immediately after this returns.
+            Scheduler::submit_mutex.lock();
+        }
+        if (stage_out) {
+            stage_out->store(2, std::memory_order_release);
+        }
+        const vk::Result res = instance.GetDevice().waitIdle();
+        if (stage_out) {
+            stage_out->store(res == vk::Result::eSuccess ? 3u : 4u, std::memory_order_release);
+        }
+        return res == vk::Result::eSuccess;
     }
 
     void Present(Frame* frame, bool is_reusing_frame = false, bool is_game_frame = true);

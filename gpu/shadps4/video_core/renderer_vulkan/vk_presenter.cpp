@@ -1324,7 +1324,11 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
     // Present to swapchain.
     bool presented = false;
     {
-        std::scoped_lock submit_lock{Scheduler::submit_mutex};
+        Scheduler::SubmitLockGuard submit_lock{};
+        if (Scheduler::shutting_down.load(std::memory_order_acquire)) {
+            free_frame();
+            return;
+        }
         presented = swapchain.Present();
         if (!presented && window.GetWidth() != 0 && window.GetHeight() != 0) {
             swapchain.Recreate(window.GetWidth(), window.GetHeight());

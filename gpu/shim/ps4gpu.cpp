@@ -230,22 +230,50 @@ extern std::unique_ptr<Vulkan::Presenter> presenter; // gnmdriver.cpp
 
 // Ending the process while DLSS work runs on the GPU made the NVIDIA driver log a fault and reset
 // (nvlddmkm 153/13). Bounded: a hung GPU, or a caller inside a submission, must not keep the game open.
-static void FinishGpu() {
+// Idempotent across window close, atexit (guest exit / exit(23)), and fatal assert paths; a timeout
+// is explicitly logged as UNSAFE_SHUTDOWN_GPU_ACTIVE and never treated as proof of GPU completion.
+static void FinishGpu(int default_timeout_ms = 5000) {
     if (!presenter) {
         return;
     }
+    int timeout_ms = default_timeout_ms;
+    if (const char* env = std::getenv("ORDER1886_SHUTDOWN_TIMEOUT_MS"); env && env[0]) {
+        timeout_ms = std::clamp(std::atoi(env), 500, 30000);
+    }
+    static std::atomic<bool> started{false};
     static std::atomic<bool> done{false};
-    std::thread([] {
-        presenter->FinishForExit();
-        done = true;
-    }).detach();
-    for (int ms = 0; ms < 2000 && !done; ++ms) {
+    static std::atomic<u32> stage{0};
+    if (!started.exchange(true, std::memory_order_acq_rel)) {
+        const bool already_locked = Vulkan::Scheduler::CurrentThreadHoldsSubmitLock();
+        std::thread([already_locked] {
+            presenter->FinishForExit(&stage, !already_locked);
+            done.store(true, std::memory_order_release);
+        }).detach();
+    }
+    for (int ms = 0; ms < timeout_ms && !done.load(std::memory_order_acquire); ++ms) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    if (!done) {
-        std::printf("GPU: still busy after 2 s, closing anyway\n");
+    if (!done.load(std::memory_order_acquire)) {
+        std::printf("GPU: UNSAFE_SHUTDOWN_GPU_ACTIVE after %d ms (stage=%u, timeout is NOT "
+                    "proof of GPU completion); closing anyway\n",
+                    timeout_ms, stage.load(std::memory_order_acquire));
+        std::fflush(stdout);
+    } else if (stage.load(std::memory_order_acquire) == 4) {
+        std::printf("GPU: shutdown waitIdle returned device error (stage=4)\n");
         std::fflush(stdout);
     }
+}
+
+extern "C" void ps4gpu_shutdown(void) {
+    FinishGpu(5000);
+}
+
+extern "C" void ps4gpu_shutdown_fast(void) {
+    FinishGpu(2000);
+}
+
+namespace Ps4AssertRecover {
+extern void (*on_fatal_exit)();
 }
 
 extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
@@ -300,6 +328,9 @@ extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
     // GnmDriver creates the presenter that the VideoOut present thread uses.
     Libraries::GnmDriver::RegisterLib(&resolver);
     Libraries::VideoOut::RegisterLib(&resolver);
+    // Cover guest exit(), raise_exception (exit 23), unwind_resume (exit 23), and GPU asserts.
+    std::atexit(ps4gpu_shutdown);
+    Ps4AssertRecover::on_fatal_exit = ps4gpu_shutdown_fast;
     return 0;
 }
 

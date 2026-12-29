@@ -459,7 +459,10 @@ void Scheduler::AllocateWorkerCommandBuffers() {
 
 void Scheduler::SubmitExecution(SubmitInfo& info) {
     DrainDrawPipe(); // before the lock: the draw recording thread may need it
-    std::scoped_lock lk{submit_mutex};
+    SubmitLockGuard lk{};
+    if (shutting_down.load(std::memory_order_acquire)) {
+        return;
+    }
     const u64 signal_value = work_semaphore.NextTick();
 
 #if TRACY_GPU_ENABLED

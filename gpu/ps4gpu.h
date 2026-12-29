@@ -19,6 +19,9 @@ typedef struct {
 void ps4gpu_register_kernel(void);
 /* Creates window, Vulkan device, presenter and GPU command processor. */
 int ps4gpu_init(const Ps4GpuConfig *config);
+/* Idempotent GPU drain before process exit (window close, guest exit, fatal abort). */
+void ps4gpu_shutdown(void);
+void ps4gpu_shutdown_fast(void);
 /* Function for an imported NID ("NID#lib#mod"), or 0 when the GPU library does not provide it. */
 uintptr_t ps4gpu_resolve(const char *scoped_nid);
 /* Called first by the loader's SIGSEGV handler: 1 when a GPU page-tracking fault was handled. */

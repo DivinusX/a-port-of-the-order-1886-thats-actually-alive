@@ -96,6 +96,17 @@ struct Resolve {
                scheduler.IsFree(dispatch_ticks[(dispatches_completed + 1) % kTickRing])) {
             ++dispatches_completed;
         }
+        // FSR 4 keeps a 3-slot frame pool and falls back to unsynchronized vkQueueWaitIdle on
+        // ps4:VkRecorder if all slots are busy (order1886_fsr4.cpp:398). Pace on the timeline
+        // semaphore here (Stage B, no submit_mutex needed) so slots never exhaust on VkRecorder.
+        if (provider && std::string_view(provider->key) == "fsr4" && id - dispatches_completed > 2) {
+            const u64 wait_id = dispatches_completed + 1;
+            const u64 wait_tick = dispatch_ticks[wait_id % kTickRing];
+            if (wait_tick < scheduler.CurrentTick()) {
+                scheduler.Wait(wait_tick);
+                dispatches_completed = wait_id;
+            }
+        }
         return dispatches_completed;
     }
 

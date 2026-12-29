@@ -964,6 +964,23 @@ public:
     }
 
     static std::mutex submit_mutex;
+    static inline std::atomic<bool> shutting_down{false};
+    static inline thread_local bool holds_submit_mutex = false;
+
+    struct SubmitLockGuard {
+        std::scoped_lock<std::mutex> lock{submit_mutex};
+        bool prev;
+        SubmitLockGuard() : prev{holds_submit_mutex} {
+            holds_submit_mutex = true;
+        }
+        ~SubmitLockGuard() {
+            holds_submit_mutex = prev;
+        }
+    };
+
+    [[nodiscard]] static bool CurrentThreadHoldsSubmitLock() noexcept {
+        return holds_submit_mutex;
+    }
 
 private:
     void AllocateWorkerCommandBuffers();
