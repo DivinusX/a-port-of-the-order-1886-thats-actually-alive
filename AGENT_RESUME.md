@@ -1,5 +1,7 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
+PROJECT FORGE is closed: [closure](docs/forge/FORGE_CLOSURE.md). Do not resume it. Wait for the owner's play test of copy B.
+
 Newest: FORGE-CP-003 test copy, branch `research/forge-cp003-tsr-pgo`: [report](docs/forge/FORGE_CP003_TEST_COPY.md). The owner says it feels faster. Stage 3 closed, under 3%: [report](docs/forge/FORGE_CP004_MARKER_SEARCH.md). Wait for the owner.
 
 Newest: PROJECT FORGE stages 1 and 2, code on `research/forge-cp002-pgo`: [report](docs/forge/FORGE_CP001_CP002_REPORT.md), [plan](docs/forge/FORGE_PLAN.md). Wait for the owner before stage 3.

@@ -1,7 +1,8 @@
 # Handoff
 
-## PROJECT FORGE: CP-003 test copy feels faster to the owner; stage 3 closed (2026-12-28)
+## PROJECT FORGE: CLOSED by the owner, PGO is the accepted result (2026-12-28)
 
+- [Closure, release blockers and optional work](docs/forge/FORGE_CLOSURE.md). Next: the owner's play test of copy B. Start nothing else.
 - Stage 3: the faster shader marker search gave -1.9% frame time, under the 3% rule; reverted. [Report](docs/forge/FORGE_CP004_MARKER_SEARCH.md). Stage 4 not started.
 - Seal: `C:\Projects\FORGE-CP-004-RECOVERY-20261228`.
 - Owner kit B is `v0.2.86-tsr-preview.7`: TSR with LTO and PGO, frame time -10.9% against preview.6 in the street. [Report](docs/forge/FORGE_CP003_TEST_COPY.md).
@@ -9,7 +10,7 @@
 - The first run after a rest is several FPS faster on this laptop: discard it in comparisons.
 - Seal: `C:\Projects\FORGE-CP-003-RECOVERY-20261228`.
 
-## PROJECT FORGE: stages 1 and 2 done, PGO passes, waiting for the owner (2026-12-28)
+## PROJECT FORGE: stages 1 and 2, PGO accepted (2026-12-28)
 
 - Profile-guided Windows build: frame time -8.4% [-9.5, -7.3] in the street; full checks pass; **off by default**, not release-ready. [Report](docs/forge/FORGE_CP001_CP002_REPORT.md).
 - Code: worktree `C:\Projects\order1886-forge`, branch `research/forge-cp002-pgo` from `v0.2.86`. Local only. Stages 3 and 4 not started.

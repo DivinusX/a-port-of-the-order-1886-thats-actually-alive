@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+PROJECT FORGE: closed, PGO accepted. See [closure](docs/forge/FORGE_CLOSURE.md).
+
 FORGE-CP-003 (test copy with TSR, LTO and PGO): ready, waiting for the owner's play test. See [report](docs/forge/FORGE_CP003_TEST_COPY.md).
 
 PROJECT FORGE (separate from TSR): stages 1 and 2 complete, profile-guided build passes the 3% rule, off by default; waiting for the owner. See [report](docs/forge/FORGE_CP001_CP002_REPORT.md).
