@@ -1,6 +1,8 @@
-# AGENT_RESUME: PROJECT TSR (current)
+# AGENT_RESUME: PROJECT FORGE II (current)
 
-**Current: development moved to Google Antigravity. Start with [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).** Next action: FR-CP-001, documents only, when the owner says to resume.
+**Current: `FR-CP-001` (audit) and `FR-CP-002` (design) COMPLETE and independently AI-reviewed on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). STOPPED at owner approval gate — no launches, no builds, no renderer code yet.** Verdict: **CONDITIONAL GO** (Candidate E, behind `ORDER1886_FORGE_RENDERER=1` OFF by default). Read [FR_CP002_RENDERER_DESIGN.md](docs/forge2/FR_CP002_RENDERER_DESIGN.md) and [IMPLEMENTATION_ROADMAP.md](docs/forge2/IMPLEMENTATION_ROADMAP.md). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`.
+
+Prior migration baseline: [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md) (`ab9443d9`).
 
 Newest: TSR-CP-007, copy B preview.8 installed: [report](docs/tsr/TSR_CP007_TEST_COPY.md). Wait for the owner's play test.
 

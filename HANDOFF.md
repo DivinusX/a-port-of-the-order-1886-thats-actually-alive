@@ -1,5 +1,14 @@
 # Handoff
 
+## FORGE2-FR-CP001-002: Architecture audit & replacement design complete — STOP AT OWNER GATE (2026-12-28)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (game code unchanged from `bd8116e5` / preview.8).
+- **Status:** `FR-CP-001` (renderer architecture audit) and `FR-CP-002` (replacement architecture design) **COMPLETE**, independently reviewed by an AI architecture reviewer (all 2 P0 and 4 P1 findings addressed). **STOPPED before any game launch, build, or renderer code.**
+- **Verdict:** **CONDITIONAL GO** — Candidate E (targeted data-oriented Stage A/B modernization + optional post-capture batch prep behind `ORDER1886_FORGE_RENDERER=1` OFF by default; preserve `BufferCache`/`TextureCache`/`Runtime`/`VkRecorder`; reject full rewrite, secondary command buffers, and full-frame DAG). Expected cumulative frame-time reduction: **-10% to -15%** (Conservative -7% to -10%, Optimistic -17% to -22% with TSR HUD fix; 60 FPS not promised).
+- **Deliverables:** `docs/forge2/FR_CP001_ARCHITECTURE_AUDIT.md`, `THREAD_DEPENDENCIES.md`, `RESOURCE_OWNERSHIP.md`, `BENCHMARK_OH_THE_HUMANITY.md` (`BENCH-CH06-S01-OTH`), `FR_CP002_RENDERER_DESIGN.md`, `PERFORMANCE_BUDGET.md`, `MIGRATION_AND_ROLLBACK.md`, `IMPLEMENTATION_ROADMAP.md`.
+- **Next action (needs owner GO):** Phase 0 — run one 4-leg `BENCH-CH06-S01-OTH` diagnostic pair (DLSS OFF vs Ultra Performance) and implement the deterministic shutdown state machine (`FR-CP-003-SAFETY`), then Phase 1 prototype (`FR-CP-004`).
+- **Recovery seal:** `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229` (preserves `FORGE2-AGY-MIGRATION-CP-001` and all prior seals).
+
 ## FORGE2-AGY-MIGRATION-CP-001: development moves to Google Antigravity (2026-12-28)
 
 - **Read [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md) first.** It is complete without any conversation.

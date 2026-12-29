@@ -13,8 +13,8 @@
 **Do NOT rewrite `BufferCache`, `TextureCache`, `PipelineCache`, or `Scheduler` from scratch.**
 
 The FR-CP-001 audit demonstrates that the CPU frame limit is **not** caused by Vulkan command recording (`ps4:VkRecorder` is 81% idle) or by a lack of a full frame-graph, but by **symmetric, coupled saturation of Stage A (81.3%) and Stage B (80.9%)** driven by:
-1. Redundant per-draw work on Stage A (`SearchBinaryInfo` 14.2%, `CollectRingBindings` 21.1% with per-buffer mutex checks, `StageSpecialization` 10.7%, libc++ 1-bit `pipe_dirty` scan 5.7%, unconditional `HashRegisterPacket` while `draw_prep` is off).
-2. Dead `TextureSetMemo` (`BindTexturesFromSet` = 0% hit rate because `ORDER1886_PREP_WORKERS=0`) and un-templated descriptor/sharp work on Stage B (textures 31%, buffers 13%, barriers 10.5%, descriptors 10%).
+1. Redundant per-draw work on Stage A (`SearchBinaryInfo` 14.2%, `CollectRingBindings` 21.1% — `desc.GetSharp`, `ClampRangeSize`, `CopySparseMemory`, `ConstantRing::Allocate/Flush` — `StageSpecialization` 10.7%, Windows/libc++ 1-bit `pipe_dirty` scan 5.7%, unconditional `HashRegisterPacket` while `draw_prep` is off).
+2. Dead `TextureSetMemo` (`BindTexturesFromSet` = 0% hit rate because `ORDER1886_PREP_WORKERS=0`) and un-templated `vkUpdateDescriptorSets` / push-descriptor marshaling on Stage B (textures 31%, buffers 13%, barriers 10.5%, descriptors 10%).
 3. Per-draw `EndRendering` + `eAllCommands` barrier ping-ponging in `OrderTsr::AfterDraw` / `ReplayTsrDraw` for HUD composition.
 4. An unbounded-risk 2 s timeout in `FinishGpu()` during DLSS shutdown.
 
@@ -40,25 +40,25 @@ Therefore, the recommended architecture is **Candidate E (Hybrid Data-Oriented S
 flowchart LR
     subgraph StageA["Stage A: shadPS4:GpuCommandProcessor (Ordered Decode & Capture)"]
         A1["PM4 Decode + Word-Mask RegDirty (u64 countr_zero)<br/>Skip HashRegisterPacket when workers=0"]
-        A2["Shader BinaryInfo Page-Tracked Cache<br/>(code_ptr -> {hash, length}, invalidated on unmap/fault)"]
+        A2["Stage-A Shader BinaryInfo Offset Cache<br/>(code_ptr -> offset, O(1) header validation)"]
         A3["Incremental GraphicsPipelineKey<br/>(dirty-group gated StageSpecialization)"]
-        A4["Lock-Free GPU-Modified Fast Check +<br/>ConstantRing Reservation & Batch Copy"]
+        A4["Atomic RegionBits Hardening +<br/>ConstantRing Dedup & Fast Copy"]
         A1 --> A2 --> A3 --> A4
     end
 
     A4 -->|"Contiguous 16 MiB DrawPipe Batch<br/>(DrawPacket + validated FlatBuf + T#/S#/V# hashes)"| Prep
 
-    subgraph Prep["Optional Stage A.5: Post-Capture Batch Prep (8+ threads only; inline on <=8T)"]
+    subgraph Prep["Optional Stage A.5: Post-Capture Batch Prep (12-16T only; inline on <=8T)"]
         P1["Pure Immutable Snapshot Transform<br/>T# ImageDescHash + TextureSetMemo Key +<br/>Vertex Input Descs (zero guest memory reads!)"]
     end
 
     Prep -->|"Batched Immutable PreparedBatch"| StageB
 
     subgraph StageB["Stage B: ps4:DrawRec (Ordered Cache & Barrier Owner)"]
-        B1["Revived TextureSetMemo (32K slots, ~84% hit)<br/>Keyed from validated FlatBuf / T# hashes"]
-        B2["Pre-Built Per-Pipeline Descriptor Templates<br/>(memcpy template + patch handles only)"]
+        B1["Revived TextureSetMemo (32K slots, ~84% hit)<br/>Keyed from validated FlatBuf (reuses sharps on miss)"]
+        B2["Vulkan 1.1 VkDescriptorUpdateTemplate<br/>(vkUpdateDescriptorSetWithTemplate / PushTemplate)"]
         B3["Preserved BufferCache + TextureCache +<br/>Runtime::BarrierTracker + BeginMemo"]
-        B4["Batched TSR HUD Composition<br/>(single pass on OwnImage per HUD target group)"]
+        B4["TSR HUD Replay Optimization<br/>(guest-draw elision or deferred OwnImage batch)"]
         B1 --> B2 --> B3 --> B4
     end
 
@@ -68,25 +68,28 @@ flowchart LR
 
 ### 3.1 Components to Replace / Rewrite (Behind `ORDER1886_FORGE_RENDERER=1`)
 1. **Stage A Shader & Key Front-End (`regs_shader.h`, `vk_pipeline_cache.cpp`):**
-   - **Shader `BinaryInfo` Memo:** Direct-mapped or flat hash cache `code_ptr -> {shader_hash, length, page_gen}` invalidated whenever `Rasterizer::InvalidateMemory` / `UnmapMemory` / `ForgetMemory` touches a page marked as containing cached shader code. Eliminates the 14.2% `SearchBinaryInfo` linear scan completely (vs. the -1.9% SIMD loop in FORGE-CP-004).
-   - **Word-Bitmask `RegDirty`:** Replace `std::bitset` 1-bit loop (`vk_rasterizer.cpp:597-603`) with `u64[]` word array + `std::countr_zero` on all compilers (eliminating the 5.7% Windows/libc++ penalty).
+   - **Stage-A-Local Shader `BinaryInfo` Offset Cache:** Because guest shader code pages are **not** write-protected (`PageManager` only protects `BufferCache`/`TextureCache` pages), relying on `InvalidateMemory` would risk silent staleness on in-place shader pool reuse. Instead, cache `code_ptr -> {bininfo_offset, shader_hash, length}` strictly on Stage A (so background `LookAhead` threads never race with it), clear on `UnmapMemory`/`ForgetMemory` (preventing faults on unmapped VMAs), and on every hit validate `BinaryInfo` at `code + bininfo_offset` in O(1) (`info->Valid() && info->shader_hash == cached.hash && info->length == cached.length`). Eliminates the 14.2% linear scan with 100% immunity to in-place guest memory reuse.
+   - **Word-Bitmask `RegDirty`:** Replace the Windows/libc++ 1-bit `std::bitset::test()` loop (`vk_rasterizer.cpp:597-603`) with `u64[]` word array + `std::countr_zero` on all compilers (eliminating the 5.7% Windows/libc++ penalty; Linux GCC/libstdc++ already uses `_Find_first`/`_Find_next`).
    - **Conditional `HashRegisterPacket`:** Skip register checksum hashing (`liverpool.cpp:721`) unless speculative `draw_prep` is explicitly enabled.
    - **Dirty-Group Incremental `GraphicsPipelineKey`:** Track dirty bitmasks per state group (blend, depth/stencil, rasterizer, shader stage pointers, CB/DB formats) so `RefreshGraphicsKey` only updates groups whose registers changed since the previous draw.
-2. **Stage A Constant Ring & GPU-Modified Fast Path (`vk_rasterizer.cpp`, `buffer_cache.h`):**
-   - Replace per-buffer `gpu_ranges_mutex` lock in `CollectRingBindings` (`buffer_cache.IsRegionGpuModified`) with an atomic page-granularity or generation-stamped bitmap (`gpu_modified_pages` atomic bitset, cleared/set when `gpu_modified_ranges` mutates). Only take `gpu_ranges_mutex` on a bitset hit!
-   - Deduplicate identical `(address, size)` constant copies within the same draw/submission epoch when no intervening write occurred.
-3. **Stage B `TextureSetMemo` Revival & Descriptor Templates (`vk_rasterizer.cpp`, `vk_pipeline_common.cpp`):**
-   - **Remove the `if (!prepared)` dead-code gate** in `BindTexturesFromSet` (`vk_rasterizer.cpp:3305`). Compute T# hashes directly from Stage A's validated `FlatUserData()` (either inline on Stage B for ≤8T or in a pure post-capture batch step on 12–16T — **never reading mutable guest memory speculatively**).
-   - **Pre-built per-pipeline `vk::WriteDescriptorSet` templates:** `dstBinding`, `dstArrayElement`, `descriptorCount`, `descriptorType` are invariant per `Pipeline`. Pre-allocate a fixed template array on `Pipeline` construction; `BindResources` only fills `VkDescriptorBufferInfo` / `VkDescriptorImageInfo` arrays in contiguous scratch memory.
-4. **TSR HUD Replay Batching (`vk_order_tsr.cpp`, `vk_rasterizer.cpp:1283-1342`):**
-   - Instead of calling `EndRendering()` + `eAllCommands` `MemoryBarrier2` + `BeginRendering(replay.state)` on every single HUD draw, keep the `OwnImage` (`ldr` / `display`) dynamic render pass open across consecutive HUD draws that share the same target and have no intervening guest target readback or depth-mask switch, emitting barriers only on actual target/mask transitions.
-5. **Deterministic GPU Shutdown State Machine (`gpu/shim/ps4gpu.cpp`, `vk_presenter.h`, `order1886_fsr4.cpp`):**
-   - Replace the detached 2 s `FinishGpu()` poll with an explicit atomic `g_shutting_down` gate:
-     1. Set `g_shutting_down = true` (Stage A, Stage B, and `PresentThread` stop issuing new `vkQueueSubmit`s immediately).
-     2. Drain `DrawPipe` and `SyncRecording` (bounded by lock-free progress).
-     3. Acquire `Scheduler::submit_mutex`, wait on `draw_scheduler` + `present_scheduler` + `flip_scheduler` timeline semaphores (with explicit timeout diagnostic that distinguishes *progressing GPU* vs *hung GPU/device lost*), then `vkDeviceWaitIdle()`.
-     4. Never treat a timeout as GPU completion: log `UNSAFE_SHUTDOWN_GPU_ACTIVE` explicitly if device is hung, and wire the shutdown gate into `atexit`, guest `exit()`, and `exit(23)` paths as well as `ps4:window` close.
-     5. Guard `order1886_fsr4.cpp:398` `vkQueueWaitIdle` with `Scheduler::submit_mutex`.
+2. **Stage A Constant Ring Deduplication & `RegionBits` Concurrency Hardening (`vk_rasterizer.cpp`, `buffer_cache/region_manager.h`):**
+   - Note: `BufferCache::IsRegionGpuModified()` **already** runs unlocked via `RegionManager::gpu` bitset + atomic `has_pending_readbacks` (no `gpu_ranges_mutex` lock). However, Stage A currently reads non-atomic `RegionBits` words concurrently with Stage B/guest writes; upgrade `RegionManager::gpu` word loads/stores to atomic relaxed/acquire-release operations to eliminate the latent data race.
+   - Attack the real `CollectRingBindings` costs (21.1% of Stage A): deduplicate identical `(address, size)` read-only constant copies within a draw/submission epoch when no intervening write occurred, hoist `ClampRangeSize` fast checks, and streamline `ConstantRing::Allocate`/`Flush` batching.
+3. **Stage B `TextureSetMemo` Revival & Vulkan 1.1 `VkDescriptorUpdateTemplate` (`vk_rasterizer.cpp`, `vk_pipeline_common.cpp`):**
+   - **Remove the `if (!prepared)` dead-code gate** in `BindTexturesFromSet` (`vk_rasterizer.cpp:3305`). Compute T# sharps and hashes directly from Stage A's validated `FlatUserData()` (inline on Stage B for ≤8T, or in a pure post-capture batch step on 12–16T — **never reading mutable guest memory speculatively**). **Critical miss-path contract:** pass the stack-local fetched T# sharp and hash arrays out of `BindTexturesFromSet()` on a miss so `BindTextures()` reuses them instead of fetching and hashing every T# twice.
+   - **Vulkan 1.1 `VkDescriptorUpdateTemplate`:** Create a per-`Pipeline` `vk::DescriptorUpdateTemplate` at pipeline creation time and use `vkUpdateDescriptorSetWithTemplate` / `vkCmdPushDescriptorSetWithTemplateKHR` in `Pipeline::BindResources()`, eliminating `vk::WriteDescriptorSet` array marshaling and pointer-patching copies in `RecordChunk`.
+4. **TSR HUD Replay Optimization (`vk_order_tsr.cpp`, `vk_rasterizer.cpp:1283-1342`):**
+   - Because `DrawRecord` currently renders every HUD draw into the guest's R-sized target *first* (`vk_rasterizer.cpp:1169`) and then `ReplayTsrDraw()` switches to `OwnImage` (`ldr` / `display`), you **cannot** keep the `OwnImage` render pass open while guest draws execute in between. Two valid structural designs (selected after Phase 0 confirms OTH HUD replay cost):
+     - **Option 4A (Guest-Draw Elision for Pure HUD Draws):** Skip the redundant guest R-sized draw for verified post-tonemap HUD draws targeting `ldr_id`/`display_id` (only after proving no subsequent guest pass, `OrderHdr::OnLetterboxDraw`, or feedback pass reads the guest R-sized target), allowing consecutive HUD draws on `OwnImage` to share one open dynamic render pass.
+     - **Option 4B (Deferred Replay Queue):** Queue HUD replay descriptors/state and flush them in a single `OwnImage` pass at HUD-group boundaries.
+   - Both options must preserve stencil-mask clears (`vkCmdClearDepthStencilImage` outside render passes when `s.depth_of[on_display]` changes), attachment-set transitions between stencil-only mask draws and color+stencil draws, and offscreen HUD layer barriers.
+5. **Deterministic GPU Shutdown State Machine (`gpu/shim/ps4gpu.cpp`, `vk_presenter.h`, `gpu/upscalers/fsr4/order1886_fsr4.cpp`):**
+   - Replace the detached 2 s `FinishGpu()` poll with a re-entrancy-safe, deadlock-free shutdown sequence:
+     1. Use `static std::atomic<bool> g_shutting_down` with `exchange(true)` so only one thread runs teardown (avoiding self-deadlock on re-entrant `atexit`/`exit(23)`).
+     2. Stop accepting *new* guest frame submissions (`Liverpool::SubmitGfx` / `Present`) while allowing any in-flight Stage B work to finish its current submission — **do NOT block `SubmitExecution()` before `DrawPipe` drains**, or Stage B can deadlock inside `scheduler.Finish()` / `ConstantRing::WaitForStamp()`.
+     3. Never call `DrawPipe::Drain()` from `ps4:window` or a guest thread (`Drain()` reads Stage-A-private `head`). Instead, signal Stage A to stop and wait for `Liverpool::process_thread` (or `DrawPipe::PublishedPos() == ConsumedPos()` after Stage A halts), skipping self-wait if called from Stage A/B/`PresentThread`.
+     4. Acquire `Scheduler::submit_mutex` (unless already held by current thread), wait on each scheduler's **last submitted tick (`CurrentTick() - 1`, NOT the unsubmitted `CurrentTick()`)** via `work_semaphore` with progress polling, then call `vkDeviceWaitIdle()`.
+     5. Never treat a timeout as GPU completion: log `UNSAFE_SHUTDOWN_GPU_ACTIVE` explicitly if the device is hung, hook `atexit` / guest `exit()` / `exit(23)`, and guard `gpu/upscalers/fsr4/order1886_fsr4.cpp:398` `vkQueueWaitIdle` with `Scheduler::submit_mutex`.
 
 ### 3.2 Components Explicitly Preserved Unchanged
 - `BufferCache` core arena management, page tracking (`PageManager`), sun-sync (`KeepPageSynchronized` / `SunUploadPieces`), and deferred readbacks.

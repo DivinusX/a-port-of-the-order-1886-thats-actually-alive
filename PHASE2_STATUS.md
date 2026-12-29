@@ -1,6 +1,8 @@
-# PROJECT TSR status
+# PROJECT FORGE II / TSR status
 
-PROJECT FORGE II (FR-CP-001 audit, FR-CP-002 design): authorized, not started, suspended for the move to Antigravity. See [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).
+**PROJECT FORGE II (`FR-CP-001` audit, `FR-CP-002` design): COMPLETE, independently AI-reviewed (all P0/P1 findings resolved), STOPPED at owner architectural approval gate.** Recommendation: **CONDITIONAL GO** (Candidate E: targeted data-oriented Stage A/B modernization behind `ORDER1886_FORGE_RENDERER=1` OFF by default; no full rewrite). See [FR_CP001_ARCHITECTURE_AUDIT.md](docs/forge2/FR_CP001_ARCHITECTURE_AUDIT.md), [FR_CP002_RENDERER_DESIGN.md](docs/forge2/FR_CP002_RENDERER_DESIGN.md), and [IMPLEMENTATION_ROADMAP.md](docs/forge2/IMPLEMENTATION_ROADMAP.md). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`.
+
+Prior migration checkpoint (`FORGE2-AGY-MIGRATION-CP-001`): verified clean at `ab9443d9`. See [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).
 
 TSR-CP-007 (copy B preview.8 with both fixes): installed, waiting for the owner's play test. See [report](docs/tsr/TSR_CP007_TEST_COPY.md).
 

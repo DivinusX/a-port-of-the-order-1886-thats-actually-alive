@@ -14,7 +14,7 @@
    - 4 alternating 60 s legs (`DLSS OFF` vs `DLSS Ultra Performance`) on `preview.8`, plus 1 diagnostic leg with `ORDER1886_FRAME_STATS`.
    - **Exit gate:** Confirms OTH Stage A / Stage B / GPU shares and whether `OrderTsr::AfterDraw` causes the DLSS UP delta.
 2. **Deterministic Shutdown State Machine (`FR-CP-003-SAFETY`):**
-   - Implement `g_shutting_down` gate + timeline-semaphore drain + `vkDeviceWaitIdle` across window close, guest `exit()`, and `exit(23)` paths; add `Scheduler::submit_mutex` lock to `order1886_fsr4.cpp:398`.
+   - Implement re-entrancy-safe `g_shutting_down.exchange(true)` teardown (stop new guest frames, let in-flight `DrawPipe` finish on Stage A/B without cross-thread `Drain()`, wait on `CurrentTick() - 1` + `vkDeviceWaitIdle()` under `submit_mutex`, thread-identity self-wait guard) across window close, guest `exit()`, and `exit(23)`; add `Scheduler::submit_mutex` lock to `gpu/upscalers/fsr4/order1886_fsr4.cpp:398`.
    - **Complexity:** Low (~100–150 LOC, 2–3 files). **Risk:** Low.
 
 ---
@@ -22,12 +22,12 @@
 ## Phase 1 — Smallest Meaningful First Prototype (`FR-CP-004`, Behind `ORDER1886_FORGE_RENDERER=1`)
 
 **Goal:** Simultaneously cut both Stage A and Stage B with the smallest, highest-ROI, zero-speculation change set.
-1. **Stage A — `ShaderBinaryCache`:** Page-tracked `(code_ptr -> {hash, length})` memo invalidated on `InvalidateMemory` / `UnmapMemory` / `ForgetMemory` for shader pages (targets **14.2% of Stage A**).
-2. **Stage A — `RegDirty` word-bitmask + conditional `HashRegisterPacket`:** Replace libc++ 1-bit `std::bitset` loop with `u64` `std::countr_zero` (targets **5.7% of Stage A**) and skip `HashRegisterPacket` when `draw_prep` workers == 0.
-3. **Stage B — Revive `TextureSetMemo` (`BindTexturesFromSet`) without speculative workers:** Compute T# hashes from Stage A's validated `FlatUserData()` and remove the `if (!prepared)` dead-code gate (targets **31% of Stage B**, previously proven +5.6% FPS).
+1. **Stage A — `ShaderBinaryCache`:** Stage-A-local `(code_ptr -> {bininfo_offset, hash, length})` memo with O(1) `BinaryInfo` header validation on every hit + clear on `UnmapMemory`/`ForgetMemory` (targets **14.2% of Stage A**, immune to in-place guest shader pool reuse).
+2. **Stage A — `RegDirty` word-bitmask + conditional `HashRegisterPacket`:** Replace Windows/libc++ 1-bit `std::bitset` loop with `u64` `std::countr_zero` (targets **5.7% of Stage A** on Windows) and skip `HashRegisterPacket` when `draw_prep` workers == 0.
+3. **Stage B — Revive `TextureSetMemo` (`BindTexturesFromSet`) without speculative workers:** Compute T# sharps/hashes from Stage A's validated `FlatUserData()`, pass stack-local arrays out on miss (no double-fetch), and remove the `if (!prepared)` dead-code gate (targets **31% of Stage B**, net **-7% to -12%** of B).
 
 - **Estimated Complexity:** Low–Medium (~250–400 LOC across 5–6 files + unit tests).
-- **Expected Gain:** **-6% to -11% frame time** (high confidence of clearing the ≥3% bar on first prototype).
+- **Expected Gain:** **-5% to -9% frame time** (high confidence of clearing the ≥3% bar on first prototype).
 - **Stop / Gate:** Native + Python tests, VVL 0 errors, pixel-identical screenshots, controlled OTH + street A/B, independent AI review.
 
 ---
@@ -35,19 +35,19 @@
 ## Phase 2 — Stage A Constant Ring & Incremental Key + Stage B Descriptor Templates (`FR-CP-005`)
 
 **Goal:** Attack the next two largest measured costs on Stage A and Stage B.
-1. **Stage A — Lock-free `gpu_modified_pages` fast check + constant dedup:** Eliminate per-buffer `gpu_ranges_mutex` lock in `CollectRingBindings` on clean pages (targets **21.1% of Stage A**).
+1. **Stage A — `CollectRingBindings` constant dedup + atomic `RegionManager::gpu` `RegionBits`:** Deduplicate repeated read-only constant copies within an epoch and harden Stage A's unlocked `RegionBits` reads with atomic ops (targets **21.1% of Stage A**).
 2. **Stage A — Dirty-group incremental `GraphicsPipelineKey`:** Skip rebuilding unchanged register groups in `RefreshGraphicsKey` (targets **10.7% of Stage A**).
-3. **Stage B — Pre-built per-pipeline `WriteDescriptorSet` templates:** Eliminate redundant per-draw descriptor struct initialization (targets **10.0% of Stage B**).
+3. **Stage B — Vulkan 1.1 `VkDescriptorUpdateTemplate`:** Use `vkUpdateDescriptorSetWithTemplate` / `vkCmdPushDescriptorSetWithTemplateKHR` in `Pipeline::BindResources` (targets **10.0% of Stage B**).
 
 - **Estimated Complexity:** Medium (~500–800 LOC across 6–8 files + unit tests).
-- **Expected Cumulative Gain:** **-12% to -18% frame time**.
+- **Expected Cumulative Gain:** **-10% to -15% frame time**.
 - **Stop / Gate:** Same focused validation matrix + 8-thread scaling check + independent AI review.
 
 ---
 
-## Phase 3 — TSR HUD Replay Batching (`FR-CP-006`, Conditional on Phase 0 OTH Evidence)
+## Phase 3 — TSR HUD Replay Optimization (`FR-CP-006`, Conditional on Phase 0 OTH Evidence)
 
-**Goal:** Eliminate per-HUD-draw `EndRendering()` + `eAllCommands` `MemoryBarrier2` ping-ponging in `OrderTsr::AfterDraw` / `ReplayTsrDraw`.
+**Goal:** Eliminate per-HUD-draw `EndRendering()` + `eAllCommands` `MemoryBarrier2` ping-ponging in `OrderTsr::AfterDraw` / `ReplayTsrDraw` via either guest R-sized draw elision for pure post-tonemap HUD draws (Option 4A) or deferred `OwnImage` replay batching (Option 4B), preserving stencil-mask clears (`vkCmdClearDepthStencilImage` outside render passes), attachment-set changes, and offscreen HUD barriers.
 - **Trigger condition:** Execute only if Phase 0 confirms measurable CPU/GPU overhead from TSR HUD replay in `BENCH-CH06-S01-OTH`.
 - **Estimated Complexity:** Medium (~200–350 LOC in `vk_order_tsr.cpp` and `vk_rasterizer.cpp`).
 - **Expected Gain (TSR active):** Recovers the DLSS Ultra Performance penalty (~1.5–2.5 ms if confirmed **[H]**).

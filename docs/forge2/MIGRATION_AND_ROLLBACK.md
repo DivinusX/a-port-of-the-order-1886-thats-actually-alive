@@ -14,11 +14,11 @@
 - **Fine-grained per-phase sub-switches (diagnostic / bisect / live A/B):**
   - `ORDER1886_FORGE_BINARY_CACHE=0/1` (default follows `ORDER1886_FORGE_RENDERER`)
   - `ORDER1886_FORGE_TEXSET=0/1` (revived `TextureSetMemo` from validated `FlatBuf`)
-  - `ORDER1886_FORGE_RING_FAST=0/1` (lock-free `gpu_modified_pages` + constant dedup)
+  - `ORDER1886_FORGE_RING_FAST=0/1` (constant-ring dedup & atomic `RegionBits`)
   - `ORDER1886_FORGE_TSR_BATCH=0/1` (batched TSR HUD replay)
   - `ORDER1886_FORGE_BATCH_PREP=0/1` (optional post-capture batch worker on ≥12 threads)
 - **No public launcher toggle** during research phases (per brief §8).
-- **Safe shutdown fix (`FinishGpu` state machine + `order1886_fsr4.cpp:398` lock):** Shipped as a standalone safety improvement independent of `ORDER1886_FORGE_RENDERER`, with its own verification gate.
+- **Safe shutdown fix (`FinishGpu` state machine + `gpu/upscalers/fsr4/order1886_fsr4.cpp:398` lock):** Shipped as a standalone safety improvement independent of `ORDER1886_FORGE_RENDERER`, with its own verification gate.
 
 ---
 

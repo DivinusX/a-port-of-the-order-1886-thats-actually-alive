@@ -12,13 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | PROJECT FORGE II is **authorized for audit and design only, and NOT STARTED**. No audit finding exists yet |
+| Project state | **FR-CP-001 and FR-CP-002 COMPLETE** (2026-12-28), independently AI-reviewed (all P0/P1 resolved). **STOPPED at owner architectural decision gate** — no launch, no build, no renderer code yet. Verdict: **CONDITIONAL GO** (Candidate E, targeted Stage A/B modernization behind `ORDER1886_FORGE_RENDERER=1`). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** when the owner tells you to resume, begin FR-CP-001. Read section 7 (closed experiments) and section 9 (starting points), then
-trace one draw from guest packet to `vkQueueSubmit` in the source and write `docs/forge2/FR_CP001_ARCHITECTURE_AUDIT.md`. Read only: no launch, no build, no renderer change.
-The seven deliverables of brief section 12 are all still to be written.
+**Exact next action:** wait for the owner's GO on Phase 0 (`BENCH-CH06-S01-OTH` 4-leg baseline diagnostic + `FR-CP-003-SAFETY` deterministic shutdown) and Phase 1 (`FR-CP-004` smallest meaningful prototype). All 8 deliverables under `docs/forge2/` are complete and committed locally.
 
 ## 1. Permanent owner rules
 
