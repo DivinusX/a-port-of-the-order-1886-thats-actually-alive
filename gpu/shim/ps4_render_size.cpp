@@ -299,10 +299,10 @@ int RefreshCopies(const std::vector<Description>& old) {
         target_memory.misses = 0;
         target_memory.resizing = std::this_thread::get_id();
     }
+    std::memset(device + FollowDisplaySize, 0, sizeof(std::uint32_t));
     const int result = resize(device, &scene[0], &scene[1]);
     std::memcpy(device + OutputSceneSize, scene, sizeof(scene));
     std::memcpy(device + OutputFrameSize, frame, sizeof(frame));
-    std::memset(device + FollowDisplaySize, 0, sizeof(std::uint32_t));
     {
         const std::scoped_lock lock{target_memory.mutex};
         target_memory.resizing = {};

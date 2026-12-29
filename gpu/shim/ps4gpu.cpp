@@ -230,7 +230,7 @@ extern std::unique_ptr<Vulkan::Presenter> presenter; // gnmdriver.cpp
 
 // Ending the process while DLSS work runs on the GPU made the NVIDIA driver log a fault and reset
 // (nvlddmkm 153/13). Bounded: a hung GPU, or a caller inside a submission, must not keep the game open.
-extern "C" void ps4gpu_finish(void) {
+static void FinishGpu() {
     if (!presenter) {
         return;
     }
@@ -288,7 +288,7 @@ extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
         Ps4Overlay::SaveChangedSettings(); // F1 changes made with the menu still open
         runtime_report();
         std::fflush(stdout);
-        ps4gpu_finish();
+        FinishGpu();
         std::_Exit(0);
     });
     g_window_thread.detach();
