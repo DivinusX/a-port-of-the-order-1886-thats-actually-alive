@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-006 overnight qualification ALL GATES PASS** (2026-12-29), **STOPPED at owner gate before FR-CP-007.** `use.exe` (`7598ad89`): `78/78` native tests, `VAL=1`+DLSS 0 VUID errors, 30-min OTH soak `103,098` frames / `57.42 FPS` / `72.6 °C` / `GRACEFUL`, 0 new driver faults. 1080p peak **`60.04 FPS` (`off`)**; TSR audit proved `order_tsr_math.h:49` clamps 1080p presets to `1280x720`, while 4K DLSS scales `+25.1%`. Seal: `C:\Projects\FORGE2-FR-CP006-OVERNIGHT-RECOVERY-20261229`. |
+| Project state | **FR-CP-007 COMPLETE — Track A REJECTED (`77327212`), Track B ACCEPTED (`eb027565`, `ORDER1886_PREP_WORKERS=1` OFF by default)** (2026-12-29), **STOPPED at owner gate before PGO retraining.** Final reviewed `LTO=ON, PGO=off` binary (`655e1be8`, `78/78` native tests, AI design + code reviews with all 4 P0 + 6 P1 fixed): **OTH `53.79 -> 56.52 FPS`** (`+5.09%` / `-4.65%` p50 / `+5.28%` 1% low), **street `52.54 -> 53.84 FPS`** (`+2.47%`), **8-thread** clean fallback `0 workers`, **`VAL=1` 0 VUID errors**, visually identical, 0 new driver faults. FR-CP-006 `use.exe` (`7598ad89`) and standalone kit untouched. Seal: `C:\Projects\FORGE2-FR-CP007-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** owner play test of `launch-fr-cp006-test.bat`, then await GO on `FR-CP-007` ([FR_CP007_PARALLEL_PREP_DESIGN.md](docs/forge2/FR_CP007_PARALLEL_PREP_DESIGN.md)). See [FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md](docs/forge2/FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md).
+**Exact next action:** await owner GO on fresh PGO retraining + 30-min soak combining accepted FR-CP-004 (`ORDER1886_FORGE_RENDERER=1`) + FR-CP-007B (`ORDER1886_PREP_WORKERS=1`). See [FR_CP007_IMPLEMENTATION_REPORT.md](docs/forge2/FR_CP007_IMPLEMENTATION_REPORT.md).
 
 ## 1. Permanent owner rules
 

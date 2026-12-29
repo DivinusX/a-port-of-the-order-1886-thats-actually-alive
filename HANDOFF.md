@@ -1,5 +1,20 @@
 # Handoff
 
+## FORGE2-FR-CP007 Implementation COMPLETE — Track A REJECTED, Track B ACCEPTED (OFF by default), STOP AT OWNER GATE (2026-12-29)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (code `eb027565`; local only; FR-CP-006 `use.exe` `7598ad89...`, standalone kit, `preview.8`, and original saves untouched).
+- **Reviewed LTO-ON, PGO-OFF Binary:** `C:\Projects\order1886-forge-evidence\bin-fr-cp007\track-b-reviewed.exe` (`655e1be8bc2c2dbe7017396c263b545af7ff6695c61839de151eb4acd7030838`), **`78/78` native tests** + `test_draw_prep_hardening` PASS.
+- **Independent AI Reviews:** Pre-implementation design review (`ae8b4fa9`) + post-implementation code review (`ae663983`, **4 P0 + 6 P1 fixed in `eb027565`** — write-once `Submission` rebase, RAII `ScopedFaultRecover`, POD-only `sigsetjmp` helpers + host `ParseFetchShaderFromHost` outside `programs_mutex`, `hs_en`/`gs_en`/`!IsVertexInputDynamicState` bailout, async-signal-safe `refuse_page_faults_quiet`, `runtime_memory_generation()` `vm_gen` validation).
+- **Track A (`ORDER1886_FORGE_RO_BUF_MEMO=1`):** **REJECTED & REVERTED (`77327212`)** — regressed `-3.1%` FPS (`51.85` vs `53.54 FPS`, `+3.2%` p50) on `BENCH-CH06-S01-OTH`.
+- **Track B (`ORDER1886_PREP_WORKERS=1`, default OFF):** **ACCEPTED** — exceeded the ≥3% frame-time bar on the final reviewed LTO-ON PGO-OFF binary:
+  - **`BENCH-CH06-S01-OTH` (3 alternating pairs × 45 s, 1080p, DLSS OFF, FPS unlocked, NTS ON, NFP OFF):** `PREP=0` `53.79 FPS` (`p50 18.432 ms`, 1% low `43.41`, `p99 22.109 ms`) -> **`PREP=1` `56.52 FPS`** (**`+5.09%` FPS**, **`-4.90%`** mean frame time, **`-4.65%`** p50 `17.575 ms`, **`+5.28%`** 1% low `45.70`, **`-5.12%`** p99 `20.977 ms`, peak `56.95 FPS`, GPU `79.7%`). `PREP=2` achieved `56.07 FPS` (`+4.24%`); 1 worker is optimal (`99.99%` prepared-draw hit rate at `16.5%` of one core, `0` scanner rebases).
+  - **Secondary street (`forge_run.py`):** `52.54` -> **`53.84 FPS`** (**`+2.47%`**, `p50 -2.52%`, `GRACEFUL`).
+  - **8-thread affinity (`AFFINITY=0xFF`, `PREP=1` requested):** safely fell back to **`0 workers`** (`8 hardware threads`), `44.54 FPS`, `GRACEFUL`.
+  - **Vulkan Validation (`VAL=1`, `PREP=1`):** **0** `VUID-` / `Validation Error` / `UNSAFE_SHUTDOWN`, `GRACEFUL`.
+  - **Visual equivalence:** `MAE=4.19/255` (`base-3` vs `b1-3`), pixel-equivalent; **0** new Windows Event Log driver faults; `C:` free **`118.75 GiB`**.
+- **Report:** [FR_CP007_IMPLEMENTATION_REPORT.md](docs/forge2/FR_CP007_IMPLEMENTATION_REPORT.md). **Seal:** `C:\Projects\FORGE2-FR-CP007-RECOVERY-20261229`.
+- **Next action (needs owner GO):** Fresh multi-chapter PGO consolidation + 30-min soak combining FR-CP-004 (`ORDER1886_FORGE_RENDERER=1`) + FR-CP-007B (`ORDER1886_PREP_WORKERS=1`) (not started; PGO not retrained yet).
+
 ## FORGE2-FR-CP006 Overnight Qualification COMPLETE — ALL GATES PASS, STOP AT OWNER GATE (2026-12-29)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (`use.exe` `7598ad89e3a97138500034272d05e57e17a4391cc05d731c3549df145f4a826c`, `LTO=ON`, fresh PGO `b57e761c...`).
