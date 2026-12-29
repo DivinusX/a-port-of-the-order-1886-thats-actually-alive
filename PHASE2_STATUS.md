@@ -1,5 +1,7 @@
 # PROJECT TSR status
 
+TSR-CP-006 (two owner-test faults): fixed and tested, not packaged. See [report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md).
+
 PROJECT FORGE: closed, PGO accepted. See [closure](docs/forge/FORGE_CLOSURE.md).
 
 FORGE-CP-003 (test copy with TSR, LTO and PGO): ready, waiting for the owner's play test. See [report](docs/forge/FORGE_CP003_TEST_COPY.md).

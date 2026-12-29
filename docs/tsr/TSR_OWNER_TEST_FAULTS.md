@@ -1,5 +1,7 @@
 # Copy B: two faults in the owner's play test
 
+**Superseded by [TSR-CP-006](TSR_CP006_OWNER_FAULTS_FIXED.md):** both are fixed, and the cause suspected here for fault 2 was wrong.
+
 2026-12-28, 21:51 to 21:54, `v0.2.86-tsr-preview.7`, runtime `4e0ccf3ef146c15b`. Diagnosed from logs only: nothing was reproduced or changed.
 
 ## 1. Exit 23 at startup with 1920x1080 output (release blocker)

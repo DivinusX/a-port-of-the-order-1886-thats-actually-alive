@@ -1,9 +1,16 @@
 # Handoff
 
+## TSR-CP-006: both owner-test faults fixed (2026-12-28)
+
+- [Report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md). Exit 23 at 1920 output, and the driver fault, which came from closing the game during DLSS work.
+- Branch `research/tsr-cp006-owner-faults`, code `bd8116e5`, build in `C:\Projects\order1886-forge-evidence\bin7`. Not packaged: copy B still has both faults.
+- Do not repeat the old build's closing test: it probably caused a blue screen.
+- Seal: `C:\Projects\TSR-CP-006-RECOVERY-20261228`. Next: the owner decides on a new copy B.
+
 ## PROJECT FORGE: CLOSED by the owner, PGO is the accepted result (2026-12-28)
 
 - [Closure, release blockers and optional work](docs/forge/FORGE_CLOSURE.md). Start nothing else.
-- **Owner play test found two TSR faults**, both release blockers: startup exit 23 with 1920 output, and a GPU fault after live mode changes. [Diagnosis](docs/tsr/TSR_OWNER_TEST_FAULTS.md). Not fixed.
+- **Owner play test found two TSR faults**, both release blockers: startup exit 23 with 1920 output, and a GPU fault after live mode changes. [Diagnosis](docs/tsr/TSR_OWNER_TEST_FAULTS.md). Fixed in TSR-CP-006, below.
 - Stage 3: the faster shader marker search gave -1.9% frame time, under the 3% rule; reverted. [Report](docs/forge/FORGE_CP004_MARKER_SEARCH.md). Stage 4 not started.
 - Seal: `C:\Projects\FORGE-CP-004-RECOVERY-20261228`.
 - Owner kit B is `v0.2.86-tsr-preview.7`: TSR with LTO and PGO, frame time -10.9% against preview.6 in the street. [Report](docs/forge/FORGE_CP003_TEST_COPY.md).
