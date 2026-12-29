@@ -29,7 +29,12 @@
 #endif
 #define ERR(n) ((int32_t)(UINT32_C(0x80020000)|(n)))
 #define ATTR_MAGIC UINT32_C(0x41545452)
+#ifdef _WIN32
 #define STACK_MARGIN (256*1024)
+#else
+/* Thread-local data comes out of the stack here; the renderer's shader cache alone takes 192 KiB. */
+#define STACK_MARGIN (512*1024)
+#endif
 #define MIN_STACK (64*1024)
 #define DEFAULT_STACK (1024*1024)
 #define DEFAULT_PRIO 700

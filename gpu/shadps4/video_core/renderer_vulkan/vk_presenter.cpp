@@ -405,7 +405,7 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
         Ps4Overlay::SetHdrPaperWhite(OrderHdr::PaperWhite());
     }
 
-    const bool binary_cache = EmulatorSettingsImpl::Flag("ORDER1886_PIPELINE_BINARIES", true) &&
+    const bool binary_cache = EmulatorSettingsImpl::Flag("ORDER1886_PIPELINE_BINARIES", false) &&
                               EmulatorSettings.IsPipelineCacheEnabled();
     const bool capture_only = EmulatorSettingsImpl::Flag("ORDER1886_PIPELINE_BINARY_ISOLATED", false) &&
                               EmulatorSettingsImpl::Flag("ORDER1886_PIPELINE_CAPTURE_ONLY", false);

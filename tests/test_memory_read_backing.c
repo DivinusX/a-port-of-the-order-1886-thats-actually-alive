@@ -1,4 +1,5 @@
 #undef NDEBUG
+#define _GNU_SOURCE /* before the first system header: runtime_memory.c needs it on glibc */
 #include <string.h>
 /* Runs `interrupt` once, in the middle of the next copy. */
 static void (*interrupt)(void);

@@ -237,9 +237,11 @@ std::string Instance::GetDriverVersionName() {
 }
 
 namespace {
+// Off unless asked for: NVIDIA's vkGetPipelineKeyKHR (610.47 and 621.47 at least) writes past its
+// own stack buffer for the global key and returns with a changed RDI, which crashes the caller.
 bool PipelineBinaryCacheRequested() {
     const char* setting = std::getenv("ORDER1886_PIPELINE_BINARIES");
-    return !setting || *setting != '0';
+    return setting && *setting && *setting != '0';
 }
 }
 
