@@ -1,5 +1,14 @@
 # Handoff
 
+## v0.2.87 FINAL RELEASE PREPARATION: Owner confirmed Windows RC2 smoothness, CI & Linux volunteer kit ready, STOP AT OWNER GATE (2026-12-29)
+
+- **State:** Owner played Windows RC2 (`df44e196…`, runtime `fd10fefc…` from `97ed8dfa`, package source `b7d3c519`) and **confirmed improved smoothness and reduced stuttering**. No native Linux machine is currently available; CI plan + external volunteer Linux PGO/test kit are ready.
+- **Checks verified (no source edits, no repeated Windows benchmarks):** FORGE ON by default with rollback (`tests.test_order1886_graphics_wiring` PASS); experimental switches (`PREP_WORKERS`, `COMPUTE_PIPE`, `NFP`, `NTS`) OFF; mandatory Linux PGO release gate verified in `.github/workflows/order1886-go-linux-package.yml:118-122`; all 6 workflow YAMLs parse cleanly; 22/22 contract tests PASS; RC2 zip (750 entries) and tracked Git tree audited clean of private files/saves/credentials.
+- **Volunteer Linux kit (outside Git, zero saves/secrets):** `C:\Projects\order1886-forge-evidence\release-v0287\linux-volunteer-kit\` (`VOLUNTEER_GUIDE.md`, `collect_linux_report.sh`, `oth_linux.py`, `SHA256SUMS.txt`).
+- **Docs updated:** [V0287_RELEASE_READINESS.md](docs/forge2/V0287_RELEASE_READINESS.md), [v0.2.87.md](docs/releases/v0.2.87.md), `CHANGES.md`, `README.md`.
+- **Proposed CI push (NOT executed, awaits owner approval):** `git push origin HEAD:refs/heads/ci/v0.2.87-linux-check` (runs Linux LTO-only CI build/smoke without tagging/releasing).
+- **Seal:** `C:\Projects\FORGE-V0287-FINAL-PREP-RECOVERY-20261229`.
+
 ## v0.2.87 RELEASE CANDIDATE: Windows qualified, STOP AT OWNER GATE (2026-12-29)
 
 - **State:** the Windows package passes every automated gate. **Not releasable yet:** Linux and AMD (RX 9070 XT) are mandatory and not started, and the owner has

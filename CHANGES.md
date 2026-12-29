@@ -4,7 +4,7 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
 ## v0.2.87 — Super Resolution & the FORGE Renderer — release candidate, not published
 
-Qualified on Windows with an NVIDIA GPU. Linux and AMD hardware must be qualified before publication.
+Qualified on Windows with an NVIDIA GPU (automated gates PASS; owner played RC2 and confirmed improved smoothness and reduced stuttering). Native Linux PGO profile and AMD hardware qualification remain required before publication.
 
 - **Super resolution (off by default):** DLSS and FSR 3.1 rebuild the output size from a smaller scene. Upscaler, mode, render size and output size change while playing (F1 > Graphics); FSR 4 still needs a restart. The scene is never narrower than 1280, so at 1920x1080 output every mode below Native AA costs the same.
 - **FORGE renderer (on by default, Windows and Linux):** less processor work per draw, same picture. Frame times 7.7% ± 3.4 shorter in *Oh, The Humanity!* on the test laptop. Rollback: launcher, *System > Advanced*, or `--forge-renderer 0`.

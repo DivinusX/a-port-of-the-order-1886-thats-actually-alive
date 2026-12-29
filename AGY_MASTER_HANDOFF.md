@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | v0.2.87 release candidate: runtime from `97ed8dfa`, launcher default and Linux build files from `b7d3c519` |
-| Project state | **v0.2.87 release candidate, Windows side COMPLETE, STOPPED at the owner gate (2026-12-29).** Package `df44e196…` (`b7d3c519`), runtime `fd10fefc…` (`97ed8dfa`). FORGE renderer on by default. Mandatory and open: Linux LTO + PGO and AMD RX 9070 XT qualification ([handoff](docs/LINUX_RX9070XT_VALIDATION.md)), the owner's play test. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md). Seal: `C:\Projects\FORGE-V0287-RC-RECOVERY-20261229`. The FR-CP history is in `HANDOFF.md`. |
+| Project state | **v0.2.87 final release preparation COMPLETE — owner confirmed Windows RC2 smoothness; STOPPED at owner gate (2026-12-29).** RC2 (`df44e196…`, runtime `fd10fefc…`) preserved untouched; FORGE ON by default, `PREP_WORKERS` OFF. Mandatory Linux PGO release gate, CI contracts (22/22 + YAML), privacy audit (clean), release notes, and external Linux volunteer kit (`linux-volunteer-kit\`) ready. Proposed CI branch `ci/v0.2.87-linux-check` awaits owner approval before any push. Seal: `C:\Projects\FORGE-V0287-FINAL-PREP-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** on the owner's Linux PC with the RX 9070 XT, follow [docs/LINUX_RX9070XT_VALIDATION.md](docs/LINUX_RX9070XT_VALIDATION.md): build, train the Linux PGO profile, qualify, measure OTH. On Windows: nothing until the owner has played the candidate.
+**Exact next action:** owner reviews [V0287_RELEASE_READINESS.md](docs/forge2/V0287_RELEASE_READINESS.md) and approves (or defers) pushing `ci/v0.2.87-linux-check` for GitHub Actions Linux build/smoke verification while an external volunteer trains and qualifies the native Linux PGO profile.
 
 ## 1. Permanent owner rules
 
