@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-007 COMPLETE — Track A REJECTED (`77327212`), Track B ACCEPTED (`eb027565`, `ORDER1886_PREP_WORKERS=1` OFF by default)** (2026-12-29), **STOPPED at owner gate before PGO retraining.** Final reviewed `LTO=ON, PGO=off` binary (`655e1be8`, `78/78` native tests, AI design + code reviews with all 4 P0 + 6 P1 fixed): **OTH `53.79 -> 56.52 FPS`** (`+5.09%` / `-4.65%` p50 / `+5.28%` 1% low), **street `52.54 -> 53.84 FPS`** (`+2.47%`), **8-thread** clean fallback `0 workers`, **`VAL=1` 0 VUID errors**, visually identical, 0 new driver faults. FR-CP-006 `use.exe` (`7598ad89`) and standalone kit untouched. Seal: `C:\Projects\FORGE2-FR-CP007-RECOVERY-20261229`. |
+| Project state | **FR-CP-008 COMPLETE — P1-5 resolved (`0829676c`), fresh PGO consolidated (`32ef5f82`), ALL GATES PASS** (2026-12-29), **STOPPED at owner gate.** P1-5 `SrtWalkerSignalHandler` shared-JIT hazard resolved via disjoint immutable worker arena (AI review PASS 0 P0/0 P1, 7/7 SRT tests). Fresh multi-chapter PGO (`ch0`+`ch1`+`ch3`, `e6ae2387...`, excluding OTH/street) + `78/78` native tests: **OTH `55.85 -> 57.93 FPS`** (`+3.72%` vs FR-CP-006 PGO, `+6.40%` 1% low; `+0.75%` vs same-binary `PREP=0` `57.50`), **street** flat (`57.34–57.61`), **`VAL=1` 0 VUID errors**, **30-min OTH soak `96,646` frames `GRACEFUL`**, 0 driver faults. Separate owner package `kit-fr-cp008-standalone\` + `launch-fr-cp008-test.bat` smoke-tested clean; FR-CP-006 `use.exe` (`7598ad89`) and kit untouched. Seal: `C:\Projects\FORGE2-FR-CP008-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** await owner GO on fresh PGO retraining + 30-min soak combining accepted FR-CP-004 (`ORDER1886_FORGE_RENDERER=1`) + FR-CP-007B (`ORDER1886_PREP_WORKERS=1`). See [FR_CP007_IMPLEMENTATION_REPORT.md](docs/forge2/FR_CP007_IMPLEMENTATION_REPORT.md).
+**Exact next action:** owner manual gameplay test of `C:\Projects\order1886-forge-evidence\launch-fr-cp008-test.bat` and release/default-policy decision. See [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md).
 
 ## 1. Permanent owner rules
 

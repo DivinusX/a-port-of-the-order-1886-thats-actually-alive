@@ -1,5 +1,22 @@
 # Handoff
 
+## FORGE2-FR-CP008 Consolidation & Combined Qualification COMPLETE — ALL GATES PASS, STOP AT OWNER GATE (2026-12-29)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (code `0829676c`; local only; FR-CP-006 `use.exe` `7598ad89...`, `kit-fr-cp006-standalone\`, `preview.8`, and original saves untouched).
+- **P1-5 Shared-JIT Hazard Resolved (`0829676c`):** Audited and eliminated cross-thread x86-64 JIT modification in `SrtWalkerSignalHandler` via disjoint, 64-byte-aligned, write-once `Shader::GetImmutableSrtWalker` arena for `DrawPreparation`, Look-Ahead L2, and `packet.verify` + atomic `g_srt_codegen_committed_size`. **Independent AI Technical Review (`f5ae4f97`): PASS (0 P0, 0 P1)**; 7/7 SRT unit tests PASS.
+- **Fresh Multi-Chapter PGO (`ch0`+`ch1`+`ch3`, 9,305 frames, strictly excluding OTH & street, `FORGE=1, PREP=1`):**
+  - Merged profile `pgo-fr-cp008\order1886.profdata` (`3,081,416 B`, SHA-256 `e6ae2387503d5da1fe993180ef2340e82d916f63db4274cc356ded70edc9e572`).
+  - Final `LTO=ON, PGO=use` binary `bin-fr-cp008\use.exe` (`32ef5f82c715790289ec178be07f0f1d4341e3657f55a45af02520cc0c8e299c`), **`78/78` native tests PASS**.
+- **Matched Comparisons (1080p, DLSS OFF, FPS unlocked, NTS ON, NFP OFF, AC mains):**
+  - **`BENCH-CH06-S01-OTH` (2 alternating triads × 45 s):** `FR-CP-006 PGO` `55.85 FPS` (`p50 17.689 ms`, 1% low `44.72`, `p99 21.388 ms`) -> `FR-CP-008 PGO (PREP=0)` **`57.50 FPS`** (`+2.95%`) -> **`FR-CP-008 PGO (PREP=1)` `57.93 FPS`** (**`+3.72%` FPS / `-3.59%` mean ms / `-3.04%` p50 `17.151 ms` / `+6.40%` 1% low `47.58` / `-5.55%` p99 `20.201 ms`** vs FR-CP-006; `+0.75%` vs same-binary `PREP=0`).
+  - **Street (`forge_run.py`, 45 s):** `FR-CP-006` `57.49` vs `FR-CP-008 PREP=0` `57.61` vs `FR-CP-008 PREP=1` `57.34 FPS` (flat within noise).
+- **Validation & 30-Min Soak (`32ef5f82`, `PREP=1`):**
+  - `VAL=1`: **0** `VUID-` / `Validation Error` / `UNSAFE_SHUTDOWN` / `Patched SRT`, `GRACEFUL`.
+  - **30-min uninterrupted OTH soak:** **`96,646` frames** (`1,796.21 s`), `53.81 FPS` avg (`78.7 °C` sustained), `p99.9 23.32 ms`, flat `2,365.8 MiB` VRAM, `GRACEFUL`, **0** errors, **0** new Windows Event Log driver faults.
+- **Standalone Owner-Test Package:** `C:\Projects\order1886-forge-evidence\kit-fr-cp008-standalone\` + `C:\Projects\order1886-forge-evidence\launch-fr-cp008-test.bat` (114 DLLs, 691 isolated saves, full F1 + DLSS/FSR presets + `FORGE_RENDERER=1, PREP_WORKERS=1`, smoke-tested outside MSYS2 to interactive menu + `GRACEFUL_EXIT=True`).
+- **Report:** [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md). **Seal:** `C:\Projects\FORGE2-FR-CP008-RECOVERY-20261229`.
+- **Next action (needs owner GO):** Manual gameplay test of `launch-fr-cp008-test.bat` and owner decision on release promotion / default policy for `ORDER1886_PREP_WORKERS`.
+
 ## FORGE2-FR-CP007 Implementation COMPLETE — Track A REJECTED, Track B ACCEPTED (OFF by default), STOP AT OWNER GATE (2026-12-29)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (code `eb027565`; local only; FR-CP-006 `use.exe` `7598ad89...`, standalone kit, `preview.8`, and original saves untouched).
