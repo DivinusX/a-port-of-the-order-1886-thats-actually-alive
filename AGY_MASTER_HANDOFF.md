@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-006 COMPLETE** (2026-12-29), **STOPPED at owner gate before FR-CP-007.** Fresh multi-chapter PGO (`ch0`+`ch1`+`ch3`, `b57e761c...`, excluding OTH and street) on accepted Phase 1 (`7e45644f`, `LTO=ON`): **OTH `53.71 -> 58.64 FPS`** (`-8.4%` p50, peak `59.02`), **street `54.15 -> 60.24 FPS`** (`-10.5%` p50), `VAL=1` **0 VUID errors**. Cumulative vs `FORGE=0`: **+26.1% OTH / +17.8% street**. Seal: `C:\Projects\FORGE2-FR-CP006-RECOVERY-20261229`. |
+| Project state | **FR-CP-006 overnight qualification ALL GATES PASS** (2026-12-29), **STOPPED at owner gate before FR-CP-007.** `use.exe` (`7598ad89`): `78/78` native tests, `VAL=1`+DLSS 0 VUID errors, 30-min OTH soak `103,098` frames / `57.42 FPS` / `72.6 °C` / `GRACEFUL`, 0 new driver faults. 1080p peak **`60.04 FPS` (`off`)**; TSR audit proved `order_tsr_math.h:49` clamps 1080p presets to `1280x720`, while 4K DLSS scales `+25.1%`. Seal: `C:\Projects\FORGE2-FR-CP006-OVERNIGHT-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** owner play test of `C:\Projects\order1886-forge-evidence\launch-fr-cp006-test.bat`, then await GO on `FR-CP-007` (parallel preparation of eligible graphics work / release profile provenance & CI). See [FR_CP006_PGO_CONSOLIDATION.md](docs/forge2/FR_CP006_PGO_CONSOLIDATION.md).
+**Exact next action:** owner play test of `launch-fr-cp006-test.bat`, then await GO on `FR-CP-007` ([FR_CP007_PARALLEL_PREP_DESIGN.md](docs/forge2/FR_CP007_PARALLEL_PREP_DESIGN.md)). See [FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md](docs/forge2/FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md).
 
 ## 1. Permanent owner rules
 

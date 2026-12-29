@@ -1,5 +1,20 @@
 # Handoff
 
+## FORGE2-FR-CP006 Overnight Qualification COMPLETE — ALL GATES PASS, STOP AT OWNER GATE (2026-12-29)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (`use.exe` `7598ad89e3a97138500034272d05e57e17a4391cc05d731c3549df145f4a826c`, `LTO=ON`, fresh PGO `b57e761c...`).
+- **All gates PASS:**
+  - Native tests on `PGO=use`: **`78/78` passed** (including `blob-index-test: OK`).
+  - `ovn-1080p` OTH matrix (7 legs, all `GRACEFUL`): **`off` `60.04 FPS`** (`p50=16.487 ms`, GPU `89.4%`, `50.1 W`); `dlss-dlaa` `56.56`; `dlss-q`/`p`/`up` all resize to **`1280x720`** (`57.04`/`56.17`/`56.56 FPS`, GPU `65.3–66.5%`, `38.7–39.3 W`); `fsr3-q`/`up` both **`1280x720`** (`56.30`/`56.28 FPS`, GPU `64.3%`, `36.5 W`).
+  - `ovn-4k` OTH DLSS scaling (3 legs, all `GRACEFUL`): `dlss-q-4k` (`2560`) `45.09 FPS` (`98.0%`, `76.5 W`) -> `dlss-p-4k` (`1920x1080`) **`53.78 FPS` (`+19.3%`)** -> `dlss-up-4k` (`1280x720`) **`56.43 FPS` (`+25.1%`, `84.2%`, `61.6 W`)**.
+  - **TSR audit conclusion:** DLSS/FSR are working correctly; at 1080p `OrderTsrMath::RenderWidth` (`order_tsr_math.h:49`) clamps `Quality`/`Balanced`/`Performance`/`Ultra Performance` to `1280`, and Stage B is CPU-bound. No DLSS/FSR rewrite needed.
+  - `aff8` (street, `AFFINITY=0xFF`): `46.69 FPS`, `GRACEFUL`.
+  - `val-dlss` (DLSS Quality + `VAL=1`): **0** `VUID-` / `Validation Error` / `UNSAFE_SHUTDOWN`, `GRACEFUL`.
+  - **30-min uninterrupted OTH soak (`ovn-soak`):** **`103,098` frames** (`1,795.58 s`), **`57.42 FPS`**, `1% low 47.91`, `max=26.96 ms`, `72.6 °C`, `2,265 MiB` VRAM, `GRACEFUL`.
+  - Event log (last 3 h): **0** new `nvlddmkm` / `Display` / `Kernel-Power` faults; `C:` free **`119.38 GiB`**.
+- **Reports:** [FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md](docs/forge2/FR_CP006_OVERNIGHT_QUALIFICATION_REPORT.md), [FR_CP007_PARALLEL_PREP_DESIGN.md](docs/forge2/FR_CP007_PARALLEL_PREP_DESIGN.md). **Seal:** `C:\Projects\FORGE2-FR-CP006-OVERNIGHT-RECOVERY-20261229`.
+- **Next action (needs owner GO):** Manual play test of `launch-fr-cp006-test.bat` (F1/TSR presets) + GO on `FR-CP-007` (Track A: `ORDER1886_FORGE_RO_BUF_MEMO`; Track B: `DrawPreparation` `ORDER1886_PREP_WORKERS`).
+
 ## FORGE2-FR-CP006: Fresh multi-chapter PGO re-qualification COMPLETE — STOP AT OWNER GATE (2026-12-29)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (accepted Phase 1 code `d0268a3f` / `7e45644f`; local only; copy B untouched).
