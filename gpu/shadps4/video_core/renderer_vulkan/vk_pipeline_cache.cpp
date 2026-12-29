@@ -852,7 +852,7 @@ const GraphicsPipeline* PipelineCache::TryPreparedPipeline(const PreparedDraw& p
         return nullptr;
     }
     const GraphicsPipeline* pipeline = it->second.get();
-    const auto* vs_info = pipeline->GetStage(Shader::LogicalStage::Vertex);
+    const auto* vs_info = pipeline->GetStages()[u32(Shader::SwStage::Vertex)];
     const auto& fetch = pipeline->GetFetchShader();
     if (vs_info && vs_info->has_fetch_shader) {
         if (!fetch || prepared.vertex.fetch_code_size == 0) {
@@ -1181,7 +1181,7 @@ bool PipelineCache::RefreshGraphicsStages(PipelineSelection& sel) {
             return false;
         }
 
-        Shader::ShaderParams params{};
+        std::optional<Shader::ShaderParams> params_opt;
         if (sel.worker) {
             sigjmp_buf recover_params;
             if (sigsetjmp(recover_params, 1)) {
@@ -1191,12 +1191,13 @@ bool PipelineCache::RefreshGraphicsStages(PipelineSelection& sel) {
             }
             runtime_fault_recover = &recover_params;
             std::atomic_signal_fence(std::memory_order_seq_cst);
-            params = AmdGpu::GetParams(*pgm);
+            params_opt.emplace(AmdGpu::GetParams(*pgm));
             std::atomic_signal_fence(std::memory_order_seq_cst);
             runtime_fault_recover = nullptr;
         } else {
-            params = AmdGpu::GetParams(*pgm);
+            params_opt.emplace(AmdGpu::GetParams(*pgm));
         }
+        const auto& params = *params_opt;
         std::optional<Shader::Gcn::FetchShaderData> fetch_shader_;
         std::tie(sel.infos[stage_out_idx], sel.modules[stage_out_idx], fetch_shader_,
                  key.stage_hashes[stage_out_idx]) =

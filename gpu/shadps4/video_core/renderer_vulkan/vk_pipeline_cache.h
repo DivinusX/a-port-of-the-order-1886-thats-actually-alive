@@ -189,6 +189,10 @@ public:
         return used_prepared;
     }
 
+    void SetMappingGeneration(const std::atomic<u64>* gen) noexcept {
+        mapping_gen = gen;
+    }
+
     const ComputePipeline* GetComputePipeline();
 
     using Result = std::tuple<const Shader::Info*, vk::ShaderModule,
@@ -247,10 +251,6 @@ private:
                                    Shader::Backend::Bindings& binding);
     const Shader::RuntimeInfo& BuildRuntimeInfo(PipelineSelection& sel, Shader::HwStage stage,
                                                 Shader::SwStage l_stage);
-
-    void SetMappingGeneration(const std::atomic<u64>* gen) noexcept {
-        mapping_gen = gen;
-    }
 
     [[nodiscard]] bool IsPipelineCacheDirty() const {
         return num_new_pipelines > 0;
