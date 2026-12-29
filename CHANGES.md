@@ -2,6 +2,19 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
+## v0.2.87 — Super Resolution & the FORGE Renderer — release candidate, not published
+
+Qualified on Windows with an NVIDIA GPU. Linux and AMD hardware must be qualified before publication.
+
+- **Super resolution (off by default):** DLSS and FSR 3.1 rebuild the output size from a smaller scene. Upscaler, mode, render size and output size change while playing (F1 > Graphics); FSR 4 still needs a restart. The scene is never narrower than 1280, so at 1920x1080 output every mode below Native AA costs the same.
+- **FORGE renderer (on by default, Windows and Linux):** less processor work per draw, same picture. Frame times 7.7% ± 3.4 shorter in *Oh, The Humanity!* on the test laptop. Rollback: launcher, *System > Advanced*, or `--forge-renderer 0`.
+- **Constant copies without locks:** 3.2% ± 0.4 shorter frame times in the same scene, measured inside one session.
+- **Profile-guided Windows build:** 8.0% shorter frame times than the same source without it. The profile is versioned, and a stale, missing or unchecked one stops the build or the packaging. Linux needs its own profile: a release tag without one fails.
+- **Fixed:** closing the game with DLSS running could make the NVIDIA driver report a fault; a game that ended itself or stopped on an error could crash on the way out; worker threads could run machine code while it was being replaced; Vulkan pipeline binaries, which crash one NVIDIA driver, are now off unless asked for in a hand-started runtime too.
+- **Optional, off by default:** compute pipe (experimental). Draw preparation workers stay off.
+- **Shader cache:** rebuilt at the first launch.
+- **Release notes:** [v0.2.87](docs/releases/v0.2.87.md). **Evidence:** [qualification report](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
+
 ## v0.2.86 — Native Synchronization & Frame Pacing — December 28, 2026 (UTC, Windows and Linux)
 
 - **Rare permanent freeze fixed (Guest Mutex Correction):** the runtime accepted a wait on a lock the calling thread did not own, which could leave two game threads waiting for each other forever. It now tracks lock ownership and refuses the call, as the PS4 does. Always on.

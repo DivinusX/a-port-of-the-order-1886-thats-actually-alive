@@ -1,4 +1,13 @@
-# Known Issues (`v0.2.85`)
+# Known Issues (`v0.2.87` candidate)
+
+## New in this candidate
+- **Linux and AMD are not qualified:** nothing has been built or run there. Steps: [LINUX_RX9070XT_VALIDATION.md](LINUX_RX9070XT_VALIDATION.md).
+- **1280 is the smallest scene width:** at 1920x1080 output, Quality, Balanced, Performance and Ultra Performance all render 1280x720 (`gpu/shim/order_tsr_math.h`, `RenderWidth`).
+- **FORGE renderer, theoretical stale entry:** a shader without the usual `0xBEEB03FF` prefix, replaced in place by a shorter one with the same first two words, could be taken for the old one. Never seen. Turning the FORGE renderer off removes the path.
+- **Host-error stops (exit 21):** objects first used after start-up are still destroyed before the GPU is idle, so such a stop may report a crash instead of code 21. The game has already failed at that point.
+- **Shutdown log:** an error while the window is being resized always waits the full 2 s and may report the GPU as busy when it is not.
+
+## From `v0.2.85`
 
 ## Deferred CLARITY Research
 - **Intermittent Atrium geometry artifact (owner-reported, pre-existing):**

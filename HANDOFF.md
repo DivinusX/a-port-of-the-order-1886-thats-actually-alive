@@ -1,5 +1,23 @@
 # Handoff
 
+## v0.2.87 RELEASE CANDIDATE: Windows qualified, STOP AT OWNER GATE (2026-12-29)
+
+- **State:** the Windows package passes every automated gate. **Not releasable yet:** Linux and AMD (RX 9070 XT) are mandatory and not started, and the owner has
+  not played it. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
+- **Runtime** `fd10fefc…` from `97ed8dfa` (LTO, new versioned PGO). **Package** `v0.2.87-rc2`, `df44e196…`, from `b7d3c519`.
+- **Owner test:** `C:\Projects\order1886-forge-evidence\release-v0287\PLAY-V0287-RC.cmd`: isolated kit, copy of the owner's settings and saves, cheats off.
+- **Mandatory owner requirement (2026-12-29):** accepted FORGE optimizations on by default on Windows **and** Linux, with a rollback switch; LTO + PGO
+  qualified on each platform; preparation workers and other rejected or experimental work off; *Oh, The Humanity!* is the only performance
+  benchmark; a meaningful Linux regression blocks the release; never claim equal FPS on different hardware.
+- **OTH, matched:** candidate 61.6 FPS, FORGE off 56.9, FR-CP-006 60.3. FORGE −7.7% ± 3.4 frame time, PGO −8.0%, lock-free copies −3.15% ± 0.42.
+  Candidate against FR-CP-006: −2.2% ± 2.5, not proven. v0.2.86 was not measured.
+- **Next action:** Antigravity runs [LINUX_RX9070XT_VALIDATION.md](docs/LINUX_RX9070XT_VALIDATION.md) on the Linux PC. Any change under `src/` or `gpu/` there means the Windows
+  build must be made and qualified again.
+- **Corrections to older entries below:** `FPS_LIMIT=0` rounds frame times to 480 Hz ticks, so use 240. "Stage B is 95% busy" came from the cost of
+  the `FRAME_STATS` timers; on PGO builds Stage A is the busier one. The `vkGetPipelineKeyKHR` crash is a bug inside NVIDIA driver 621.47, not a
+  missing `LAYER_NV` extension.
+- **Seal:** `C:\Projects\FORGE-V0287-RC-RECOVERY-20261229`.
+
 ## FORGE2-FR-CP008 Independent Audit Follow-Up COMPLETE — FR-CP-006 PGO Fastest Under Verified Upscaler OFF, PREP=1 Below 3% Bar, P1-5 Preserved, STOP AT OWNER GATE (2026-12-29)
 
 - **Audit Correction (GPT-6.2 Sol follow-up):** Confirmed that prior `FR-CP-007` (`cp007-*`) and `FR-CP-008` (`cp008-pgo-train`, `cp008-oth`, `cp008-street`, `cp008-soak`) runs actually executed **DLAA (`DLSS 310.9.16 / preset K at 1920x800 native`)** with `VideoOut: vblank 480 Hz, frame limit 120 FPS` because the harness passed `ORDER1886_TSR_PROVIDER=off` instead of `ORDER1886_UPSCALER=off` and inherited `ORDER1886_SETTINGS_MENU=1` (whereas FR-CP-006 `ovn-1080p/off` and `ovn-soak` ran `Upscaler: off`). Original evidence preserved verbatim; labels corrected in [FR_CP007_IMPLEMENTATION_REPORT.md](docs/forge2/FR_CP007_IMPLEMENTATION_REPORT.md) and [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md).

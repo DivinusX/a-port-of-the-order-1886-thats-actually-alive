@@ -11,12 +11,12 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 |---|---|
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
-| Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-008 Audit Follow-Up COMPLETE** (2026-12-29), **STOPPED at owner gate.** Prior `FR-CP-007`/`FR-CP-008` labels corrected (ran DLAA + 120 FPS cap via `ORDER1886_TSR_PROVIDER=off`/`SETTINGS_MENU=1`). Verified Upscaler-OFF counterbalanced `BENCH-CH06-S01-OTH` (`runs-cp008-audit`, `76.1–76.7 °C`): **A (`FR-CP-006 PGO`, `7598ad89`, `PREP=0`) `58.11 FPS` (`62.3% > 16.67 ms`)** > **C (`FR-CP-008 PGO`, `32ef5f82`, `PREP=1`) `57.92 FPS` (`+0.89%` vs B, below 3% bar, `+11.2%` CPU)** > **B (`FR-CP-008 PGO, PREP=0`) `57.41 FPS` (`66.3% > 16.67 ms`)**. Preserve P1-5 immutable SRT walker fix (`0829676c`); keep `FR-CP-006 PGO` as best verified binary and `PREP_WORKERS=0` default. Seal: `C:\Projects\FORGE2-FR-CP008-AUDIT-RECOVERY-20261229`. |
+| Game code in it | v0.2.87 release candidate: runtime from `97ed8dfa`, launcher default and Linux build files from `b7d3c519` |
+| Project state | **v0.2.87 release candidate, Windows side COMPLETE, STOPPED at the owner gate (2026-12-29).** Package `df44e196…` (`b7d3c519`), runtime `fd10fefc…` (`97ed8dfa`). FORGE renderer on by default. Mandatory and open: Linux LTO + PGO and AMD RX 9070 XT qualification ([handoff](docs/LINUX_RX9070XT_VALIDATION.md)), the owner's play test. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md). Seal: `C:\Projects\FORGE-V0287-RC-RECOVERY-20261229`. The FR-CP history is in `HANDOFF.md`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** await owner decision on keeping `FR-CP-006 PGO` (`7598ad89`) as active candidate vs retraining a clean Upscaler-OFF / `PREP=0` PGO build on `0829676c` (preserving the P1-5 immutable SRT walker fix). See [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md) §7.
+**Exact next action:** on the owner's Linux PC with the RX 9070 XT, follow [docs/LINUX_RX9070XT_VALIDATION.md](docs/LINUX_RX9070XT_VALIDATION.md): build, train the Linux PGO profile, qualify, measure OTH. On Windows: nothing until the owner has played the candidate.
 
 ## 1. Permanent owner rules
 
@@ -41,7 +41,8 @@ These hold in every phase until the owner changes them.
 17. Respect stop gates: finish the authorized step, report, wait.
 18. Talk to the owner in Spanish when asked; technical documents stay in English. The owner prefers short, plain reports that say what was not checked.
 19. Code adopted from another project: verify the licence, credit the author, record exact commits. No blind merges.
-20. **Mandatory benchmark configuration verification from runtime logs (added 2026-12-29 after FR-CP-008 audit):** Never trust environment variable names or `.ini` files alone. Every benchmark leg MUST verify directly from `runtime-stdout.log`: exact `Upscaler:` line and DLSS dispatch count (`ORDER1886_UPSCALER=off`, NOT `ORDER1886_TSR_PROVIDER`), exact render/output dimensions, exact `VideoOut: vblank ... Hz, frame limit ... FPS` (`ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=0, ORDER1886_VBLANK_HZ=480` for true limit 0), exact `native frame pacing` / `native thread sync` (`ORDER1886_NATIVE_FRAME_PACING=0, ORDER1886_WAKE=1`), `Swapchain: VSync`, and `GPU: draw preparation workers:`.
+20. **Mandatory benchmark configuration verification from runtime logs (added 2026-12-29 after FR-CP-008 audit):** Never trust environment variable names or `.ini` files alone. Every benchmark leg MUST verify directly from `runtime-stdout.log`: exact `Upscaler:` line and DLSS dispatch count (`ORDER1886_UPSCALER=off`, NOT `ORDER1886_TSR_PROVIDER`), exact render/output dimensions, exact `VideoOut: vblank ... Hz, frame limit ... FPS` (`ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=240, ORDER1886_VBLANK_HZ=480`; limit 0 shows frames only on 480 Hz ticks and rounds frame times to 2.08 ms), exact `native frame pacing` / `native thread sync` (`ORDER1886_NATIVE_FRAME_PACING=0, ORDER1886_WAKE=1`), `Swapchain: VSync`, and `GPU: draw preparation workers:`.
+21. **Platform parity (owner, 2026-12-29):** accepted FORGE optimizations are on by default on Windows and Linux, with a rollback switch. Each platform gets its own LTO + PGO build, qualified on that platform. Rejected and experimental work stays off. *Oh, The Humanity!* is the only performance benchmark. A meaningful Linux regression blocks the release. Never claim equal FPS on different hardware.
 
 ## 2. SAFETY: read before starting any game program
 
@@ -252,11 +253,11 @@ Suggested switch from the brief: `ORDER1886_FORGE_RENDERER=1`, off by default. I
 - Toolchain: MSYS2 in `C:\msys64`, clang64, clang 23.1.6; sourced by `msys2-env.sh`. Go and Wails: `C:\Projects\order1886-npo-evidence\cp027-pkg\toolchain`. Python 3.13.17: `%LOCALAPPDATA%\Programs\Python\Python313`.
 - **`order1886-forge2` has no submodules, no `out/` and no `pgo/`.** Initialise submodules from `C:\Projects\order1886-forge` as `CLAUDE.md` explains, not from the network.
 - Build and native tests, from the worktree root in Git Bash: `bash build.sh --test`. Expected on `bd8116e5`: 78 of 78.
-- Python tests, with the Windows Python and never with MSYS2 first on `PATH`: `python -m unittest discover -s tests`. Expected: 835 run, 4 known failures:
+- Python tests, with the Windows Python and never with MSYS2 first on `PATH`: `python -m unittest discover -s tests`. Expected: 840 run; known failures, 3 of these 4 on 2026-12-29 (the first did not fail):
   `test_names_come_from_the_players_language_and_a_wrong_key_is_refused`, `test_keyboard_labels_follow_bindings`,
   `test_htile_buffer_materialization_tracks_cpu_access`, `test_every_referenced_path_exists`.
 - The `blob-index` native test fails now and then. `compute-pipe-test` is only in the Linux list of `build.sh`.
-- Copy B's build: `ORDER1886_LTO=ON ORDER1886_PGO=use`, with the `pgo-cp003` files in `pgo/`. Delete `out/gpu` when the profile changes: a new profile does not trigger a rebuild. Example: `order1886-forge-evidence\pgo_build6.sh`.
+- Release build: `ORDER1886_LTO=ON ORDER1886_PGO=use`, with the versioned profile in `gpu/profiles/<platform>` ([build](docs/order1886-build.md)). A new profile rebuilds everything. Copy B used the older `pgo-cp003` files in `pgo/`. Example: `order1886-forge-evidence\pgo_build6.sh`.
 - Check the line `LTO requested ON, effective ON`. Preview.6 was once built without LTO unnoticed.
 - Local package: `order1886-tsr-evidence\cp002_package.ps1 -Tree <worktree> -Version <name>`; needs a clean tree and an LF checkout (`core.autocrlf=false`).
 - Install and backup example: `order1886-forge-evidence\install8.py`. Test a package on a separate copy first (`smoke8.py`, `kit_play7.py`).
