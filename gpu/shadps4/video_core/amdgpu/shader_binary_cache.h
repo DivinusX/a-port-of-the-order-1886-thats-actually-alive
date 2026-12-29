@@ -61,6 +61,7 @@ struct ShaderBinaryCache {
         uint32_t length = 0;
         uint32_t crc32 = 0;
         uint32_t first_word = 0;
+        uint32_t second_word = 0;
         uint32_t last_word = 0;
     };
 
@@ -85,13 +86,20 @@ struct ShaderBinaryCache {
 
     template <typename BinaryInfoT, typename FallbackFn>
     const BinaryInfoT& Lookup(const uint32_t* code, FallbackFn&& fallback) {
+        // token_mov_vcchi (0xBEEB03FF) already resolves in O(1) inside SearchBinaryInfo and
+        // encodes the exact offset in code[1]; bypassing the cache prevents stale hits when a
+        // shorter shader overwrites a longer one in-place.
+        constexpr uint32_t token_mov_vcchi = 0xBEEB03FFu;
+        if (code[0] == token_mov_vcchi) {
+            return fallback(code);
+        }
         const uint64_t gen = global_generation.load(std::memory_order_acquire);
         Entry& e = entries[Slot(code)];
         if (e.code == code && e.generation == gen && e.offset_words < SearchLimit) {
             const uint32_t last_idx = e.offset_words > 0 ? e.offset_words - 1 : 0;
             const auto* info = std::bit_cast<const BinaryInfoT*>(code + e.offset_words);
-            if (code[0] == e.first_word && code[last_idx] == e.last_word && info->Valid() &&
-                info->shader_hash == e.shader_hash && info->length == e.length &&
+            if (code[0] == e.first_word && code[1] == e.second_word && code[last_idx] == e.last_word &&
+                info->Valid() && info->shader_hash == e.shader_hash && info->length == e.length &&
                 info->crc32 == e.crc32) {
                 ++hits;
                 return *info;
@@ -111,6 +119,7 @@ struct ShaderBinaryCache {
                 .length = found.length,
                 .crc32 = found.crc32,
                 .first_word = code[0],
+                .second_word = code[1],
                 .last_word = code[last_idx],
             };
         } else {

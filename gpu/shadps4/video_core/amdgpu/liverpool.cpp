@@ -889,7 +889,8 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
             const u32 count = header->type3.NumWords();
             const PM4ItOpcode opcode = header->type3.opcode;
             const bool need_checksum =
-                !ForgeRegDirtyEnabled() || (draw_prep && draw_prep->Enabled());
+                !ForgeRegDirtyEnabled() ||
+                (rasterizer && rasterizer->GetDrawPreparation().Enabled());
             ApplyGraphicsRegisterPacket(regs, header, gfx_reg_checksum, &pipe_dirty, need_checksum);
             // DmaData to 0x3022C does nothing here (skipped below): no need to wait.
             if (rasterizer && !PipelinedOpcode(opcode) &&

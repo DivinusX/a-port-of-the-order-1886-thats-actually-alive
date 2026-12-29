@@ -117,9 +117,11 @@ public:
         if (stage_out) {
             stage_out->store(1, std::memory_order_release);
         }
+        // Release submit_mutex on scope exit (avoiding C++ UB of exiting a thread owning a mutex);
+        // Scheduler::shutting_down == true permanently blocks new submissions and presents.
+        std::unique_lock<std::mutex> lock(Scheduler::submit_mutex, std::defer_lock);
         if (take_submit_lock) {
-            // Kept locked intentionally: process exits immediately after this returns.
-            Scheduler::submit_mutex.lock();
+            lock.lock();
         }
         if (stage_out) {
             stage_out->store(2, std::memory_order_release);

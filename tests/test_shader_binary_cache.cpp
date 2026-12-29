@@ -92,7 +92,24 @@ int main() {
     const auto& r7 = cache.Lookup<FakeBinaryInfo>(buf.data(), LinearSearch);
     assert(r7.shader_hash == 0xCCCC0003ull && cache.misses == misses_before + 1);
 
-    // 7. Out-of-bounds offset (>= SearchLimit) is never cached.
+    // 7. token_mov_vcchi (0xBEEB03FF) shorter-shader overwrite bypasses cache cleanly.
+    std::vector<uint32_t> vcchi(256, 0x44444444u);
+    PlaceShader(vcchi, 100, 0x44444444u, 0xEEEE0005ull, 0x1111u);
+    vcchi[0] = 0xBEEB03FFu;
+    vcchi[1] = 49; // (49 + 1) * 2 = 100
+    const auto& v1 = cache.Lookup<FakeBinaryInfo>(vcchi.data(), LinearSearch);
+    assert(v1.shader_hash == 0xEEEE0005ull);
+    // Overwrite with shorter shader leaving old BinaryInfo at offset 100 intact.
+    FakeBinaryInfo short_info{};
+    short_info.signature = FakeBinaryInfo::signature_ref;
+    short_info.length = 40 * 4;
+    short_info.shader_hash = 0xFFFF0006ull;
+    std::memcpy(vcchi.data() + 40, &short_info, sizeof(short_info));
+    vcchi[1] = 19; // (19 + 1) * 2 = 40
+    const auto& v2 = cache.Lookup<FakeBinaryInfo>(vcchi.data(), LinearSearch);
+    assert(v2.shader_hash == 0xFFFF0006ull && v2.length == 40 * 4);
+
+    // 8. Out-of-bounds offset (>= SearchLimit) is never cached.
     std::vector<uint32_t> huge(AmdGpu::ShaderBinaryCache::SearchLimit + 64, 0x33333333u);
     FakeBinaryInfo far_info{};
     far_info.signature = FakeBinaryInfo::signature_ref;

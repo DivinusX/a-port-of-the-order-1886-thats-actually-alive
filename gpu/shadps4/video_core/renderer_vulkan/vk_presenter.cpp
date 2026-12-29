@@ -440,6 +440,11 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
 }
 
 Presenter::~Presenter() {
+    if (Scheduler::shutting_down.load(std::memory_order_acquire)) {
+        // ps4gpu_shutdown() already drained/guarded GPU exit via atexit; skipping Finish()
+        // avoids hanging on SubmitExecution() early-return or destroyed OS threads.
+        return;
+    }
 
     draw_scheduler.Finish();
     present_scheduler.Finish();
@@ -1128,7 +1133,10 @@ void Presenter::PresentLoadingFrame() {
     present_scheduler.Flush(info);
     bool presented = false;
     {
-        std::scoped_lock submit_lock{Scheduler::submit_mutex};
+        Scheduler::SubmitLockGuard submit_lock{};
+        if (Scheduler::shutting_down.load(std::memory_order_acquire)) {
+            return;
+        }
         presented = swapchain.Present();
         // PKG2W-FU-01: an out-of-date or suboptimal present recreates here too, as in Present.
         if (!presented && window.GetWidth() != 0 && window.GetHeight() != 0) {
