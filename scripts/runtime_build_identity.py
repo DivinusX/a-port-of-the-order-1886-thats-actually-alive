@@ -38,7 +38,7 @@ def gpu_build(out):
     build = {'lto': one(r'-flto=?(\S*)'), 'pgo': one(r'-fprofile-(use|generate)='),
              'pgo_profile_sha256': None, 'pgo_applied_sha256': None,
              'pgo_mismatched_functions': None, 'pgo_discarded_percent': None}
-    applied = one(r'-fprofile-use=(\S+\.profdata)')
+    applied = one(r'-fprofile-use=(.+?\.profdata)')
     if applied == 'off':
         return build
     build['pgo_profile_sha256'] = Path(applied).stem.removeprefix('pgo-')
@@ -48,7 +48,7 @@ def gpu_build(out):
     if len(re.findall(r'^\[\d+/\d+\] Building CXX object CMakeFiles/ps4gpu\.dir/', log, re.M)) < len(flags):
         print('PGO: incremental build, profile mismatches not counted')
         return build
-    lost = dict(re.findall(r'\(hash mismatch\) (\S+) Hash = \d+ up to (\d+) count discarded', log))
+    lost = dict(re.findall(r'\(hash mismatch\) (.+?) Hash = \d+ up to (\d+) count discarded', log))
     total = int(re.search(r'Total count: (\d+)', command('llvm-profdata', 'show', applied))[1])
     percent = round(100 * sum(map(int, lost.values())) / total, 3)
     print(f'PGO: {len(lost)} functions changed since training, {percent}% of the profile discarded')

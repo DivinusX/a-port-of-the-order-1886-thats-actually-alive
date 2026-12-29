@@ -24,12 +24,13 @@ class BuildIdentityTests(unittest.TestCase):
 
     def pgo_build(self, lost, compiled=True):
         """The receipt fields of a build whose changed functions discard `lost` of 1000 counts."""
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(prefix='a folder ') as directory:
             out = Path(directory)
             applied = out / 'pgo-abc123.profdata'
             applied.write_bytes(b'profile')
             log = '[1/2] Building CXX object CMakeFiles/ps4gpu.dir/f0.cpp.obj\n' if compiled else ''
-            warning = f'function control flow change detected (hash mismatch) hot Hash = 7 up to {lost} count discarded\n'
+            warning = ('function control flow change detected (hash mismatch) '
+                       f'C:/a folder/x.cpp;hot Hash = 7 up to {lost} count discarded\n')
             self.write_build(out, f'-flto=thin -fprofile-use={applied.as_posix()}', log=log + warning * 2)
             with mock.patch.object(identity, 'command', return_value='Total count: 1000'), \
                  contextlib.redirect_stdout(io.StringIO()):

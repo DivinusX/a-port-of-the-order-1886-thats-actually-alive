@@ -69,6 +69,9 @@ if ($runtimeBuild.game_profile -ne 'order1886' -or $runtimeBuild.runtime_abi -ne
 $dependencyPath = (Resolve-Path -LiteralPath $DependencyRoot).Path
 $hash = Get-SHA256 $runtimePath
 if ($runtimeBuild.runtime_sha256 -ne $hash) { throw 'The runtime does not match its build receipt.' }
+if ($runtimeBuild.pgo -eq 'use' -and $null -eq $runtimeBuild.pgo_discarded_percent) {
+    throw 'The PGO profile was not checked: delete out/gpu and build again.' # an incremental build counts nothing
+}
 
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $stage = Join-Path $projectRoot "out/order1886-go-package/$stamp"

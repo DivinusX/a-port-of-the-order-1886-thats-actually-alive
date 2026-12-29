@@ -29,7 +29,8 @@ ORDER1886_LTO=ON ORDER1886_PGO=use bash build.sh --test
   required: another version does not find the file, because the C++ library puts its version in function names.
 - It is stored as text with the checkout path replaced, so it works in any folder. A new profile rebuilds everything.
 - A full build counts what changed functions discard of the profile. The receipt records it, and over 2% stops the
-  build: train a new profile.
+  build: train a new profile. Renamed functions and changed signatures are not counted: after such changes in hot
+  code, train again whatever the number says. The packager refuses an incremental build, which counts nothing.
 
 To train one, build with `ORDER1886_PGO=generate`, play several chapters with that program (set
 `LLVM_PROFILE_FILE=<repo>/pgo/<name>.profraw` for each session and close the game normally), then from the
