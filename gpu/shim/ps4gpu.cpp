@@ -43,6 +43,7 @@ int runtime_memory_is_mapped(uintptr_t address, uint64_t size);
 int runtime_memory_write_backing(uintptr_t address, const void* data, uint64_t size);
 void runtime_memory_read_backing(uintptr_t address, void* data, uint64_t size);
 uint64_t runtime_memory_clamp(uintptr_t address, uint64_t size);
+uint64_t runtime_memory_generation(void);
 int runtime_memory_region(uintptr_t address, uintptr_t* start, uintptr_t* end, int* mapped);
 void runtime_memory_gpu_protect(uintptr_t address, uint64_t size, int read, int write);
 typedef void (*RuntimeGpuRange)(uintptr_t address, uint64_t size);
@@ -113,6 +114,9 @@ void MemoryManager::InvalidateMemory(VAddr address, u64 size) {
 }
 u64 MemoryManager::ClampRangeSize(VAddr virtual_addr, u64 size) {
     return runtime_memory_clamp(virtual_addr, size);
+}
+u64 MemoryManager::MappingGeneration() const noexcept {
+    return runtime_memory_generation();
 }
 static void CopySparseSerial(VAddr source, u8* dest, u64 size) {
     runtime_memory_read_backing(source, dest, size);

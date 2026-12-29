@@ -21,6 +21,8 @@ struct SignalImpl;
 /// Set by a thread that only looks: a read of a watched page is refused (and noted) instead of being resolved, which would
 /// give the page free, fetch it from the GPU or wait for the command thread. The caller has a recovery point.
 inline thread_local bool refuse_page_faults = false, refused_watched_read = false;
+/// Async-signal-safe quiet refusal for draw-preparation workers (no IsMapped / lock / malloc in handler).
+inline thread_local bool refuse_page_faults_quiet = false;
 
 class PageManager {
     // PAGE_SIZE and PAGE_BITS conflicts with machine/param.h definitions on freebsd!

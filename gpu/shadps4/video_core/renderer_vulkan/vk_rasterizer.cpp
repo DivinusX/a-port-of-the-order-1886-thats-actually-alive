@@ -1896,7 +1896,8 @@ void Rasterizer::OnSubmit() {
 const PreparedStage* Rasterizer::FindPreparedStage(const Shader::Info& stage) const {
     // Sharps a draw-preparation worker read from the same flattened user data.
     if (!bind_prepared || Ps4Toggle::Disabled(Ps4Toggle::PreparedResources) ||
-        bind_prepared->mapping_gen != mapped_ranges_generation.load(std::memory_order_acquire)) {
+        bind_prepared->mapping_gen != mapped_ranges_generation.load(std::memory_order_acquire) ||
+        bind_prepared->vm_gen != memory->MappingGeneration()) {
         return nullptr;
     }
     for (u32 i = 0; i < bind_prepared->num_stages; ++i) {

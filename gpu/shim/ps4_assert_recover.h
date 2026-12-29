@@ -28,4 +28,20 @@ inline void ToRecoveryPoint() {
 [[noreturn]] inline void Throw() {
     throw std::runtime_error("Assertion failed while working ahead");
 }
+
+/// RAII guard for runtime_fault_recover so throwing via Ps4AssertRecover::Throw() never leaves
+/// a dangling pointer to a destroyed stack frame's sigjmp_buf.
+struct ScopedFaultRecover {
+    sigjmp_buf* previous;
+    explicit ScopedFaultRecover(sigjmp_buf* buf) noexcept : previous(runtime_fault_recover) {
+        runtime_fault_recover = buf;
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+    }
+    ~ScopedFaultRecover() noexcept {
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        runtime_fault_recover = previous;
+    }
+    ScopedFaultRecover(const ScopedFaultRecover&) = delete;
+    ScopedFaultRecover& operator=(const ScopedFaultRecover&) = delete;
+};
 } // namespace Ps4AssertRecover

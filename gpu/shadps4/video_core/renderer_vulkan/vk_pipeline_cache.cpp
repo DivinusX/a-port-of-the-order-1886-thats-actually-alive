@@ -22,6 +22,7 @@
 #include "common/path_util.h"
 #include "core/debug_state.h"
 #include "core/emulator_settings.h"
+#include "core/memory.h"
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/info.h"
@@ -807,9 +808,99 @@ void PipelineCache::ReportCompilerStats() {
     }
 }
 
+namespace {
+
+bool TryGetShaderParamsSpeculative(const AmdGpu::ShaderProgram& pgm,
+                                   std::optional<Shader::ShaderParams>& out_params) {
+    sigjmp_buf recover;
+    sigjmp_buf* const prev = runtime_fault_recover;
+    if (sigsetjmp(recover, 1)) {
+        runtime_fault_recover = prev;
+        return false;
+    }
+    Ps4AssertRecover::ScopedFaultRecover guard(&recover);
+    const auto params = AmdGpu::GetParams(pgm);
+    out_params.emplace(params);
+    return true;
+}
+
+bool TryRunSrtWalkerSpeculative(const Shader::Info& info, u32* flat_dst) {
+    if (!info.srt_info.walker_func) {
+        return true;
+    }
+    sigjmp_buf recover;
+    sigjmp_buf* const prev = runtime_fault_recover;
+    if (sigsetjmp(recover, 1)) {
+        runtime_fault_recover = prev;
+        return false;
+    }
+    Ps4AssertRecover::ScopedFaultRecover guard(&recover);
+    info.srt_info.walker_func(info.user_data.data(), flat_dst);
+    return true;
+}
+
+bool TryRefreshFlatBufSpeculative(Shader::Info& info) {
+    info.flattened_ud_buf.resize(info.srt_info.flattened_bufsize_dw);
+    if (info.user_data.size() > Shader::NUM_USER_DATA_REGS) {
+        return false;
+    }
+    std::memcpy(info.flattened_ud_buf.data(), info.user_data.data(), info.user_data.size_bytes());
+    return TryRunSrtWalkerSpeculative(info, info.flattened_ud_buf.data());
+}
+
+bool TryCopyFetchShaderWordsSpeculative(const Shader::Info& info, u32* out_words,
+                                        size_t max_words, size_t& out_copied) {
+    const u32* code = Shader::Gcn::GetFetchShaderCode(info, info.fetch_shader_sgpr_base);
+    if (!code) {
+        return false;
+    }
+    sigjmp_buf recover;
+    sigjmp_buf* const prev = runtime_fault_recover;
+    volatile size_t copied = 0;
+    if (sigsetjmp(recover, 1)) {
+        runtime_fault_recover = prev;
+        out_copied = copied;
+        return copied > 0;
+    }
+    Ps4AssertRecover::ScopedFaultRecover guard(&recover);
+    while (copied < max_words) {
+        const u32 word = code[copied];
+        out_words[copied] = word;
+        copied = copied + 1;
+        if ((word & 0xFF80FF00u) == 0xBE802000u) {
+            break;
+        }
+    }
+    out_copied = copied;
+    return copied > 0;
+}
+
+bool TryReadFetchSharpsSpeculative(const Shader::Info& info,
+                                   const Shader::Gcn::FetchShaderData& fetch,
+                                   std::array<AmdGpu::Buffer, 32>& out_buffers) {
+    if (fetch.attributes.size() > out_buffers.size()) {
+        return false;
+    }
+    sigjmp_buf recover;
+    sigjmp_buf* const prev = runtime_fault_recover;
+    if (sigsetjmp(recover, 1)) {
+        runtime_fault_recover = prev;
+        return false;
+    }
+    Ps4AssertRecover::ScopedFaultRecover guard(&recover);
+    for (size_t i = 0; i < fetch.attributes.size(); ++i) {
+        out_buffers[i] = fetch.attributes[i].GetSharp(info);
+    }
+    return true;
+}
+
+} // namespace
+
 bool PipelineCache::PrepareGraphicsPipeline(PipelineSelection& worker_sel) {
-    // Tessellation stages read constant buffers from memory at selection time: not prepared.
-    if (worker_sel.regs->stage_enable.hs_en) {
+    // Tessellation, geometry (EsGs copy shader), and non-dynamic vertex input paths read extra
+    // guest memory at selection time: leave them to the GPU thread.
+    if (worker_sel.regs->stage_enable.hs_en || worker_sel.regs->stage_enable.gs_en ||
+        !instance.IsVertexInputDynamicState()) {
         return false;
     }
     return RefreshGraphicsKey(worker_sel) && !worker_sel.worker->failed;
@@ -820,7 +911,8 @@ const GraphicsPipeline* PipelineCache::TryPreparedPipeline(const PreparedDraw& p
         prepared.reg_checksum != liverpool->gfx_reg_checksum) {
         return nullptr;
     }
-    if (mapping_gen && prepared.mapping_gen != mapping_gen->load(std::memory_order_acquire)) {
+    if ((mapping_gen && prepared.mapping_gen != mapping_gen->load(std::memory_order_acquire)) ||
+        prepared.vm_gen != Core::Memory::Instance()->MappingGeneration()) {
         return nullptr;
     }
     // Same registers; the stage programs and their flattened user data (which also covers
@@ -1183,17 +1275,10 @@ bool PipelineCache::RefreshGraphicsStages(PipelineSelection& sel) {
 
         std::optional<Shader::ShaderParams> params_opt;
         if (sel.worker) {
-            sigjmp_buf recover_params;
-            if (sigsetjmp(recover_params, 1)) {
-                runtime_fault_recover = nullptr;
+            if (!TryGetShaderParamsSpeculative(*pgm, params_opt)) {
                 sel.worker->failed = true;
                 return false;
             }
-            runtime_fault_recover = &recover_params;
-            std::atomic_signal_fence(std::memory_order_seq_cst);
-            params_opt.emplace(AmdGpu::GetParams(*pgm));
-            std::atomic_signal_fence(std::memory_order_seq_cst);
-            runtime_fault_recover = nullptr;
         } else {
             params_opt.emplace(AmdGpu::GetParams(*pgm));
         }
@@ -1366,63 +1451,97 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
     auto runtime_info = BuildRuntimeInfo(sel, hw_stage, sw_stage);
     if (sel.worker) {
         // draw-preparation worker: look up only, with the worker's own Info copy.
+        // Guest-memory reads run in POD-only sigsetjmp helpers OUTSIDE programs_mutex so
+        // siglongjmp never crosses non-trivial C++ objects or locks and never stalls Stage A.
         auto& worker = *sel.worker;
-        std::shared_lock lk{programs_mutex};
-        const auto found_program = program_cache.find(params.hash);
-        if (found_program == program_cache.end() || !found_program->second->info_template) {
-            worker.failed = true;
-            return {};
+        const Program* program = nullptr;
+        Shader::Info* lookup_info = nullptr;
+        {
+            std::shared_lock lk{programs_mutex};
+            const auto found_program = program_cache.find(params.hash);
+            if (found_program == program_cache.end() || !found_program->second->info_template) {
+                worker.failed = true;
+                return {};
+            }
+            program = found_program->second.get();
+            auto [it_info, new_info] =
+                worker.lookup_infos.try_emplace(program, *program->info_template);
+            lookup_info = &it_info->second;
         }
-        const Program* program = found_program->second.get();
-        auto [it_info, new_info] = worker.lookup_infos.try_emplace(program, *program->info_template);
-        auto& info = it_info->second;
+        auto& info = *lookup_info;
         info.pgm_base = params.Base();
         info.user_data = params.user_data;
-        // The walk of resource tables and the fetch shader parse read guest memory through
-        // pointers in the registers; ahead of the GPU thread that memory may already be
-        // reused. A fault returns here (runtime_fault_recover) and the draw is left to the GPU
-        // thread. A jump out of the specialization leaks its partial allocations (rare).
-        sigjmp_buf recover;
-        std::optional<Shader::StageSpecialization> spec;
-        if (sigsetjmp(recover, 1)) {
-            runtime_fault_recover = nullptr;
+        if (!TryRefreshFlatBufSpeculative(info)) {
             worker.failed = true;
             return {};
         }
-        runtime_fault_recover = &recover;
-        std::atomic_signal_fence(std::memory_order_seq_cst);
-        info.RefreshFlatBuf();
-        spec.emplace(info, runtime_info, profile, binding);
-        std::atomic_signal_fence(std::memory_order_seq_cst);
-        runtime_fault_recover = nullptr;
-        const auto it = std::ranges::find(program->modules, *spec, &Program::Module::spec);
-        if (it == program->modules.end()) {
-            worker.failed = true;
-            return {};
+        Shader::Gcn::FetchShaderSnapshot fetch_snapshot{};
+        std::optional<Shader::Gcn::ScopedFetchShaderSnapshot> scoped_fetch;
+        if (info.has_fetch_shader) {
+            std::array<u32, 512> host_words{};
+            size_t copied = 0;
+            if (!TryCopyFetchShaderWordsSpeculative(info, host_words.data(), host_words.size(),
+                                                    copied)) {
+                worker.failed = true;
+                return {};
+            }
+            auto parsed_fetch =
+                Shader::Gcn::ParseFetchShaderFromHost({host_words.data(), copied});
+            if (!parsed_fetch) {
+                worker.failed = true;
+                return {};
+            }
+            std::array<AmdGpu::Buffer, 32> raw_buffers{};
+            if (!TryReadFetchSharpsSpeculative(info, *parsed_fetch, raw_buffers)) {
+                worker.failed = true;
+                return {};
+            }
+            fetch_snapshot.info = &info;
+            fetch_snapshot.buffers.assign(raw_buffers.begin(),
+                                          raw_buffers.begin() + parsed_fetch->attributes.size());
+            fetch_snapshot.fetch = std::move(parsed_fetch);
+            scoped_fetch.emplace(fetch_snapshot);
         }
-        const auto* effective_identity = it->info.get();
-        auto [it_effective, new_effective] =
-            worker.infos.try_emplace(effective_identity, *it->info_template);
-        auto& effective_info = it_effective->second;
+        const auto spec = Shader::StageSpecialization(info, runtime_info, profile, binding);
+        scoped_fetch.reset();
+
+        const Shader::Info* effective_identity = nullptr;
+        Shader::Info* effective_info_ptr = nullptr;
+        vk::ShaderModule matched_module{};
+        std::optional<Shader::Gcn::FetchShaderData> matched_fetch;
+        size_t perm_idx = 0;
+        {
+            std::shared_lock lk{programs_mutex};
+            const auto found_program = program_cache.find(params.hash);
+            if (found_program == program_cache.end() || found_program->second.get() != program) {
+                worker.failed = true;
+                return {};
+            }
+            const auto it = std::ranges::find(program->modules, spec, &Program::Module::spec);
+            if (it == program->modules.end()) {
+                worker.failed = true;
+                return {};
+            }
+            effective_identity = it->info.get();
+            auto [it_effective, new_effective] =
+                worker.infos.try_emplace(effective_identity, *it->info_template);
+            effective_info_ptr = &it_effective->second;
+            matched_module = it->module;
+            matched_fetch = it->spec.fetch_shader_data;
+            perm_idx = std::distance(program->modules.begin(), it);
+        }
+        auto& effective_info = *effective_info_ptr;
         effective_info.pgm_base = params.Base();
         effective_info.user_data = params.user_data;
-        sigjmp_buf recover_eff;
-        if (sigsetjmp(recover_eff, 1)) {
-            runtime_fault_recover = nullptr;
+        if (!TryRefreshFlatBufSpeculative(effective_info)) {
             worker.failed = true;
             return {};
         }
-        runtime_fault_recover = &recover_eff;
-        std::atomic_signal_fence(std::memory_order_seq_cst);
-        effective_info.RefreshFlatBuf();
-        std::atomic_signal_fence(std::memory_order_seq_cst);
-        runtime_fault_recover = nullptr;
         effective_info.AddBindings(binding);
-        const size_t perm_idx = std::distance(program->modules.begin(), it);
         worker.stages.push_back(
             {program, effective_identity, params.hash, hw_stage, effective_info.pgm_base,
              &effective_info.flattened_ud_buf});
-        return std::make_tuple(&effective_info, it->module, it->spec.fetch_shader_data,
+        return std::make_tuple(&effective_info, matched_module, std::move(matched_fetch),
                                HashCombine(params.hash, perm_idx));
     }
 

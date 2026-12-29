@@ -79,5 +79,7 @@ private:
 const u32* GetFetchShaderCode(const Info& info, u32 sgpr_base);
 
 std::optional<FetchShaderData> ParseFetchShader(const Shader::Info& info);
+/// Bounded host-memory fetch shader decode for speculative workers (never reads guest memory).
+std::optional<FetchShaderData> ParseFetchShaderFromHost(std::span<const u32> words);
 
 } // namespace Shader::Gcn

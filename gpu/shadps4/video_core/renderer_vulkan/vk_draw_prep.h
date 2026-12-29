@@ -85,6 +85,7 @@ struct PreparedDraw {
     std::atomic<u32> state{Pending};
     u64 reg_checksum{};
     u64 mapping_gen{};
+    u64 vm_gen{};
     GraphicsPipelineKey key{};
     u32 num_stages{};
     std::array<PreparedStage, MaxShaderStages> stages{};
@@ -168,6 +169,7 @@ private:
     void ScannerLoop(std::stop_token stop);
     void WorkerLoop(std::stop_token stop, u32 index);
     void Collect();
+    void RebaseLocked(const AmdGpu::Regs& regs, u64 new_tail_seq, u64 reg_checksum);
 
     PipelineCache& pipeline_cache;
     const std::atomic<u64>* mapping_gen{};

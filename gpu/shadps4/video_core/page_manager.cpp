@@ -67,6 +67,9 @@ struct PageManager::Impl {
     virtual void Protect(VAddr address, size_t size, Core::MemoryPermission perms) = 0;
 
     static bool GuestFaultSignalHandler(void* context, void* fault_address) {
+        if (refuse_page_faults_quiet) {
+            return false;
+        }
         const auto addr = reinterpret_cast<VAddr>(fault_address);
         if (refuse_page_faults) {
             refused_watched_read = rasterizer->IsMapped(addr, 1);

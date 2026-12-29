@@ -180,4 +180,68 @@ std::optional<FetchShaderData> ParseFetchShader(const Shader::Info& info) {
     return data;
 }
 
+std::optional<FetchShaderData> ParseFetchShaderFromHost(std::span<const u32> words) {
+    if (words.empty()) {
+        return std::nullopt;
+    }
+    FetchShaderData data{};
+    GcnCodeSlice code_slice(words.data(), words.data() + words.size());
+    GcnDecodeContext decoder;
+
+    struct VsharpLoad {
+        u32 dword_offset{};
+        u32 base_sgpr{};
+    };
+    std::array<VsharpLoad, 128> loads{};
+
+    u32 semantic_index = 0;
+    bool found_setpc = false;
+    while (!code_slice.atEnd()) {
+        const auto inst = decoder.decodeInstruction(code_slice);
+        data.size += inst.length;
+
+        if (inst.opcode == Opcode::S_SETPC_B64) {
+            found_setpc = true;
+            break;
+        }
+        if (inst.inst_class == InstClass::ScalarMemRd) {
+            loads[inst.dst[0].code] = VsharpLoad{inst.control.smrd.offset, inst.src[0].code * 2};
+            continue;
+        }
+        if (inst.opcode == Opcode::V_ADD_I32) {
+            const auto vgpr = inst.dst[0].code;
+            const auto sgpr = s8(inst.src[0].code);
+            if (vgpr == 0) {
+                data.vertex_offset_sgpr = sgpr;
+            } else if (vgpr == 3) {
+                data.instance_offset_sgpr = sgpr;
+            } else {
+                return std::nullopt;
+            }
+        }
+        if (inst.inst_class == InstClass::VectorMemBufFmt) {
+            if (data.attributes.size() >= 32) {
+                return std::nullopt;
+            }
+            const u32 base_sgpr = inst.src[2].code * 4;
+            auto& attrib = data.attributes.emplace_back();
+            attrib.semantic = semantic_index++;
+            attrib.dest_vgpr = inst.src[1].code;
+            attrib.num_elements = inst.control.mubuf.count;
+            attrib.sgpr_base = loads[base_sgpr].base_sgpr;
+            attrib.dword_offset = loads[base_sgpr].dword_offset;
+            attrib.inst_offset = inst.control.mtbuf.offset;
+            attrib.instance_data = inst.src[0].code;
+            if (IsTypedBufferLoad(inst)) {
+                attrib.data_format = inst.control.mtbuf.dfmt;
+                attrib.num_format = inst.control.mtbuf.nfmt;
+            }
+        }
+    }
+    if (!found_setpc) {
+        return std::nullopt;
+    }
+    return data;
+}
+
 } // namespace Shader::Gcn

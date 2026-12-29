@@ -12,6 +12,7 @@
 #include "ps4_threads.h"
 #include "ps4_toggles.h"
 #include "common/thread.h"
+#include "core/memory.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "video_core/amdgpu/pm4_cmds.h"
 #include "video_core/page_manager.h"
@@ -63,14 +64,15 @@ u32 DefaultWorkerCount() {
     return 0;
 }
 
-/// RAII guard preventing speculative worker faults from triggering ReadMemory / AB-BA deadlocks.
+/// Async-signal-safe RAII guard preventing speculative worker faults from triggering ReadMemory /
+/// IsMapped locks/allocations or AB-BA deadlocks in GuestFaultSignalHandler.
 struct ScopedRefusePageFaults {
     bool prev;
-    ScopedRefusePageFaults() noexcept : prev(VideoCore::refuse_page_faults) {
-        VideoCore::refuse_page_faults = true;
+    ScopedRefusePageFaults() noexcept : prev(VideoCore::refuse_page_faults_quiet) {
+        VideoCore::refuse_page_faults_quiet = true;
     }
     ~ScopedRefusePageFaults() noexcept {
-        VideoCore::refuse_page_faults = prev;
+        VideoCore::refuse_page_faults_quiet = prev;
     }
 };
 
@@ -107,7 +109,7 @@ bool TryReadVertexInputsSpeculative(const Shader::Info& vs,
                                     const Shader::Gcn::FetchShaderData& fetch,
                                     std::array<AmdGpu::Buffer, 32>& out_buffers,
                                     u32& out_count, const u32*& out_fetch_addr,
-                                    u32& out_fetch_size, u64& out_fetch_hash) noexcept {
+                                    u32& out_fetch_size, u64& out_fetch_hash) {
     if (fetch.attributes.size() > out_buffers.size()) {
         return false;
     }
@@ -117,8 +119,7 @@ bool TryReadVertexInputsSpeculative(const Shader::Info& vs,
         runtime_fault_recover = before;
         return false;
     }
-    runtime_fault_recover = &recover;
-    std::atomic_signal_fence(std::memory_order_seq_cst);
+    Ps4AssertRecover::ScopedFaultRecover guard(&recover);
     const u32* code =
         vs.has_fetch_shader ? Shader::Gcn::GetFetchShaderCode(vs, vs.fetch_shader_sgpr_base)
                             : nullptr;
@@ -128,8 +129,6 @@ bool TryReadVertexInputsSpeculative(const Shader::Info& vs,
     for (u32 i = 0; i < count; ++i) {
         out_buffers[i] = fetch.attributes[i].GetSharp(vs);
     }
-    std::atomic_signal_fence(std::memory_order_seq_cst);
-    runtime_fault_recover = before;
     out_count = count;
     out_fetch_addr = code;
     out_fetch_size = code_size;
@@ -337,15 +336,8 @@ void DrawPreparation::BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg
     constexpr u64 MaxScanLag = 64;
     if (!submissions.empty() && seq > tail_seq + MaxScanLag &&
         submissions.front()->seq < seq && !submissions.front()->scanned.load()) {
-        *tail_regs = regs;
-        tail_seq = seq;
-        tail_checksum = reg_checksum;
-        while (!submissions.empty() && submissions.front()->seq < seq) {
-            submissions.pop_front();
-        }
-        ++rebase_generation;
+        RebaseLocked(regs, seq, reg_checksum);
         ++rebases;
-        cv.notify_all();
     }
     if (!submissions.empty() && seq >= submissions.front()->seq &&
         seq - submissions.front()->seq < submissions.size()) {
@@ -353,33 +345,48 @@ void DrawPreparation::BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg
     }
 }
 
+void DrawPreparation::RebaseLocked(const AmdGpu::Regs& regs, u64 new_tail_seq, u64 reg_checksum) {
+    *tail_regs = regs;
+    tail_seq = new_tail_seq;
+    tail_checksum = reg_checksum;
+    while (!submissions.empty() && submissions.front()->seq < new_tail_seq) {
+        submissions.pop_front();
+    }
+    // Write-once Submissions: replace every remaining queued submission >= new_tail_seq with a
+    // fresh object so in-flight workers keeping an old shared_ptr never race with the scanner,
+    // a second worker, or Stage A/B.
+    for (auto& sub : submissions) {
+        if (sub->seq >= new_tail_seq) {
+            auto fresh = std::make_shared<Submission>();
+            fresh->seq = sub->seq;
+            fresh->commands = sub->commands;
+            fresh->num_draws = sub->num_draws;
+            fresh->draws = std::make_unique<PreparedDraw[]>(sub->num_draws);
+            sub = std::move(fresh);
+        }
+    }
+    ++rebase_generation;
+    cv.notify_all();
+}
+
 void DrawPreparation::EndSubmission(const AmdGpu::Regs& regs, u64 reg_checksum) {
     if (current) {
         const u64 finished_seq = current->seq;
-        const bool diverged =
-            current->scanned.load(std::memory_order_acquire) &&
+        const bool was_scanned = current->scanned.load(std::memory_order_acquire);
+        const bool checksum_diverged =
+            was_scanned &&
             (current->start_checksum != begin_checksum || current->end_checksum != reg_checksum);
+        const bool needs_rebase = !was_scanned || checksum_diverged;
         current->gpu_done.store(true, std::memory_order_release);
         current.reset();
-        if (diverged) {
-            // B-P0-6: IndirectBuffer, CondExec, or compute SetShReg diverged the scanner's
-            // checksum from Stage A. Rebase tail_regs immediately so the next submission recovers.
+        if (needs_rebase) {
+            // Rebase immediately on checksum divergence (IndirectBuffer / CondExec / compute
+            // SetShReg) or when the scanner lagged behind an already-finished submission.
             std::scoped_lock lk{mutex};
-            *tail_regs = regs;
-            tail_seq = finished_seq + 1;
-            tail_checksum = reg_checksum;
-            while (!submissions.empty() && submissions.front()->seq <= finished_seq) {
-                submissions.pop_front();
+            RebaseLocked(regs, finished_seq + 1, reg_checksum);
+            if (checksum_diverged) {
+                ++rebases;
             }
-            for (auto& sub : submissions) {
-                if (sub->seq >= tail_seq) {
-                    sub->scanned.store(false, std::memory_order_relaxed);
-                    sub->claimed.store(false, std::memory_order_relaxed);
-                }
-            }
-            ++rebase_generation;
-            ++rebases;
-            cv.notify_all();
         }
     }
     if (Enabled()) {
@@ -548,6 +555,9 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
         u32 ordinal = 0;
         auto& arena = target->flat_arena;
         ForEachPacket(target->commands, [&](const AmdGpu::PM4Header* header) {
+            if (stop.stop_requested()) {
+                return;
+            }
             AmdGpu::Liverpool::ApplyGraphicsRegisterPacket(*regs, header, checksum);
             if (!IsDirectDraw(header->type3.opcode)) {
                 return;
@@ -563,14 +573,22 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
                 }
                 try {
                     ScopedRefusePageFaults refuse_faults;
+                    auto* memory = Core::Memory::Instance();
+                    const u64 vm_gen = memory->MappingGeneration();
                     const u64 map_gen =
                         mapping_gen ? mapping_gen->load(std::memory_order_acquire) : 0ull;
+                    if ((vm_gen & 1ull) != 0ull) {
+                        draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
+                        ++ordinal;
+                        return;
+                    }
                     prep_worker.stages.clear();
                     prep_worker.failed = false;
                     sel.draw_indirect_params = {};
                     if (pipeline_cache.PrepareGraphicsPipeline(sel)) {
                         draw.reg_checksum = checksum;
                         draw.mapping_gen = map_gen;
+                        draw.vm_gen = vm_gen;
                         draw.key = sel.graphics_key;
                         draw.num_stages = static_cast<u32>(prep_worker.stages.size());
                         for (u32 i = 0; i < draw.num_stages; ++i) {
@@ -593,8 +611,9 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
                             PrepareVertexInputs(*vs, *sel.fetch_shader, *regs, draw.vertex, arena);
                         }
                         const bool map_unchanged =
-                            !mapping_gen ||
-                            mapping_gen->load(std::memory_order_acquire) == map_gen;
+                            (!mapping_gen ||
+                             mapping_gen->load(std::memory_order_acquire) == map_gen) &&
+                            memory->MappingGeneration() == vm_gen;
                         draw.state.store(map_unchanged ? PreparedDraw::Ready
                                                        : PreparedDraw::Unavailable,
                                          std::memory_order_release);
@@ -602,6 +621,7 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
                         draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
                     }
                 } catch (...) {
+                    runtime_fault_recover = nullptr;
                     draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
                 }
             }

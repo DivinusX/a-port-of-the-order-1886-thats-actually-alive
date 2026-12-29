@@ -896,6 +896,10 @@ static void cache_region(size_t i) {
     if (i==vma_count || (generation & 1)) return;
     region_cache[region_cache_next++ % 8]=(CachedRegion){generation,vmas[i].start,vmas[i].end,vmas[i].kind};
 }
+/* Seqlock generation of the VMA table: odd during mutations, even once drop_range completes. */
+uint64_t runtime_memory_generation(void) {
+    return __atomic_load_n(&table_generation, __ATOMIC_ACQUIRE);
+}
 /* Mapped length from address, up to size, across adjacent mappings. */
 uint64_t runtime_memory_clamp(uintptr_t address, uint64_t size) {
     CachedPoint *point=NULL;
