@@ -26,12 +26,14 @@ MINGW*|MSYS*)
         git submodule update --init --recursive
     fi
     lto_request=${ORDER1886_LTO:-OFF}
-    # ORDER1886_PGO: generate (writes pgo/*.profraw while the game runs; merge them with
-    # llvm-profdata into pgo/order1886.profdata), use, off (default).
+    # ORDER1886_PGO: generate (writes pgo/*.profraw while the game runs), use (the versioned
+    # profile in gpu/profiles/windows; docs/order1886-build.md), off (default).
     pgo=${ORDER1886_PGO:-off}
     case $pgo in off|generate|use) ;; *) echo "ORDER1886_PGO must be off, generate or use, not '$pgo'." >&2; exit 1 ;; esac
+    pgo_dir=$PWD/pgo
+    [[ $pgo != use ]] || pgo_dir=$PWD/gpu/profiles/windows
     cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DORDER1886_PGO="$pgo" \
-        -DORDER1886_PGO_DIR="$(cygpath -m "$PWD/pgo")" \
+        -DORDER1886_PGO_DIR="$(cygpath -m "$pgo_dir")" \
         -DORDER1886_LTO="$lto_request" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ >/dev/null
     # Report what CMake generated, not what was asked for. A failed check_ipo_supported only
     # warns (gpu/CMakeLists.txt) and the build silently goes on without LTO. Also, an MSYS2
@@ -72,9 +74,14 @@ MINGW*|MSYS*)
                pipeline-binary-initialization amd-paths mouse-look mp3 videodec
                trophy-history audio-downmix speaker-settings cpu-check isa-emulate isa-stub tsc-clock
                png-decode framing-preview aliasing depth-stencil-state async-compiler warmup-inbox replay-policy
+               shader-binary-cache reg-dirty texture-set-memo-key compute-pipe
                wave-stats pass-census frame-capture async-pipeline-cache
                async-fetch-snapshot readback-queue wait-diagnostics readback-sources page-state selective-readbacks htile-metadata texture-cache-budget staging-pool-policy draw-pipe-flip-ownership image-rejection image-type-map upstream-fixes sampler-validity index-buffer-request stencil-surface missing-imports gnm-decisions shared-memory-barriers irq-controller blob-index vk-device-loss vk-acquire-lifecycle vk-gds-range amm-trace amm-trace-subprocess)
-        ninja -C out/gpu "${tests[@]/%/-test}"
+        # Every test's own main() differs from the profiled one: those warnings stay in the log.
+        if ! ninja -C out/gpu "${tests[@]/%/-test}" > out/test-build.log 2>&1; then
+            grep -v '^\[' out/test-build.log | tail -40 >&2
+            echo 'Test build failed (full log: out/test-build.log)' >&2; exit 1
+        fi
         for test in "${tests[@]}"; do
             case $test in
                 selective-readbacks)
@@ -173,8 +180,9 @@ echo "Built $PWD/out/order1886-runtime"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Igpu/shadps4 tools/gpu_capabilities.c "${libraries[@]}" -o out/ps4-gpu-capabilities
 if [[ ${1:-} == --test ]]; then
-    cmake --build out/gpu --target order-shader-math-test order-spirv-test unorm-decode-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test amm-trace-test amm-trace-subprocess-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test wake-gate-test compute-pipe-test
+    cmake --build out/gpu --target order-tsr-math-test order-shader-math-test order-spirv-test unorm-decode-test spirv-stage-builtins-test vk-subgroup-size-test shader-cache-version-test pipeline-binary-cache-test amd-paths-test mouse-look-test selective-readbacks-test htile-metadata-test texture-cache-budget-test staging-pool-policy-test image-rejection-test draw-pipe-copies-test draw-pipe-flip-ownership-test amm-trace-test amm-trace-subprocess-test blob-index-test artifact-capture-test vk-device-loss-test vk-acquire-lifecycle-test vk-gds-range-test framing-preview-test wake-gate-test compute-pipe-test
     out/gpu/compute-pipe-test
+    out/gpu/order-tsr-math-test
     for wake in 0 1; do ORDER1886_WAKE=$wake out/gpu/wake-gate-test; done
     out/gpu/order-shader-math-test
     out/gpu/order-spirv-test

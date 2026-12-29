@@ -33,13 +33,28 @@ if (ORDER1886_PGO STREQUAL "generate")
     add_link_options(-fprofile-generate=${ORDER1886_PGO_DIR})
     add_compile_definitions(PS4_PGO_GENERATE)
 elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # Clang reads one file, merged by llvm-profdata from what the instrumented build wrote.
-    if (NOT EXISTS "${ORDER1886_PGO_DIR}/order1886.profdata")
-        message(FATAL_ERROR "ORDER1886_PGO=use needs ${ORDER1886_PGO_DIR}/order1886.profdata")
+    # Named by compiler: libc++ puts its version in function names, so another clang misses them.
+    set(ps4_pgo_text "${ORDER1886_PGO_DIR}/order1886-clang-${CMAKE_CXX_COMPILER_VERSION}.proftext")
+    if (NOT EXISTS "${ps4_pgo_text}")
+        message(FATAL_ERROR "ORDER1886_PGO=use needs ${ps4_pgo_text}")
     endif()
-    add_compile_options(-fprofile-use=${ORDER1886_PGO_DIR}/order1886.profdata
-                        -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date
-                        # The -Werror tests have their own main(), which never matches the game's.
+    file(SHA256 "${ps4_pgo_text}" ps4_pgo_sha)
+    file(READ "${ps4_pgo_text}.sha256" ps4_pgo_want)
+    if (NOT ps4_pgo_want MATCHES "^${ps4_pgo_sha}")
+        message(FATAL_ERROR "${ps4_pgo_text} does not match its .sha256")
+    endif()
+    # Clang keys static functions by full source path: put this checkout's path in.
+    cmake_path(SET ORDER1886_ROOT NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    string(REGEX REPLACE "/$" "" ORDER1886_ROOT "${ORDER1886_ROOT}")
+    configure_file("${ps4_pgo_text}" "${CMAKE_BINARY_DIR}/pgo.proftext" @ONLY)
+    # The hash in the name changes every compile command, so a new profile recompiles everything.
+    set(ps4_pgo_applied "${CMAKE_BINARY_DIR}/pgo-${ps4_pgo_sha}.profdata")
+    find_program(LLVM_PROFDATA llvm-profdata REQUIRED)
+    execute_process(COMMAND "${LLVM_PROFDATA}" merge -o "${ps4_pgo_applied}" "${CMAKE_BINARY_DIR}/pgo.proftext"
+                    COMMAND_ERROR_IS_FATAL ANY)
+    add_compile_options(-fprofile-use=${ps4_pgo_applied}
+                        # scripts/runtime_build_identity.py counts the mismatches, inline code included.
+                        "SHELL:-mllvm -no-pgo-warn-mismatch-comdat-weak=false"
                         -Wno-error=backend-plugin)
 elseif (ORDER1886_PGO STREQUAL "use")
     # Partial training keeps unprofiled code optimized normally; counters from concurrent
@@ -531,6 +546,12 @@ target_compile_options(amm-trace-subprocess-test PRIVATE -UNDEBUG -Wall -Wextra 
 target_include_directories(amm-trace-subprocess-test PRIVATE shadps4)
 target_compile_options(amm-trace-subprocess-test PRIVATE -flto)
 target_link_options(amm-trace-subprocess-test PRIVATE -flto)
+foreach(test shader-binary-cache reg-dirty texture-set-memo-key)
+    string(REPLACE "-" "_" test_source ${test})
+    add_executable(${test}-test EXCLUDE_FROM_ALL ../tests/test_${test_source}.cpp)
+    target_compile_options(${test}-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+    target_include_directories(${test}-test PRIVATE shadps4)
+endforeach()
 add_executable(wave-stats-test EXCLUDE_FROM_ALL ../tests/test_wave_stats.cpp)
 target_compile_options(wave-stats-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(wave-stats-test PRIVATE shadps4)

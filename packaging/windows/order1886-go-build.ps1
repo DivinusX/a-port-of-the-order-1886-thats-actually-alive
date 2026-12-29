@@ -68,6 +68,7 @@ if ($runtimeBuild.game_profile -ne 'order1886' -or $runtimeBuild.runtime_abi -ne
 }
 $dependencyPath = (Resolve-Path -LiteralPath $DependencyRoot).Path
 $hash = Get-SHA256 $runtimePath
+if ($runtimeBuild.runtime_sha256 -ne $hash) { throw 'The runtime does not match its build receipt.' }
 
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $stage = Join-Path $projectRoot "out/order1886-go-package/$stamp"

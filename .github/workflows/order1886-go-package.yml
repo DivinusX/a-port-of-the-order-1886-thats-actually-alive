@@ -92,6 +92,15 @@ jobs:
           else
             echo 'No bundle URL: package ships FSR 3.1 fallback only.'
           fi
+      - name: Pin the clang the PGO profile was trained with
+        run: |
+          set -euo pipefail
+          packages=()
+          for name in clang clang-analyzer clang-libs clang-tools-extra compiler-rt libc++ libc++-runtime \
+                      libunwind lld llvm llvm-libs llvm-tools; do
+            packages+=("https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-$name-23.1.6-2-any.pkg.tar.zst")
+          done
+          pacman -U --noconfirm "${packages[@]}"
       - name: Build the Order native runtime and run CPU checks
         run: |
           set -euo pipefail
@@ -99,8 +108,10 @@ jobs:
           mkdir -p out
           # Windows releases are built with LTO, as PKG-2A was qualified. build.sh fails when requested
           # LTO does not take; the grep also catches the request itself never reaching build.sh.
-          ORDER1886_LTO=ON bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
+          # The PGO profile is versioned (gpu/profiles/windows): a missing, changed or stale one fails.
+          ORDER1886_LTO=ON ORDER1886_PGO=use bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
           grep -q 'LTO requested ON, effective ON' out/order1886-native-build-and-cpu-tests.log
+          python -c "import json; r = json.load(open('out/runtime-build.json')); assert r['lto'] == 'thin' and r['pgo'] == 'use' and r['pgo_discarded_percent'] is not None, r"
           pacman -Q > out/ci-msys2-packages.txt
           printf 'ORDER_RUNTIME_DLL_ROOT=%s\n' "$(cygpath -w /clang64/bin)" >> "$(cygpath -u "$GITHUB_ENV")"
       - uses: actions/setup-go@v5
@@ -240,6 +251,7 @@ jobs:
           name: order1886-go-package-evidence
           path: |
             out/gpu-build.log
+            out/test-build.log
             out/order1886-native-build-and-cpu-tests.log
             out/runtime-build.json
             out/ci-msys2-packages.txt

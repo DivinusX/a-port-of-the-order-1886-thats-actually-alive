@@ -15,11 +15,51 @@ SPEC.loader.exec_module(identity)
 
 
 class BuildIdentityTests(unittest.TestCase):
+    def write_build(self, out, *flags, log=''):
+        (out / 'gpu').mkdir(exist_ok=True)
+        (out / 'gpu/build.ninja').write_text(''.join(
+            f'build CMakeFiles/ps4gpu.dir/f{i}.cpp.obj: CXX_COMPILER f{i}.cpp\n  CONFIG = x\n  FLAGS = {flag}\n'
+            for i, flag in enumerate(flags)), encoding='utf-8')
+        (out / 'gpu-build.log').write_text(log, encoding='utf-8')
+
+    def pgo_build(self, lost, compiled=True):
+        """The receipt fields of a build whose changed functions discard `lost` of 1000 counts."""
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            applied = out / 'pgo-abc123.profdata'
+            applied.write_bytes(b'profile')
+            log = '[1/2] Building CXX object CMakeFiles/ps4gpu.dir/f0.cpp.obj\n' if compiled else ''
+            warning = f'function control flow change detected (hash mismatch) hot Hash = 7 up to {lost} count discarded\n'
+            self.write_build(out, f'-flto=thin -fprofile-use={applied.as_posix()}', log=log + warning * 2)
+            with mock.patch.object(identity, 'command', return_value='Total count: 1000'), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                return identity.gpu_build(out)
+
+    def test_profile_and_its_mismatches_are_recorded(self):
+        build = self.pgo_build(lost=10)
+        self.assertEqual((build['lto'], build['pgo'], build['pgo_profile_sha256']), ('thin', 'use', 'abc123'))
+        self.assertEqual(build['pgo_applied_sha256'], hashlib.sha256(b'profile').hexdigest())
+        self.assertEqual((build['pgo_mismatched_functions'], build['pgo_discarded_percent']), (1, 1.0))
+
+    def test_a_stale_profile_stops_the_build(self):
+        with self.assertRaisesRegex(SystemExit, 'stale'):
+            self.pgo_build(lost=30)
+
+    def test_an_incremental_build_does_not_claim_a_fresh_profile(self):
+        self.assertIsNone(self.pgo_build(lost=30, compiled=False)['pgo_discarded_percent'])
+
+    def test_objects_built_differently_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.write_build(Path(directory), '-flto=thin', '-O2')
+            with self.assertRaisesRegex(SystemExit, 'do not agree'):
+                identity.gpu_build(Path(directory))
+
     def check_receipt(self, platform, compiler, build_command):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             runtime = root / 'order1886-runtime'
             runtime.write_bytes(b'tested runtime')
+            self.write_build(root, '-O2 -flto=thin')
             (root / 'source.c').write_text('source', encoding='utf-8')
 
             def command(*args):
@@ -31,6 +71,8 @@ class BuildIdentityTests(unittest.TestCase):
                     return ''
                 if args == (compiler, '--version'):
                     return 'verified compiler\nextra'
+                if args == (compiler, '-dumpmachine'):
+                    return 'verified-target'
                 raise AssertionError(args)
 
             with mock.patch.object(identity, 'ROOT', root), \
@@ -45,6 +87,8 @@ class BuildIdentityTests(unittest.TestCase):
             self.assertEqual(receipt['source_revision'], 'verified-revision')
             self.assertFalse(receipt['source_dirty'])
             self.assertEqual(receipt['compiler'], 'verified compiler')
+            self.assertEqual(receipt['compiler_target'], 'verified-target')
+            self.assertEqual((receipt['lto'], receipt['pgo']), ('thin', 'off'))
             self.assertEqual(receipt['build_command'], build_command)
             self.assertEqual(receipt['readback_policies'], ['relaxed','precise','selective'])
 

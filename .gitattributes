@@ -1,6 +1,9 @@
 # git apply needs the patches byte-exact with the LF sources they change, on any core.autocrlf.
 *.patch text eol=lf
 
+# PGO profiles are bound to their .sha256 byte for byte.
+*.proftext binary
+
 # MSYS2 bash must receive LF shell scripts on Windows.
 *.sh text eol=lf
 
