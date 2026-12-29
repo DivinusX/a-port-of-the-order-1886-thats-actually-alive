@@ -260,5 +260,7 @@ if [[ ${1:-} == --test ]]; then
     out/menu-pointer-test
     "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror -Igpu/shadps4 tests/test_shader_binary_cache.cpp -o out/shader-binary-cache-test
     out/shader-binary-cache-test
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror tests/test_reg_dirty.cpp -o out/reg-dirty-test
+    out/reg-dirty-test
 fi
 python3 scripts/runtime_build_identity.py out/order1886-runtime
