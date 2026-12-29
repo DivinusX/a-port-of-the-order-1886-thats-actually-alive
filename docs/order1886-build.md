@@ -17,7 +17,31 @@ From the repository in PowerShell:
 & C:\msys64\usr\bin\bash.exe build.sh --test
 ```
 
-The script initializes MSYS2 paths, handles Windows checkout line endings, configures CMake with CLANG64, and builds the dedicated order1886-runtime target. Outputs: out/order1886-runtime.exe, out/ps4-gpu-capabilities.exe, out/runtime-build.json, and the upscaler providers out/order1886_fsr3.dll and out/order1886_fsr4.dll (the FSR 4 provider needs the v07 asset bundle staged into the package's `bin/fsr4/`; without it the runtime falls back to FSR 3.1 and says why in the log). The receipt binds source revision, dirty state, compiler, source-file digest and submodule revisions to the executable SHA256.
+The script initializes MSYS2 paths, handles Windows checkout line endings, configures CMake with CLANG64, and builds the dedicated order1886-runtime target. Outputs: out/order1886-runtime.exe, out/ps4-gpu-capabilities.exe, out/runtime-build.json, and the upscaler providers out/order1886_fsr3.dll and out/order1886_fsr4.dll (the FSR 4 provider needs the v07 asset bundle staged into the package's `bin/fsr4/`; without it the runtime falls back to FSR 3.1 and says why in the log). The receipt binds source revision, dirty state, compiler and target, effective LTO and PGO, source-file digest and submodule revisions to the executable SHA256.
+
+Windows releases use link-time optimization and a recorded profile (PGO):
+
+```bash
+ORDER1886_LTO=ON ORDER1886_PGO=use bash build.sh --test
+```
+
+- The profile is `gpu/profiles/windows/order1886-clang-<version>.proftext`, with its `.sha256`. Clang 23.1.6 is
+  required: another version does not find the file, because the C++ library puts its version in function names.
+- It is stored as text with the checkout path replaced, so it works in any folder. A new profile rebuilds everything.
+- A full build counts what changed functions discard of the profile. The receipt records it, and over 2% stops the
+  build: train a new profile.
+
+To train one, build with `ORDER1886_PGO=generate`, play several chapters with that program (set
+`LLVM_PROFILE_FILE=<repo>/pgo/<name>.profraw` for each session and close the game normally), then from the
+repository in the CLANG64 shell:
+
+```bash
+d=gpu/profiles/windows; f=order1886-clang-$(clang -dumpversion).proftext
+llvm-profdata merge --text pgo/*.profraw | sed "s/\r$//; s#$(cygpath -m "$PWD")/#@ORDER1886_ROOT@/#g" > $d/$f
+(cd $d && sha256sum $f | sed 's/ \*/  /' > $f.sha256)
+```
+
+Train on the final source, in the folder the instrumented program was built in, and never on the scene used as benchmark.
 
 Install Windows Python 3.11+ with Tk, Pillow and iced-x86 for source-launcher/image preparation. The package builder creates its private Python environment. Packaged users do not require Python or MSYS2.
 

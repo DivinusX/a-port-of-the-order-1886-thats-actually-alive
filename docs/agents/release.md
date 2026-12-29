@@ -24,7 +24,7 @@ is the worked example; every step below exists because skipping it once broke a 
    `git clone -c core.autocrlf=false <repo> <dir>` and check out the release commit. In a CRLF
    checkout the Wails build rewrites `launcher-go/go.mod`, git reports it modified, the manifest
    says `source_dirty: true`, and the updater refuses the package.
-2. In the clone: `bash build.sh`, then from Git Bash (not the MSYS2 shell, whose git sees the tree
+2. In the clone: `ORDER1886_LTO=ON ORDER1886_PGO=use bash build.sh --test`, then from Git Bash (not the MSYS2 shell, whose git sees the tree
    as dirty) `powershell -File packaging/windows/order1886-go-build.ps1 -Runtime out/order1886-runtime.exe`.
 3. Run `packaging/windows/order1886-go-smoke.py` on the package.
 4. Check `bin/runtime-build.json` in the zip: `source_dirty` is `false` and `source_revision` is the
