@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <bit>
+#include <emmintrin.h>
+
 #include "common/assert.h"
 #include "common/types.h"
 #include "shader_recompiler/params.h"
@@ -232,9 +235,17 @@ static constexpr const BinaryInfo& SearchBinaryInfo(const u32* code) {
     constexpr u32 signature_size = sizeof(BinaryInfo::signature_ref) / sizeof(u8);
     constexpr u32 search_limit = 0x4000;
     const u32* end = code + search_limit;
-    for (const u32* it = code; it < end; ++it) {
-        if (const BinaryInfo* info = std::bit_cast<const BinaryInfo*>(it); info->Valid()) {
-            return *info;
+    // Four dwords at a time: this runs for every shader stage of every draw. Programs start at a
+    // multiple of 256 bytes (ShaderProgram::Address), so a block never reaches into another page.
+    const __m128i first_dword = _mm_set1_epi32(0x5362724F); // "OrbS"
+    for (const u32* it = code; it < end; it += 4) {
+        const __m128i block = _mm_loadu_si128(reinterpret_cast<const __m128i*>(it));
+        u32 hits = _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(block, first_dword)));
+        for (; hits != 0; hits &= hits - 1) {
+            const auto* info = std::bit_cast<const BinaryInfo*>(it + std::countr_zero(hits));
+            if (info->Valid()) {
+                return *info;
+            }
         }
     }
     UNREACHABLE_MSG("Shader binary info not found.");
