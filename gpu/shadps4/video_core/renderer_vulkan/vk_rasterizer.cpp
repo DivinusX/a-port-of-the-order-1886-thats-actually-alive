@@ -2863,7 +2863,11 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
                               bool& barrier, bool on_helper) {
     const u32 first_image_idx = image_infos.size();
     TextureSet* set_slot = nullptr;
-    if (!on_helper && BindTexturesFromSet(stage, prepared, first_image_idx, barrier, set_slot)) {
+    std::array<AmdGpu::Image, TextureSet::MaxImages> local_sharps;
+    std::array<u64, TextureSet::MaxImages> local_hashes;
+    bool have_local_sharps = false;
+    if (!on_helper && BindTexturesFromSet(stage, prepared, first_image_idx, barrier, set_slot,
+                                          local_sharps, local_hashes, have_local_sharps)) {
         // Descriptor writes: one per image (no mip arrays in a memoized set).
         for (u32 i = 0; i < stage.images.size(); ++i) {
             auto& set_write = set_writes[write_index++];
@@ -2897,7 +2901,13 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
         const auto& image_desc = stage.images[image_index];
         const AmdGpu::Image tsharp = [&] {
             Ps4Stats::Timer sharp_time{Ps4Stats::t_x_sharp};
-            return prepared ? prepared->image_sharps[image_index] : image_desc.GetSharp(stage);
+            if (prepared) {
+                return prepared->image_sharps[image_index];
+            }
+            if (have_local_sharps && image_index < TextureSet::MaxImages) {
+                return local_sharps[image_index];
+            }
+            return image_desc.GetSharp(stage);
         }();
         ImageBindingContract contract{};
         {
@@ -3005,8 +3015,13 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
 
         auto& desc_entry = [&] -> ImageDescCacheEntry& {
             Ps4Stats::Timer entry_time{Ps4Stats::t_x_entry};
-            return prepared ? CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index])
-                            : CachedImageDescEntry(tsharp, image_desc);
+            if (prepared) {
+                return CachedImageDescEntry(tsharp, image_desc, prepared->image_hashes[image_index]);
+            }
+            if (have_local_sharps && image_index < TextureSet::MaxImages) {
+                return CachedImageDescEntry(tsharp, image_desc, local_hashes[image_index]);
+            }
+            return CachedImageDescEntry(tsharp, image_desc);
         }();
         // ORDER1886_SCENE_DEBUG: proxied scene targets this binding reads at the native size, and why.
         const auto debug_native = [&](const VideoCore::Image& image) {
@@ -3292,13 +3307,18 @@ Rasterizer::BeginSignature Rasterizer::MakeBeginSignature(const GraphicsPipeline
     return sig;
 }
 
-bool Rasterizer::BindTexturesFromSet(const Shader::Info& stage, const PreparedStage* prepared,
-                                     u32 first_image_idx, bool& barrier, TextureSet*& slot) {
+bool Rasterizer::BindTexturesFromSet(
+    const Shader::Info& stage, const PreparedStage* prepared, u32 first_image_idx, bool& barrier,
+    TextureSet*& slot, std::array<AmdGpu::Image, TextureSet::MaxImages>& local_sharps,
+    std::array<u64, TextureSet::MaxImages>& local_hashes, bool& have_local_sharps) {
     // This scalar mode can change without changing any image descriptor/hash.
     if (UsesOrderImageModeGuard(stage)) return false;
     const u32 count = static_cast<u32>(stage.images.size());
-    if (!prepared || count == 0 || count > TextureSet::MaxImages ||
+    if (count == 0 || count > TextureSet::MaxImages ||
         Ps4Toggle::Disabled(Ps4Toggle::TextureSetMemo) || FrameCapture::Active()) {
+        return false;
+    }
+    if (!prepared && !AmdGpu::ForgeTexSetEnabled()) {
         return false;
     }
     for (const auto& image : stage.images) {
@@ -3306,8 +3326,19 @@ bool Rasterizer::BindTexturesFromSet(const Shader::Info& stage, const PreparedSt
             return false;
         }
     }
-    u64 key = XXH3_64bits_withSeed(prepared->image_hashes, count * sizeof(u64),
-                                   reinterpret_cast<u64>(&stage));
+    const u64* hashes = nullptr;
+    if (prepared) {
+        hashes = prepared->image_hashes;
+    } else {
+        // Stage B reads immutable ud_snapshots captured by Stage A in DrawPipe (no SRT race).
+        for (u32 i = 0; i < count; ++i) {
+            local_sharps[i] = stage.images[i].GetSharp(stage);
+            local_hashes[i] = ImageDescHash(local_sharps[i], stage.images[i]);
+        }
+        have_local_sharps = true;
+        hashes = local_hashes.data();
+    }
+    u64 key = XXH3_64bits_withSeed(hashes, count * sizeof(u64), reinterpret_cast<u64>(&stage));
     key |= 1; // 0 marks an empty slot
     auto& set = texture_sets[key % texture_sets.size()];
     slot = &set;
@@ -3315,8 +3346,7 @@ bool Rasterizer::BindTexturesFromSet(const Shader::Info& stage, const PreparedSt
     const bool match = set.key == key && set.stage == &stage && set.count == count &&
                        set.generation == generation &&
                        set.scene_generation == scene_targets->Generation() &&
-                       std::equal(set.hashes.begin(), set.hashes.begin() + count,
-                                  prepared->image_hashes);
+                       std::equal(set.hashes.begin(), set.hashes.begin() + count, hashes);
     if (!match) {
         ++texture_set_why[set.key != key ? 0 : set.generation != generation ? 1 : 3];
         ++texture_set_misses;
@@ -3324,7 +3354,7 @@ bool Rasterizer::BindTexturesFromSet(const Shader::Info& stage, const PreparedSt
         set.stage = &stage;
         set.count = 0;
         set.generation = ~0ull;
-        std::copy_n(prepared->image_hashes, count, set.hashes.begin());
+        std::copy_n(hashes, count, set.hashes.begin());
         return false;
     }
     // Every image still has the backing its view belongs to and needs no refresh.

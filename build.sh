@@ -262,5 +262,7 @@ if [[ ${1:-} == --test ]]; then
     out/shader-binary-cache-test
     "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror tests/test_reg_dirty.cpp -o out/reg-dirty-test
     out/reg-dirty-test
+    "${CXX:-c++}" -std=c++23 -O2 -g -UNDEBUG -Wall -Wextra -Werror tests/test_texture_set_memo_key.cpp -o out/texture-set-memo-key-test
+    out/texture-set-memo-key-test
 fi
 python3 scripts/runtime_build_identity.py out/order1886-runtime
