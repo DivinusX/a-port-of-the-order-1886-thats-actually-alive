@@ -1,11 +1,18 @@
 # Handoff
 
+## TSR-CP-007: copy B is preview.8 with both fixes (2026-12-28)
+
+- [Report](docs/tsr/TSR_CP007_TEST_COPY.md). Waiting for the owner's play test.
+- Never start preview.7 or older, or close v0.2.86 with DLSS on, as a test: risk of a driver fault or a blue screen.
+- v0.2.86 probably has the closing fault with DLSS on (source inspection). A correction release is the owner's decision.
+- Seal: `C:\Projects\TSR-CP-007-RECOVERY-20261228`.
+
 ## TSR-CP-006: both owner-test faults fixed (2026-12-28)
 
 - [Report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md). Exit 23 at 1920 output, and the driver fault, which came from closing the game during DLSS work.
-- Branch `research/tsr-cp006-owner-faults`, code `bd8116e5`, build in `C:\Projects\order1886-forge-evidence\bin7`. Not packaged: copy B still has both faults.
+- Branch `research/tsr-cp006-owner-faults`, code `bd8116e5`, build in `C:\Projects\order1886-forge-evidence\bin7`. Packaged in TSR-CP-007.
 - Do not repeat the old build's closing test: it probably caused a blue screen.
-- Seal: `C:\Projects\TSR-CP-006-RECOVERY-20261228`. Next: the owner decides on a new copy B.
+- Seal: `C:\Projects\TSR-CP-006-RECOVERY-20261228`.
 
 ## PROJECT FORGE: CLOSED by the owner, PGO is the accepted result (2026-12-28)
 

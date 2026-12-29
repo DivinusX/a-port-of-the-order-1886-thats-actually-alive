@@ -1,6 +1,8 @@
 # AGENT_RESUME: PROJECT TSR (current)
 
-Newest: TSR-CP-006, both owner-test faults fixed, branch `research/tsr-cp006-owner-faults`: [report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md). Wait for the owner before packaging.
+Newest: TSR-CP-007, copy B preview.8 installed: [report](docs/tsr/TSR_CP007_TEST_COPY.md). Wait for the owner's play test.
+
+Newest: TSR-CP-006, both owner-test faults fixed, branch `research/tsr-cp006-owner-faults`: [report](docs/tsr/TSR_CP006_OWNER_FAULTS_FIXED.md).
 
 PROJECT FORGE is closed: [closure](docs/forge/FORGE_CLOSURE.md). Do not resume it. Wait for the owner's play test of copy B.
 

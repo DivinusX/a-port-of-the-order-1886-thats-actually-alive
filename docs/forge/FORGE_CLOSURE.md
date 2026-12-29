@@ -16,7 +16,7 @@ Owner copy B: `C:\Projects\order1886-tsr-owner-test\2-B-TSR-CANDIDATE.cmd`, `v0.
 
 ## Mandatory before a release
 
-1. The owner plays copy B and accepts it. First test: [two faults](../tsr/TSR_OWNER_TEST_FAULTS.md) to fix, exit 23 at 1920 output and a GPU fault on closing. Both [fixed](../tsr/TSR_CP006_OWNER_FAULTS_FIXED.md), not in copy B yet.
+1. The owner plays copy B and accepts it. First test: [two faults](../tsr/TSR_OWNER_TEST_FAULTS.md) to fix, exit 23 at 1920 output and a GPU fault on closing. Both [fixed](../tsr/TSR_CP006_OWNER_FAULTS_FIXED.md), in copy B since preview.8.
 2. The checks not yet made on this program: 30 minutes, F1 settings over a restart, 8 threads, switching super resolution while playing.
 3. A release build that can be traced and repeated: PGO, LTO and the profile's hash in `runtime-build.json`, the profile kept with the source, a stale
    profile detected, and the Windows workflow building with it and failing if it is missing.
