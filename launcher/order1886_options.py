@@ -220,6 +220,8 @@ field("native_thread_sync", "Native Thread Synchronization — PROJECT SMOOTH (e
       "Off by default. The runtime's own threads wake each other as soon as work is done instead of checking again after a short sleep. It can raise the frame rate when the CPU is the limit. Needs a processor with 12 or more threads; with fewer it stays off. Measured on one Windows laptop only. Applies at the next launch.")
 field("compute_pipe", "Compute pipe (experimental)", "performance", "boolean", False,
       "Off by default. The two threads that prepare each frame wait for each other less often. Measured gain: about 3% in one street scene on one Windows laptop, only where the CPU is the limit. Turn it off if anything looks wrong or a loading screen does not finish. Applies at the next launch.")
+field("forge_renderer", "FORGE renderer — PROJECT FORGE (experimental)", "performance", "boolean", False,
+      "Off by default. Prepares each draw with less processor work and the same picture. It can raise the frame rate when the CPU is the limit. Measured on one Windows laptop only. Turn it off if anything looks wrong. Applies at the next launch.")
 UNQUALIFIED = "Off by default: the correctness baseline. Turning it on is unqualified for stability and visuals; use it to help measure the path."
 for key, label, detail in (
         ("background_warmup", "Background pipeline warmup (unqualified)",
@@ -366,6 +368,7 @@ LAYOUT = {
     "native_frame_pacing": ("system", "Advanced", "Space frames with a more precise clock (PROJECT SMOOTH).", {"advanced": True}),
     "native_thread_sync": ("system", "Advanced", "Wake runtime threads directly (PROJECT SMOOTH, 12+ CPU threads).", {"advanced": True}),
     "compute_pipe": ("system", "Advanced", "Fewer waits between the frame preparation threads.", {"advanced": True}),
+    "forge_renderer": ("system", "Advanced", "Less processor work for each draw (PROJECT FORGE).", {"advanced": True}),
 }
 for _item in FIELDS:
     _place = LAYOUT.get(_item["key"])

@@ -12,7 +12,7 @@ CHOSEN = {'output_resolution': '3840x2160', 'sharpness': 40, 'anisotropy': 16, '
           'overlay_frametime': False, 'overlay_gpu': True, 'overlay_cpu': True, 'overlay_memory': True,
           'async_shaders': True, 'background_warmup': True, 'parallel_warmup': True,
           'speculative_readbacks': True, 'native_frame_pacing': True, 'native_thread_sync': True,
-          'compute_pipe': True}
+          'compute_pipe': True, 'forge_renderer': True}
 
 
 def launcher_values(**overrides):
@@ -62,7 +62,7 @@ class GraphicsWiringTests(unittest.TestCase):
         env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
                                             through_backend(launcher_values(**CHOSEN)), {})
         for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK', 'NATIVE_FRAME_PACING', 'WAKE',
-                     'COMPUTE_PIPE'):
+                     'COMPUTE_PIPE', 'FORGE_RENDERER'):
             self.assertEqual(env['ORDER1886_' + name], '1', name)
 
     def test_defaults_keep_the_baseline(self):
@@ -73,7 +73,7 @@ class GraphicsWiringTests(unittest.TestCase):
         env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
                                             through_backend(launcher_values()), {})
         for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK', 'NATIVE_FRAME_PACING', 'WAKE',
-                     'COMPUTE_PIPE'):
+                     'COMPUTE_PIPE', 'FORGE_RENDERER'):
             self.assertEqual(env['ORDER1886_' + name], '0', name)
 
     def test_native_features_are_independent_and_saved(self):

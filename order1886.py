@@ -578,6 +578,7 @@ def runtime_environment(runtime, user, settings=None, inherited=None):
         'ORDER1886_NATIVE_FRAME_PACING': '1' if graphics['native_frame_pacing'] else '0',
         'ORDER1886_WAKE': '1' if graphics['native_thread_sync'] else '0',
         'ORDER1886_COMPUTE_PIPE': '1' if graphics['compute_pipe'] else '0',
+        'ORDER1886_FORGE_RENDERER': '1' if graphics['forge_renderer'] else '0',
         # Keep unverified speculative SRT work off the normal Order launch path.
         'ORDER1886_PREP_WORKERS': '0',
         # Opt-in: the in-game menu and the settings it edits live are unqualified.
@@ -988,6 +989,8 @@ GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'upscale_preset': 'native
                      # below 12 hardware threads (Ps4Threads::WakeMinThreads).
                      'native_frame_pacing': False, 'native_thread_sync': False,
                      'compute_pipe': False,
+                     # PROJECT FORGE: cheaper CPU preparation of each draw, same picture. Read once at launch.
+                     'forge_renderer': False,
                      'sun_sync': 1, 'htile_expand': True,
                      # HDR10 output (#66): on/off applies at the next launch; paper white and peak
                      # (nits) and the highlight start (percent of SDR white) the runtime reads live.
@@ -1331,6 +1334,7 @@ def argument_parser():
                           ('overlay-memory', 0), ('async-shaders', 1), ('background-warmup', 0),
                           ('parallel-warmup', 0), ('speculative-readbacks', 0), ('htile-expand', 1),
                           ('native-frame-pacing', 0), ('native-thread-sync', 0), ('compute-pipe', 0),
+                          ('forge-renderer', 0),
                           ('replay-srt-fallback', 0), ('hdr', 0)):
         parser.add_argument('--' + name, type=int, choices=[0, 1], default=default)
     # HDR10 (#66): ranges are checked with the other graphics settings (HDR_RANGES).
