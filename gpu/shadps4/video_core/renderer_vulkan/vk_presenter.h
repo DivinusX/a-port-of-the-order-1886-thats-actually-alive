@@ -110,6 +110,12 @@ public:
 
     Frame* PrepareBlankFrame(bool present_thread);
 
+    /// The process ends next: no new submissions (the lock is kept), and the GPU is done.
+    void FinishForExit() {
+        Scheduler::submit_mutex.lock();
+        static_cast<void>(instance.GetDevice().waitIdle());
+    }
+
     void Present(Frame* frame, bool is_reusing_frame = false, bool is_game_frame = true);
     /// a black frame with the loading screen (Ps4Overlay::SetLoading) only.
     void PresentLoadingFrame();

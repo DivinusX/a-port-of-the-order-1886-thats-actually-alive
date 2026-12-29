@@ -34,6 +34,7 @@
 #include "core/memory.h"
 #include "core/signals.h"
 #include "sdl_window.h"
+#include "video_core/renderer_vulkan/vk_presenter.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 
 extern "C" {
@@ -225,6 +226,28 @@ static void StartProfileWriter() {
 }
 #endif
 
+extern std::unique_ptr<Vulkan::Presenter> presenter; // gnmdriver.cpp
+
+// Ending the process while DLSS work runs on the GPU made the NVIDIA driver log a fault and reset
+// (nvlddmkm 153/13). Bounded: a hung GPU, or a caller inside a submission, must not keep the game open.
+extern "C" void ps4gpu_finish(void) {
+    if (!presenter) {
+        return;
+    }
+    static std::atomic<bool> done{false};
+    std::thread([] {
+        presenter->FinishForExit();
+        done = true;
+    }).detach();
+    for (int ms = 0; ms < 2000 && !done; ++ms) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    if (!done) {
+        std::printf("GPU: still busy after 2 s, closing anyway\n");
+        std::fflush(stdout);
+    }
+}
+
 extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
     Ps4Settings::Load();
     // Record why the vendor upscalers cannot run, so the answer exists before any device query
@@ -265,6 +288,7 @@ extern "C" int ps4gpu_init(const Ps4GpuConfig* config) {
         Ps4Overlay::SaveChangedSettings(); // F1 changes made with the menu still open
         runtime_report();
         std::fflush(stdout);
+        ps4gpu_finish();
         std::_Exit(0);
     });
     g_window_thread.detach();

@@ -456,6 +456,7 @@ int runtime_guest_patch(uint64_t rva, const unsigned char *expected,
  * released before the new process opens its own. */
 void runtime_restart(void) {
     fflush(NULL);
+    ps4gpu_finish();
 #ifdef _WIN32
     /* run.py sets ORDER1886_RESTART_COMMAND: the launch command line, started again (new patches). */
     const char *command=getenv("ORDER1886_RESTART_COMMAND");
