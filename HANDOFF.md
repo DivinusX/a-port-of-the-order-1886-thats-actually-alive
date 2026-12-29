@@ -1,5 +1,16 @@
 # Handoff
 
+## FORGE2-FR-CP008 Independent Audit Follow-Up COMPLETE — FR-CP-006 PGO Fastest Under Verified Upscaler OFF, PREP=1 Below 3% Bar, P1-5 Preserved, STOP AT OWNER GATE (2026-12-29)
+
+- **Audit Correction (GPT-6.2 Sol follow-up):** Confirmed that prior `FR-CP-007` (`cp007-*`) and `FR-CP-008` (`cp008-pgo-train`, `cp008-oth`, `cp008-street`, `cp008-soak`) runs actually executed **DLAA (`DLSS 310.9.16 / preset K at 1920x800 native`)** with `VideoOut: vblank 480 Hz, frame limit 120 FPS` because the harness passed `ORDER1886_TSR_PROVIDER=off` instead of `ORDER1886_UPSCALER=off` and inherited `ORDER1886_SETTINGS_MENU=1` (whereas FR-CP-006 `ovn-1080p/off` and `ovn-soak` ran `Upscaler: off`). Original evidence preserved verbatim; labels corrected in [FR_CP007_IMPLEMENTATION_REPORT.md](docs/forge2/FR_CP007_IMPLEMENTATION_REPORT.md) and [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md).
+- **Verified Upscaler-OFF Counterbalanced Comparison (`runs-cp008-audit`, `BENCH-CH06-S01-OTH`, warmed `76.1–76.7 °C`, `44.7–46.1 W`, 6 legs `A1-B1-C1-C2-B2-A2` × 60 s):**
+  - Log-verified on all 6 legs: `Upscaler: off; presenting with FSR 1` (`0` DLSS dispatches), `Render size: live changes ready up to 1920`, `VideoOut: vblank 480 Hz, frame limit 0 FPS`, `VideoOut: native frame pacing off, native thread sync on`, `Swapchain: VSync off (Mailbox)`.
+  - **A (`FR-CP-006 PGO`, `7598ad89`, `PREP=0`):** **`58.11 FPS`** (`58.04`/`58.17`), 1% low `47.01`, p50 **`16.814 ms`**, p99 `20.873 ms`, **`>16.67 ms: 62.3%`**, CPU `681.5 s` — **fastest and most consistent**.
+  - **B (`FR-CP-008 PGO`, `32ef5f82`, `PREP=0`):** `57.41 FPS` (`56.91`/`57.90`, `-1.20%` vs A), 1% low `45.93`, p50 `16.902 ms`, p99 `20.998 ms`, `>16.67 ms: 66.3%`, CPU `683.0 s`.
+  - **C (`FR-CP-008 PGO`, `32ef5f82`, `PREP=1`):** `57.92 FPS` (`58.86`/`56.98`, `-0.32%` vs A / `+0.89%` vs B — **below `≥3%` bar**), 1% low `47.25`, p50 `16.860 ms`, p99 `20.773 ms`, `>16.67 ms: 64.6%`, CPU **`757.5 s` (`+11.2%`)**.
+- **Permanent Configuration-Verification Rule:** Every future benchmark leg MUST verify from `runtime-stdout.log` (never assume from env vars / `.ini`): `Upscaler:` + DLSS dispatch count (`ORDER1886_UPSCALER=off`), render/output dimensions, `VideoOut: vblank ... Hz, frame limit 0 FPS` (`ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=0, ORDER1886_VBLANK_HZ=480`), `native frame pacing off, native thread sync on` (`ORDER1886_NATIVE_FRAME_PACING=0, ORDER1886_WAKE=1`), `Swapchain: VSync off (Mailbox)`, and `GPU: draw preparation workers:`.
+- **Recommendation & Preservation:** Keep **A (`FR-CP-006 PGO`, `7598ad89`)** as current best binary; **preserve P1-5 immutable SRT walker safety fix (`0829676c`)**; keep `ORDER1886_PREP_WORKERS=0` (OFF by default). Seal: `C:\Projects\FORGE2-FR-CP008-AUDIT-RECOVERY-20261229`.
+
 ## FORGE2-FR-CP008 Consolidation & Combined Qualification COMPLETE — ALL GATES PASS, STOP AT OWNER GATE (2026-12-29)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (code `0829676c`; local only; FR-CP-006 `use.exe` `7598ad89...`, `kit-fr-cp006-standalone\`, `preview.8`, and original saves untouched).

@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-008 COMPLETE — P1-5 resolved (`0829676c`), fresh PGO consolidated (`32ef5f82`), ALL GATES PASS** (2026-12-29), **STOPPED at owner gate.** P1-5 `SrtWalkerSignalHandler` shared-JIT hazard resolved via disjoint immutable worker arena (AI review PASS 0 P0/0 P1, 7/7 SRT tests). Fresh multi-chapter PGO (`ch0`+`ch1`+`ch3`, `e6ae2387...`, excluding OTH/street) + `78/78` native tests: **OTH `55.85 -> 57.93 FPS`** (`+3.72%` vs FR-CP-006 PGO, `+6.40%` 1% low; `+0.75%` vs same-binary `PREP=0` `57.50`), **street** flat (`57.34–57.61`), **`VAL=1` 0 VUID errors**, **30-min OTH soak `96,646` frames `GRACEFUL`**, 0 driver faults. Separate owner package `kit-fr-cp008-standalone\` + `launch-fr-cp008-test.bat` smoke-tested clean; FR-CP-006 `use.exe` (`7598ad89`) and kit untouched. Seal: `C:\Projects\FORGE2-FR-CP008-RECOVERY-20261229`. |
+| Project state | **FR-CP-008 Audit Follow-Up COMPLETE** (2026-12-29), **STOPPED at owner gate.** Prior `FR-CP-007`/`FR-CP-008` labels corrected (ran DLAA + 120 FPS cap via `ORDER1886_TSR_PROVIDER=off`/`SETTINGS_MENU=1`). Verified Upscaler-OFF counterbalanced `BENCH-CH06-S01-OTH` (`runs-cp008-audit`, `76.1–76.7 °C`): **A (`FR-CP-006 PGO`, `7598ad89`, `PREP=0`) `58.11 FPS` (`62.3% > 16.67 ms`)** > **C (`FR-CP-008 PGO`, `32ef5f82`, `PREP=1`) `57.92 FPS` (`+0.89%` vs B, below 3% bar, `+11.2%` CPU)** > **B (`FR-CP-008 PGO, PREP=0`) `57.41 FPS` (`66.3% > 16.67 ms`)**. Preserve P1-5 immutable SRT walker fix (`0829676c`); keep `FR-CP-006 PGO` as best verified binary and `PREP_WORKERS=0` default. Seal: `C:\Projects\FORGE2-FR-CP008-AUDIT-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** owner manual gameplay test of `C:\Projects\order1886-forge-evidence\launch-fr-cp008-test.bat` and release/default-policy decision. See [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md).
+**Exact next action:** await owner decision on keeping `FR-CP-006 PGO` (`7598ad89`) as active candidate vs retraining a clean Upscaler-OFF / `PREP=0` PGO build on `0829676c` (preserving the P1-5 immutable SRT walker fix). See [FR_CP008_CONSOLIDATION_REPORT.md](docs/forge2/FR_CP008_CONSOLIDATION_REPORT.md) §7.
 
 ## 1. Permanent owner rules
 
@@ -41,6 +41,7 @@ These hold in every phase until the owner changes them.
 17. Respect stop gates: finish the authorized step, report, wait.
 18. Talk to the owner in Spanish when asked; technical documents stay in English. The owner prefers short, plain reports that say what was not checked.
 19. Code adopted from another project: verify the licence, credit the author, record exact commits. No blind merges.
+20. **Mandatory benchmark configuration verification from runtime logs (added 2026-12-29 after FR-CP-008 audit):** Never trust environment variable names or `.ini` files alone. Every benchmark leg MUST verify directly from `runtime-stdout.log`: exact `Upscaler:` line and DLSS dispatch count (`ORDER1886_UPSCALER=off`, NOT `ORDER1886_TSR_PROVIDER`), exact render/output dimensions, exact `VideoOut: vblank ... Hz, frame limit ... FPS` (`ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=0, ORDER1886_VBLANK_HZ=480` for true limit 0), exact `native frame pacing` / `native thread sync` (`ORDER1886_NATIVE_FRAME_PACING=0, ORDER1886_WAKE=1`), `Swapchain: VSync`, and `GPU: draw preparation workers:`.
 
 ## 2. SAFETY: read before starting any game program
 

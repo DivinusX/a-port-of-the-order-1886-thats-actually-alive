@@ -6,7 +6,9 @@
 **Final Code Commit:** `eb027565` (pure Track B after Track A rejection and independent AI code review fixes)  
 **Final Reviewed Binary (`LTO=ON, PGO=off`):** `C:\Projects\order1886-forge-evidence\bin-fr-cp007\track-b-reviewed.exe`  
 **Final Reviewed Binary SHA-256:** `655e1be8bc2c2dbe7017396c263b545af7ff6695c61839de151eb4acd7030838`  
-**Status:** **STOPPED AT OWNER GATE** — **Track A REJECTED** (`-3.1%` OTH regression, cleanly reverted at `77327212`); **Track B ACCEPTED** (`+5.09%` FPS / `-4.84%` mean frame time / `-4.65%` p50 in `BENCH-CH06-S01-OTH` with `ORDER1886_PREP_WORKERS=1`, OFF by default, `78/78` native tests, `VAL=1` 0 VUID errors, `+2.47%` on street, safe 8-thread fallback, visually identical).
+**Status:** **SUPERSEDED BY FR-CP-008 AUDIT — TRACK B BELOW 3% BAR UNDER PGO** — **Track A REJECTED** (`-3.1%` OTH regression, cleanly reverted at `77327212`); **Track B** passed `≥3%` on `LTO=ON, PGO=off` (**Audit Correction 2026-12-29:** all `cp007-*` runs below actually executed **DLAA** [`DLSS 310.9.16 / preset K at 1920x800 native`] with `VideoOut: vblank 480 Hz, frame limit 120 FPS` because the harness passed `ORDER1886_TSR_PROVIDER=off` instead of `ORDER1886_UPSCALER=off` and `ORDER1886_SETTINGS_MENU=1`; see [FR_CP008_CONSOLIDATION_REPORT.md](FR_CP008_CONSOLIDATION_REPORT.md) §7 for the verified Upscaler-OFF PGO counterbalanced audit where `PREP=1` yielded only `+0.89%` and did not beat FR-CP-006 PGO).
+
+> **Audit Correction (2026-12-29, GPT-6.2 Sol Audit Follow-Up):** Original evidence and numbers in Sections 1–4 below are preserved verbatim for provenance, but the runtime logs confirm that `cp007-screen1`, `cp007-confirm`, `cp007-verify`, and `cp007-street` inherited `upscaler=dlss` + `render_resolution=native` (**DLAA at 1920×800**) from `tsr-state\runtime.ini` (because the runtime reads `ORDER1886_UPSCALER`, not `ORDER1886_TSR_PROVIDER`) and logged `VideoOut: vblank 480 Hz, frame limit 120 FPS` (because `ORDER1886_SETTINGS_MENU=1` clamps `fps_limit=0` to `min(refresh, 120)`). The intra-binary `PREP=0` vs `PREP=1` comparisons in Sections 1–4 were matched against each other under DLAA, NOT Upscaler OFF.
 
 ---
 
@@ -68,7 +70,7 @@ Audited the pure Track B diff (`b2612791..77327212`) across all modified and int
 
 ## 4. Track B Final Qualification Results (`eb027565`, Binary `655e1be8`)
 
-All measurements below were run on the **exact final reviewed `LTO=ON, PGO=off` binary** (`655e1be8bc2c2dbe7017396c263b545af7ff6695c61839de151eb4acd7030838`), 1920×1080, DLSS OFF, FPS unlocked (`ORDER1886_FPS_LIMIT=0`), NTS ON (`ORDER1886_WAKE=1`), NFP OFF (`ORDER1886_FRAME_PACING=0`), `ORDER1886_FORGE_RENDERER=1`, `ORDER1886_PIPELINE_BINARIES=0`, AC mains, immutable saves.
+All measurements below were run on the **exact final reviewed `LTO=ON, PGO=off` binary** (`655e1be8bc2c2dbe7017396c263b545af7ff6695c61839de151eb4acd7030838`), 1920×1080, **actually DLAA (`DLSS 310.9.16 / preset K at 1920x800 native` — originally mislabeled DLSS OFF due to `ORDER1886_TSR_PROVIDER=off`)**, `VideoOut: vblank 480 Hz, frame limit 120 FPS`, NTS ON (`ORDER1886_WAKE=1`), NFP OFF, `ORDER1886_FORGE_RENDERER=1`, `ORDER1886_PIPELINE_BINARIES=0`, AC mains, immutable saves.
 
 ### 4.1 Primary Benchmark — `BENCH-CH06-S01-OTH` (3 Alternating Pairs, 45 s each)
 

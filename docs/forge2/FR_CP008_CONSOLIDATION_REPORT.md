@@ -6,7 +6,10 @@
 **Final Code Commit:** `0829676c` (`fix(forge2): FR-CP-008 resolve P1-5 SrtWalkerSignalHandler shared-JIT concurrency hazard`)  
 **FR-CP-008 PGO Binary (`LTO=ON, PGO=use`):** `C:\Projects\order1886-forge-evidence\bin-fr-cp008\use.exe` (`SHA-256: 32ef5f82c715790289ec178be07f0f1d4341e3657f55a45af02520cc0c8e299c`)  
 **Standalone Owner-Test Package:** `C:\Projects\order1886-forge-evidence\kit-fr-cp008-standalone\` + `C:\Projects\order1886-forge-evidence\launch-fr-cp008-test.bat`  
-**Status:** **COMPLETE — ALL STABILITY, SAFETY, VALIDATION, AND PACKAGING GATES PASS; STOPPED AT OWNER GATE**
+**Status:** **AUDIT FOLLOW-UP COMPLETE — STOPPED AT OWNER GATE**  
+- **P1-5 Immutable SRT Walker Safety Fix (`0829676c`):** **PRESERVED / PASS** (0 P0, 0 P1 independent AI review; 7/7 SRT unit tests).  
+- **Benchmark Audit Correction (2026-12-29, GPT-6.2 Sol Audit Follow-Up):** Sections 2–4 below preserve the original FR-CP-008 measurements verbatim, but runtime logs confirm that `cp008-pgo-train`, `cp008-oth`, `cp008-street`, and `cp008-soak` actually executed **DLAA (`DLSS 310.9.16 / preset K at 1920x800 native`)** with `VideoOut: vblank 480 Hz, frame limit 120 FPS` (not Upscaler OFF / limit 0) because the harness passed `ORDER1886_TSR_PROVIDER=off` instead of `ORDER1886_UPSCALER=off` and inherited `ORDER1886_SETTINGS_MENU=1`.  
+- **Verified Upscaler-OFF Counterbalanced Audit (§7 below, `runs-cp008-audit`):** Under verified `Upscaler: off` (`0` DLSS dispatches) + `VideoOut: vblank 480 Hz, frame limit 0 FPS`, **A (`FR-CP-006 PGO`, `7598ad89`, `PREP=0`) is fastest and most consistent (`58.11 FPS`, `62.3% > 16.67 ms`)**, beating both **B (`FR-CP-008 PGO, PREP=0`, `57.41 FPS`)** and **C (`FR-CP-008 PGO, PREP=1`, `57.92 FPS`)**. `PREP=1` gains only `+0.89%` over `B` (below the `≥3%` acceptance threshold) while adding `+11.2%` CPU work. **Recommendation:** Keep `FR-CP-006 PGO` as the current fastest binary, preserve the `0829676c` P1-5 safety fix in source, keep `ORDER1886_PREP_WORKERS` strictly OFF by default, and do not promote `PREP_WORKERS=1`.
 
 ---
 
@@ -45,9 +48,11 @@ Verified `out/gpu/build.ninja` effective flags: `-O2 -g -DNDEBUG -std=gnu++23 -f
 
 ---
 
-## 3. Matched Performance Comparisons
+## 3. Initial Matched Comparisons *(Audit-Corrected Label: Actually DLAA 1920×800 Native + 120 FPS / 480 Hz Cap)*
 
-All runs: 1920×1080, DLSS OFF, FPS unlocked (`ORDER1886_FPS_LIMIT=0`), NTS ON (`ORDER1886_WAKE=1`), NFP OFF (`ORDER1886_FRAME_PACING=0`), `ORDER1886_FORGE_RENDERER=1`, `ORDER1886_PIPELINE_BINARIES=0`, AC mains, immutable saves.
+> **Audit Correction (2026-12-29):** The runs in Sections 3.1, 3.2, and 4 (`cp008-oth`, `cp008-street`, `cp008-soak`) were originally labeled "DLSS OFF, FPS unlocked", but `runtime-stdout.log` proves they ran **`Upscaler: DLSS 310.9.16 / preset K at 1920x800 (native)` (DLAA)** and **`VideoOut: vblank 480 Hz, frame limit 120 FPS`** because `ORDER1886_TSR_PROVIDER=off` is not read by the runtime (`ORDER1886_UPSCALER=off` is) and `ORDER1886_SETTINGS_MENU=1` clamps `fps_limit=0` to `min(refresh, 120)`. Original data is preserved unchanged below; see **Section 7** for the verified Upscaler-OFF, frame-limit-0 counterbalanced comparison.
+
+Effective settings verified from logs: 1920×1080 output, **DLAA (`1920x800 native` DLSS preset K)**, `VideoOut: vblank 480 Hz, frame limit 120 FPS`, NTS ON (`ORDER1886_WAKE=1`), NFP OFF, `ORDER1886_FORGE_RENDERER=1`, `ORDER1886_PIPELINE_BINARIES=0`, AC mains, immutable saves.
 
 ### 3.1 Primary Benchmark — `BENCH-CH06-S01-OTH` (2 Alternating Triads × 45 s, `runs-cp008-oth`)
 
@@ -105,8 +110,52 @@ All runs: 1920×1080, DLSS OFF, FPS unlocked (`ORDER1886_FPS_LIMIT=0`), NTS ON (
 
 - **Disk Free:** `C:\` free space **`117.75 GiB`** (well above 100 GiB floor; ~0.9 GiB net growth for FR-CP-008 artifacts + standalone kit).
 - **Commits on `research/forge2-renderer`:** `0829676c` (P1-5 fix + SRT tests) + final FR-CP-008 docs commit. Nothing pushed, merged, tagged, or released.
-- **Recovery Seal:** `C:\Projects\FORGE2-FR-CP008-RECOVERY-20261229`.
-- **Owner Decision Gate:**
-  - **P1-5 fix (`0829676c`)** is unambiguously ready to keep (eliminates cross-modifying JIT code for both `DrawPreparation` and default-ON Look-Ahead Level 2).
-  - **FR-CP-008 PGO binary (`32ef5f82`)** beats FR-CP-006 PGO by **`+3.72%` FPS (`+6.40%` 1% low, `-5.55%` p99)** in OTH with `PREP=1` and **`+2.95%`** even with `PREP=0`, passing `78/78` tests, `VAL=1`, and a 30-minute soak.
-  - Because `PREP=1` adds only **`+0.75%`** over `PREP=0` once fresh PGO is applied on this thermally-constrained laptop (vs `+5.09%` on non-PGO) and shows slightly lower street 1% low (`37.31` vs `40.23`), keeping `ORDER1886_PREP_WORKERS` **opt-in (default OFF)** in the binary while enabling `ORDER1886_PREP_WORKERS=1` in `launch-fr-cp008-test.bat` for owner play-testing gives the owner clean A/B control.
+- **Recovery Seal:** `C:\Projects\FORGE2-FR-CP008-RECOVERY-20261229` (pre-audit) and `C:\Projects\FORGE2-FR-CP008-AUDIT-RECOVERY-20261229` (post-audit follow-up).
+
+---
+
+## 7. Independent Codex Audit Follow-Up — Verified Upscaler-OFF Counterbalanced Comparison (`runs-cp008-audit`)
+
+Following an independent GPT-6.2 Sol audit and owner report of drops to ~55 FPS in OTH on FR-CP-008 where FR-CP-006 held ~60 FPS, we audited all existing logs and owner-session files, then ran a warmed, counterbalanced 6-leg comparison (`A1 -> B1 -> C1 -> C2 -> B2 -> A2`, 60 s each, after a 30 s `warmup-a` leg) exclusively on `BENCH-CH06-S01-OTH` using the existing unmodified binaries (`7598ad89` and `32ef5f82`).
+
+### 7.1 Log-Verified Effective Runtime Configuration (Confirmed on All 6 Legs)
+Every single leg's `runtime-stdout.log` was independently verified to print:
+- `Upscaler: off; presenting with FSR 1` and **`0` DLSS dispatch lines** (`ORDER1886_UPSCALER=off`)
+- `Render size: live changes ready up to 1920` (identical 1920×1080 render/output)
+- `VideoOut: vblank 480 Hz, frame limit 0 FPS` (`ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=0, ORDER1886_VBLANK_HZ=480`)
+- `VideoOut: native frame pacing off, native thread sync on` (`ORDER1886_NATIVE_FRAME_PACING=0, ORDER1886_WAKE=1`)
+- `Swapchain: VSync off (Mailbox)`
+- `GPU: draw preparation workers: 0` (A, B) / `1` (C); `0` errors / `UNSAFE_SHUTDOWN` / `Patched SRT`
+- Standing OTH camera verified across all 6 legs (`02b-stabilized.png` `MAE 2.29–4.65 / 255`, `mean_luma 23.0–24.0`).
+
+### 7.2 Counterbalanced Results (`BENCH-CH06-S01-OTH`, Warmed `76.1–76.7 °C`, `44.7–46.1 W`)
+
+| Leg / Group | Binary & Mode | Avg FPS | 1% Low | p50 (ms) | p99 (ms) | `% > 16.67 ms` | Temp (°C) | Power (W) | GPU Clk (MHz) | Total CPU (s) | Exit |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `A1-cp006` | FR-CP-006 PGO (`7598ad89`, `PREP=0`) | 58.04 | 47.06 | 16.825 | 20.870 | 62.8% | 76.5 | 45.5 | 2318.2 | 688 | `0 / GRACEFUL` |
+| `A2-cp006` | FR-CP-006 PGO (`7598ad89`, `PREP=0`) | 58.17 | 46.96 | 16.803 | 20.875 | 61.8% | 76.2 | 45.5 | 2313.6 | 675 | `0 / GRACEFUL` |
+| **Mean A (FR-CP-006 PGO, `PREP=0`)** | — | **58.11** | **47.01** | **16.814** | **20.873** | **62.3%** | **76.3** | **45.5** | **2315.9** | **681.5** | **2/2 GRACEFUL** |
+| `B1-cp008-p0` | FR-CP-008 PGO (`32ef5f82`, `PREP=0`) | 56.91 | 45.28 | 16.970 | 21.152 | 69.6% | 76.1 | 44.7 | 2276.7 | 681 | `0 / GRACEFUL` |
+| `B2-cp008-p0` | FR-CP-008 PGO (`32ef5f82`, `PREP=0`) | 57.90 | 46.58 | 16.834 | 20.845 | 63.1% | 76.5 | 45.3 | 2310.3 | 685 | `0 / GRACEFUL` |
+| **Mean B (FR-CP-008 PGO, `PREP=0`)** | — | **57.41** | **45.93** | **16.902** | **20.998** | **66.3%** | **76.3** | **45.0** | **2293.5** | **683.0** | **2/2 GRACEFUL** |
+| `C1-cp008-p1` | FR-CP-008 PGO (`32ef5f82`, `PREP=1`) | 58.86 | 47.59 | 16.760 | 20.611 | 58.6% | 76.7 | 46.1 | 2367.9 | 767 | `0 / GRACEFUL` |
+| `C2-cp008-p1` | FR-CP-008 PGO (`32ef5f82`, `PREP=1`) | 56.98 | 46.90 | 16.959 | 20.935 | 70.6% | 76.5 | 45.3 | 2271.9 | 748 | `0 / GRACEFUL` |
+| **Mean C (FR-CP-008 PGO, `PREP=1`)** | — | **57.92** | **47.25** | **16.860** | **20.773** | **64.6%** | **76.6** | **45.7** | **2319.9** | **757.5** | **2/2 GRACEFUL** |
+
+### 7.3 Root-Cause Findings & Recommendation
+1. **Why FR-CP-008 `cp008-soak` (`53.81 FPS`) lagged FR-CP-006 `ovn-soak` (`57.42 FPS`) [Confirmed]:** `cp008-soak` ran **DLAA (`1920x800 native` DLSS preset K)** due to the wrong env var (`ORDER1886_TSR_PROVIDER=off` instead of `ORDER1886_UPSCALER=off`), while `ovn-soak` ran **Upscaler OFF**. In addition, 5-minute bin analysis of `cp008-soak` showed a decay from `56.98` (0–5 min) -> `54.10` (5–10 min) -> `53.08–52.79 FPS` (10–30 min) with `+1,363` extra CPU-seconds (`+15.6%` CPU from `ps4:DrawPrep0` + `ps4:DrawScan`) and `78.7 °C` GPU temp (vs flat `57.14–57.55 FPS` at `72.6 °C` in `ovn-soak`). Thermal/power throttling under sustained extra worker CPU load remains a **hypothesis** (not isolated from DLAA/ambient temperature without a matched Upscaler-OFF soak).
+2. **Why `B` (`57.41 FPS`) trailed `A` (`58.11 FPS`, `-1.20%`) under Upscaler OFF [Engineering Inference]:** FR-CP-008's PGO profile (`e6ae2387`) was trained with `PREP_WORKERS=1` and inadvertently DLAA ON, biasing profile weights away from the native Upscaler-OFF `PREP=0` Stage A/B path.
+3. **`PREP_WORKERS=1` (`C` vs `B`) fails the `≥3%` PGO acceptance threshold [Confirmed]:** `+0.89%` avg FPS (`-0.25%` p50), still behind `A` (`57.92` vs `58.11 FPS`, `64.6%` vs `62.3%` frames `> 16.67 ms`), with `+11.2%` higher CPU usage (`757.5 s` vs `681.5 s`) and wider run-to-run spread (`1.88` vs `0.13 FPS`).
+4. **Recommended Configuration:**
+   - **Best verified binary today:** **A (`FR-CP-006 PGO`, `7598ad89`, `PREP_WORKERS=0`)**.
+   - **Source preservation:** Keep the **P1-5 immutable SRT walker safety fix (`0829676c`)** (zero runtime cost when `PREP=0`, fixes real cross-modifying-code hazard for default-ON Look-Ahead L2).
+   - **Default policy:** Keep `ORDER1886_PREP_WORKERS=0` (OFF by default; do not enable in release/owner packages). Any future PGO build on `0829676c` (only after owner GO) should be trained cleanly with verified `ORDER1886_UPSCALER=off` and `ORDER1886_PREP_WORKERS=0`.
+
+### 7.4 Permanent Benchmark Configuration-Verification Rule
+Every future benchmark run MUST verify directly from `runtime-stdout.log` (never inferred from env vars or `.ini`):
+1. `Upscaler: off; presenting with FSR 1` and **`0` DLSS dispatch lines** (using `ORDER1886_UPSCALER=off`, NOT `ORDER1886_TSR_PROVIDER`).
+2. `Render size:` and output resolution match intended dimensions.
+3. `VideoOut: vblank 480 Hz, frame limit 0 FPS` (requires `ORDER1886_SETTINGS_MENU=0, ORDER1886_FPS_LIMIT=0, ORDER1886_VBLANK_HZ=480`; with `ORDER1886_SETTINGS_MENU=1`, `fps_limit=0` clamps to `min(refresh, 120)`).
+4. `VideoOut: native frame pacing off, native thread sync on` (using `ORDER1886_NATIVE_FRAME_PACING=0`, NOT `ORDER1886_FRAME_PACING`, plus `ORDER1886_WAKE=1`).
+5. `Swapchain: VSync off (Mailbox)`.
+6. `GPU: draw preparation workers:` matches the intended leg count.
