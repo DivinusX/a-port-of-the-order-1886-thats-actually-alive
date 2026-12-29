@@ -1,7 +1,8 @@
 # Handoff
 
-## PROJECT FORGE: CP-003 test copy ready, waiting for the owner's play test (2026-12-28)
+## PROJECT FORGE: CP-003 test copy feels faster to the owner; stage 3 waits for approval (2026-12-28)
 
+- Stage 3 gate: a faster shader marker search could save about 3.3% (2.5 to 4.2%). Not implemented. [Gate](docs/forge/FORGE_STAGE3_GATE.md).
 - Owner kit B is `v0.2.86-tsr-preview.7`: TSR with LTO and PGO, frame time -10.9% against preview.6 in the street. [Report](docs/forge/FORGE_CP003_TEST_COPY.md).
 - Branch `research/forge-cp003-tsr-pgo`, worktree `C:\Projects\order1886-forge`. Local only. Previous B: `C:\Projects\order1886-tsr-evidence\kit-B-preview6`.
 - The first run after a rest is several FPS faster on this laptop: discard it in comparisons.
