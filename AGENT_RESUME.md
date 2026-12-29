@@ -1,6 +1,8 @@
 # AGENT_RESUME: PROJECT FORGE II (current)
 
-**Current: `FR-CP-003` (shutdown safety + `BENCH-CH06-S01-OTH` baseline) and `FR-CP-004` (Phase 1 behind `ORDER1886_FORGE_RENDERER=1`, default OFF) COMPLETE and independently AI-reviewed on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). STOPPED at owner gate — do not start FR-CP-005 without GO.** Matched OTH A/B (LTO ON, PGO off): `44.96` -> `54.23 FPS` (`-17.1%` frame time), VVL 0 errors, visually identical. Read [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md). Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`.
+**Current: `FR-CP-005` COMPLETE (2026-12-29) on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). STOPPED at owner gate — do not start FR-CP-006 without GO.** Phase 1 (`d0268a3f` / `667b4c95`, LTO ON, PGO off) confirmed on OTH (`46.51` -> **`54.21 FPS`**, `-14.5%` p50), street (`51.13` -> **`54.40 FPS`**), 8-thread (`53.40 FPS`), and `VAL=1` (0 VUID errors). All three FR-CP-005 candidates (`DESC_TEMPLATE`, `BUF_FAST`, `BARRIER_FAST`) were independently AI-reviewed, rejected (`DESC_TEMPLATE` faulted in `nvoglv64.dll`; `BUF_FAST`/`BARRIER_FAST` showed no gain over `p1`), and reverted cleanly. Read [FR_CP005_STAGE_B_REPORT.md](docs/forge2/FR_CP005_STAGE_B_REPORT.md). Seal: `C:\Projects\FORGE2-FR-CP005-RECOVERY-20261229`.
+
+**Prior:** `FR-CP-003` (shutdown safety + `BENCH-CH06-S01-OTH` baseline) and `FR-CP-004` (Phase 1 behind `ORDER1886_FORGE_RENDERER=1`, default OFF) COMPLETE and independently AI-reviewed on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). Matched OTH A/B (LTO ON, PGO off): `44.96` -> `54.23 FPS` (`-17.1%` frame time), VVL 0 errors, visually identical. Read [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md). Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`.
 
 Prior migration baseline: [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md) (`ab9443d9`).
 

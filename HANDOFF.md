@@ -1,5 +1,21 @@
 # Handoff
 
+## FORGE2-FR-CP005: Phase 1 confirmed & hardened; Stage B candidates rejected & reverted — STOP AT OWNER GATE (2026-12-29)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (game source cleanly reverted to accepted Phase 1 `d0268a3f`; local only; copy B untouched).
+- **Phase 1 confirmed (`667b4c95ea62b521`, LTO ON, PGO off, `78/78` native tests):**
+  - `BENCH-CH06-S01-OTH`: `FORGE=0` `46.51 FPS` (`p50=21.437 ms`) -> `FORGE=1` **`54.21 FPS`** (`p50=18.327 ms`, **`+16.6%` FPS / `-14.5%` p50**), 1% low `36.76` -> `44.82`, `exit=0 close=GRACEFUL`.
+  - Secondary street (`forge_run.py`): `51.13` -> **`54.40 FPS`** (**`+6.4%` FPS / `-5.9%` p50**).
+  - 8-thread affinity (`AFFINITY=0xFF`): `53.40 FPS` (`p50=18.622 ms`), GRACEFUL.
+  - Vulkan validation (`VAL=1`): **0** `VUID-` / `Validation Error` / `UNSAFE_SHUTDOWN`, GRACEFUL.
+- **FR-CP-005 candidates evaluated, independently AI-reviewed (`2583214b`, 2 P1 + 4 P2 fixed), benchmarked, and REJECTED (reverted):**
+  - `FR-CP-005A` (`VkDescriptorUpdateTemplate`): **CRASH** in `nvoglv64.dll+0xeda73b` before window creation -> rejected.
+  - `FR-CP-005B` (HTILE seqlock + `HtileEnabled()` guard): `52.92` vs `p1` `55.14 FPS` -> under 3% bar, rejected.
+  - `FR-CP-005C` (inline `Runtime::Transit` read-only no-op): `53.44` vs `p1` `55.14 FPS` -> under 3% bar, rejected.
+  - `B+C` combined: `53.15` vs `p1` `55.14 FPS`, `VAL=1` 0 errors -> under 3% bar, rejected.
+- **Report:** [FR_CP005_STAGE_B_REPORT.md](docs/forge2/FR_CP005_STAGE_B_REPORT.md). **Seal:** `C:\Projects\FORGE2-FR-CP005-RECOVERY-20261229`.
+- **Next action (needs owner GO):** `FR-CP-006` — evaluate fresh PGO (excluding `BENCH-CH06-S01-OTH`) on top of Phase 1 and/or profile `SynchronizeMemory`/`ForEachUploadRange` inside Stage B `buf` (`2.04 µs/draw`).
+
 ## FORGE2-FR-CP003 & FR-CP004: Shutdown safety, OTH baseline & Phase 1 prototype COMPLETE — STOP AT OWNER GATE (2026-12-28)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (local only; nothing pushed/merged/tagged; copy B untouched).

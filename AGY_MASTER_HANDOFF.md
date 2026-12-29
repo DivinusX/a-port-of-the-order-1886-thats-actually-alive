@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-003 (safety + OTH baseline) and FR-CP-004 (Phase 1 prototype) COMPLETE** (2026-12-28), independently AI-reviewed (1 P0 + 2 P1 fixed). **STOPPED at owner gate before FR-CP-005.** Matched OTH A/B (`ORDER1886_FORGE_RENDERER=0` vs `1`, LTO ON, PGO off): `44.96` -> `54.23 FPS` (`-17.1%` frame time), VVL 0 errors. Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`. |
+| Project state | **FR-CP-005 COMPLETE** (2026-12-29), **STOPPED at owner gate before FR-CP-006.** Phase 1 (`d0268a3f` / `667b4c95`, LTO ON, PGO off) confirmed on OTH (`46.51` -> **`54.21 FPS`**, `-14.5%` p50), street (`51.13` -> **`54.40 FPS`**), 8-thread (`53.40 FPS`), and `VAL=1` (0 VUID errors). All three FR-CP-005 candidates (`DESC_TEMPLATE`, `BUF_FAST`, `BARRIER_FAST`) were independently AI-reviewed (2 P1 + 4 P2 fixed), rejected (`DESC_TEMPLATE` faulted in `nvoglv64.dll`; `BUF_FAST`/`BARRIER_FAST` <3% bar), and reverted cleanly. Seal: `C:\Projects\FORGE2-FR-CP005-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** wait for the owner's GO on `FR-CP-005` (Stage B focus: `VkDescriptorUpdateTemplate` + Stage B hot paths, plus street & 8-thread checks). See [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md).
+**Exact next action:** wait for the owner's GO on `FR-CP-006` (fresh PGO excluding `BENCH-CH06-S01-OTH` on top of Phase 1, and/or profiling `SynchronizeMemory`/`ForEachUploadRange` in Stage B `buf`). See [FR_CP005_STAGE_B_REPORT.md](docs/forge2/FR_CP005_STAGE_B_REPORT.md).
 
 ## 1. Permanent owner rules
 
