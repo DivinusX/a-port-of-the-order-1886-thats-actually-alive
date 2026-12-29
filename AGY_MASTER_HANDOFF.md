@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-001 and FR-CP-002 COMPLETE** (2026-12-28), independently AI-reviewed (all P0/P1 resolved). **STOPPED at owner architectural decision gate** — no launch, no build, no renderer code yet. Verdict: **CONDITIONAL GO** (Candidate E, targeted Stage A/B modernization behind `ORDER1886_FORGE_RENDERER=1`). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`. |
+| Project state | **FR-CP-003 (safety + OTH baseline) and FR-CP-004 (Phase 1 prototype) COMPLETE** (2026-12-28), independently AI-reviewed (1 P0 + 2 P1 fixed). **STOPPED at owner gate before FR-CP-005.** Matched OTH A/B (`ORDER1886_FORGE_RENDERER=0` vs `1`, LTO ON, PGO off): `44.96` -> `54.23 FPS` (`-17.1%` frame time), VVL 0 errors. Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** wait for the owner's GO on Phase 0 (`BENCH-CH06-S01-OTH` 4-leg baseline diagnostic + `FR-CP-003-SAFETY` deterministic shutdown) and Phase 1 (`FR-CP-004` smallest meaningful prototype). All 8 deliverables under `docs/forge2/` are complete and committed locally.
+**Exact next action:** wait for the owner's GO on `FR-CP-005` (Stage B focus: `VkDescriptorUpdateTemplate` + Stage B hot paths, plus street & 8-thread checks). See [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md).
 
 ## 1. Permanent owner rules
 

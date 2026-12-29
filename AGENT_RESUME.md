@@ -1,6 +1,6 @@
 # AGENT_RESUME: PROJECT FORGE II (current)
 
-**Current: `FR-CP-001` (audit) and `FR-CP-002` (design) COMPLETE and independently AI-reviewed on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). STOPPED at owner approval gate — no launches, no builds, no renderer code yet.** Verdict: **CONDITIONAL GO** (Candidate E, behind `ORDER1886_FORGE_RENDERER=1` OFF by default). Read [FR_CP002_RENDERER_DESIGN.md](docs/forge2/FR_CP002_RENDERER_DESIGN.md) and [IMPLEMENTATION_ROADMAP.md](docs/forge2/IMPLEMENTATION_ROADMAP.md). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`.
+**Current: `FR-CP-003` (shutdown safety + `BENCH-CH06-S01-OTH` baseline) and `FR-CP-004` (Phase 1 behind `ORDER1886_FORGE_RENDERER=1`, default OFF) COMPLETE and independently AI-reviewed on `research/forge2-renderer` (`C:\Projects\order1886-forge2`). STOPPED at owner gate — do not start FR-CP-005 without GO.** Matched OTH A/B (LTO ON, PGO off): `44.96` -> `54.23 FPS` (`-17.1%` frame time), VVL 0 errors, visually identical. Read [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md). Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`.
 
 Prior migration baseline: [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md) (`ab9443d9`).
 

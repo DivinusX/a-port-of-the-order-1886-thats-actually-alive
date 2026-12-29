@@ -1,5 +1,14 @@
 # Handoff
 
+## FORGE2-FR-CP003 & FR-CP004: Shutdown safety, OTH baseline & Phase 1 prototype COMPLETE — STOP AT OWNER GATE (2026-12-28)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (local only; nothing pushed/merged/tagged; copy B untouched).
+- **FR-CP-003 (Shutdown safety + OTH baseline):** Independent shutdown hardening (`9e5fd2d3` + review P0 fix) across window close, `atexit`, and GPU assert paths + FSR 4 timeline-semaphore slot pacing. `BENCH-CH06-S01-OTH` established (`4,381` draws/frame, 100% CPU-bound; DLSS OFF `45.74 FPS`, DLSS TSR `1280->1920` `46.41 FPS`, no TSR CPU regression). Seal: `C:\Projects\FORGE2-FR-CP003-RECOVERY-20261229`. Report: [FR_CP003_SAFETY_AND_OTH_BASELINE.md](docs/forge2/FR_CP003_SAFETY_AND_OTH_BASELINE.md).
+- **FR-CP-004 (Phase 1 behind `ORDER1886_FORGE_RENDERER=1`, default OFF):** Implemented `ShaderBinaryCache` (`feb2223c`), `RegDirty` word-bitmask + conditional hashing (`c88f83df`), and safe `TextureSetMemo` revival (`b8dfeda4`), plus P0/P1 fixes from independent AI code review.
+  - **Matched OFF vs ON on `BENCH-CH06-S01-OTH` (same binary `92af649d07e33c1f`, LTO ON, PGO off, AC mains, NTS ON):** **`44.96` -> `54.23 FPS` (`+20.6%` FPS / `-17.1%` p50 frame time, `-3.77 ms`)**, `1% low` `37.15` -> `44.60 FPS`, `TextureSetMemo` `95.4%` hit rate (`0` -> `108,927` hits), VVL **0 errors**, visually identical, `78/78` native + 3 new unit tests + `835` Python (0 new fails).
+  - Report: [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md). Seal: `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`.
+- **Next action (needs owner GO):** `FR-CP-005` (Stage B focus: Vulkan 1.1 `VkDescriptorUpdateTemplate` + Stage B hot paths, since Stage A now waits 47.4% for Stage B in OTH; plus street & 8-thread checks).
+
 ## FORGE2-FR-CP001-002: Architecture audit & replacement design complete — STOP AT OWNER GATE (2026-12-28)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (game code unchanged from `bd8116e5` / preview.8).

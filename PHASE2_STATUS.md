@@ -1,6 +1,8 @@
 # PROJECT FORGE II / TSR status
 
-**PROJECT FORGE II (`FR-CP-001` audit, `FR-CP-002` design): COMPLETE, independently AI-reviewed (all P0/P1 findings resolved), STOPPED at owner architectural approval gate.** Recommendation: **CONDITIONAL GO** (Candidate E: targeted data-oriented Stage A/B modernization behind `ORDER1886_FORGE_RENDERER=1` OFF by default; no full rewrite). See [FR_CP001_ARCHITECTURE_AUDIT.md](docs/forge2/FR_CP001_ARCHITECTURE_AUDIT.md), [FR_CP002_RENDERER_DESIGN.md](docs/forge2/FR_CP002_RENDERER_DESIGN.md), and [IMPLEMENTATION_ROADMAP.md](docs/forge2/IMPLEMENTATION_ROADMAP.md). Seal: `C:\Projects\FORGE2-FR-CP001-002-RECOVERY-20261229`.
+**PROJECT FORGE II (`FR-CP-003` safety + OTH baseline, `FR-CP-004` Phase 1 prototype): COMPLETE, independently AI-reviewed (1 P0 + 2 P1 fixed), STOPPED at owner gate.** Matched `BENCH-CH06-S01-OTH` A/B (same LTO non-PGO binary, `ORDER1886_FORGE_RENDERER=0` vs `1`): **`44.96` -> `54.23 FPS` (`-17.1%` frame time / `-3.77 ms`)**, `TextureSetMemo` `95.4%` hits, VVL 0 errors, visually identical. Reports: [FR_CP003_SAFETY_AND_OTH_BASELINE.md](docs/forge2/FR_CP003_SAFETY_AND_OTH_BASELINE.md), [FR_CP004_PHASE1_REPORT.md](docs/forge2/FR_CP004_PHASE1_REPORT.md). Seals: `C:\Projects\FORGE2-FR-CP003-RECOVERY-20261229`, `C:\Projects\FORGE2-FR-CP004-RECOVERY-20261229`.
+
+**PROJECT FORGE II (`FR-CP-001` audit, `FR-CP-002` design):** COMPLETE and accepted (CONDITIONAL GO for Candidate E).
 
 Prior migration checkpoint (`FORGE2-AGY-MIGRATION-CP-001`): verified clean at `ab9443d9`. See [AGY_MASTER_HANDOFF.md](AGY_MASTER_HANDOFF.md).
 
