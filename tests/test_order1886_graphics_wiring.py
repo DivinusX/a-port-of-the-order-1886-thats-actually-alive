@@ -73,8 +73,17 @@ class GraphicsWiringTests(unittest.TestCase):
         env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state',
                                             through_backend(launcher_values()), {})
         for name in ('BACKGROUND_WARMUP', 'PARALLEL_WARMUP', 'DEFERRED_READBACK', 'NATIVE_FRAME_PACING', 'WAKE',
-                     'COMPUTE_PIPE', 'FORGE_RENDERER'):
+                     'COMPUTE_PIPE', 'PREP_WORKERS'):
             self.assertEqual(env['ORDER1886_' + name], '0', name)
+
+    def test_forge_renderer_is_on_unless_the_player_turns_it_off(self):
+        # Settings saved before the switch existed get the default; a saved "off" is the rollback.
+        for saved, expected in (({}, '1'), ({'forge_renderer': False}, '0')):
+            with self.subTest(saved=saved), tempfile.TemporaryDirectory() as state:
+                launcher.save_settings(Path(state) / 'settings.json', saved)
+                settings = through_backend(launcher_values(**launcher.load_launch_settings(Path(state))))
+                env = order1886.runtime_environment(ROOT / 'out' / 'runtime.exe', ROOT / 'out' / 'state', settings, {})
+                self.assertEqual(env['ORDER1886_FORGE_RENDERER'], expected)
 
     def test_native_features_are_independent_and_saved(self):
         # Each switch reaches its own variable only; an inherited variable never turns one on.

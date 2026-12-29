@@ -128,17 +128,20 @@ read -r -a libraries <<< "$(pkg-config --libs vulkan sdl3 libavcodec libavutil l
 # GPU library (shadPS4 video core + drivers), built by CMake into out/gpu/libps4gpu.so.
 # ORDER1886_PGO: generate (instrumented build that writes pgo/ while the game runs), use, off.
 # Default: use the profile in pgo/ when there is one. ORDER1886_LTO=OFF disables link-time optimization.
+# Clang uses the versioned profile (gpu/profiles/linux), GCC the one in pgo/.
 pgo=${ORDER1886_PGO:-}
 if [[ -z $pgo ]]; then
     if [[ -n $(find pgo -name '*.gcda' -print -quit 2>/dev/null) ]]; then pgo=use; else pgo=off; fi
 fi
 mkdir -p pgo
+pgo_dir=$PWD/pgo
+if [[ $pgo == use && ${CXX:-} == *clang* ]]; then pgo_dir=$PWD/gpu/profiles/linux; fi
 # Required PS4 runtime submodules.
 if [[ ! -f gpu/third_party/xbyak/xbyak/xbyak.h || ! -f gpu/third_party/imgui/imgui.h ]]; then
     git submodule update --init --recursive
 fi
 cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DORDER1886_PGO="$pgo" \
-    -DORDER1886_LTO="${ORDER1886_LTO:-ON}" -DORDER1886_PGO_DIR="$PWD/pgo" >/dev/null
+    -DORDER1886_LTO="${ORDER1886_LTO:-ON}" -DORDER1886_PGO_DIR="$pgo_dir" >/dev/null
 echo "GPU library: PGO $pgo, LTO ${ORDER1886_LTO:-ON}"
 # A failed GPU build must stop here: an older libps4gpu.so would otherwise be used silently.
 if ! ninja -C out/gpu ps4gpu > out/gpu-build.log 2>&1; then

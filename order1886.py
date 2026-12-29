@@ -990,7 +990,8 @@ GRAPHICS_DEFAULTS = {'output_resolution': 'automatic', 'upscale_preset': 'native
                      'native_frame_pacing': False, 'native_thread_sync': False,
                      'compute_pipe': False,
                      # PROJECT FORGE: cheaper CPU preparation of each draw, same picture. Read once at launch.
-                     'forge_renderer': False,
+                     # On by default on both platforms (owner decision 2026-12-29); off is the rollback.
+                     'forge_renderer': True,
                      'sun_sync': 1, 'htile_expand': True,
                      # HDR10 output (#66): on/off applies at the next launch; paper white and peak
                      # (nits) and the highlight start (percent of SDR white) the runtime reads live.

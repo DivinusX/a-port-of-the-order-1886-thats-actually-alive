@@ -114,10 +114,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          # Release builds are LTO without PGO; say so explicitly instead of relying on defaults.
-          ORDER1886_LTO=ON ORDER1886_PGO=off bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
+          # LTO and the Linux profile (gpu/profiles/linux). A release tag needs one; branches build without it until then.
+          export ORDER1886_LTO=ON ORDER1886_PGO=use
+          if ! compgen -G 'gpu/profiles/linux/*.proftext' >/dev/null; then
+            [[ $GITHUB_REF_TYPE != tag ]] || { echo "::error::no Linux PGO profile: train and qualify one before a release"; exit 1; }
+            echo "::warning::no Linux PGO profile yet: this build is LTO only"; ORDER1886_PGO=off
+          fi
+          bash build.sh --test 2>&1 | tee out/order1886-native-build-and-cpu-tests.log
           ls -l out/order1886-runtime out/gpu/libps4gpu.so
-          # Fail if CMake fell back to a non-LTO build or enabled PGO.
+          # Fail if CMake fell back to a non-LTO build, or PGO is not what was asked for.
           bash packaging/linux/order1886-verify-lto.sh out/gpu out/order1886-native-build-and-cpu-tests.log
       - uses: actions/setup-go@v5
         with:
