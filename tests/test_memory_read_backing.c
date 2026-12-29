@@ -1,4 +1,16 @@
 #undef NDEBUG
+#include <string.h>
+/* Runs `interrupt` once, in the middle of the next copy. */
+static void (*interrupt)(void);
+static void *interrupted_memcpy(void *to, const void *from, size_t size) {
+    void (*run)(void)=interrupt; interrupt=NULL;
+    size_t half=run ? size/2 : 0;
+    memcpy(to,from,half);
+    if (run) run();
+    memcpy((char *)to+half,(const char *)from+half,size-half);
+    return to;
+}
+#define memcpy interrupted_memcpy
 #include "../src/runtime_memory.c"
 #include <assert.h>
 
@@ -93,8 +105,34 @@ static void split_backing_offsets(void) {
     }
 }
 
+/* Reads in a region found before take no lock. One that a remap overtakes must be made again:
+ * the released page is zeroed under it, so it would return half of each. */
+static void release_and_remap(void) {
+    write_lock();
+    memset(backing_base+5*PAGE,0,2*PAGE); vmas[0].phys=PAGE;
+    write_unlock();
+}
+static void overtaken_reads(void) {
+    unsigned char out[2*PAGE];
+    for (size_t i=0;i<2*PAGE;++i) { backing_base[PAGE+i]=(unsigned char)(i%251); backing_base[5*PAGE+i]=(unsigned char)(i%241); }
+    write_lock();
+    vma_count=0;
+    assert(!vma_insert(0,(Vma){base,base+2*PAGE,KIND_DIRECT,3,0,5*PAGE}));
+    write_unlock();
+    for (int repeat=0;repeat<2;++repeat) { /* the second read uses the cached region */
+        runtime_memory_read_backing(base+PAGE+13,out,100);
+        for (size_t i=0;i<100;++i) assert(out[i]==(PAGE+13+i)%241);
+    }
+    runtime_memory_read_backing(base+PAGE+13,out,PAGE); /* ends past the region */
+    for (size_t i=0;i<PAGE;++i) assert(out[i]==(i<PAGE-13 ? (PAGE+13+i)%241 : 0));
+    interrupt=release_and_remap;
+    runtime_memory_read_backing(base,out,2*PAGE);
+    assert(!interrupt);
+    for (size_t i=0;i<2*PAGE;++i) assert(out[i]==i%251);
+}
+
 int main(void) {
-    fixture(); sparse_and_protected_reads(); concurrent_remaps(); split_backing_offsets();
+    fixture(); sparse_and_protected_reads(); concurrent_remaps(); split_backing_offsets(); overtaken_reads();
     puts("PASS: protected backing reads, sparse zero fill, remap and concurrency");
     return 0;
 }

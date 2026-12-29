@@ -251,6 +251,7 @@ private:
     std::mutex deferred_mutex;
     std::deque<DeferredBatch> deferred_readbacks; ///< oldest first
     RangeSet pending_readbacks; ///< GPU bytes of deferred_readbacks (guarded by deferred_mutex)
+    std::atomic<u64> pending_generation{0}; ///< changes with pending_readbacks, before the lock is released
     std::atomic<bool> has_pending_readbacks{false};
     bool deferred_readbacks_enabled = true; ///< ORDER1886_DEFER_BUFFER_READBACK=0 turns it off
     /// Set while binding a dispatch whose small output buffers the CPU reads back: under the

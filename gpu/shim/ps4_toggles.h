@@ -73,6 +73,7 @@ enum : std::uint64_t {
     SceneMipBias = 1ull << 57, ///< negative LOD bias of G-buffer samplers at reduced scene sizes
     DeferredReadbacks = 1ull << 58, ///< CPU writes beside GPU-written bytes skip the GPU wait
     ComputePipe = 1ull << 59,       ///< only with ORDER1886_COMPUTE_PIPE (off by default)
+    LockFreeConstantCopies = 1ull << 60, ///< also LOCK_FREE_BACKING_READS in src/runtime_memory.c
     // Bits 20-29 are used as raw debug toggles by the camera/object motion and the upscaler.
 };
 inline bool Disabled(std::uint64_t bit) {

@@ -654,7 +654,8 @@ bool BufferCache::DeferReadback(const Buffer* arena, VAddr device_addr, u64 size
             pending_readbacks.Add(item.addr, item.size);
         }
         deferred_readbacks.push_back(std::move(batch));
-        has_pending_readbacks.store(true, std::memory_order_relaxed);
+        pending_generation.fetch_add(1, std::memory_order_release);
+        has_pending_readbacks.store(true, std::memory_order_release);
     }
     memory_tracker->UnmarkRegionAsGpuModified(device_addr, size);
     return true;
@@ -699,6 +700,7 @@ void BufferCache::ApplyDeferredReadbacks() {
                     pending_readbacks.Add(item.addr, item.size);
                 }
             }
+            pending_generation.fetch_add(1, std::memory_order_release);
             has_pending_readbacks.store(!deferred_readbacks.empty(), std::memory_order_relaxed);
         }
     }
@@ -739,8 +741,20 @@ bool BufferCache::PendingReadback(VAddr addr, u64 size) {
     if (!has_pending_readbacks.load(std::memory_order_relaxed)) {
         return false;
     }
-    std::scoped_lock lock{deferred_mutex};
-    return pending_readbacks.Intersects(addr, size);
+    if (Ps4Toggle::Disabled(Ps4Toggle::LockFreeConstantCopies)) {
+        std::scoped_lock lock{deferred_mutex};
+        return pending_readbacks.Intersects(addr, size);
+    }
+    // Asked for every small buffer of every draw, while the set changes a few times per frame.
+    // A lock here makes the GPU thread wait until its previous constant copies have finished.
+    thread_local RangeSet ranges;
+    thread_local u64 generation = 0;
+    if (generation != pending_generation.load(std::memory_order_acquire)) {
+        std::scoped_lock lock{deferred_mutex};
+        ranges = pending_readbacks;
+        generation = pending_generation.load(std::memory_order_relaxed);
+    }
+    return ranges.Intersects(addr, size);
 }
 
 namespace {

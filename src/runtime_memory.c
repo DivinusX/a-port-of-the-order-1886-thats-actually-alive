@@ -803,6 +803,7 @@ void *runtime_low_map(size_t size, int prot) {
  * 1073741824 the lock-free UpdateImage path for clean, tracked images. */
 /* Bits 32 and up: the draw pipeline and related GPU thread work (gpu/shim/ps4_toggles.h). */
 uint64_t runtime_disabled_optimizations;
+#define LOCK_FREE_BACKING_READS (UINT64_C(1)<<60)
 /* Speculative readers of guest memory (GPU draw-preparation workers) register a recovery
  * point: a fault on that thread jumps back to it instead of terminating (probe.c). */
 __thread sigjmp_buf *runtime_fault_recover;
@@ -850,32 +851,9 @@ int runtime_memory_write_backing(uintptr_t address, const void *data, uint64_t s
     read_unlock();
     return ok;
 }
-/* Host uploads bypass guest/GPU protection to avoid faulting back into the recorder
- * they may be running on (theorder1886-port 3654b06). Hold mappings stable while copying. */
-void runtime_memory_read_backing(uintptr_t address, void *data, uint64_t size) {
-    if (!size) return;
-    unsigned char *out=data;
-    if (size>UINTPTR_MAX-address) { memset(out,0,size); return; }
-    read_lock();
-    for (uintptr_t at=address, end=address+size; at<end;) {
-        size_t i=vma_index(at);
-        if (i==vma_count) { memset(out+(at-address),0,end-at); break; }
-        if (vmas[i].start>at) {
-            uintptr_t gap=vmas[i].start<end ? vmas[i].start : end;
-            memset(out+(at-address),0,gap-at);
-            at=gap;
-            continue;
-        }
-        uint64_t n=(vmas[i].end<end ? vmas[i].end : end)-at;
-        if (vmas[i].kind==KIND_RESERVED) memset(out+(at-address),0,n);
-        else memcpy(out+(at-address),backing_base+vmas[i].phys+(at-vmas[i].start),n);
-        at+=n;
-    }
-    read_unlock();
-}
 /* Per-thread cache of recently found regions for the GPU's per-draw queries:
  * entries hold for as long as the table generation they were read at. */
-typedef struct { uint64_t generation; uintptr_t start, end; int kind; } CachedRegion;
+typedef struct { uint64_t generation; uintptr_t start, end; uint64_t phys; int kind; } CachedRegion;
 static __thread CachedRegion region_cache[8];
 static __thread unsigned region_cache_next;
 /* Image-base probes revisit more regions than the small interval cache holds. */
@@ -894,7 +872,41 @@ static const CachedRegion *cached_region(uintptr_t address) {
 static void cache_region(size_t i) {
     uint64_t generation=__atomic_load_n(&table_generation,__ATOMIC_ACQUIRE);
     if (i==vma_count || (generation & 1)) return;
-    region_cache[region_cache_next++ % 8]=(CachedRegion){generation,vmas[i].start,vmas[i].end,vmas[i].kind};
+    region_cache[region_cache_next++ % 8]=(CachedRegion){generation,vmas[i].start,vmas[i].end,vmas[i].phys,vmas[i].kind};
+}
+/* Host uploads bypass guest/GPU protection to avoid faulting back into the recorder
+ * they may be running on (theorder1886-port 3654b06). Mappings are stable while copying: by the
+ * lock, or, in a cached region, because the table generation is the same after the copy (writers
+ * make it odd first; the backing view itself is never unmapped, so a lost race only copies again). */
+void runtime_memory_read_backing(uintptr_t address, void *data, uint64_t size) {
+    if (!size) return;
+    unsigned char *out=data;
+    if (size>UINTPTR_MAX-address) { memset(out,0,size); return; }
+    const int lock_free=!(runtime_disabled_optimizations & LOCK_FREE_BACKING_READS);
+    const CachedRegion *c=lock_free ? cached_region(address) : NULL;
+    if (c && c->kind!=KIND_RESERVED && size<=c->end-address) {
+        const uint64_t generation=c->generation;
+        memcpy(out,backing_base+c->phys+(address-c->start),size);
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        if (__atomic_load_n(&table_generation,__ATOMIC_RELAXED)==generation) return;
+    }
+    read_lock();
+    for (uintptr_t at=address, end=address+size; at<end;) {
+        size_t i=vma_index(at);
+        if (i==vma_count) { memset(out+(at-address),0,end-at); break; }
+        if (vmas[i].start>at) {
+            uintptr_t gap=vmas[i].start<end ? vmas[i].start : end;
+            memset(out+(at-address),0,gap-at);
+            at=gap;
+            continue;
+        }
+        if (at==address && lock_free && !c) cache_region(i);
+        uint64_t n=(vmas[i].end<end ? vmas[i].end : end)-at;
+        if (vmas[i].kind==KIND_RESERVED) memset(out+(at-address),0,n);
+        else memcpy(out+(at-address),backing_base+vmas[i].phys+(at-vmas[i].start),n);
+        at+=n;
+    }
+    read_unlock();
 }
 /* Seqlock generation of the VMA table: odd during mutations, even once drop_range completes. */
 uint64_t runtime_memory_generation(void) {
