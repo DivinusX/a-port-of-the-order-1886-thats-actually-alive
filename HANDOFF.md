@@ -1,5 +1,21 @@
 # Handoff
 
+## FORGE2-FR-CP006: Fresh multi-chapter PGO re-qualification COMPLETE — STOP AT OWNER GATE (2026-12-29)
+
+- **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (accepted Phase 1 code `d0268a3f` / `7e45644f`; local only; copy B untouched).
+- **Binaries (`C:\Projects\order1886-forge-evidence\bin-fr-cp006\`):**
+  - `off.exe` (`LTO=ON`, `PGO=off`): `682190704c2910265dc340358edb4c5581e6e865df1c083b9a724b13e721847f`
+  - `generate.exe` (`LTO=ON`, `PGO=generate`): `bf69e206f376730796dcb9224e8ee93ac5967320683cc21e8bd6c7bd6cafdd5f`
+  - `use.exe` (`LTO=ON`, `PGO=use`): `7598ad89e3a97138500034272d05e57e17a4391cc05d731c3549df145f4a826c`
+  - Merged profile `pgo-fr-cp006\order1886.profdata` (`ch0` + `ch1` + `ch3`, **strictly excluding Chapter VI OTH and Chapter II street**): `b57e761c2fd2a2464acb503c5884209c99693307fa6606daef55ba96c0c3420a` (`3,082,080` B).
+- **Matched A/B (`ORDER1886_FORGE_RENDERER=1`, DLSS OFF, NTS ON, NFP OFF, `FPS_LIMIT=0`, AC mains):**
+  - **`BENCH-CH06-S01-OTH` (2 alternating pairs × 45 s, held out):** `off` `53.71 FPS` (`p50=18.497 ms`) -> **`use` `58.64 FPS`** (`59.02` peak, `p50=16.943 ms`, **`+9.2%` FPS / `-8.4%` p50**); cumulative vs `FORGE=0` (`46.51`): **`+26.1%` FPS / `-21.0%` p50**.
+  - **Street scene (1 pair × 45 s, held out):** `off` `54.15 FPS` (`p50=18.359 ms`) -> **`use` `60.24 FPS`** (`p50=16.440 ms`, **`+11.2%` FPS / `-10.5%` p50**); cumulative vs `FORGE=0` (`51.13`): **`+17.8%` FPS**.
+  - **Validation (`VAL=1`):** **0** `VUID-` / `Validation Error` / `UNSAFE_SHUTDOWN`, all legs `GRACEFUL`.
+- **Owner-test launcher:** `C:\Projects\order1886-forge-evidence\launch-fr-cp006-test.bat`.
+- **Report:** [FR_CP006_PGO_CONSOLIDATION.md](docs/forge2/FR_CP006_PGO_CONSOLIDATION.md). **Seal:** `C:\Projects\FORGE2-FR-CP006-RECOVERY-20261229`.
+- **Next action (needs owner GO):** Owner play test of `launch-fr-cp006-test.bat` + `FR-CP-007` (parallel preparation of eligible graphics work / release profile provenance & CI).
+
 ## FORGE2-FR-CP005: Phase 1 confirmed & hardened; Stage B candidates rejected & reverted — STOP AT OWNER GATE (2026-12-29)
 
 - **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer` (game source cleanly reverted to accepted Phase 1 `d0268a3f`; local only; copy B untouched).

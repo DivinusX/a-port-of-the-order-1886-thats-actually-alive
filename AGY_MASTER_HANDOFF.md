@@ -12,11 +12,11 @@ Labels: **[M]** measured, **[C]** read in code, **[O]** the owner's observation,
 | Open this workspace | `C:\Projects\order1886-forge2` |
 | Branch | `research/forge2-renderer`, from `62deeca3` |
 | Game code in it | identical to `bd8116e5`, the source of owner copy B (preview.8). Only documents were added |
-| Project state | **FR-CP-005 COMPLETE** (2026-12-29), **STOPPED at owner gate before FR-CP-006.** Phase 1 (`d0268a3f` / `667b4c95`, LTO ON, PGO off) confirmed on OTH (`46.51` -> **`54.21 FPS`**, `-14.5%` p50), street (`51.13` -> **`54.40 FPS`**), 8-thread (`53.40 FPS`), and `VAL=1` (0 VUID errors). All three FR-CP-005 candidates (`DESC_TEMPLATE`, `BUF_FAST`, `BARRIER_FAST`) were independently AI-reviewed (2 P1 + 4 P2 fixed), rejected (`DESC_TEMPLATE` faulted in `nvoglv64.dll`; `BUF_FAST`/`BARRIER_FAST` <3% bar), and reverted cleanly. Seal: `C:\Projects\FORGE2-FR-CP005-RECOVERY-20261229`. |
+| Project state | **FR-CP-006 COMPLETE** (2026-12-29), **STOPPED at owner gate before FR-CP-007.** Fresh multi-chapter PGO (`ch0`+`ch1`+`ch3`, `b57e761c...`, excluding OTH and street) on accepted Phase 1 (`7e45644f`, `LTO=ON`): **OTH `53.71 -> 58.64 FPS`** (`-8.4%` p50, peak `59.02`), **street `54.15 -> 60.24 FPS`** (`-10.5%` p50), `VAL=1` **0 VUID errors**. Cumulative vs `FORGE=0`: **+26.1% OTH / +17.8% street**. Seal: `C:\Projects\FORGE2-FR-CP006-RECOVERY-20261229`. |
 | Your task, word for word | [docs/forge2/OWNER_BRIEF_FORGE2.md](docs/forge2/OWNER_BRIEF_FORGE2.md) |
 | Why you are here | [docs/forge2/OWNER_MIGRATION_REQUEST.md](docs/forge2/OWNER_MIGRATION_REQUEST.md) |
 
-**Exact next action:** wait for the owner's GO on `FR-CP-006` (fresh PGO excluding `BENCH-CH06-S01-OTH` on top of Phase 1, and/or profiling `SynchronizeMemory`/`ForEachUploadRange` in Stage B `buf`). See [FR_CP005_STAGE_B_REPORT.md](docs/forge2/FR_CP005_STAGE_B_REPORT.md).
+**Exact next action:** owner play test of `C:\Projects\order1886-forge-evidence\launch-fr-cp006-test.bat`, then await GO on `FR-CP-007` (parallel preparation of eligible graphics work / release profile provenance & CI). See [FR_CP006_PGO_CONSOLIDATION.md](docs/forge2/FR_CP006_PGO_CONSOLIDATION.md).
 
 ## 1. Permanent owner rules
 
