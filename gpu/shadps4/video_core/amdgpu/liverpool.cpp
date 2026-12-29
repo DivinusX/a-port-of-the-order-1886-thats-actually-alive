@@ -1529,7 +1529,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
         rasterizer->RetireSubmission(); // prepared draws live until the recording thread is past
     }
     if (draw_prep) {
-        draw_prep->EndSubmission();
+        draw_prep->EndSubmission(regs, gfx_reg_checksum);
     }
     if (seq != NoSeq && Ps4Stats::enabled) {
         Ps4Stats::submissions.fetch_add(1, std::memory_order_relaxed);

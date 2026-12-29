@@ -957,6 +957,8 @@ bool PipelineCache::LoadPipelineStage(Serialization::Archive& ar, size_t stage) 
     auto [it_pgm, new_program] = program_cache.try_emplace(program->info.pgm_hash);
     if (new_program) {
         module = CompileSPV(spv, instance.GetDevice());
+        program->info_template = std::make_unique<Shader::Info>(program->info);
+        program->info_template->user_data = {};
         it_pgm.value() = std::move(program);
     } else {
         const auto& it = std::ranges::find(it_pgm.value()->modules, spec, &Program::Module::spec);
@@ -1322,6 +1324,8 @@ bool PipelineCache::MergeWarmStage(WarmStage& stage) {
     const auto it_pgm = program_cache.find(hash);
     if (it_pgm == program_cache.end()) {
         Program* program = stage.program.get();
+        program->info_template = std::make_unique<Shader::Info>(program->info);
+        program->info_template->user_data = {};
         stage.spec.info = &program->info;
         program->InsertPermut(stage.module, std::move(stage.spec), stage.perm_idx,
                               std::move(stage.effective_info));

@@ -84,7 +84,8 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
       host_markers_enabled{EmulatorSettings.IsVkHostMarkersEnabled()},
       guest_markers_enabled{EmulatorSettings.IsVkGuestMarkersEnabled()} {
     // Before the rasterizer is bound: Liverpool enqueues buffers only once it sees it.
-    draw_prep = std::make_unique<DrawPreparation>(pipeline_cache);
+    pipeline_cache.SetMappingGeneration(&mapped_ranges_generation);
+    draw_prep = std::make_unique<DrawPreparation>(pipeline_cache, &mapped_ranges_generation);
     pipeline_cache.SetOutOfMemoryCallback([this] {
         DrainDrawPipe();
         scheduler.Finish();
@@ -1006,9 +1007,7 @@ void Rasterizer::Draw(bool is_indexed, u32 index_offset, const PreparedDraw* pre
     const GraphicsPipeline* pipeline = pipeline_cache.GetGraphicsPipeline({}, prepared);
     const PreparedDraw* used_prepared = pipeline_cache.UsedPrepared();
     if (prepared) {
-        draw_prep->Count(pipeline != nullptr &&
-                         prepared->state.load(std::memory_order_acquire) == PreparedDraw::Ready &&
-                         prepared->reg_checksum == liverpool->gfx_reg_checksum);
+        draw_prep->Count(used_prepared != nullptr);
     }
     if (!pipeline) {
         return;
@@ -1896,7 +1895,8 @@ void Rasterizer::OnSubmit() {
 
 const PreparedStage* Rasterizer::FindPreparedStage(const Shader::Info& stage) const {
     // Sharps a draw-preparation worker read from the same flattened user data.
-    if (!bind_prepared || Ps4Toggle::Disabled(Ps4Toggle::PreparedResources)) {
+    if (!bind_prepared || Ps4Toggle::Disabled(Ps4Toggle::PreparedResources) ||
+        bind_prepared->mapping_gen != mapped_ranges_generation.load(std::memory_order_acquire)) {
         return nullptr;
     }
     for (u32 i = 0; i < bind_prepared->num_stages; ++i) {

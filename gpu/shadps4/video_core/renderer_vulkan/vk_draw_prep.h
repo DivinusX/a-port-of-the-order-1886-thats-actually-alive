@@ -74,6 +74,9 @@ struct PreparedVertexInputs {
     const Range* ranges;
     u32 count, num_ranges;
     u64 buffers_hash; ///< XXH3 of `buffers` (object motion stream identity)
+    const u32* fetch_code_addr{};
+    u32 fetch_code_size{};
+    u64 fetch_code_hash{};
     bool valid;
 };
 
@@ -81,6 +84,7 @@ struct PreparedDraw {
     enum : u32 { Pending = 0, Ready = 1, Unavailable = 2 };
     std::atomic<u32> state{Pending};
     u64 reg_checksum{};
+    u64 mapping_gen{};
     GraphicsPipelineKey key{};
     u32 num_stages{};
     std::array<PreparedStage, MaxShaderStages> stages{};
@@ -89,7 +93,37 @@ struct PreparedDraw {
 
 class DrawPreparation {
 public:
-    explicit DrawPreparation(PipelineCache& pipeline_cache);
+    /// Flattened user data and resource sharps of one submission: owned directly by
+    /// Submission from the first allocation so chunks never relocate or dangle on early exit.
+    struct FlatArena {
+        static constexpr size_t ChunkWords = 16 * 1024;
+        std::vector<std::unique_ptr<u32[]>> chunks;
+        size_t used = ChunkWords;
+
+        const u32* Append(const std::vector<u32>& data) {
+            return AppendArray(data.data(), data.size());
+        }
+
+        template <typename T>
+        const T* AppendArray(const T* data, size_t count) {
+            static_assert(std::is_trivially_copyable_v<T> && alignof(T) <= 8);
+            const size_t words = (count * sizeof(T) + sizeof(u32) - 1) / sizeof(u32);
+            used = (used + 1) & ~size_t(1);
+            if (chunks.empty() || words > ChunkWords - std::min(used, ChunkWords)) {
+                chunks.push_back(std::make_unique<u32[]>(std::max(ChunkWords, words)));
+                used = 0;
+            }
+            u32* dst = chunks.back().get() + used;
+            if (count) {
+                std::memcpy(dst, data, count * sizeof(T));
+            }
+            used += words;
+            return reinterpret_cast<const T*>(dst);
+        }
+    };
+
+    explicit DrawPreparation(PipelineCache& pipeline_cache,
+                             const std::atomic<u64>* mapping_gen = nullptr);
     ~DrawPreparation();
 
     DrawPreparation(const DrawPreparation&) = delete;
@@ -109,7 +143,7 @@ public:
     /// GPU thread: brackets the processing of submission `seq`. The first call hands the
     /// workers the exact register state and checksum they start replaying from.
     void BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg_checksum);
-    void EndSubmission();
+    void EndSubmission(const AmdGpu::Regs& regs, u64 reg_checksum);
 
     /// GPU thread: the prepared state for the next direct draw of the current submission.
     const PreparedDraw* NextDraw();
@@ -122,7 +156,7 @@ public:
         std::vector<u32> commands;
         std::unique_ptr<PreparedDraw[]> draws;
         u32 num_draws{};
-        std::vector<std::unique_ptr<u32[]>> flat_chunks; ///< from the claiming worker
+        FlatArena flat_arena; ///< owned directly by Submission from first allocation (no post-Ready move)
         u64 start_checksum{}, end_checksum{}; ///< set by the scanner
         AmdGpu::RegDelta delta;                ///< registers written, values at the end
         std::atomic<bool> scanned{false};
@@ -136,6 +170,7 @@ private:
     void Collect();
 
     PipelineCache& pipeline_cache;
+    const std::atomic<u64>* mapping_gen{};
     std::unique_ptr<AmdGpu::Regs> initial_regs; ///< state at the start of `baseline_seq`
     u64 initial_checksum{};
     u64 baseline_seq{};
@@ -144,6 +179,8 @@ private:
     std::unique_ptr<AmdGpu::Regs> tail_regs;
     u64 tail_seq{};
     u64 tail_checksum{};
+    u64 begin_checksum{}; ///< GPU thread checksum at BeginSubmission
+    u64 rebase_generation{}; ///< bumped whenever tail_regs is rebased; guarded by `mutex`
     u64 rebases = 0; ///< scanner restarts from the GPU thread state (ORDER1886_FRAME_STATS)
     bool baseline_ready{}; ///< guarded by `mutex`
     std::mutex mutex;

@@ -2,16 +2,19 @@
 // speculative draw preparation on worker threads (see vk_draw_prep.h).
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
+#include "ps4_assert_recover.h"
 #include "ps4_threads.h"
 #include "ps4_toggles.h"
 #include "common/thread.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "video_core/amdgpu/pm4_cmds.h"
+#include "video_core/page_manager.h"
 #include "video_core/renderer_vulkan/vk_draw_prep.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include <xxhash.h>
@@ -48,48 +51,96 @@ void ForEachPacket(std::span<const u32> commands, Func&& func) {
 }
 
 u32 DefaultWorkerCount() {
+    // Low-core protection (commit 730899a2): keep background prep workers off below 12 threads
+    // (covers 6-core / 8-thread affinity configs).
+    if (Ps4Threads::Available() < Ps4Threads::WakeMinThreads) {
+        return 0;
+    }
     if (const char* env = std::getenv("ORDER1886_PREP_WORKERS")) {
         return static_cast<u32>(std::clamp(std::atoi(env), 0, 16));
     }
-    // The Order baseline prepares resources on the executing GPU thread. Speculative
-    // SRT snapshots remain unverified; controlled runs with workers enabled hit malformed
-    // descriptors. Positive overrides remain available for diagnostic comparisons.
+    // OFF by default until qualified and authorized.
     return 0;
 }
 
-/// Flattened user data of one submission: chunks never move, so the GPU thread can read a
-/// prepared draw's data while the worker keeps appending.
-struct FlatArena {
-    static constexpr size_t ChunkWords = 16 * 1024;
-    std::vector<std::unique_ptr<u32[]>> chunks;
-    size_t used = ChunkWords;
-
-    const u32* Append(const std::vector<u32>& data) {
-        return AppendArray(data.data(), data.size());
+/// RAII guard preventing speculative worker faults from triggering ReadMemory / AB-BA deadlocks.
+struct ScopedRefusePageFaults {
+    bool prev;
+    ScopedRefusePageFaults() noexcept : prev(VideoCore::refuse_page_faults) {
+        VideoCore::refuse_page_faults = true;
     }
-
-    /// Trivially copyable elements, 8-byte aligned (sharps hold u64 bit fields).
-    template <typename T>
-    const T* AppendArray(const T* data, size_t count) {
-        static_assert(std::is_trivially_copyable_v<T> && alignof(T) <= 8);
-        const size_t words = (count * sizeof(T) + sizeof(u32) - 1) / sizeof(u32);
-        used = (used + 1) & ~size_t(1);
-        if (chunks.empty() || words > ChunkWords - std::min(used, ChunkWords)) {
-            chunks.push_back(std::make_unique<u32[]>(std::max(ChunkWords, words)));
-            used = 0;
-        }
-        u32* dst = chunks.back().get() + used;
-        if (count) {
-            std::memcpy(dst, data, count * sizeof(T));
-        }
-        used += words;
-        return reinterpret_cast<const T*>(dst);
+    ~ScopedRefusePageFaults() noexcept {
+        VideoCore::refuse_page_faults = prev;
     }
 };
 
+/// Matches Rasterizer::BuildsPipeline: skip resolves, fast-clear eliminates, and null primitives
+/// so speculative workers never read stale shader pointers on non-pipeline draws.
+bool RegsBuildPipeline(const AmdGpu::Regs& regs) noexcept {
+    using Mode = AmdGpu::ColorControl::OperationMode;
+    if (regs.color_control.mode == Mode::EliminateFastClear ||
+        regs.color_control.mode == Mode::FmaskDecompress ||
+        regs.color_control.mode == Mode::Resolve ||
+        regs.primitive_type == AmdGpu::PrimitiveType::None) {
+        return false;
+    }
+    if (regs.color_control.mode == Mode::Disable) {
+        const bool depth_copy =
+            regs.depth_render_override.force_z_dirty && regs.depth_render_override.force_z_valid &&
+            regs.depth_buffer.DepthValid() && regs.depth_buffer.DepthWriteValid() &&
+            regs.depth_buffer.DepthAddress() != regs.depth_buffer.DepthWriteAddress();
+        const bool stencil_copy =
+            regs.depth_render_override.force_stencil_dirty &&
+            regs.depth_render_override.force_stencil_valid && regs.depth_buffer.StencilValid() &&
+            regs.depth_buffer.StencilWriteValid() &&
+            regs.depth_buffer.StencilAddress() != regs.depth_buffer.StencilWriteAddress();
+        if (depth_copy || stencil_copy) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Lock-free speculative guest-memory read of VS vertex sharps + fetch shader code hash.
+/// Never siglongjmps over non-trivial C++ objects or locks.
+bool TryReadVertexInputsSpeculative(const Shader::Info& vs,
+                                    const Shader::Gcn::FetchShaderData& fetch,
+                                    std::array<AmdGpu::Buffer, 32>& out_buffers,
+                                    u32& out_count, const u32*& out_fetch_addr,
+                                    u32& out_fetch_size, u64& out_fetch_hash) noexcept {
+    if (fetch.attributes.size() > out_buffers.size()) {
+        return false;
+    }
+    sigjmp_buf recover;
+    sigjmp_buf* const before = runtime_fault_recover;
+    if (sigsetjmp(recover, 1)) {
+        runtime_fault_recover = before;
+        return false;
+    }
+    runtime_fault_recover = &recover;
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    const u32* code =
+        vs.has_fetch_shader ? Shader::Gcn::GetFetchShaderCode(vs, vs.fetch_shader_sgpr_base)
+                            : nullptr;
+    const u32 code_size = code ? fetch.size : 0u;
+    const u64 code_hash = (code && code_size) ? XXH3_64bits(code, code_size) : 0ull;
+    const u32 count = static_cast<u32>(fetch.attributes.size());
+    for (u32 i = 0; i < count; ++i) {
+        out_buffers[i] = fetch.attributes[i].GetSharp(vs);
+    }
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    runtime_fault_recover = before;
+    out_count = count;
+    out_fetch_addr = code;
+    out_fetch_size = code_size;
+    out_fetch_hash = code_hash;
+    return true;
+}
+
 /// Reads the stage's resource sharps from the worker's flattened user data, so the GPU thread
 /// only binds them (the sharp fetches and texture-description hashing were ~7% of it).
-void PrepareResources(const Shader::Info& info, PreparedStage& stage, FlatArena& arena) {
+void PrepareResources(const Shader::Info& info, PreparedStage& stage,
+                      DrawPreparation::FlatArena& arena) {
     thread_local std::vector<AmdGpu::Image> images;
     thread_local std::vector<u64> hashes;
     thread_local std::vector<AmdGpu::Sampler> samplers;
@@ -120,8 +171,19 @@ void PrepareResources(const Shader::Info& info, PreparedStage& stage, FlatArena&
 /// Rasterizer::BindVertexBuffers' pure part (GraphicsPipeline::GetVertexInputs for the dynamic
 /// vertex input path, and the merge of the stream memory into ranges).
 void PrepareVertexInputs(const Shader::Info& vs, const Shader::Gcn::FetchShaderData& fetch,
-                         const AmdGpu::Regs& regs, PreparedVertexInputs& out, FlatArena& arena) {
+                         const AmdGpu::Regs& regs, PreparedVertexInputs& out,
+                         DrawPreparation::FlatArena& arena) {
     using InstanceIdType = Shader::Gcn::VertexAttribute::InstanceIdType;
+    std::array<AmdGpu::Buffer, 32> raw_buffers{};
+    u32 raw_count = 0;
+    const u32* fetch_addr = nullptr;
+    u32 fetch_size = 0;
+    u64 fetch_hash = 0;
+    if (!TryReadVertexInputsSpeculative(vs, fetch, raw_buffers, raw_count, fetch_addr, fetch_size,
+                                        fetch_hash)) {
+        out.valid = false;
+        return;
+    }
     thread_local std::vector<vk::VertexInputAttributeDescription2EXT> attributes;
     thread_local std::vector<vk::VertexInputBindingDescription2EXT> bindings;
     thread_local std::vector<AmdGpu::Buffer> buffers;
@@ -133,9 +195,10 @@ void PrepareVertexInputs(const Shader::Info& vs, const Shader::Gcn::FetchShaderD
     ranges.clear();
     merged.clear();
     range_index.clear();
-    for (const auto& attrib : fetch.attributes) {
+    for (u32 idx = 0; idx < raw_count; ++idx) {
+        const auto& attrib = fetch.attributes[idx];
         const auto step_rate = attrib.GetStepRate();
-        const auto buffer = attrib.GetSharp(vs);
+        const auto buffer = raw_buffers[idx];
         // The V# may come from user data the guest is still writing: an unknown format leaves
         // the inputs to the GPU thread, which reads them once the draw is submitted (the
         // assertion in SurfaceFormat stopped the process here).
@@ -192,13 +255,17 @@ void PrepareVertexInputs(const Shader::Info& vs, const Shader::Gcn::FetchShaderD
     out.num_ranges = static_cast<u32>(merged.size());
     out.buffers_hash =
         buffers.empty() ? 0 : XXH3_64bits(buffers.data(), buffers.size() * sizeof(AmdGpu::Buffer));
+    out.fetch_code_addr = fetch_addr;
+    out.fetch_code_size = fetch_size;
+    out.fetch_code_hash = fetch_hash;
     out.valid = true;
 }
 
 } // namespace
 
-DrawPreparation::DrawPreparation(PipelineCache& pipeline_cache_)
-    : pipeline_cache{pipeline_cache_} {
+DrawPreparation::DrawPreparation(PipelineCache& pipeline_cache_,
+                                 const std::atomic<u64>* mapping_gen_)
+    : pipeline_cache{pipeline_cache_}, mapping_gen{mapping_gen_} {
     worker_count = DefaultWorkerCount();
     if (worker_count) {
         scanner = std::jthread([this](std::stop_token stop) { ScannerLoop(stop); });
@@ -251,6 +318,7 @@ void DrawPreparation::Enqueue(u64 seq, std::shared_ptr<Submission> submission) {
 void DrawPreparation::BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg_checksum) {
     current_draw = 0;
     current.reset();
+    begin_checksum = reg_checksum;
     if (!Enabled()) {
         return;
     }
@@ -275,6 +343,7 @@ void DrawPreparation::BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg
         while (!submissions.empty() && submissions.front()->seq < seq) {
             submissions.pop_front();
         }
+        ++rebase_generation;
         ++rebases;
         cv.notify_all();
     }
@@ -284,10 +353,34 @@ void DrawPreparation::BeginSubmission(u64 seq, const AmdGpu::Regs& regs, u64 reg
     }
 }
 
-void DrawPreparation::EndSubmission() {
+void DrawPreparation::EndSubmission(const AmdGpu::Regs& regs, u64 reg_checksum) {
     if (current) {
+        const u64 finished_seq = current->seq;
+        const bool diverged =
+            current->scanned.load(std::memory_order_acquire) &&
+            (current->start_checksum != begin_checksum || current->end_checksum != reg_checksum);
         current->gpu_done.store(true, std::memory_order_release);
         current.reset();
+        if (diverged) {
+            // B-P0-6: IndirectBuffer, CondExec, or compute SetShReg diverged the scanner's
+            // checksum from Stage A. Rebase tail_regs immediately so the next submission recovers.
+            std::scoped_lock lk{mutex};
+            *tail_regs = regs;
+            tail_seq = finished_seq + 1;
+            tail_checksum = reg_checksum;
+            while (!submissions.empty() && submissions.front()->seq <= finished_seq) {
+                submissions.pop_front();
+            }
+            for (auto& sub : submissions) {
+                if (sub->seq >= tail_seq) {
+                    sub->scanned.store(false, std::memory_order_relaxed);
+                    sub->claimed.store(false, std::memory_order_relaxed);
+                }
+            }
+            ++rebase_generation;
+            ++rebases;
+            cv.notify_all();
+        }
     }
     if (Enabled()) {
         Collect();
@@ -331,6 +424,7 @@ void DrawPreparation::ScannerLoop(std::stop_token stop) {
     std::unique_ptr<AmdGpu::Regs> regs;
     u64 checksum = 0;
     u64 next_seq = 0;
+    u64 seen_rebase = 0;
     {
         std::unique_lock lk{mutex};
         cv.wait(lk, stop, [&] { return baseline_ready; });
@@ -340,28 +434,32 @@ void DrawPreparation::ScannerLoop(std::stop_token stop) {
         regs = std::make_unique<AmdGpu::Regs>(*initial_regs);
         checksum = initial_checksum;
         next_seq = baseline_seq;
+        seen_rebase = rebase_generation;
     }
     AmdGpu::RegDirty dirty;
     while (!stop.stop_requested()) {
         std::shared_ptr<Submission> submission;
+        u64 scan_rebase = 0;
         {
             std::unique_lock lk{mutex};
             cv.wait(lk, stop, [&] {
-                return next_seq < tail_seq ||
+                return seen_rebase != rebase_generation || next_seq < tail_seq ||
                        (!submissions.empty() && submissions.back()->seq >= next_seq);
             });
             if (stop.stop_requested()) {
                 return;
             }
-            if (next_seq < tail_seq) {
+            if (seen_rebase != rebase_generation || next_seq < tail_seq) {
                 // Rebased by the GPU thread: continue from its state.
                 *regs = *tail_regs;
                 checksum = tail_checksum;
                 next_seq = tail_seq;
+                seen_rebase = rebase_generation;
                 continue;
             }
             // Unscanned buffers are only collected by a rebase, so `next_seq` is still queued.
             submission = submissions[next_seq - submissions.front()->seq];
+            scan_rebase = seen_rebase;
         }
         submission->start_checksum = checksum;
         dirty.Clear();
@@ -372,6 +470,9 @@ void DrawPreparation::ScannerLoop(std::stop_token stop) {
         submission->end_checksum = checksum;
         {
             std::scoped_lock lk{mutex};
+            if (scan_rebase != rebase_generation) {
+                continue; // rebased while scanning; discard stale result
+            }
             submission->scanned.store(true, std::memory_order_release);
         }
         ++next_seq;
@@ -382,27 +483,34 @@ void DrawPreparation::ScannerLoop(std::stop_token stop) {
 void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
     Common::SetCurrentThreadName(("ps4:DrawPrep" + std::to_string(index)).c_str());
     Ps4Threads::MakeBackground();
+    Ps4AssertRecover::instead = Ps4AssertRecover::Throw;
     auto regs = std::make_unique<AmdGpu::Regs>();
     constexpr u64 NoPosition = ~0ull;
     u64 position = NoPosition; ///< `regs` holds the state at the start of this buffer
+    u64 seen_rebase = 0;
     PipelineSelection sel{};
     sel.regs = regs.get();
     PrepWorker prep_worker{};
     sel.worker = &prep_worker;
-    FlatArena arena;
     std::vector<std::shared_ptr<Submission>> path;
 
-    // The nearest scanned buffer the GPU thread has not reached and no worker has claimed.
+    // Prefer a scanned buffer strictly ahead of Stage A; fall back to `seq == gpu` only if needed.
     const auto claimable = [&]() -> std::shared_ptr<Submission> {
         const u64 gpu = gpu_seq.load(std::memory_order_acquire);
+        std::shared_ptr<Submission> current_gpu_sub;
         for (const auto& submission : submissions) {
             if (submission->seq >= gpu && submission->seq >= tail_seq &&
                 submission->scanned.load(std::memory_order_acquire) &&
                 !submission->claimed.load(std::memory_order_relaxed)) {
-                return submission;
+                if (submission->seq > gpu) {
+                    return submission;
+                }
+                if (!current_gpu_sub) {
+                    current_gpu_sub = submission;
+                }
             }
         }
-        return {};
+        return current_gpu_sub;
     };
 
     while (!stop.stop_requested()) {
@@ -419,10 +527,12 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
             }
             target->claimed.store(true, std::memory_order_relaxed);
             // Buffers between this worker's state and the target: their deltas. A position
-            // already collected (or past the target) restarts from the queue's tail state.
-            if (position == NoPosition || position < tail_seq || position > target->seq) {
+            // already collected (or invalidated by a rebase) restarts from the queue's tail state.
+            if (seen_rebase != rebase_generation || position == NoPosition ||
+                position < tail_seq || position > target->seq) {
                 *regs = *tail_regs;
                 position = tail_seq;
+                seen_rebase = rebase_generation;
             }
             const u64 front = submissions.front()->seq;
             path.clear();
@@ -436,7 +546,7 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
         path.clear();
         u64 checksum = target->start_checksum;
         u32 ordinal = 0;
-        arena = FlatArena{};
+        auto& arena = target->flat_arena;
         ForEachPacket(target->commands, [&](const AmdGpu::PM4Header* header) {
             AmdGpu::Liverpool::ApplyGraphicsRegisterPacket(*regs, header, checksum);
             if (!IsDirectDraw(header->type3.opcode)) {
@@ -446,41 +556,57 @@ void DrawPreparation::WorkerLoop(std::stop_token stop, u32 index) {
             if (ordinal < target->num_draws &&
                 target->seq >= gpu_seq.load(std::memory_order_acquire)) {
                 auto& draw = target->draws[ordinal];
-                prep_worker.stages.clear();
-                prep_worker.failed = false;
-                sel.draw_indirect_params = {};
-                if (pipeline_cache.PrepareGraphicsPipeline(sel)) {
-                    draw.reg_checksum = checksum;
-                    draw.key = sel.graphics_key;
-                    draw.num_stages = static_cast<u32>(prep_worker.stages.size());
-                    for (u32 i = 0; i < draw.num_stages; ++i) {
-                        const auto& stage = prep_worker.stages[i];
-                        draw.stages[i] = {
-                            .program = stage.program,
-                            .info = stage.info,
-                            .hash = stage.hash,
-                            .hw_stage = stage.hw_stage,
-                            .pgm_base = stage.pgm_base,
-                            .flat = arena.Append(*stage.flat),
-                            .flat_size = static_cast<u32>(stage.flat->size()),
-                        };
-                        PrepareResources(prep_worker.infos.at(stage.info), draw.stages[i],
-                                         arena);
+                if (!RegsBuildPipeline(*regs)) {
+                    draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
+                    ++ordinal;
+                    return;
+                }
+                try {
+                    ScopedRefusePageFaults refuse_faults;
+                    const u64 map_gen =
+                        mapping_gen ? mapping_gen->load(std::memory_order_acquire) : 0ull;
+                    prep_worker.stages.clear();
+                    prep_worker.failed = false;
+                    sel.draw_indirect_params = {};
+                    if (pipeline_cache.PrepareGraphicsPipeline(sel)) {
+                        draw.reg_checksum = checksum;
+                        draw.mapping_gen = map_gen;
+                        draw.key = sel.graphics_key;
+                        draw.num_stages = static_cast<u32>(prep_worker.stages.size());
+                        for (u32 i = 0; i < draw.num_stages; ++i) {
+                            const auto& stage = prep_worker.stages[i];
+                            draw.stages[i] = {
+                                .program = stage.program,
+                                .info = stage.info,
+                                .hash = stage.hash,
+                                .hw_stage = stage.hw_stage,
+                                .pgm_base = stage.pgm_base,
+                                .flat = arena.Append(*stage.flat),
+                                .flat_size = static_cast<u32>(stage.flat->size()),
+                            };
+                            PrepareResources(prep_worker.infos.at(stage.info), draw.stages[i],
+                                             arena);
+                        }
+                        draw.vertex.valid = false;
+                        const auto* vs = sel.infos[static_cast<u32>(Shader::SwStage::Vertex)];
+                        if (vs && sel.fetch_shader) {
+                            PrepareVertexInputs(*vs, *sel.fetch_shader, *regs, draw.vertex, arena);
+                        }
+                        const bool map_unchanged =
+                            !mapping_gen ||
+                            mapping_gen->load(std::memory_order_acquire) == map_gen;
+                        draw.state.store(map_unchanged ? PreparedDraw::Ready
+                                                       : PreparedDraw::Unavailable,
+                                         std::memory_order_release);
+                    } else {
+                        draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
                     }
-                    draw.vertex.valid = false;
-                    const auto* vs = sel.infos[static_cast<u32>(Shader::SwStage::Vertex)];
-                    if (vs && sel.fetch_shader) {
-                        PrepareVertexInputs(*vs, *sel.fetch_shader, *regs, draw.vertex, arena);
-                    }
-                    draw.state.store(PreparedDraw::Ready, std::memory_order_release);
-                } else {
+                } catch (...) {
                     draw.state.store(PreparedDraw::Unavailable, std::memory_order_release);
                 }
             }
             ++ordinal;
         });
-        // The arena's chunks live as long as the submission.
-        target->flat_chunks = std::move(arena.chunks);
         position = target->seq + 1;
     }
 }

@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <xxhash.h>
 #include "ps4_assert_recover.h"
 #include "ps4_threads.h"
 
@@ -22,6 +23,7 @@
 #include "core/debug_state.h"
 #include "core/emulator_settings.h"
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
+#include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/info.h"
 #include "shader_recompiler/recompiler.h"
 #include "shader_recompiler/runtime_info.h"
@@ -818,6 +820,9 @@ const GraphicsPipeline* PipelineCache::TryPreparedPipeline(const PreparedDraw& p
         prepared.reg_checksum != liverpool->gfx_reg_checksum) {
         return nullptr;
     }
+    if (mapping_gen && prepared.mapping_gen != mapping_gen->load(std::memory_order_acquire)) {
+        return nullptr;
+    }
     // Same registers; the stage programs and their flattened user data (which also covers
     // everything read from guest memory for the specialization) must match as well. This is
     // the per-stage work GetProgram does on the regular path.
@@ -843,7 +848,35 @@ const GraphicsPipeline* PipelineCache::TryPreparedPipeline(const PreparedDraw& p
         }
     }
     const auto it = graphics_pipelines.find(prepared.key);
-    return it != graphics_pipelines.end() ? it->second.get() : nullptr;
+    if (it == graphics_pipelines.end()) {
+        return nullptr;
+    }
+    const GraphicsPipeline* pipeline = it->second.get();
+    const auto* vs_info = pipeline->GetStage(Shader::LogicalStage::Vertex);
+    const auto& fetch = pipeline->GetFetchShader();
+    if (vs_info && vs_info->has_fetch_shader) {
+        if (!fetch || prepared.vertex.fetch_code_size == 0) {
+            return nullptr;
+        }
+        const u32* live_code =
+            Shader::Gcn::GetFetchShaderCode(*vs_info, vs_info->fetch_shader_sgpr_base);
+        if (live_code != prepared.vertex.fetch_code_addr ||
+            fetch->size != prepared.vertex.fetch_code_size ||
+            XXH3_64bits(live_code, fetch->size) != prepared.vertex.fetch_code_hash) {
+            return nullptr;
+        }
+    }
+    if (prepared.vertex.valid) {
+        if (!vs_info || !fetch || fetch->attributes.size() != prepared.vertex.count) {
+            return nullptr;
+        }
+        for (u32 i = 0; i < prepared.vertex.count; ++i) {
+            if (!(fetch->attributes[i].GetSharp(*vs_info) == prepared.vertex.buffers[i])) {
+                return nullptr;
+            }
+        }
+    }
+    return pipeline;
 }
 
 const GraphicsPipeline* PipelineCache::GetGraphicsPipeline(const DrawIndirectParams params,
@@ -1148,7 +1181,22 @@ bool PipelineCache::RefreshGraphicsStages(PipelineSelection& sel) {
             return false;
         }
 
-        const auto params = AmdGpu::GetParams(*pgm);
+        Shader::ShaderParams params{};
+        if (sel.worker) {
+            sigjmp_buf recover_params;
+            if (sigsetjmp(recover_params, 1)) {
+                runtime_fault_recover = nullptr;
+                sel.worker->failed = true;
+                return false;
+            }
+            runtime_fault_recover = &recover_params;
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            params = AmdGpu::GetParams(*pgm);
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            runtime_fault_recover = nullptr;
+        } else {
+            params = AmdGpu::GetParams(*pgm);
+        }
         std::optional<Shader::Gcn::FetchShaderData> fetch_shader_;
         std::tie(sel.infos[stage_out_idx], sel.modules[stage_out_idx], fetch_shader_,
                  key.stage_hashes[stage_out_idx]) =
@@ -1334,15 +1382,19 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         // reused. A fault returns here (runtime_fault_recover) and the draw is left to the GPU
         // thread. A jump out of the specialization leaks its partial allocations (rare).
         sigjmp_buf recover;
-        if (sigsetjmp(recover, 0)) {
+        std::optional<Shader::StageSpecialization> spec;
+        if (sigsetjmp(recover, 1)) {
+            runtime_fault_recover = nullptr;
             worker.failed = true;
             return {};
         }
         runtime_fault_recover = &recover;
+        std::atomic_signal_fence(std::memory_order_seq_cst);
         info.RefreshFlatBuf();
-        auto spec = Shader::StageSpecialization(info, runtime_info, profile, binding);
+        spec.emplace(info, runtime_info, profile, binding);
+        std::atomic_signal_fence(std::memory_order_seq_cst);
         runtime_fault_recover = nullptr;
-        const auto it = std::ranges::find(program->modules, spec, &Program::Module::spec);
+        const auto it = std::ranges::find(program->modules, *spec, &Program::Module::spec);
         if (it == program->modules.end()) {
             worker.failed = true;
             return {};
@@ -1353,8 +1405,16 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         auto& effective_info = it_effective->second;
         effective_info.pgm_base = params.Base();
         effective_info.user_data = params.user_data;
-        runtime_fault_recover = &recover;
+        sigjmp_buf recover_eff;
+        if (sigsetjmp(recover_eff, 1)) {
+            runtime_fault_recover = nullptr;
+            worker.failed = true;
+            return {};
+        }
+        runtime_fault_recover = &recover_eff;
+        std::atomic_signal_fence(std::memory_order_seq_cst);
         effective_info.RefreshFlatBuf();
+        std::atomic_signal_fence(std::memory_order_seq_cst);
         runtime_fault_recover = nullptr;
         effective_info.AddBindings(binding);
         const size_t perm_idx = std::distance(program->modules.begin(), it);
@@ -1400,6 +1460,7 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         RegisterShaderMeta(new_program->info, *effective_info, spec.fetch_shader_data, spec, perm_hash, 0);
         new_program->AddPermut(module, std::move(spec), std::move(effective_info));
         new_program->info_template = std::make_unique<Shader::Info>(new_program->info);
+        new_program->info_template->user_data = {};
         Program* program = new_program.get();
         {
             std::unique_lock lk{programs_mutex};
@@ -1422,6 +1483,7 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         // Programs loaded by the pipeline cache warm-up get their template on first use.
         std::unique_lock lk{programs_mutex};
         program->info_template = std::make_unique<Shader::Info>(program->info);
+        program->info_template->user_data = {};
     }
     auto& info = program->info;
     info.pgm_base = params.Base(); // Needs to be actualized for inline cbuffer address fixup
