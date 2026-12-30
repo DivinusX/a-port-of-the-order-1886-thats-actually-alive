@@ -55,9 +55,18 @@ def validate_settings_path(path: Path, values: dict) -> None:
 def save_settings(path: Path, values: dict) -> None:
     validate_settings_path(path, values)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".settings-", mode="w",
+                                         encoding="utf-8", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(values, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def render_width(values: dict) -> int:

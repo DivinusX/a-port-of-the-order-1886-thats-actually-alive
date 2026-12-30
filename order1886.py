@@ -796,45 +796,82 @@ def runtime_owned_settings(user):
 
 
 RECOMPLAUNCHER_SEEN = 'runtime-seen.sha256'
+_SHA256_HEX = re.compile(r'^[0-9a-f]{64}$')
+
+
+def _menu_lines_digest_from_bytes(data):
+    """SHA-256 of the effective non-mouse key/value lines in runtime.ini (last line wins).
+
+    RecompLauncher writes mouse settings straight into runtime.ini, their only authority. That
+    makes runtime.ini newer than settings.json even when the in-game menu changed nothing, so
+    tracking the effective non-mouse lines prevents stale menu values from overwriting newer
+    settings.json edits in either launcher (#85).
+    """
+    menu = {}
+    for line in data.decode('utf-8', 'replace').splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#') or '=' not in stripped:
+            continue
+        key, _, value = stripped.partition('=')
+        key = key.strip()
+        if key not in mouse_controls.SCHEMA:
+            menu[key] = value.strip()
+    if not menu:
+        return None
+    canonical = json.dumps(menu, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
 def menu_lines_digest(state):
-    """Under RecompLauncher (#85): hash of runtime.ini without its mouse lines, otherwise None.
-
-    RecompLauncher writes the mouse settings into runtime.ini, their only authority. That makes the
-    file newer than settings.json although the in-game menu changed nothing, so the date alone no
-    longer says who wrote it. Spacing, order and line ends do not count.
-    """
-    if os.environ.get('RECOMPLAUNCHER') != '1':
-        return None
+    """Hash of runtime.ini's effective non-mouse lines, or None if missing/empty/unreadable."""
     try:
-        lines = mouse_controls.ini_lines(Path(state))
+        return _menu_lines_digest_from_bytes((Path(state) / 'runtime.ini').read_bytes())
     except OSError:
         return None
-    pairs = [[part.strip() for part in line.split(b'=', 1)] for line in lines
-             if b'=' in line and not line.lstrip().startswith(b'#')]
-    menu = sorted(pair for pair in pairs if pair[0].decode('ascii', 'replace') not in mouse_controls.SCHEMA)
-    return hashlib.sha256(repr(menu).encode('ascii')).hexdigest() if menu else None
+
+
+def seen_menu_lines(state):
+    """Last runtime.ini non-mouse digest recorded by a launcher, or None if missing/corrupt."""
+    try:
+        text = (Path(state) / RECOMPLAUNCHER_SEEN).read_text(encoding='ascii', errors='strict').strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return text if _SHA256_HEX.fullmatch(text) else None
 
 
 def remember_menu_lines(state, digest):
-    """Note that settings.json already holds these runtime.ini lines. Without the note the import
-    goes by the date alone, as it does outside RecompLauncher."""
-    if digest is not None:
-        with contextlib.suppress(OSError):
-            (Path(state) / RECOMPLAUNCHER_SEEN).write_text(digest, encoding='ascii')
-
-
-def only_mouse_lines_changed(state):
-    digest = menu_lines_digest(state)
+    """Atomically note that settings.json already accounts for these non-mouse runtime.ini lines."""
+    if digest is None or not _SHA256_HEX.fullmatch(digest):
+        return
+    state = Path(state)
+    if seen_menu_lines(state) == digest:
+        return
+    target = state / RECOMPLAUNCHER_SEEN
+    temp = None
     try:
-        return digest is not None and digest == (Path(state) / RECOMPLAUNCHER_SEEN).read_text(
-            encoding='ascii', errors='replace')
+        state.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=state, prefix='.runtime-seen-', mode='w',
+                                         encoding='ascii', newline='\n', delete=False) as handle:
+            temp = Path(handle.name)
+            handle.write(digest + '\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, target)
     except OSError:
-        return False
+        pass
+    finally:
+        if temp is not None:
+            with contextlib.suppress(OSError):
+                temp.unlink(missing_ok=True)
 
 
-def menu_settings_import(state, values):
+def only_mouse_lines_changed(state, *, data=None):
+    digest = _menu_lines_digest_from_bytes(data) if data is not None else menu_lines_digest(state)
+    seen = seen_menu_lines(state)
+    return digest is not None and seen is not None and digest == seen
+
+
+def menu_settings_import(state, values, *, ini_bytes=None):
     """Settings the in-game menu changed since the launcher last saved, or an empty dict.
 
     The runtime writes the menu's choices into runtime.ini. Importing them lets both surfaces
@@ -851,10 +888,10 @@ def menu_settings_import(state, values):
         saved_at = saved.stat().st_mtime if saved.exists() else float('-inf')
         if ini.stat().st_mtime <= saved_at:
             return {}
-        if only_mouse_lines_changed(state):
-            return {}  # RecompLauncher changed a mouse setting, not the in-game menu
-        with ini.open('r', encoding='utf-8', errors='replace') as handle:
-            lines = handle.read().splitlines()
+        data = ini.read_bytes() if ini_bytes is None else ini_bytes
+        if only_mouse_lines_changed(state, data=data):
+            return {}  # Only mouse lines changed (e.g. RecompLauncher), not the in-game menu
+        lines = data.decode('utf-8', 'replace').splitlines()
     except (OSError, ValueError):
         return {}
     raw = {}

@@ -187,21 +187,96 @@ class RecompLauncherMouseTests(unittest.TestCase):
                 self.assertEqual((ini['vsync'], ini['rcas_strength'], ini['mouse_sensitivity']), ('0', '40', '300'))
                 self.end_session()
 
-    def test_nothing_changes_without_recomplauncher(self):
+    def test_switching_between_launchers_preserves_newer_settings(self):
+        # Official launcher -> F1 change -> RecompLauncher edits settings.json AND mouse lines.
         self.start_with_recomplauncher('')
+        self.set_json(vsync=True, hdr_peak=1000)
+        self.play()
+        self.end_session(hdr_peak=1400)
+        self.assertTrue((self.state / order1886.RECOMPLAUNCHER_SEEN).exists())
+        self.start_with_recomplauncher('1')
+        self.set_json(hdr_peak=600)
+        self.set_ini('mouse_sensitivity', 220)
+        values, ini = self.play()
+        self.assertEqual((values['hdr_peak'], ini['hdr_peak'], ini['mouse_sensitivity']), (600, '600', '220'))
+        self.end_session()
+        # RecompLauncher -> official launcher edits settings.json while only mouse lines changed.
+        self.start_with_recomplauncher('')
+        self.set_json(vsync=False)
+        self.set_ini('mouse_sensitivity', 300)
+        values, ini = self.play()
+        self.assertIs(values['vsync'], False)
+        self.assertEqual((ini['vsync'], ini['mouse_sensitivity']), ('0', '300'))
+
+    def test_duplicate_key_reorder_is_not_masked(self):
         self.set_json(vsync=True)
         self.play()
-        self.end_session(vsync=0)
-        self.assertFalse((self.state / order1886.RECOMPLAUNCHER_SEEN).exists())
-        self.assertIs(json.loads(self.settings.read_text(encoding='utf-8'))['vsync'], False)
-        # A newer runtime.ini still wins by its date alone, even beside a matching note.
+        self.ini.write_text('vsync=1\nvsync=0\nmouse_sensitivity=100\n', encoding='utf-8')
+        self.stamp(self.ini)
+        order1886.remember_menu_lines(self.state, order1886.menu_lines_digest(self.state))
+        # Flipping order changes the effective last-line-wins value from 0 to 1.
+        self.ini.write_text('vsync=0\nvsync=1\nmouse_sensitivity=100\n', encoding='utf-8')
+        self.stamp(self.ini)
+        self.assertFalse(order1886.only_mouse_lines_changed(self.state))
+        self.assertEqual(order1886.menu_settings_import(self.state, {'vsync': False}), {'vsync': True})
+
+    def test_corrupt_seen_digest_and_atomic_write_failures(self):
         self.set_json(vsync=True)
-        self.start_with_recomplauncher('1')
-        self.end_session()
-        self.assertTrue((self.state / order1886.RECOMPLAUNCHER_SEEN).exists())
-        self.start_with_recomplauncher('')
-        self.set_ini('mouse_sensitivity', 300)
-        self.assertIs(self.play()[0]['vsync'], False)
+        self.play()
+        seen = self.state / order1886.RECOMPLAUNCHER_SEEN
+        valid_digest = seen.read_text(encoding='ascii').strip()
+        seen.write_text('not-a-valid-sha256', encoding='ascii')
+        self.assertIsNone(order1886.seen_menu_lines(self.state))
+        self.end_session(vsync=0)
+        self.assertIs(json.loads(self.settings.read_text(encoding='utf-8'))['vsync'], False)
+        # Simulated interrupted rename preserves existing seen file and leaves no temp artifact.
+        seen.write_text(valid_digest + '\n', encoding='ascii')
+        new_digest = 'a' * 64
+        with patch.object(order1886.os, 'replace', side_effect=OSError('disk full')):
+            order1886.remember_menu_lines(self.state, new_digest)
+        self.assertEqual(seen.read_text(encoding='ascii').strip(), valid_digest)
+        self.assertEqual(list(self.state.glob('.runtime-seen-*')), [])
+        # Same for save_settings.
+        before = self.settings.read_text(encoding='utf-8')
+        with patch.object(legacy.os, 'replace', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                legacy.save_settings(self.settings, {'vsync': True})
+        self.assertEqual(self.settings.read_text(encoding='utf-8'), before)
+        self.assertEqual(list(self.state.glob('.settings-*')), [])
+
+    def test_concurrent_worker_settings_reads_do_not_corrupt_state(self):
+        import threading
+        self.set_json(vsync=True, hdr_peak=1000)
+        self.play()
+        self.end_session(vsync=0, hdr_peak=1400)
+        errors = []
+
+        def run_reader():
+            try:
+                app = worker.Worker(self.state, worker.PROJECT_ROOT)
+                for _ in range(5):
+                    app.settings()
+            except Exception as exc:  # pragma: no cover - surfaced in assertion below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=run_reader) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        saved = json.loads(self.settings.read_text(encoding='utf-8'))
+        self.assertEqual((saved['vsync'], saved['hdr_peak']), (False, 1400))
+        self.assertIsNotNone(order1886.seen_menu_lines(self.state))
+
+    def test_defaults_keep_forge_on_workers_off_and_document_1280_min(self):
+        by_id = {setting['id']: setting for setting in MANIFEST['settings']}
+        self.assertEqual(by_id['forge_renderer']['defaults'], {'forge_renderer': 'true'})
+        self.assertEqual(by_id['native_frame_pacing']['defaults'], {'native_frame_pacing': 'false'})
+        self.assertEqual(by_id['game_menu']['defaults'], {'game_menu': 'true'})
+        self.assertNotIn('prep_workers', by_id)
+        self.assertEqual(by_id['custom_render_width']['slider']['min'], 1280)
+        self.assertIn('1280', by_id['upscale_preset']['help'])
 
 
 class RecompLauncherLayoutTests(unittest.TestCase):

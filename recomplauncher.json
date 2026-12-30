@@ -158,7 +158,7 @@
     },
     {
       "id": "upscale_preset", "label": "Super resolution (experimental)", "group": "Graphics",
-      "help": "With AMD FSR 3.1: the game renders smaller and the full picture is rebuilt from several frames. The quality modes replace Render resolution. It has no effect with AMD's Windows driver yet. A mode that changes the render size needs a game copy with update 1.02; with another version the game doesn't start.",
+      "help": "With AMD FSR 3.1 (FSR 4 runs at native render size; DLSS is only in the official Windows launcher because Linux has no DLSS bridge): the game renders smaller and the full picture is rebuilt from several frames. The quality modes replace Render resolution. The game cannot render below 1280 wide, so at a 1080p output every mode renders at 1280; on Linux choose an Output resolution because automatic counts as 1920. It has no effect with AMD's Windows driver yet. A mode that changes the render size needs a game copy with update 1.02; with another version the game doesn't start.",
       "choices": [
         { "label": "Off", "set": { "upscale_preset": "\"native\"" } },
         { "label": "Native AA", "set": { "upscale_preset": "\"native_aa\"" } },

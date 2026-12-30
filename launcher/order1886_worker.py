@@ -115,16 +115,21 @@ class Worker:
         def load():
             raw = legacy.read_settings(self.state / "settings.json")
             values = legacy.load_launch_settings(self.state, raw)
-            return raw, values, order1886.menu_settings_import(self.state, values)
+            try:
+                ini_bytes = (self.state / "runtime.ini").read_bytes()
+            except OSError:
+                ini_bytes = None
+            digest = order1886._menu_lines_digest_from_bytes(ini_bytes) if ini_bytes is not None else None
+            imported = order1886.menu_settings_import(self.state, values, ini_bytes=ini_bytes)
+            return raw, values, imported, digest
 
-        # Read before the import: a line the menu writes meanwhile must still count as new.
-        digest = None if self.busy else order1886.menu_lines_digest(self.state)
-        raw, values, imported = load()
-        if imported and not self.busy:
-            # Re-read under the session lock before writing anything. Only the old graphics
-            # bridge imports into JSON; read-only Controls are always the current runtime.ini.
+        raw, values, imported, digest = load()
+        seen = order1886.seen_menu_lines(self.state)
+        if not self.busy and (imported or (digest is not None and digest != seen)):
+            # Re-read and persist both settings.json and runtime-seen.sha256 under the session
+            # lock so concurrent writes cannot swallow an in-game F1 change or corrupt either file.
             with self.state_lock():
-                raw, values, imported = load()
+                raw, values, imported, digest = load()
                 if imported:
                     legacy.validate_settings_path(self.state / "settings.json", values)
                     migrate = raw.keys() & mouse_controls.SCHEMA.keys()
@@ -133,8 +138,7 @@ class Worker:
                                                   preserve_mtime=True)
                         raw = {key: value for key, value in raw.items() if key not in mouse_controls.SCHEMA}
                     legacy.save_settings(self.state / "settings.json", {**raw, **imported})
-        if not self.busy:
-            order1886.remember_menu_lines(self.state, digest)
+                order1886.remember_menu_lines(self.state, digest)
         values.update(imported)
         return values
 
