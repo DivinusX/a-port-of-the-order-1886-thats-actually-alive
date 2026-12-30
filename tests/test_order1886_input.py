@@ -26,7 +26,7 @@ class InputMappingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'malformed input inventory'):
                     inputs.read_catalog('fixture-runtime', {})
 
-    def test_the_inventory_leaves_no_folders_behind_under_recomplauncher(self):
+    def test_the_inventory_leaves_no_folders_behind_for_either_launcher(self):
         runs = []
         valid = json.dumps({
             'version': 1, 'unbinding': True,
@@ -51,17 +51,28 @@ class InputMappingTests(unittest.TestCase):
                         order1886.input_catalog(Path('fixture-runtime'), environment)
             with patch.object(inputs.subprocess, 'run', side_effect=make_run(0, valid)):
                 order1886.input_catalog(Path('fixture-runtime'), {'RECOMPLAUNCHER': '1'})
+                order1886.input_catalog(Path('fixture-runtime'), {})
                 order1886.input_catalog(Path('fixture-runtime'),
                                         {'RECOMPLAUNCHER': '1', 'ORDER1886_GPU_USER_DIR': existing_dir})
+                order1886.input_catalog(Path('fixture-runtime'),
+                                        {'ORDER1886_GPU_USER_DIR': existing_dir})
             self.assertTrue(Path(existing_dir).is_dir())
-        (fail_folder, fail_existed), plain, (ok_folder, ok_existed), (explicit_folder, explicit_existed) = runs
-        self.assertTrue(fail_existed)  # the runtime ignores a folder that is not there
-        self.assertFalse(Path(fail_folder).exists())
-        self.assertEqual(plain, (None, False))
-        self.assertTrue(ok_existed)
-        self.assertFalse(Path(ok_folder).exists())
-        self.assertTrue(explicit_existed)
-        self.assertNotEqual(explicit_folder, ok_folder)
+            # Windows official launcher keeps prior behavior (no temp override without RECOMPLAUNCHER=1).
+            with patch.object(order1886.sys, 'platform', 'win32'), \
+                 patch.object(inputs.subprocess, 'run', side_effect=make_run(0, valid)):
+                order1886.input_catalog(Path('fixture-runtime'), {})
+        (rc_fail, rc_fail_existed), (off_fail, off_fail_existed), \
+            (rc_ok, rc_ok_existed), (off_ok, off_ok_existed), \
+            (rc_exp, rc_exp_existed), (off_exp, off_exp_existed), \
+            win_off = runs
+        for folder, existed in ((rc_fail, rc_fail_existed), (off_fail, off_fail_existed),
+                                (rc_ok, rc_ok_existed), (off_ok, off_ok_existed)):
+            self.assertTrue(existed)  # the runtime ignores a folder that is not there
+            self.assertFalse(Path(folder).exists())
+        self.assertTrue(rc_exp_existed and off_exp_existed)
+        self.assertNotIn(rc_exp, (rc_ok, off_ok))
+        self.assertNotIn(off_exp, (rc_ok, off_ok))
+        self.assertEqual(win_off, (None, False))
 
     def test_malformed_cli_bindings_fail_before_preparation_or_backup(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -527,7 +527,7 @@ def input_catalog(runtime, inherited=None):
     if (runtime_identity(runtime).get('build') or {}).get('input_remapping') is not True:
         raise ValueError('Custom bindings require a matching native runtime declaring input remapping support.')
     env = runtime_process_environment(runtime, inherited)
-    if env.get('RECOMPLAUNCHER') != '1' or env.get('ORDER1886_GPU_USER_DIR'):
+    if env.get('ORDER1886_GPU_USER_DIR') or (sys.platform != 'linux' and env.get('RECOMPLAUNCHER') != '1'):
         return inputs.read_catalog(runtime, env)
     # The runtime makes its GPU user folders before main, also for this list, which uses none of them.
     # Without a folder of their own they land in ~/.local/share/shadPS4 on Linux (path_util.cpp).
