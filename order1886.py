@@ -795,6 +795,45 @@ def runtime_owned_settings(user):
     return kept
 
 
+RECOMPLAUNCHER_SEEN = 'runtime-seen.sha256'
+
+
+def menu_lines_digest(state):
+    """Under RecompLauncher (#85): hash of runtime.ini without its mouse lines, otherwise None.
+
+    RecompLauncher writes the mouse settings into runtime.ini, their only authority. That makes the
+    file newer than settings.json although the in-game menu changed nothing, so the date alone no
+    longer says who wrote it. Spacing, order and line ends do not count.
+    """
+    if os.environ.get('RECOMPLAUNCHER') != '1':
+        return None
+    try:
+        lines = mouse_controls.ini_lines(Path(state))
+    except OSError:
+        return None
+    pairs = [[part.strip() for part in line.split(b'=', 1)] for line in lines
+             if b'=' in line and not line.lstrip().startswith(b'#')]
+    menu = sorted(pair for pair in pairs if pair[0].decode('ascii', 'replace') not in mouse_controls.SCHEMA)
+    return hashlib.sha256(repr(menu).encode('ascii')).hexdigest() if menu else None
+
+
+def remember_menu_lines(state, digest):
+    """Note that settings.json already holds these runtime.ini lines. Without the note the import
+    goes by the date alone, as it does outside RecompLauncher."""
+    if digest is not None:
+        with contextlib.suppress(OSError):
+            (Path(state) / RECOMPLAUNCHER_SEEN).write_text(digest, encoding='ascii')
+
+
+def only_mouse_lines_changed(state):
+    digest = menu_lines_digest(state)
+    try:
+        return digest is not None and digest == (Path(state) / RECOMPLAUNCHER_SEEN).read_text(
+            encoding='ascii', errors='replace')
+    except OSError:
+        return False
+
+
 def menu_settings_import(state, values):
     """Settings the in-game menu changed since the launcher last saved, or an empty dict.
 
@@ -812,6 +851,8 @@ def menu_settings_import(state, values):
         saved_at = saved.stat().st_mtime if saved.exists() else float('-inf')
         if ini.stat().st_mtime <= saved_at:
             return {}
+        if only_mouse_lines_changed(state):
+            return {}  # RecompLauncher changed a mouse setting, not the in-game menu
         with ini.open('r', encoding='utf-8', errors='replace') as handle:
             lines = handle.read().splitlines()
     except (OSError, ValueError):
@@ -1090,6 +1131,7 @@ def write_runtime_config(user, settings):
     values.update(runtime_owned_settings(user))
     mouse_controls.update_ini(user, values,
                               remove=('upscaler', 'tsr', 'menu_settings', 'menu_frame_rate', *RUNTIME_OWNED_SETTINGS))
+    remember_menu_lines(user, menu_lines_digest(user))
 
 
 def dlc_folders(folder):
