@@ -76,11 +76,17 @@ jobs:
         # Use Ubuntu 24.04 noble-updates Clang 20 (Ubuntu Clang 18.1.3 hits stack smashing
         # inside PGOInstrumentationUse on liverpool.cpp). Prepending /usr/lib/llvm-20/bin
         # exposes clang, clang++, llvm-ar, llvm-ranlib, llvm-profdata and ld.lld from LLVM 20.
+        # Pin libstdc++ 13 via clang++.cfg because GitHub's ubuntu-24.04 runner also ships
+        # libstdc++-14-dev, which Clang 20 otherwise auto-selects (breaking std::jthread(bind_front)
+        # and mismatching the Linux PGO profile trained against libstdc++ 13).
         run: |
-          sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20
+          sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20 libstdc++-13-dev
+          test -d /usr/lib/gcc/x86_64-linux-gnu/13
+          echo "--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13" | sudo tee /usr/lib/llvm-20/bin/clang++.cfg
           echo "/usr/lib/llvm-20/bin" >> "$GITHUB_PATH"
           export PATH="/usr/lib/llvm-20/bin:$PATH"
           clang --version
+          clang++ -v -x c++ - -fsyntax-only <<< "#include <thread>" 2>&1 | grep -E "Selected GCC|Configuration file"
           for tool in llvm-ar llvm-ranlib llvm-profdata; do
             command -v "$tool" >/dev/null || { echo "::error::$tool not found after installing llvm-20"; exit 1; }
             "$tool" --version
