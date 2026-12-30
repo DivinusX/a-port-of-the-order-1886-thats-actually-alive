@@ -27,6 +27,8 @@ ORDER1886_LTO=ON ORDER1886_PGO=use bash build.sh --test
 
 - The profile is `gpu/profiles/windows/order1886-clang-<version>.proftext`, with its `.sha256`. Clang 23.1.6 is
   required: another version does not find the file, because the C++ library puts its version in function names.
+- Boost 1.92.0 is required too: its containers are inlined into the hottest functions, and 1.93.0 makes 3.8% of the profile stale. CI pins both.
+  To move to another version of either, change the pin and train again.
 - It is stored as text with the checkout path replaced, so it works in any folder. A new profile rebuilds everything.
 - A full build counts what changed functions discard of the profile. The receipt records it, and over 2% stops the
   build: train a new profile. Renamed functions and changed signatures are not counted: after such changes in hot

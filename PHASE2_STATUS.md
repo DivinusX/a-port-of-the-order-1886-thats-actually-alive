@@ -2,7 +2,7 @@
 
 **v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** Owner accepted rc3. State and CI: top of [HANDOFF.md](HANDOFF.md).
 
-**v0.2.87 final Windows candidate rc3 COMPLETE locally (2026-12-30).** The stale-profile blocker is closed (4.083% to 0.001% discarded). Same OTH speed as RC2 within the error, 0 validation errors, 82/82 native tests. Linux accepted (CI `52684993361`). Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
+**v0.2.87 final Windows candidate rc3 COMPLETE locally (2026-12-30).** New profile, 0.001% discarded with the Boost version it was trained with. Same OTH speed as RC2 within the error, 0 validation errors, 82/82 native tests. Linux accepted (CI `52684993361`). Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
 
 **v0.2.87 final release preparation COMPLETE — STOPPED at the owner gate (2026-12-29).** Owner played Windows RC2 (`df44e196…`, runtime `fd10fefc…`) and confirmed improved smoothness and reduced stuttering. No native Linux machine currently available; Linux PGO release gate, CI contracts (22/22 tests, 6/6 YAML), RC2 privacy audit (clean), release notes (`README.md`, `CHANGES.md`, `docs/releases/v0.2.87.md`), and external volunteer kit (`linux-volunteer-kit\`) are ready. Checklist & proposed CI branch (`ci/v0.2.87-linux-check`, NOT pushed): [V0287_RELEASE_READINESS.md](docs/forge2/V0287_RELEASE_READINESS.md). Seal: `C:\Projects\FORGE-V0287-FINAL-PREP-RECOVERY-20261229`.
 

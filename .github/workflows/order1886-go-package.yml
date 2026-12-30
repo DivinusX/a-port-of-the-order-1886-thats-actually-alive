@@ -92,13 +92,17 @@ jobs:
           else
             echo 'No bundle URL: package ships FSR 3.1 fallback only.'
           fi
-      - name: Pin the clang the PGO profile was trained with
+      - name: Pin the clang and Boost the PGO profile was trained with
         run: |
           set -euo pipefail
           packages=()
           for name in clang clang-analyzer clang-libs clang-tools-extra compiler-rt libc++ libc++-runtime \
                       libunwind lld llvm llvm-libs llvm-tools; do
             packages+=("https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-$name-23.1.6-2-any.pkg.tar.zst")
+          done
+          # Boost's containers are inlined into the hottest functions: another version makes the profile stale.
+          for name in boost boost-libs; do
+            packages+=("https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-$name-1.92.0-4-any.pkg.tar.zst")
           done
           pacman -U --noconfirm "${packages[@]}"
       - name: Build the Order native runtime and run CPU checks

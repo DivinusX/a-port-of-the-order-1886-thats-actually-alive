@@ -13,7 +13,7 @@ it (2026-12-30).** RC2, qualified below, stays the baseline; what these changes 
 | Runtime | SHA-256 `f7fcec7fefae683c0fe1c3e4376f951d83245213d80a5923cabf16ec18cba28a`, from `f6a018ea`, clean tree |
 | Build | clang 23.1.6-2, `x86_64-w64-windows-gnu`, ThinLTO, PGO used |
 | PGO profile | SHA-256 `9fdd1f2b3a2a092419ad535da3f843aad616c896a4bc7dfbdf7bfbe5aa7bd466`, applied `c3aa0fb7722a5a5e062b5e73ffb92e36b2320b3573516b2b8fcfe93fa0b5a7b4` |
-| Discarded | 0.001%, 2 functions (`main`, `ps4gpu_init`); the old profile lost 4.083%. Limit 2.0%, unchanged |
+| Discarded | 0.001%, 2 functions (`main`, `ps4gpu_init`), with Boost 1.92.0. With the newer Boost 1.93.0 it is 3.8%, so CI pins 1.92.0-4. Limit 2.0%, unchanged |
 | Training | chapters 0, 1 and 3, 13,642 frames, FORGE on, workers 0, upscaler off (0 dispatches). OTH and the street scene left out |
 
 The first chapter 0 recording was thrown away: a cold shader cache delayed the menu, and the script loaded the held-out street scene.

@@ -9,9 +9,16 @@
 - **Infographic** (owner's, unchanged): `docs/images/releases/project-forge-v0.2.87-performance.png`, SHA-256 `e9fd0d29…`. It replaces the gameplay
   screenshots. The notes link to it at the `v0.2.87` tag, so the picture shows only once that tag exists.
 - **Write release notes with one line per paragraph:** GitHub release pages turn every line break into a new line.
+- **Windows CI blocker, cause found:** run `52712854935` on `ac74756e` failed the 2.0% gate with 3.92% discarded (198 functions), although the same
+  commit loses 0.001% locally. CI installed Boost 1.93.0; training and rc3 used 1.92.0. Swapping only the Boost headers locally gives 3.80% and 171
+  of the 198 mismatches. The rest, 0.125%, comes from other newer packages. The owner approved pinning Boost 1.92.0-4 next to clang.
+- **Correction:** the earlier failure (`52683576089`, 201 functions, 4.083%) was blamed on `ebdc3eb`. Its numbers fit Boost, which was never
+  checked at the time. The new profile is still right: it is trained on the final source.
+- **Linux CI `52712433434` on `ac74756e`: PASS.** 0.0% discarded, clean source. The runtime (`39cf0713…`) and the launcher (`3f55dd15…`) are byte for byte
+  the accepted ones.
 - **PROJECT FOUNDATION is not started.**
 
-## v0.2.87 FINAL WINDOWS CANDIDATE (rc3): PGO blocker closed (2026-12-30)
+## v0.2.87 FINAL WINDOWS CANDIDATE (rc3) (2026-12-30)
 
 - **State:** the Windows PGO profile was retrained on the final shared source, and the package built from it passes every local gate.
   Nothing was pushed, merged, tagged or published. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
