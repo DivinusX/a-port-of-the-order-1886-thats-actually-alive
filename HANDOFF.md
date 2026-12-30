@@ -1,5 +1,26 @@
 # Handoff
 
+## ACTUALLY ALIVE — COMMUNITY INTEGRATION SAFELY SUSPENDED (CONSOLIDATE INTO PROJECT FOUNDATION) (2026-12-30)
+
+- **Decision:** The owner postponed the standalone `v0.2.88` Community Update release and will consolidate its improvements into the upcoming **PROJECT FOUNDATION** release. **Do NOT merge, tag, publish, or close PRs #148/#149/#150.** PROJECT FOUNDATION will use a separate workspace and master brief.
+- **Preserved independently recoverable release candidate:**
+  - Branch `integration/v0.2.88-community` (includes `cb8dc0fc` Windows test fix and all 4 **Xarishark / Zacharias Xenakis** commits: `ef71fec6`, `3d1b1adf`, `8eb05305`, `1cb4e2f3` — authorship preserved).
+  - Separate README branch preserved intact: `origin/docs/recomplauncher-badge` at `8efccf524a0ec570d2140ac9622c3042f34b0407` (PR #150, 4-line dark/light badge).
+  - Qualified Windows package (CI-CP-003): `C:\Projects\order1886-v0288-community\out\order1886-go-package\20261230T172951Z\order1886-win-x86_64-v0.2.88-community-winqual.zip` (`SHA-256: c298d483f587b2b64a015a207293d107a12a457c2e880f576252ea492ea173f9`, reused qualified `v0.2.87-rc3` runtime `f7fcec7f…`, `750` files, portable smoke PASS, startup/shutdown smoke PASS).
+  - Isolated owner-test launcher: `C:\Projects\order1886-v0288-owner-test\PLAY-V0288-COMMUNITY.cmd` (isolated copies of saves `691`, trophies `1`, settings/runtime.ini).
+  - Verified recovery seals: `C:\Projects\CI-CP-003-WINDOWS-RECOVERY-20261230` (pre-suspension) and `C:\Projects\CI-CP-003-SUSPENSION-RECOVERY-20261230` (final suspension checkpoint).
+- **Pending items to carry into PROJECT FOUNDATION (before closing PRs / releasing):**
+  - Owner interactive gameplay test via `PLAY-V0288-COMMUNITY.cmd` (F1 overlay persistence, Native Mouse/ADS/aim assist, F7–F10 hotkeys, live DLSS/FSR 3.1/FSR 4 switching).
+  - Actual RecompLauncher desktop app GUI qualification (not installed on either qualification host; owner approval required before installing).
+  - Existing GitHub Actions runs on `984e99c2` (NOT duplicated or interrupted — all three were `queued` as of `2026-12-30T17:32Z`): `52792960368` (Linux pkg), `52792960471` (Go launcher preview), `52794844459` (Windows pkg). CI must re-verify on the tip containing `cb8dc0fc` (Windows `test_order1886_input.py` fix).
+- **Community PRs (keep OPEN until final integration in public branches is confirmed):**
+  - **PR #148** (`8eb05305`, `1cb4e2f3`) — thank-you message preserved:
+    > Thank you, **@Xarishark** (Zacharias Xenakis), for expanding RecompLauncher integration and fixing the mouse-settings overwrite bug! Your commits (`8eb05305`, `1cb4e2f3`) are integrated into `v0.2.88` with authorship preserved. We added atomic temp-file + `fsync` + `os.replace` writes for `runtime-seen.sha256` and `settings.json`, last-line-wins canonical digest hashing across both launchers, read-only `session_lock()` contention fallback in `Worker.settings()`, and documented the 1280px minimum render width. Closing as incorporated once final integration lands.
+  - **PR #149** (`ef71fec6`, `3d1b1adf`) — thank-you message preserved:
+    > Thank you, **@Xarishark** (Zacharias Xenakis), for catching the Bazzite `/home` symlink issue and stopping the input inventory check from creating stray `shadPS4` folders! Your commits (`ef71fec6`, `3d1b1adf`) are integrated into `v0.2.88` with authorship preserved. We hardened `realGameDir()` (`1aa75dda`) to rewrite only the Linux `/home -> /var/home` prefix (keeping leaf symlinks and Windows junctions rejected by `safe_path()`), extended the temp `ORDER1886_GPU_USER_DIR` cleanup to the official Linux launcher (`7bf04f0e`), and preserved explicit caller overrides before env filtering (`d0c959bc`). Closing as incorporated once final integration lands.
+  - **PR #150** (`8efccf52` on `docs/recomplauncher-badge`) — thank-you message preserved:
+    > Thank you, **@Xarishark** (Zacharias Xenakis), for the clean dark/light RecompLauncher badge! We staged your commit (`8efccf52`) on a separate docs branch so it merges cleanly onto the minimal `main` README independently of functional changes. Closing as incorporated once merged.
+
 ## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-003`, Windows Qualification, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
 
 - **Worktree:** `C:\Projects\order1886-v0288-community` (branch `integration/v0.2.88-community`, based on `984e99c2`). Separate README branch `origin/docs/recomplauncher-badge` (`8efccf52`) verified intact (4-line dark/light badge). **No push, merge, tag, PR close, publish, renderer edit, or PGO retrain performed.**
