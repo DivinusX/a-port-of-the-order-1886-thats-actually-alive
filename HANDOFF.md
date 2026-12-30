@@ -1,5 +1,29 @@
 # Handoff
 
+## v0.2.87 FINAL WINDOWS CANDIDATE (rc3): PGO blocker closed, STOP AT OWNER GATE (2026-12-30)
+
+- **State:** the Windows PGO profile was retrained on the final shared source, and the package built from it passes every local gate.
+  Nothing was pushed, merged, tagged or published. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).
+- **Branch / worktree:** `release/v0.2.87-windows-final` in `C:\Projects\order1886-v0287-final`, from `264d48f1`. Profile commit `f6a018ea`;
+  the commits after it are documentation only.
+- **Profile** `9fdd1f2b…` (chapters 0, 1, 3; 13,642 frames; OTH and the street scene left out): **0.001%** discarded, 2 functions (`main`,
+  `ps4gpu_init`). The old one had 4.083%. The 2.0% gate is unchanged.
+- **Runtime** `f7fcec7f…` from `f6a018ea`, clean tree, clang 23.1.6-2, ThinLTO, PGO, 82/82 native tests.
+- **Package** `order1886-win-x86_64-v0.2.87-rc3.zip`, `6398d2f0…`, in `C:\Projects\order1886-forge-evidence\final-v0287\rc\`.
+- **OTH against RC2, 4 runs of 60 s each, alternating:** 61.3 against 61.5 FPS, frame time +0.35% ± 2.68: no measurable difference.
+- **Vulkan validation:** 0 errors in 60 s of OTH, `09429` included. **MSAA:** edges match RC2 (`msaa.json`, `msaa-crops.png`).
+- **Next action (needs the owner):** play rc3 (`final-v0287\PLAY-V0287-RC3.cmd`), then allow the push that starts Windows CI:
+  1. `git -C C:\Projects\order1886-v0287-final push origin release/v0.2.87-windows-final:ci/v0.2.87-linux-check` (a fast-forward).
+  2. GitHub > Actions > *The Order 1886 Go package* > Run workflow: branch `ci/v0.2.87-linux-check`, `package_version` `v0.2.87-ci`,
+     `fsr4_bundle_url` `https://github.com/DivinusX/a-port-of-the-order-1886-thats-actually-alive/releases/download/v0.2.56/order1886-linux-x86_64-v0.2.56.tar.gz`.
+     Set both: the defaults still name v0.2.17 and v0.2.18.
+  3. The push also starts the Linux package workflow by itself, because the profile is under `gpu/`. No Linux input changed.
+- **Trap for the next training:** a cold shader cache delays the title screen, and the scripted presses then choose Continue, which loads the
+  held-out street save. The first chapter 0 recording was spoiled that way and thrown away. Look at `nav-pick.png` before merging.
+- **Trap for new worktrees:** submodules do not inherit `core.autocrlf=false`. Set it in each and check them out again, or MSYS2 git
+  sees them as changed and the receipt says `source_dirty: true`.
+- **Seal:** `C:\Projects\FORGE-V0287-FINAL-WINDOWS-RECOVERY-20261230`.
+
 ## v0.2.87 FINAL RELEASE INTEGRATION — LINUX CI GREEN & PACKAGE QUALIFIED, WINDOWS PGO RE-TRAIN BLOCKER CAUGHT, STOP AT OWNER GATE (2026-12-30)
 
 - **Branch / Pushed HEAD (ONLY `ci/v0.2.87-linux-check`, NO merge/tag/publish):** `09f7b676e197b704db0a4a34212090f77a6f94d9` (private-data audit clean on `aaac49fe..65898fa`; `09f7b67` pinned Clang 20 to `libstdc++ 13` via `/usr/lib/llvm-20/bin/clang++.cfg` after GitHub's `ubuntu-24.04` runner auto-selected `libstdc++ 14` in `52683576093`).

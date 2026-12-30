@@ -1,5 +1,62 @@
 # v0.2.87 release candidate: Windows qualification
 
+## Final Windows candidate, rc3 (2026-12-30)
+
+By an AI agent (Claude Code). Not pushed, tagged, merged or published. **Verdict: every local Windows gate passes.** Windows CI on this profile
+and the owner's play test of rc3 are open. RC2, qualified below, stays the baseline; what these changes do not touch was not tested again.
+
+**Changed since RC2:** `ebdc3eb6` (color sample counts), `349970f9` (build receipt script), `f6a018ea` (new Windows PGO profile).
+
+| | |
+|---|---|
+| Package | `order1886-win-x86_64-v0.2.87-rc3.zip`, SHA-256 `6398d2f02fed85e0587ae870cb5014b4735265c7ead010eed5446e7317b49586`, from `f6a018ea` |
+| Runtime | SHA-256 `f7fcec7fefae683c0fe1c3e4376f951d83245213d80a5923cabf16ec18cba28a`, from `f6a018ea`, clean tree |
+| Build | clang 23.1.6-2, `x86_64-w64-windows-gnu`, ThinLTO, PGO used |
+| PGO profile | SHA-256 `9fdd1f2b3a2a092419ad535da3f843aad616c896a4bc7dfbdf7bfbe5aa7bd466`, applied `c3aa0fb7722a5a5e062b5e73ffb92e36b2320b3573516b2b8fcfe93fa0b5a7b4` |
+| Discarded | 0.001%, 2 functions (`main`, `ps4gpu_init`); the old profile lost 4.083%. Limit 2.0%, unchanged |
+| Training | chapters 0, 1 and 3, 13,642 frames, FORGE on, workers 0, upscaler off (0 dispatches). OTH and the street scene left out |
+
+The first chapter 0 recording was thrown away: a cold shader cache delayed the menu, and the script loaded the held-out street scene.
+
+**Performance, BENCH-CH06-S01-OTH**, same settings as below, read back from every log. Order F R R F F R R F, 60 s each:
+
+| Average of 4 runs | rc3 | RC2 |
+|---|---:|---:|
+| Average FPS (each run) | 61.3 (59.8, 61.8, 61.9, 61.8) | 61.5 (61.4, 61.6, 61.5, 61.6) |
+| 1% low / 0.1% low, FPS | 50.9 / 48.1 | 51.0 / 48.6 |
+| Mean frame time, ms | 16.31 | 16.25 |
+| P50 / P95 / P99 / P99.9, ms | 16.18 / 17.95 / 19.15 / 20.29 | 16.13 / 17.91 / 19.08 / 20.14 |
+
+Frame time **+0.35% ± 2.68**: no measurable difference. The interval cannot rule out a change of up to about 3%.
+
+| Gate | Result |
+|---|---|
+| Native tests | 82 of 82 |
+| Vulkan validation, 60 s OTH, FORGE on | 0 errors, 0 `VUID-VkRenderingInfo-imageView-09429`, 476 frames |
+| MSAA against RC2, 12 window shots each, 6 regions (trusses, arch, railing, silhouettes) | same edge contrast and share of blended edge pixels, within the spread of the shots; rc3 differs from RC2 no more than RC2 launches differ from each other |
+| Package | 749 files match the manifest, 116 modules, no missing DLL, same file list as RC2 |
+| FSR 4 | 285 files, identical to RC2 and to the v0.2.56 bundle that CI uses |
+| Private data in the package | none found |
+| CI's focused Python tests, plus receipt and wiring tests | 14 of 14 files pass |
+| CI's updater gate (v0.2.70 helper) on rc3 | passes |
+| Windows event log during the work | 0 driver, display or crash entries |
+
+**What the sample-count fix changes here:** this NVIDIA driver does not offer `VK_AMD_mixed_attachment_samples`, so mixed color samples were
+already made equal. The only new behavior is in passes without a depth target.
+
+**Through the packaged launcher**, on an isolated copy of the owner's settings and saves: F1 and its five tabs, F7 to F10, V-Sync changed live and
+kept after a restart, DLSS to off to FSR 3.1 during play, Native Mouse adapter installed, keyboard play, sound, exit code 0 in all six sessions.
+FSR 4 ran at the title screen only (5,400 frames). The running game's environment shows FORGE 1, workers 0, compute pipe 0.
+
+**Not tested:** a physical controller (scripted pad input only), real mouse movement, HDR, a new long session (RC2 had 30 minutes). The
+interval between rc3 and RC2 was not narrowed further. No other agent reviewed the profile commit; it holds no code.
+
+Evidence: `C:\Projects\order1886-forge-evidence\final-v0287`. Seal: `C:\Projects\FORGE-V0287-FINAL-WINDOWS-RECOVERY-20261230`.
+
+---
+
+# RC2 report (2026-12-29)
+
 2026-12-29, by an AI agent (Claude Code). Branch `research/forge2-renderer`. Nothing was pushed, tagged, merged or published.
 
 **Verdict: the Windows candidate passes every automated gate. The release is not ready:** Linux and AMD must be qualified on real hardware

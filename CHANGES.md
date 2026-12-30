@@ -4,12 +4,12 @@ New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
 ## v0.2.87 — Super Resolution & the FORGE Renderer — release candidate, not published
 
-Qualified on Windows with an NVIDIA GPU (automated gates PASS; owner played RC2 and confirmed improved smoothness and reduced stuttering). Native Linux PGO profile and AMD hardware qualification remain required before publication.
+Tested on Windows with an NVIDIA GPU and on Linux with an AMD Radeon RX 9070 XT; the owner played Windows RC2 and confirmed improved smoothness and reduced stuttering. The Windows CI run on the final profile and the owner's approval remain before publication.
 
 - **Super resolution (off by default):** DLSS and FSR 3.1 rebuild the output size from a smaller scene. Upscaler, mode, render size and output size change while playing (F1 > Graphics); FSR 4 still needs a restart. The scene is never narrower than 1280, so at 1920x1080 output every mode below Native AA costs the same.
 - **FORGE renderer (on by default, Windows and Linux):** less processor work per draw, same picture. Frame times 7.7% ± 3.4 shorter in *Oh, The Humanity!* on the test laptop. Rollback: launcher, *System > Advanced*, or `--forge-renderer 0`.
 - **Constant copies without locks:** 3.2% ± 0.4 shorter frame times in the same scene, measured inside one session.
-- **Profile-guided Windows build:** 8.0% shorter frame times than the same source without it. The profile is versioned, and a stale, missing or unchecked one stops the build or the packaging. Linux needs its own profile: a release tag without one fails.
+- **Profile-guided Windows build:** 8.0% shorter frame times than the same source without it. The profile is versioned, and a stale, missing or unchecked one stops the build or the packaging. Linux has its own profile.
 - **Fixed:** closing the game with DLSS running could make the NVIDIA driver report a fault; a game that ended itself or stopped on an error could crash on the way out; worker threads could run machine code while it was being replaced; Vulkan pipeline binaries, which crash one NVIDIA driver, are now off unless asked for in a hand-started runtime too.
 - **Optional, off by default:** compute pipe (experimental). Draw preparation workers stay off.
 - **Shader cache:** rebuilt at the first launch.

@@ -1,5 +1,16 @@
 # v0.2.87 Final Release-Readiness Checklist & CI Plan
 
+## Current checklist (2026-12-30)
+
+- [x] Linux CI (`52684993361`) and RX 9070 XT qualification accepted.
+- [x] Windows PGO profile retrained on the final source, 0.001% discarded.
+- [x] Windows rc3 built, tested and compared with RC2 ([report](V0287_RELEASE_QUALIFICATION.md)).
+- [ ] Owner plays rc3.
+- [ ] Owner allows the push to `ci/v0.2.87-linux-check`; Windows CI passes (steps at the top of [HANDOFF.md](../../HANDOFF.md)).
+- [ ] Owner allows the merge and the `v0.2.87` tag.
+
+The rest of this file is the plan of 2026-12-29, before Linux was tested.
+
 **Date:** 2026-12-29  
 **Workspace / Branch:** `C:\Projects\order1886-forge2` on `research/forge2-renderer`  
 **Runtime Source:** `97ed8dfa` (qualified Windows RC2, untouched)  
