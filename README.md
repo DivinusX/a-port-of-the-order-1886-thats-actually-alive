@@ -98,16 +98,8 @@ The original PS4 x86-64 executable runs through a compatibility runtime that rei
 
 Actually Alive is free. If you enjoy it, [voluntary donations via PayPal](https://www.paypal.me/javimanu) are welcome; all features and releases remain freely available.
 
-This project continues community work:
+**Actually Alive is independently maintained by DivinusX, with its own development roadmap, engineering initiatives and release cycle.**
 
-- [JulioCacko/The-Order-1886_pc](https://github.com/JulioCacko/The-Order-1886_pc) — base runtime and launcher.
-- [shadPS4](https://github.com/shadps4-emu/shadPS4) — graphics and PS4 API core.
-- [FelipePrado0/gow3_pc](https://github.com/FelipePrado0/gow3_pc) — loader and build infrastructure.
-- [IgorAugustoHH/The-Order-1886-PC-Port](https://github.com/IgorAugustoHH/The-Order-1886-PC-Port) — renderer fixes including HTILE work.
-- [mateussmeneses/theorder1886-port](https://github.com/mateussmeneses/theorder1886-port) — launcher structure and sun-shadow research.
-- AMD FidelityFX / [FireBurn/FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) — FSR 4 provider (MIT).
-- Community reporters, contributors and maintainers who share reproducible evidence and feedback.
-
-Licensed under [GPL-2.0-or-later](LICENSE). [Full attribution](notices/ATTRIBUTION.txt). *The Order: 1886* belongs to Sony Interactive Entertainment and Ready at Dawn. Actually Alive is unofficial and not affiliated with or endorsed by them.
+Licensed under [GPL-2.0-or-later](LICENSE). [Credits & acknowledgments](docs/CREDITS.md) · [Source and dependency attribution](notices/ATTRIBUTION.txt). *The Order: 1886* belongs to Sony Interactive Entertainment and Ready at Dawn. Actually Alive is unofficial and not affiliated with or endorsed by them.
 
 <p align="center">Maintained by <a href="https://github.com/DivinusX"><b>DivinusX</b></a></p>
