@@ -117,6 +117,8 @@ class Worker:
             values = legacy.load_launch_settings(self.state, raw)
             return raw, values, order1886.menu_settings_import(self.state, values)
 
+        # Read before the import: a line the menu writes meanwhile must still count as new.
+        digest = None if self.busy else order1886.menu_lines_digest(self.state)
         raw, values, imported = load()
         if imported and not self.busy:
             # Re-read under the session lock before writing anything. Only the old graphics
@@ -131,6 +133,8 @@ class Worker:
                                                   preserve_mtime=True)
                         raw = {key: value for key, value in raw.items() if key not in mouse_controls.SCHEMA}
                     legacy.save_settings(self.state / "settings.json", {**raw, **imported})
+        if not self.busy:
+            order1886.remember_menu_lines(self.state, digest)
         values.update(imported)
         return values
 
