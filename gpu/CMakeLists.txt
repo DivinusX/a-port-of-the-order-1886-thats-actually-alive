@@ -32,6 +32,12 @@ if (ORDER1886_PGO STREQUAL "generate")
     add_compile_options(-fprofile-generate=${ORDER1886_PGO_DIR} -fprofile-update=atomic)
     add_link_options(-fprofile-generate=${ORDER1886_PGO_DIR})
     add_compile_definitions(PS4_PGO_GENERATE)
+    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
+        # Match the PGO=use flag below so liverpool.cpp CFG hashes stay identical across
+        # generate and use (avoids Clang 18.1.3 stack smashing in PGOInstrumentationUse).
+        set_source_files_properties(shadps4/video_core/amdgpu/liverpool.cpp PROPERTIES
+                                    COMPILE_OPTIONS "-mllvm;-disable-preinline=true")
+    endif()
 elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     # Named by compiler: libc++ puts its version in function names, so another clang misses them.
     set(ps4_pgo_text "${ORDER1886_PGO_DIR}/order1886-clang-${CMAKE_CXX_COMPILER_VERSION}.proftext")
