@@ -379,7 +379,7 @@ func (app *App) playDirect(gameDir string) (int, error) {
 	}
 	previous := ""
 	if gameDir != "" {
-		folder, err := filepath.Abs(gameDir)
+		folder, err := realGameDir(gameDir)
 		if err != nil {
 			return 1, err
 		}
@@ -412,6 +412,20 @@ func (app *App) playDirect(gameDir string) (int, error) {
 	case <-app.worker.done:
 		return 1, nil
 	}
+}
+
+// realGameDir is the folder behind a --game-dir path. The backend refuses every path that passes
+// through a link (order1886_mods.py safe_path), and on Fedora Atomic systems such as Bazzite /home
+// itself is one, to /var/home. The check stays as it is and sees the real folder.
+func realGameDir(gameDir string) (string, error) {
+	folder, err := filepath.Abs(gameDir)
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(folder); err == nil {
+		folder = real
+	}
+	return folder, nil // a missing folder keeps its own path, for the message that names it
 }
 
 func (app *App) savedGameDir() (string, error) {
