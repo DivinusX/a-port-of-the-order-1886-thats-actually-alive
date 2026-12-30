@@ -1,6 +1,8 @@
 # AGENT_RESUME: PROJECT FORGE II (current)
 
-**Current: v0.2.87 final Windows candidate rc3 COMPLETE locally, STOPPED at the owner gate (2026-12-30).** Branch `release/v0.2.87-windows-final`, worktree `C:\Projects\order1886-v0287-final`. New PGO profile `9fdd1f2b…` (0.001% discarded), runtime `f7fcec7f…`, package `6398d2f0…`, both from `f6a018ea`. Linux is accepted; do not touch it. Open: the owner's play test, the push and the Windows CI run. Steps: top of [HANDOFF.md](HANDOFF.md). **Do not push, merge, tag or publish without the owner's approval.**
+**Current: v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** The owner accepted Windows rc3 and approved the push to `ci/v0.2.87-linux-check` only. Merge, tag and publication need his explicit approval. State and CI: top of [HANDOFF.md](HANDOFF.md).
+
+**Prior: v0.2.87 final Windows candidate rc3 COMPLETE locally (2026-12-30).** Branch `release/v0.2.87-windows-final`, worktree `C:\Projects\order1886-v0287-final`. New PGO profile `9fdd1f2b…` (0.001% discarded), runtime `f7fcec7f…`, package `6398d2f0…`, both from `f6a018ea`. Linux is accepted; do not touch it.
 
 **Prior: v0.2.87 final release preparation COMPLETE, STOPPED at the owner gate (2026-12-29).** Owner played Windows RC2 (`df44e196…`, runtime `fd10fefc…` from `97ed8dfa`, package source `b7d3c519`) and confirmed improved smoothness and reduced stuttering. CI contracts (22/22 + YAML), mandatory Linux PGO release gate, RC2 privacy audit (clean), docs (`README.md`, `CHANGES.md`, `docs/releases/v0.2.87.md`), and volunteer Linux kit (`C:\Projects\order1886-forge-evidence\release-v0287\linux-volunteer-kit\`) are ready. **Do not push/merge/tag/release without explicit owner approval.** Read [V0287_RELEASE_READINESS.md](docs/forge2/V0287_RELEASE_READINESS.md). Seal: `C:\Projects\FORGE-V0287-FINAL-PREP-RECOVERY-20261229`.
 

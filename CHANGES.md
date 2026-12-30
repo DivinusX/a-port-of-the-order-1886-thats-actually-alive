@@ -2,15 +2,15 @@
 
 New first. Full per-release notes live in [`docs/releases/`](docs/releases/).
 
-## v0.2.87 — Super Resolution & the FORGE Renderer — release candidate, not published
+## v0.2.87 — PROJECT FORGE — release candidate, not published
 
-Tested on Windows with an NVIDIA GPU and on Linux with an AMD Radeon RX 9070 XT; the owner played Windows RC2 and confirmed improved smoothness and reduced stuttering. The Windows CI run on the final profile and the owner's approval remain before publication.
+*Native by Necessity. Performance by Design.* The renderer does far less repeated work for each draw, and each platform has its own build optimized with recordings of the real game. Tested on Windows with an NVIDIA GPU and on Linux with an AMD Radeon RX 9070 XT. The owner played the final Windows candidate and accepted it.
 
 - **Super resolution (off by default):** DLSS and FSR 3.1 rebuild the output size from a smaller scene. Upscaler, mode, render size and output size change while playing (F1 > Graphics); FSR 4 still needs a restart. The scene is never narrower than 1280, so at 1920x1080 output every mode below Native AA costs the same.
-- **FORGE renderer (on by default, Windows and Linux):** less processor work per draw, same picture. Frame times 7.7% ± 3.4 shorter in *Oh, The Humanity!* on the test laptop. Rollback: launcher, *System > Advanced*, or `--forge-renderer 0`.
+- **FORGE renderer (on by default, Windows and Linux):** less processor work per draw, same picture. In *Oh, The Humanity!*, FORGE off against on: 56.9 to 61.6 FPS on Windows (frame times 7.7% ± 3.4 shorter) and 83.00 to 95.22 FPS on Linux (12.8% shorter, 1 run off and 2 on). Not measured against v0.2.86. Rollback: launcher, *System > Advanced*, or `--forge-renderer 0`.
 - **Constant copies without locks:** 3.2% ± 0.4 shorter frame times in the same scene, measured inside one session.
-- **Profile-guided Windows build:** 8.0% shorter frame times than the same source without it. The profile is versioned, and a stale, missing or unchecked one stops the build or the packaging. Linux has its own profile.
-- **Fixed:** closing the game with DLSS running could make the NVIDIA driver report a fault; a game that ended itself or stopped on an error could crash on the way out; worker threads could run machine code while it was being replaced; Vulkan pipeline binaries, which crash one NVIDIA driver, are now off unless asked for in a hand-started runtime too.
+- **ThinLTO and profile-guided builds:** 8.0% shorter frame times on Windows than the same source without a profile, and 10.5% on Linux with an earlier build. The profile is versioned, and a stale, missing or unchecked one stops the build or the packaging. Linux has its own profile.
+- **Fixed:** closing the game with DLSS running could make the NVIDIA driver report a fault; a game that ended itself or stopped on an error could crash on the way out; worker threads could run machine code while it was being replaced; some passes combined color targets with different sample counts, which Vulkan does not permit (seen on AMD); Vulkan pipeline binaries, which crash one NVIDIA driver, are now off unless asked for in a hand-started runtime too.
 - **Optional, off by default:** compute pipe (experimental). Draw preparation workers stay off.
 - **Shader cache:** rebuilt at the first launch.
 - **Release notes:** [v0.2.87](docs/releases/v0.2.87.md). **Evidence:** [qualification report](docs/forge2/V0287_RELEASE_QUALIFICATION.md).

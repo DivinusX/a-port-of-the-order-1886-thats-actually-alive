@@ -1,6 +1,17 @@
 # Handoff
 
-## v0.2.87 FINAL WINDOWS CANDIDATE (rc3): PGO blocker closed, STOP AT OWNER GATE (2026-12-30)
+## v0.2.87 PROJECT FORGE: FINAL CI AND RELEASE PREVIEW, STOP AT PUBLICATION GATE (2026-12-30)
+
+- **Owner decisions (2026-12-30):** played Windows rc3, everything works, accepted. Approved the push to `ci/v0.2.87-linux-check` only.
+  **Not approved:** merge into `main`, the tag, publication.
+- **Release title:** "v0.2.87 — PROJECT FORGE", tagline "Native by Necessity. Performance by Design." The workflow takes the title from the
+  first line of [docs/releases/v0.2.87.md](docs/releases/v0.2.87.md) and the page text from the rest.
+- **Infographic** (owner's, unchanged): `docs/images/releases/project-forge-v0.2.87-performance.png`, SHA-256 `e9fd0d29…`. It replaces the gameplay
+  screenshots. The notes link to it at the `v0.2.87` tag, so the picture shows only once that tag exists.
+- **Write release notes with one line per paragraph:** GitHub release pages turn every line break into a new line.
+- **PROJECT FOUNDATION is not started.**
+
+## v0.2.87 FINAL WINDOWS CANDIDATE (rc3): PGO blocker closed (2026-12-30)
 
 - **State:** the Windows PGO profile was retrained on the final shared source, and the package built from it passes every local gate.
   Nothing was pushed, merged, tagged or published. Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).

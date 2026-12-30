@@ -2,8 +2,8 @@
 
 ## Final Windows candidate, rc3 (2026-12-30)
 
-By an AI agent (Claude Code). Not pushed, tagged, merged or published. **Verdict: every local Windows gate passes.** Windows CI on this profile
-and the owner's play test of rc3 are open. RC2, qualified below, stays the baseline; what these changes do not touch was not tested again.
+By an AI agent (Claude Code). Not tagged, merged or published. **Verdict: every local Windows gate passes, and the owner played rc3 and accepted
+it (2026-12-30).** RC2, qualified below, stays the baseline; what these changes do not touch was not tested again.
 
 **Changed since RC2:** `ebdc3eb6` (color sample counts), `349970f9` (build receipt script), `f6a018ea` (new Windows PGO profile).
 
