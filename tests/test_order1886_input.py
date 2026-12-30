@@ -26,6 +26,24 @@ class InputMappingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'malformed input inventory'):
                     inputs.read_catalog('fixture-runtime', {})
 
+    def test_the_inventory_leaves_no_folders_behind_under_recomplauncher(self):
+        runs = []
+
+        def run(command, env, **_):
+            folder = env.get('ORDER1886_GPU_USER_DIR')
+            runs.append((folder, folder is not None and Path(folder).is_dir()))
+            return SimpleNamespace(returncode=1, stdout=b'')
+
+        with patch.object(order1886, 'runtime_identity', return_value={'build': {'input_remapping': True}}), \
+             patch.object(inputs.subprocess, 'run', side_effect=run):
+            for environment in ({'RECOMPLAUNCHER': '1'}, {}):
+                with self.assertRaisesRegex(ValueError, 'valid input inventory'):
+                    order1886.input_catalog(Path('fixture-runtime'), environment)
+        (folder, existed), plain = runs
+        self.assertTrue(existed)  # the runtime ignores a folder that is not there
+        self.assertFalse(Path(folder).exists())
+        self.assertEqual(plain, (None, False))
+
     def test_malformed_cli_bindings_fail_before_preparation_or_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory) / 'state'
