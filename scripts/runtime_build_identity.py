@@ -49,7 +49,7 @@ def gpu_build(out):
         print('PGO: incremental build, profile mismatches not counted')
         return build
     lost = dict(re.findall(r'\(hash mismatch\) (.+?) Hash = \d+ up to (\d+) count discarded', log))
-    total = int(re.search(r'Total count: (\d+)', command('llvm-profdata', 'show', applied))[1])
+    total = int(re.search(r'Total count: (\d+)', command('llvm-profdata', 'show', '--detailed-summary', applied))[1])
     percent = round(100 * sum(map(int, lost.values())) / total, 3)
     print(f'PGO: {len(lost)} functions changed since training, {percent}% of the profile discarded')
     if percent > PGO_STALE_PERCENT:
