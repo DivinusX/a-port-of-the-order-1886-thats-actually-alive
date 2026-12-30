@@ -17,22 +17,41 @@
   ],
   "start": {
     "program": ["Play The Order 1886.exe", "Play The Order 1886"],
-    "args": ["--game-dir={input:game}"]
+    "args": ["--game-dir={input:game}"],
+    "opens": "game"
   },
   "system": {
     "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
-    "linux": { "glibc": "2.39", "graphics": { "vulkan": "1.3" } }
+    "linux": { "glibc": "2.39", "graphics": { "vulkan": "1.3" } },
+    "notes": "Intel GPUs, integrated GPUs (iGPUs) and NVIDIA Pascal (GeForce GTX 10 series) are not 100% supported yet. The game may not run or look right on them."
   },
-  "saves": ["{install}/user/order1886/savedata"],
+  "saves": ["{install}/user/order1886/savedata", "{install}/user/order1886/trophies"],
   "folders": {
     "saves": [{ "path": "{install}/user/order1886/savedata" }],
-    "logs": [{ "path": "{install}/user/order1886/logs" }]
+    "logs": [{ "path": "{install}/user/order1886/logs" }],
+    "launcher_logs": [{ "path": "{install}/user/order1886" }]
+  },
+  "actions": [
+    {
+      "id": "launcher_logs", "label": "Open Launcher Logs", "open": "launcher_logs",
+      "help": "The newest launcher log here says why a start was refused."
+    }
+  ],
+  "exit_codes": {
+    "2": "The port refused to start with this game copy or these settings. The newest launcher log says why: press Open Launcher Logs on the game's page.",
+    "20": "The game stopped because it needs something the port or this processor doesn't support. The newest launcher log says what: press Open Launcher Logs on the game's page.",
+    "23": "The game or its graphics stopped on an error. The newest launcher log has the details: press Open Launcher Logs on the game's page."
   },
   "config": [
     {
       "id": "main",
       "format": "json",
       "file": [{ "path": "{install}/user/order1886/settings.json" }]
+    },
+    {
+      "id": "mouse",
+      "format": "ini",
+      "file": [{ "path": "{install}/user/order1886/runtime.ini" }]
     }
   ],
   "groups": [{ "id": "HDR", "advanced": true }],
@@ -92,19 +111,34 @@
       "when": { "hdr": "true" }
     },
     {
+      "id": "hdr_knee", "label": "HDR highlight start (%)", "group": "HDR",
+      "help": "Where highlights start to get brighter. Lower brightens more of the picture; higher keeps it to the sun, lamps and glints.",
+      "slider": { "key": "hdr_knee", "min": 50, "max": 95, "step": 1, "format": "%.0f" },
+      "defaults": { "hdr_knee": "80" },
+      "when": { "hdr": "true" }
+    },
+    {
       "id": "render_width", "label": "Render resolution", "group": "Graphics",
-      "help": "The size the game itself renders at. Every size but the original is experimental and needs more GPU memory.",
+      "help": "The size the game itself renders at. Every size but the original is experimental, and the larger ones need more GPU memory. Those sizes need a game copy with update 1.02; with another version the game doesn't start.",
       "choices": [
         { "label": "Original (1920 wide)", "set": { "render_width": "1920" } },
         { "label": "1280 wide (experimental)", "set": { "render_width": "1280" } },
         { "label": "2560 wide (experimental)", "set": { "render_width": "2560" } },
-        { "label": "3840 wide (experimental)", "set": { "render_width": "3840" } }
+        { "label": "3840 wide (experimental)", "set": { "render_width": "3840" } },
+        { "label": "Custom width (experimental)", "set": { "render_width": "0" } }
       ],
       "defaults": { "render_width": "1920" }
     },
     {
+      "id": "custom_render_width", "label": "Custom render width", "group": "Graphics",
+      "help": "Used when Render resolution is Custom width. With 16:9 framing, 4000 is the largest; above it the game doesn't start.",
+      "slider": { "key": "custom_render_width", "min": 1280, "max": 4640, "step": 16, "format": "%.0f" },
+      "defaults": { "custom_render_width": "3200" },
+      "when": { "render_width": "0" }
+    },
+    {
       "id": "aspect_ratio", "label": "Framing", "group": "Graphics",
-      "help": "Original keeps the game's cinematic bars. 16:9 fills the screen and is experimental.",
+      "help": "Original keeps the game's cinematic bars. 16:9 fills the screen, is experimental and needs a game copy with update 1.02; with another version the game doesn't start.",
       "choices": [
         { "label": "Original", "set": { "aspect_ratio": "\"original\"" } },
         { "label": "16:9 (experimental)", "set": { "aspect_ratio": "\"16:9\"" } }
@@ -121,6 +155,20 @@
         { "label": "AMD FSR 4", "set": { "presentation_filter": "\"fsr4\"" } }
       ],
       "defaults": { "presentation_filter": "\"fsr1\"" }
+    },
+    {
+      "id": "upscale_preset", "label": "Super resolution (experimental)", "group": "Graphics",
+      "help": "With AMD FSR 3.1: the game renders smaller and the full picture is rebuilt from several frames. The quality modes replace Render resolution. It has no effect with AMD's Windows driver yet. A mode that changes the render size needs a game copy with update 1.02; with another version the game doesn't start.",
+      "choices": [
+        { "label": "Off", "set": { "upscale_preset": "\"native\"" } },
+        { "label": "Native AA", "set": { "upscale_preset": "\"native_aa\"" } },
+        { "label": "Quality (67% size)", "set": { "upscale_preset": "\"quality\"" } },
+        { "label": "Balanced (59% size)", "set": { "upscale_preset": "\"balanced\"" } },
+        { "label": "Performance (50% size)", "set": { "upscale_preset": "\"performance\"" } },
+        { "label": "Ultra Performance (33% size)", "set": { "upscale_preset": "\"ultra_performance\"" } }
+      ],
+      "defaults": { "upscale_preset": "\"native\"" },
+      "when": { "presentation_filter": "\"fsr3\"" }
     },
     {
       "id": "sharpness", "label": "Sharpening", "group": "Graphics",
@@ -141,8 +189,44 @@
       "defaults": { "anisotropy": "1" }
     },
     {
+      "id": "film_grain", "label": "Film grain", "group": "Effects",
+      "help": "Animated grain over the picture. Turning it off needs a game copy with update 1.02; with another version the game doesn't start.",
+      "choices": [
+        { "label": "On", "set": { "film_grain": "true" } },
+        { "label": "Off", "set": { "film_grain": "false" } }
+      ],
+      "defaults": { "film_grain": "true" }
+    },
+    {
+      "id": "motion_blur", "label": "Motion blur", "group": "Effects",
+      "help": "Blur while the camera or things move. Turning it off needs a game copy with update 1.02; with another version the game doesn't start.",
+      "choices": [
+        { "label": "On", "set": { "motion_blur": "true" } },
+        { "label": "Off", "set": { "motion_blur": "false" } }
+      ],
+      "defaults": { "motion_blur": "true" }
+    },
+    {
+      "id": "depth_of_field", "label": "Depth of field", "group": "Effects",
+      "help": "Background blur in cutscenes and while aiming. Turning it off needs a game copy with update 1.02; with another version the game doesn't start.",
+      "choices": [
+        { "label": "On", "set": { "depth_of_field": "true" } },
+        { "label": "Off", "set": { "depth_of_field": "false" } }
+      ],
+      "defaults": { "depth_of_field": "true" }
+    },
+    {
+      "id": "chromatic_aberration", "label": "Chromatic aberration", "group": "Effects",
+      "help": "Colour fringes toward the screen edges. Turning it off needs a game copy with update 1.02; with another version the game doesn't start.",
+      "choices": [
+        { "label": "On", "set": { "chromatic_aberration": "true" } },
+        { "label": "Off", "set": { "chromatic_aberration": "false" } }
+      ],
+      "defaults": { "chromatic_aberration": "true" }
+    },
+    {
       "id": "frame_rate", "label": "Game frame rate", "group": "Performance",
-      "help": "30 FPS is the game's own rate. Higher rates are experimental: some quick-time events are not yet checked at them.",
+      "help": "30 FPS is the game's own rate. Higher rates are experimental: some quick-time events are not yet checked at them. They need a game copy with update 1.02; with another version the game doesn't start.",
       "choices": [
         { "label": "30 FPS", "set": { "frame_rate": "30" } },
         { "label": "60 FPS (experimental)", "set": { "frame_rate": "60" } },
@@ -167,8 +251,75 @@
       "defaults": { "show_fps": "true" }
     },
     {
+      "id": "overlay_frametime", "label": "Overlay: frame time", "group": "Performance",
+      "help": "Shown in the performance overlay.",
+      "choices": [
+        { "label": "On", "set": { "overlay_frametime": "true" } },
+        { "label": "Off", "set": { "overlay_frametime": "false" } }
+      ],
+      "defaults": { "overlay_frametime": "true" },
+      "when": { "show_fps": "true" }
+    },
+    {
+      "id": "overlay_gpu", "label": "Overlay: GPU", "group": "Performance",
+      "help": "Shown in the performance overlay.",
+      "choices": [
+        { "label": "Off", "set": { "overlay_gpu": "false" } },
+        { "label": "On", "set": { "overlay_gpu": "true" } }
+      ],
+      "defaults": { "overlay_gpu": "false" },
+      "when": { "show_fps": "true" }
+    },
+    {
+      "id": "overlay_cpu", "label": "Overlay: CPU", "group": "Performance",
+      "help": "Shown in the performance overlay.",
+      "choices": [
+        { "label": "Off", "set": { "overlay_cpu": "false" } },
+        { "label": "On", "set": { "overlay_cpu": "true" } }
+      ],
+      "defaults": { "overlay_cpu": "false" },
+      "when": { "show_fps": "true" }
+    },
+    {
+      "id": "overlay_memory", "label": "Overlay: RAM and VRAM", "group": "Performance",
+      "help": "Shown in the performance overlay.",
+      "choices": [
+        { "label": "Off", "set": { "overlay_memory": "false" } },
+        { "label": "On", "set": { "overlay_memory": "true" } }
+      ],
+      "defaults": { "overlay_memory": "false" },
+      "when": { "show_fps": "true" }
+    },
+    {
+      "id": "async_shaders", "label": "Asynchronous shaders", "group": "Performance", "advanced": true,
+      "help": "Compiles new shaders while the game runs on, so an effect can be missing for a moment the first time. Off waits for every shader.",
+      "choices": [
+        { "label": "On", "set": { "async_shaders": "true" } },
+        { "label": "Off", "set": { "async_shaders": "false" } }
+      ],
+      "defaults": { "async_shaders": "true" }
+    },
+    {
+      "id": "forge_renderer", "label": "FORGE renderer", "group": "Performance", "advanced": true,
+      "help": "Less processor work for each draw. Turn it off if anything looks wrong.",
+      "choices": [
+        { "label": "On", "set": { "forge_renderer": "true" } },
+        { "label": "Off", "set": { "forge_renderer": "false" } }
+      ],
+      "defaults": { "forge_renderer": "true" }
+    },
+    {
+      "id": "native_frame_pacing", "label": "Native frame pacing (experimental)", "group": "Performance", "advanced": true,
+      "help": "Spaces frames more evenly when a limit holds the frame rate. It doesn't raise the frame rate.",
+      "choices": [
+        { "label": "Off", "set": { "native_frame_pacing": "false" } },
+        { "label": "On", "set": { "native_frame_pacing": "true" } }
+      ],
+      "defaults": { "native_frame_pacing": "false" }
+    },
+    {
       "id": "button_prompts", "label": "Button prompts", "group": "Controls",
-      "help": "Xbox and keyboard prompts are built from your game files on their first start, which takes up to a minute.",
+      "help": "Xbox and keyboard prompts are built from your game files on their first start, which takes up to a minute. They need a game copy with update 1.02; with another version the game doesn't start.",
       "choices": [
         { "label": "PlayStation", "set": { "button_prompts": "\"playstation\"" } },
         { "label": "Xbox", "set": { "button_prompts": "\"xbox\"" } },
@@ -177,27 +328,73 @@
       "defaults": { "button_prompts": "\"playstation\"" }
     },
     {
-      "id": "mouse_look", "label": "Mouse camera", "group": "Controls",
+      "id": "mouse_look", "in": "mouse", "label": "Mouse camera", "group": "Controls",
       "help": "Moves the camera with the mouse.",
       "choices": [
-        { "label": "On", "set": { "mouse_look": "true" } },
-        { "label": "Off", "set": { "mouse_look": "false" } }
+        { "label": "On", "set": { "mouse_look": "1" } },
+        { "label": "Off", "set": { "mouse_look": "0" } }
       ],
-      "defaults": { "mouse_look": "true" }
+      "defaults": { "mouse_look": "1" }
     },
     {
-      "id": "mouse_sensitivity", "label": "Mouse sensitivity", "group": "Controls",
+      "id": "native_mouse", "in": "mouse", "label": "Mouse mode", "group": "Controls",
+      "help": "Legacy moves the camera like a controller stick. Native moves it directly and adds a mouse pointer in the game's menus.",
+      "choices": [
+        { "label": "Legacy", "set": { "native_mouse": "0" } },
+        { "label": "Native", "set": { "native_mouse": "1" } }
+      ],
+      "defaults": { "native_mouse": "0" }
+    },
+    {
+      "id": "mouse_sensitivity", "in": "mouse", "label": "Mouse sensitivity", "group": "Controls",
       "help": "Camera sensitivity in percent.",
       "slider": { "key": "mouse_sensitivity", "min": 10, "max": 500, "step": 5, "format": "%.0f" },
       "defaults": { "mouse_sensitivity": "100" }
     },
     {
-      "id": "mouse_invert_y", "label": "Invert vertical camera", "group": "Controls",
+      "id": "mouse_ads_sensitivity", "in": "mouse", "label": "Aiming sensitivity", "group": "Controls",
+      "help": "Mouse speed while aiming in Native mode, in percent of Mouse sensitivity.",
+      "slider": { "key": "mouse_ads_sensitivity", "min": 10, "max": 200, "step": 5, "format": "%.0f" },
+      "defaults": { "mouse_ads_sensitivity": "60" },
+      "when": { "native_mouse": "1" }
+    },
+    {
+      "id": "mouse_invert_y", "in": "mouse", "label": "Invert vertical camera", "group": "Controls",
       "choices": [
-        { "label": "Off", "set": { "mouse_invert_y": "false" } },
-        { "label": "On", "set": { "mouse_invert_y": "true" } }
+        { "label": "Off", "set": { "mouse_invert_y": "0" } },
+        { "label": "On", "set": { "mouse_invert_y": "1" } }
       ],
-      "defaults": { "mouse_invert_y": "false" }
+      "defaults": { "mouse_invert_y": "0" }
+    },
+    {
+      "id": "aim_assist", "in": "mouse", "label": "Aim assist", "group": "Controls",
+      "help": "Auto follows the game's own option, and turns it off while the Native mouse aims.",
+      "choices": [
+        { "label": "Auto", "set": { "aim_assist": "1" } },
+        { "label": "Off", "set": { "aim_assist": "0" } },
+        { "label": "On", "set": { "aim_assist": "2" } }
+      ],
+      "defaults": { "aim_assist": "1" }
+    },
+    {
+      "id": "speaker_layout", "label": "Speakers", "group": "Game",
+      "help": "The speaker layout the game mixes for. Choose Stereo if voices sound distant or echoey.",
+      "choices": [
+        { "label": "Auto", "set": { "speaker_layout": "\"auto\"" } },
+        { "label": "Stereo (2.0)", "set": { "speaker_layout": "\"stereo\"" } },
+        { "label": "Surround (5.1)", "set": { "speaker_layout": "\"5.1\"" } },
+        { "label": "Surround (7.1)", "set": { "speaker_layout": "\"7.1\"" } }
+      ],
+      "defaults": { "speaker_layout": "\"auto\"" }
+    },
+    {
+      "id": "game_menu", "label": "In-game menu (F1)", "group": "Game",
+      "help": "Press F1 in the game, or R3+L2 on a controller, to change settings while you play.",
+      "choices": [
+        { "label": "On", "set": { "game_menu": "true" } },
+        { "label": "Off", "set": { "game_menu": "false" } }
+      ],
+      "defaults": { "game_menu": "true" }
     },
     {
       "id": "game_language", "label": "Game language", "group": "Game",
