@@ -6,6 +6,10 @@
 - **FORGE renderer, theoretical stale entry:** a shader without the usual `0xBEEB03FF` prefix, replaced in place by a shorter one with the same first two words, could be taken for the old one. Never seen. Turning the FORGE renderer off removes the path.
 - **Host-error stops (exit 21):** objects first used after start-up are still destroyed before the GPU is idle, so such a stop may report a crash instead of code 21. The game has already failed at that point.
 - **Shutdown log:** an error while the window is being resized always waits the full 2 s and may report the GPU as busy when it is not.
+- **Shader cache, file ignored until the next start (older than this version, same code as `v0.2.86`):** when a cache file is asked for at the moment
+  it is being written, `LoadVector` (`gpu/shadps4/video_core/cache_storage.cpp`) can mark it absent just after the writer marked it present. The shader
+  may then be built once more. No wrong data is used. This also makes `blob-index-test` fail by chance (13 of 100 runs on the Windows test PC,
+  line 192): run the job again. Fix in the next version: do not mark a pending entry absent.
 
 ## From `v0.2.85`
 
