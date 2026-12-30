@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -110,5 +112,29 @@ func TestFrontendWaitsForWorkerConnection(t *testing.T) {
 				t.Fatal("frontend did not resume after connection")
 			}
 		})
+	}
+}
+
+func TestGameDirIsTheFolderBehindALink(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	game := filepath.Join(base, "var", "home", "game")
+	if err = os.MkdirAll(game, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(filepath.Join(base, "var", "home"), filepath.Join(base, "home")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	missing := filepath.Join(base, "home", "missing")
+	for path, want := range map[string]string{
+		filepath.Join(base, "home", "game"): game, // Bazzite: /home is a link to /var/home
+		game:                                game,
+		missing:                             missing,
+	} {
+		if got, err := realGameDir(path); err != nil || got != want {
+			t.Errorf("realGameDir(%s) = %s, %v; want %s", path, got, err, want)
+		}
 	}
 }
