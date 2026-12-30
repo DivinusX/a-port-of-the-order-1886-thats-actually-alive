@@ -1,5 +1,23 @@
 # Handoff
 
+## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-002`, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
+
+- **Baseline:** Official tag `v0.2.87` (`00a6b63`) preserved immutable. Isolated worktree: `order1886-v0.2.88-community` (branch `integration/v0.2.88-community`). **No merge, push, tag, publish, renderer edit, or PGO retrain performed.**
+- **Changelog & Windows handoff:** [docs/releases/v0.2.88.md](docs/releases/v0.2.88.md) (credits **Xarishark / Zacharias Xenakis**); `oth-work/WINDOWS_CONTINUATION_HANDOFF_V0288.md`.
+- **CI-CP-002 additions on top of CI-CP-001:**
+  - `7bf04f0`: Extended temporary `ORDER1886_GPU_USER_DIR` in `input_catalog()` to the **official Linux launcher** (and kept Windows `RECOMPLAUNCHER=1`), never deleting existing `~/.local/share/shadPS4` or user data.
+  - Initialized **only** `gpu/third_party/fsr-vulkan` (`c64f093`) in the worktree → `tests.test_order1886_packaging_coverage` now **PASS** (117/117 runnable Python tests, 2 Windows skips, 0 errors).
+  - `d0c959b`: Fixed all 3 actionable P1 findings from the independent focused review:
+    - Read explicit `ORDER1886_GPU_USER_DIR` *before* `runtime_process_environment()` strips `ORDER1886_*` keys (exact-path assertion added).
+    - Added `flush()`/`os.fsync()`, single-handle read, close-before-unlink, and `contextlib.suppress(OSError)` in `mouse_controls.update_ini()` (plus `suppress(OSError)` in `save_settings()`).
+    - Handled `session_lock()` contention cleanly in `Worker.settings()` so read-only RPCs (`state.get`) still succeed while an external direct-play session runs.
+- **Real qualification (native Linux, isolated `HOME`, preserved `ci-linux-pkg-09f7b67` runtime):**
+  - Official & RecompLauncher `order1886_worker.py` JSON-RPC round-trip: **PASS** (`rc=0`, `shadPS4_created=False`, `temp_leftovers=0`, `forge_renderer=True`, `game_menu=True`, `native_frame_pacing=False`, `keyboard_bindings_available=True`, cross-launcher F1 `hdr_peak=1400` + RecompLauncher `vsync=False` + `mouse_sensitivity=225`).
+  - Pre-existing `~/.local/share/shadPS4` sentinel & explicit `ORDER1886_GPU_USER_DIR`: **both preserved**.
+  - Real runtime boot with `ORDER1886_CONFIG`: **PASS** (`rc=0`, `shadPS4_in_HOME=False`, `Native mouse: EXPERIMENTAL camera adapter installed`, `sensitivity 185%`, `ADS 0.70x`, `invert Y on`, `aim assist Off`, `draw preparation workers: 0`).
+  - **Honest gap:** The **actual RecompLauncher desktop application** is not installed on this Linux host, so end-to-end GUI testing inside RecompLauncher itself remains for Windows/owner validation.
+- **Recovery seal:** `oth-work/ci-cp002-seal/` (verified git bundles for both `integration/v0.2.88-community` and `docs/recomplauncher-badge` + `SHA256SUMS.txt`). Earlier seals (`ci-cp001-seal/`, `final-seal*`) untouched.
+
 ## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-001`, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
 
 - **Baseline:** Official tag `v0.2.87` (`00a6b63`) preserved immutable. Isolated worktree: `order1886-v0.2.88-community` (branch `integration/v0.2.88-community`). **No merge, push, tag, publish, renderer edit, or PGO retrain performed.**

@@ -1,5 +1,7 @@
 # PROJECT FORGE II / TSR status
 
+**Community Integration (`CI-CP-002`, `integration/v0.2.88-community` based on `v0.2.87`) — COMPLETE locally, STOPPED at owner gate (2026-12-30).** Extended temp `ORDER1886_GPU_USER_DIR` to official Linux launcher (`7bf04f0`), initialized only `fsr-vulkan`, passed 117/117 Python + 4/4 Go packages, passed independent review with all 3 actionable P1s fixed (`d0c959b`), drafted [v0.2.88 changelog](docs/releases/v0.2.88.md) crediting Xarishark. Real worker JSON-RPC + real runtime Native Mouse boot (`rc=0`, `shadPS4_in_HOME=False`) PASS. Note: RecompLauncher desktop app not installed on this Linux host. See top of [HANDOFF.md](HANDOFF.md). Seal: `oth-work/ci-cp002-seal/`.
+
 **Community Integration (`CI-CP-001`, `integration/v0.2.88-community` based on `v0.2.87`) — COMPLETE locally, STOPPED at owner gate (2026-12-30).** PR #149 (accepted w/ symlink hardening `1aa75dd`), PR #148 (accepted w/ atomic cross-launcher sync & 1280px doc `3fc3ecc`), PR #150 (prepared separately on `docs/recomplauncher-badge` `8efccf5` off `origin/main`). Go 4/4 packages PASS, Python 115/115 runnable PASS, real Linux runtime/launcher/sync checks PASS. See top of [HANDOFF.md](HANDOFF.md). No merge/push/tag/publish; no renderer or PGO changes.
 
 **v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** Owner accepted rc3. State and CI: top of [HANDOFF.md](HANDOFF.md).
