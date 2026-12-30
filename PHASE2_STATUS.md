@@ -1,5 +1,7 @@
 # PROJECT FORGE II / TSR status
 
+**Community Integration (`CI-CP-001`, `integration/v0.2.88-community` based on `v0.2.87`) — COMPLETE locally, STOPPED at owner gate (2026-12-30).** PR #149 (accepted w/ symlink hardening `1aa75dd`), PR #148 (accepted w/ atomic cross-launcher sync & 1280px doc `3fc3ecc`), PR #150 (prepared separately on `docs/recomplauncher-badge` `8efccf5` off `origin/main`). Go 4/4 packages PASS, Python 115/115 runnable PASS, real Linux runtime/launcher/sync checks PASS. See top of [HANDOFF.md](HANDOFF.md). No merge/push/tag/publish; no renderer or PGO changes.
+
 **v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** Owner accepted rc3. State and CI: top of [HANDOFF.md](HANDOFF.md).
 
 **v0.2.87 final Windows candidate rc3 COMPLETE locally (2026-12-30).** New profile, 0.001% discarded with the Boost version it was trained with. Same OTH speed as RC2 within the error, 0 validation errors, 82/82 native tests. Linux accepted (CI `52684993361`). Report: [V0287_RELEASE_QUALIFICATION.md](docs/forge2/V0287_RELEASE_QUALIFICATION.md).

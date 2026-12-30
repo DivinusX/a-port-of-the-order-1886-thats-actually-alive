@@ -1,5 +1,25 @@
 # Handoff
 
+## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-001`, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
+
+- **Baseline:** Official tag `v0.2.87` (`00a6b63`) preserved immutable. Isolated worktree: `order1886-v0.2.88-community` (branch `integration/v0.2.88-community`). **No merge, push, tag, publish, renderer edit, or PGO retrain performed.**
+- **Community PRs by Zacharias Xenakis (`Xarishark` — authorship preserved):**
+  - **PR #149 — ACCEPTED WITH MODIFICATION (`ef71fec`, `3d1b1ad`, hardening `1aa75dd`):** Kept temp `ORDER1886_GPU_USER_DIR` cleanup under `RECOMPLAUNCHER=1` (preserving explicit caller `ORDER1886_GPU_USER_DIR`; tested on success & failure). Restricted `launcher-go/main.go` `realGameDir()` strictly to the Linux `/home -> /var/home` symlink prefix (via `realGameDirForHome`), never resolving leaf/outside symlinks or Windows junctions so `order1886_mods.py safe_path()` protections remain intact.
+  - **PR #148 — ACCEPTED WITH MODIFICATION (`8eb0530`, `1cb4e2f`, hardening `3fc3ecc`):** Integrated `recomplauncher.json` (38 settings, 2 configs: `settings.json` + `runtime.ini`, Native Mouse/ADS/aim assist, trophies backup, exit codes 2/20/23, launcher logs action, FORGE ON by default, `native_frame_pacing` OFF, experimental `prep_workers` absent/`'0'`). Hardened sync: atomic `NamedTemporaryFile` + `fsync` + `os.replace` for both `runtime-seen.sha256` and `settings.json`, last-line-wins canonical JSON digest (prevents duplicate-key reorder collision), enabled across **both** official launcher and RecompLauncher under `state_lock()` (eliminates stale overwrite on launcher switching), and documented the `1280`-pixel minimum internal render width in `upscale_preset`.
+  - **PR #150 — PREPARED SEPARATELY (`docs/recomplauncher-badge` off `origin/main`, commit `8efccf5`):** RecompLauncher dark/light badge targets `origin/main:README.md` (which differs completely from `v0.2.87:README.md`). Kept separate from functional changes.
+- **Verification (native Linux host, CachyOS `7.4.0-6`):**
+  - **Go (`golang:1.25-bookworm` container, `go test -count=1 ./...`):** **4/4 packages PASS** (incl. 10/10 `TestGameDirIsTheFolderBehindALink` subtests and Python↔Go session lock interop).
+  - **Python focused tests:** **115/115 runnable PASS** (2 Windows-only skips; 1 expected error in `test_linux_libraries_come_from_the_package_database` due to uninitialized `fsr-vulkan` submodule in fresh worktree). `nm` tests: **4/4 PASS**. `recomplauncher` + `f1_persistence`: **28/28 PASS**.
+  - **Real integration checks (against preserved `ci-linux-pkg-09f7b67` binary, isolated `HOME`):** `input_catalog(RECOMPLAUNCHER=1)` → `version=1, kb=246, pad=26, shadps4_dir_created=False, temp_leftovers=0`; `safe_path` rejected leaf/dangling/parent symlinks; cross-launcher persistence kept `hdr_peak=800, mouse_sensitivity=250, forge_renderer=True`; packaged launcher GUI smoke stayed alive until `SIGTERM` (`RC=124`).
+  - **Real finding (not widened unasked):** Official launcher (without `RECOMPLAUNCHER=1`) still creates `~/.local/share/shadPS4` (20 subdirs) during startup input inventory on Linux because PR #149 scopes the temp GPU user dir to `RECOMPLAUNCHER=1`.
+- **Remaining Windows qualification checklist (not runnable on Linux host):**
+  1. Run `go test ./...` and Python regression suite (`test_order1886_recomplauncher`, `test_order1886_f1_persistence`, `test_order1886_input`, `test_order1886_mods`) on Windows CLANG64/PowerShell.
+  2. Verify Windows paths and NTFS junctions are untouched by `realGameDir()` (`runtime.GOOS != "linux"`) and rejected by `safe_path()`.
+  3. Test actual RecompLauncher desktop app + official Windows launcher round-trip: first launch, switching launchers, editing mouse + V-Sync/HDR simultaneously, interrupted write recovery, and trophy backup path.
+  4. Verify interactive F1 menu live toggle + persistence, Native Mouse/ADS/aim assist in-game, F7–F10 hotkeys, and DLSS / FSR 3.1 / FSR 4 selection (confirming DLSS stays Windows official-launcher only).
+  5. Re-run packaged Windows smoke & verify `FORGE` ON / `ORDER1886_PREP_WORKERS=0` defaults. (Only benchmark in `BENCH-CH06-S01-OTH` if a runtime change ever becomes necessary.)
+- **Recovery seal:** `oth-work/ci-cp001-seal/` (verified git bundles for both `integration/v0.2.88-community` and `docs/recomplauncher-badge` + `SHA256SUMS.txt`).
+
 ## v0.2.87 PROJECT FORGE: FINAL CI AND RELEASE PREVIEW, STOP AT PUBLICATION GATE (2026-12-30)
 
 - **Owner decisions (2026-12-30):** played Windows rc3, everything works, accepted. Approved the push to `ci/v0.2.87-linux-check` only.

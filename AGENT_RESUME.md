@@ -1,6 +1,8 @@
 # AGENT_RESUME: PROJECT FORGE II (current)
 
-**Current: v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** The owner accepted Windows rc3 and approved the push to `ci/v0.2.87-linux-check` only. Merge, tag and publication need his explicit approval. State and CI: top of [HANDOFF.md](HANDOFF.md).
+**Current: Community Integration (`CI-CP-001`), STOPPED at the owner gate (2026-12-30).** Worktree `order1886-v0.2.88-community` on `integration/v0.2.88-community` (from `v0.2.87` `00a6b63`). PR #149 (`ef71fec`, `3d1b1ad`, `1aa75dd`) and PR #148 (`8eb0530`, `1cb4e2f`, `3fc3ecc`) integrated with Zacharias Xenakis authorship preserved; PR #150 prepared separately on `docs/recomplauncher-badge` (`8efccf5` off `origin/main`). No merge, push, tag, publish, renderer edit, or PGO retrain. State & Windows checklist: top of [HANDOFF.md](HANDOFF.md). Seal: `oth-work/ci-cp001-seal/`.
+
+**Prior: v0.2.87 — PROJECT FORGE, STOPPED at the publication gate (2026-12-30).** The owner accepted Windows rc3 and approved the push to `ci/v0.2.87-linux-check` only. Merge, tag and publication need his explicit approval. State and CI: top of [HANDOFF.md](HANDOFF.md).
 
 **Prior: v0.2.87 final Windows candidate rc3 COMPLETE locally (2026-12-30).** Branch `release/v0.2.87-windows-final`, worktree `C:\Projects\order1886-v0287-final`. New PGO profile `9fdd1f2b…` (0.001% discarded), runtime `f7fcec7f…`, package `6398d2f0…`, both from `f6a018ea`. Linux is accepted; do not touch it.
 
