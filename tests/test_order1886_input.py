@@ -28,21 +28,40 @@ class InputMappingTests(unittest.TestCase):
 
     def test_the_inventory_leaves_no_folders_behind_under_recomplauncher(self):
         runs = []
+        valid = json.dumps({
+            'version': 1, 'unbinding': True,
+            'keyboard_sources': ['Q'], 'controller_sources': ['A'],
+            'keyboard_scancodes': {'Q': 20},
+            'buttons': [{'id': button, 'keyboard_default': ['Q'], 'controller_default': ['A']}
+                        for button in inputs.BUTTONS],
+        }).encode()
 
-        def run(command, env, **_):
-            folder = env.get('ORDER1886_GPU_USER_DIR')
-            runs.append((folder, folder is not None and Path(folder).is_dir()))
-            return SimpleNamespace(returncode=1, stdout=b'')
+        def make_run(returncode, stdout=b''):
+            def run(command, env, **_):
+                folder = env.get('ORDER1886_GPU_USER_DIR')
+                runs.append((folder, folder is not None and Path(folder).is_dir()))
+                return SimpleNamespace(returncode=returncode, stdout=stdout)
+            return run
 
-        with patch.object(order1886, 'runtime_identity', return_value={'build': {'input_remapping': True}}), \
-             patch.object(inputs.subprocess, 'run', side_effect=run):
-            for environment in ({'RECOMPLAUNCHER': '1'}, {}):
-                with self.assertRaisesRegex(ValueError, 'valid input inventory'):
-                    order1886.input_catalog(Path('fixture-runtime'), environment)
-        (folder, existed), plain = runs
-        self.assertTrue(existed)  # the runtime ignores a folder that is not there
-        self.assertFalse(Path(folder).exists())
+        with tempfile.TemporaryDirectory() as existing_dir, \
+             patch.object(order1886, 'runtime_identity', return_value={'build': {'input_remapping': True}}):
+            with patch.object(inputs.subprocess, 'run', side_effect=make_run(1)):
+                for environment in ({'RECOMPLAUNCHER': '1'}, {}):
+                    with self.assertRaisesRegex(ValueError, 'valid input inventory'):
+                        order1886.input_catalog(Path('fixture-runtime'), environment)
+            with patch.object(inputs.subprocess, 'run', side_effect=make_run(0, valid)):
+                order1886.input_catalog(Path('fixture-runtime'), {'RECOMPLAUNCHER': '1'})
+                order1886.input_catalog(Path('fixture-runtime'),
+                                        {'RECOMPLAUNCHER': '1', 'ORDER1886_GPU_USER_DIR': existing_dir})
+            self.assertTrue(Path(existing_dir).is_dir())
+        (fail_folder, fail_existed), plain, (ok_folder, ok_existed), (explicit_folder, explicit_existed) = runs
+        self.assertTrue(fail_existed)  # the runtime ignores a folder that is not there
+        self.assertFalse(Path(fail_folder).exists())
         self.assertEqual(plain, (None, False))
+        self.assertTrue(ok_existed)
+        self.assertFalse(Path(ok_folder).exists())
+        self.assertTrue(explicit_existed)
+        self.assertNotEqual(explicit_folder, ok_folder)
 
     def test_malformed_cli_bindings_fail_before_preparation_or_backup(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -414,18 +415,51 @@ func (app *App) playDirect(gameDir string) (int, error) {
 	}
 }
 
-// realGameDir is the folder behind a --game-dir path. The backend refuses every path that passes
-// through a link (order1886_mods.py safe_path), and on Fedora Atomic systems such as Bazzite /home
-// itself is one, to /var/home. The check stays as it is and sees the real folder.
+// realGameDir rewrites only the Linux system /home -> /var/home symlink prefix (Fedora Atomic /
+// Bazzite). It never resolves symlinks below /home, outside /home, or Windows junctions, so
+// order1886_mods.py safe_path keeps refusing user-selected links and reparse points (#85).
 func realGameDir(gameDir string) (string, error) {
 	folder, err := filepath.Abs(gameDir)
 	if err != nil {
 		return "", err
 	}
-	if real, err := filepath.EvalSymlinks(folder); err == nil {
-		folder = real
+	if runtime.GOOS != "linux" {
+		return folder, nil
 	}
-	return folder, nil // a missing folder keeps its own path, for the message that names it
+	return realGameDirForHome(folder, "/home", "/var/home"), nil
+}
+
+func realGameDirForHome(folder, homeLink, homeTarget string) string {
+	cleanFolder := filepath.Clean(folder)
+	cleanHome := filepath.Clean(homeLink)
+	cleanTarget := filepath.Clean(homeTarget)
+	sep := string(filepath.Separator)
+	var suffix string
+	switch {
+	case cleanFolder == cleanHome:
+		suffix = ""
+	case strings.HasPrefix(cleanFolder, cleanHome+sep):
+		suffix = strings.TrimPrefix(cleanFolder, cleanHome)
+	default:
+		return cleanFolder
+	}
+	info, err := os.Lstat(cleanHome)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return cleanFolder
+	}
+	resolved, err := filepath.EvalSymlinks(cleanHome)
+	if err != nil {
+		return cleanFolder
+	}
+	expected, err := filepath.EvalSymlinks(cleanTarget)
+	if err != nil || filepath.Clean(resolved) != filepath.Clean(expected) {
+		return cleanFolder
+	}
+	rewritten := filepath.Clean(expected + suffix)
+	if _, err := os.Lstat(rewritten); err != nil {
+		return cleanFolder // keep the original path for error messages when the target is missing
+	}
+	return rewritten
 }
 
 func (app *App) savedGameDir() (string, error) {
