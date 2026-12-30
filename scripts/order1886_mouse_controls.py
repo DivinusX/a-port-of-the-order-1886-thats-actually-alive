@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Shared launcher/F1 mouse preferences. runtime.ini is the only writable authority."""
+import contextlib
 import json
 import math
 import os
@@ -44,8 +45,9 @@ def update_ini(state, values, *, remove=(), preserve_mtime=False):
     """Merge owned keys atomically; preserve unknown lines byte-for-byte."""
     path = state / 'runtime.ini'
     try:
-        old = path.stat()
-        original = ini_lines(state)
+        with path.open('rb') as handle:
+            old = os.fstat(handle.fileno())
+            original = handle.read().splitlines(keepends=True)
     except FileNotFoundError:
         old, original = None, []
     replace = {key.encode('ascii') for key in (*values, *remove)}
@@ -57,17 +59,21 @@ def update_ini(state, values, *, remove=(), preserve_mtime=False):
     if old is not None and contents == b''.join(original):
         return
     state.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=state, prefix='.runtime-', delete=False) as file:
-        temp = Path(file.name)
-        try:
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=state, prefix='.runtime-', delete=False) as file:
+            temp = Path(file.name)
             file.write(contents)
-            file.close()
-            if old and preserve_mtime:
-                # Only F1/launch writes should participate in the older *graphics* import rule.
-                os.utime(temp, ns=(old.st_atime_ns, old.st_mtime_ns))
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+            file.flush()
+            os.fsync(file.fileno())
+        if old and preserve_mtime:
+            # Only F1/launch writes should participate in the older *graphics* import rule.
+            os.utime(temp, ns=(old.st_atime_ns, old.st_mtime_ns))
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            with contextlib.suppress(OSError):
+                temp.unlink(missing_ok=True)
 
 
 def _whole(text):

@@ -128,17 +128,23 @@ class Worker:
         if not self.busy and (imported or (digest is not None and digest != seen)):
             # Re-read and persist both settings.json and runtime-seen.sha256 under the session
             # lock so concurrent writes cannot swallow an in-game F1 change or corrupt either file.
-            with self.state_lock():
-                raw, values, imported, digest = load()
-                if imported:
-                    legacy.validate_settings_path(self.state / "settings.json", values)
-                    migrate = raw.keys() & mouse_controls.SCHEMA.keys()
-                    if migrate:
-                        mouse_controls.update_ini(self.state, {key: values[key] for key in migrate},
-                                                  preserve_mtime=True)
-                        raw = {key: value for key, value in raw.items() if key not in mouse_controls.SCHEMA}
-                    legacy.save_settings(self.state / "settings.json", {**raw, **imported})
-                order1886.remember_menu_lines(self.state, digest)
+            try:
+                with self.state_lock():
+                    raw, values, imported, digest = load()
+                    if imported:
+                        legacy.validate_settings_path(self.state / "settings.json", values)
+                        migrate = raw.keys() & mouse_controls.SCHEMA.keys()
+                        if migrate:
+                            mouse_controls.update_ini(self.state, {key: values[key] for key in migrate},
+                                                      preserve_mtime=True)
+                            raw = {key: value for key, value in raw.items() if key not in mouse_controls.SCHEMA}
+                        legacy.save_settings(self.state / "settings.json", {**raw, **imported})
+                    order1886.remember_menu_lines(self.state, digest)
+            except RuntimeError as exc:
+                # An external direct-play session may hold session.lock; serve read-only values
+                # instead of failing state.get/mods.list while it runs.
+                if "already running or being prepared" not in str(exc):
+                    raise
         values.update(imported)
         return values
 

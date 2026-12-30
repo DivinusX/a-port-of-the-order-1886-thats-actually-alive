@@ -10,6 +10,7 @@ import argparse
 import base64
 from collections import deque
 import codecs
+import contextlib
 import io
 import json
 import os
@@ -66,7 +67,8 @@ def save_settings(path: Path, values: dict) -> None:
         os.replace(temporary, path)
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                temporary.unlink(missing_ok=True)
 
 
 def render_width(values: dict) -> int:

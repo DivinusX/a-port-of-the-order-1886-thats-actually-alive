@@ -269,6 +269,16 @@ class RecompLauncherMouseTests(unittest.TestCase):
         self.assertEqual((saved['vsync'], saved['hdr_peak']), (False, 1400))
         self.assertIsNotNone(order1886.seen_menu_lines(self.state))
 
+    def test_settings_read_falls_back_when_external_session_holds_lock(self):
+        self.set_json(vsync=True, hdr_peak=1000)
+        self.play()
+        f1.runtime_session(self.state, vsync=0)
+        self.stamp(self.ini)
+        with order1886.session_lock(self.state):
+            values = worker.Worker(self.state, worker.PROJECT_ROOT).settings()
+        self.assertIs(values['vsync'], False)
+        self.assertIs(json.loads(self.settings.read_text(encoding='utf-8'))['vsync'], True)
+
     def test_defaults_keep_forge_on_workers_off_and_document_1280_min(self):
         by_id = {setting['id']: setting for setting in MANIFEST['settings']}
         self.assertEqual(by_id['forge_renderer']['defaults'], {'forge_renderer': 'true'})

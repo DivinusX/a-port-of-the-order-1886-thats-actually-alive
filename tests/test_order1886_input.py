@@ -70,8 +70,8 @@ class InputMappingTests(unittest.TestCase):
             self.assertTrue(existed)  # the runtime ignores a folder that is not there
             self.assertFalse(Path(folder).exists())
         self.assertTrue(rc_exp_existed and off_exp_existed)
-        self.assertNotIn(rc_exp, (rc_ok, off_ok))
-        self.assertNotIn(off_exp, (rc_ok, off_ok))
+        self.assertEqual(rc_exp, existing_dir)
+        self.assertEqual(off_exp, existing_dir)
         self.assertEqual(win_off, (None, False))
 
     def test_malformed_cli_bindings_fail_before_preparation_or_backup(self):
