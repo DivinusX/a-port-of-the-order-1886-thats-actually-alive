@@ -18,6 +18,10 @@ Native by Necessity. Preserve the original vision. Replace the incompatibilities
   <a href="https://divinusx.github.io/a-port-of-the-order-1886-thats-actually-alive/">Website</a>
 </p>
 
+<p align="center">
+  <a href="https://recomplauncher.com/game/a-port-of-the-order-1886-thats-actually-alive"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
 ## Recent breakthroughs
 
 The project is evolving beyond basic PC compatibility: smoother gameplay, corrected rendering, modern graphics options and faster execution, without changing the game's artistic direction.
