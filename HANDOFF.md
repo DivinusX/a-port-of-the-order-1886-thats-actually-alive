@@ -15,7 +15,19 @@
 - **Correction:** the earlier failure (`52683576089`, 201 functions, 4.083%) was blamed on `ebdc3eb`. Its numbers fit Boost, which was never
   checked at the time. The new profile is still right: it is trained on the final source.
 - **Linux CI `52712433434` on `ac74756e`: PASS.** 0.0% discarded, clean source. The runtime (`39cf0713…`) and the launcher (`3f55dd15…`) are byte for byte
-  the accepted ones.
+  the accepted ones. Package without the FSR 4 files, which the release step adds: `82a05fdf…`. Later commits change no Linux input.
+- **Windows CI `52744883655` on `92c09d70`: PASS,** all steps: 82/82, 0.125% discarded, clean source, DLSS bridge, package, focused tests, updater gate.
+  Package `78759f34…` (782 files, 285 FSR 4 files as in rc3), runtime `56abe905…`, source digest `431735ad…`, the same as rc3.
+- **The CI package is not rc3 byte for byte:** it brings newer FFmpeg, SDL3 and other libraries. It was played once through its launcher on an isolated copy
+  (DLSS to FSR 3.1 live, F1, F7, F9, sound, exit code 0). No benchmark was run on it.
+- **Two runs failed by chance** in `blob-index-test` line 192 (`52718767478`, `52742510375`): an old fault, see [known issues](docs/KNOWN_ISSUES.md). The
+  release run can hit it too: use "Re-run failed jobs". Nothing is published by a failed run.
+- **To publish, each step only with the owner's approval:**
+  1. Tag the tip of this branch `v0.2.87` and push the tag. That starts `order1886-release.yml`, which builds both packages and stages a **draft**.
+  2. Check the draft, then the owner approves the `release` environment on GitHub. An agent must not do that.
+  3. `main`: v0.2.86 was tagged on its release branch and never merged, and the same works here. A merge conflicts only in `README.md`,
+     `CHANGES.md` and `ROADMAP.md`. Keep the owner's new homepage and roadmap from `main`, and put the v0.2.86 and v0.2.87 sections
+     on top of its `CHANGES.md`. After publication, change the homepage text from "release candidate" to released.
 - **PROJECT FOUNDATION is not started.**
 
 ## v0.2.87 FINAL WINDOWS CANDIDATE (rc3) (2026-12-30)

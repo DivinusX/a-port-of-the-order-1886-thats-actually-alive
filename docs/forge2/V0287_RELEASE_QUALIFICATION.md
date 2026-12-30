@@ -39,6 +39,7 @@ Frame time **+0.35% ± 2.68**: no measurable difference. The interval cannot rul
 | Private data in the package | none found |
 | CI's focused Python tests, plus receipt and wiring tests | 14 of 14 files pass |
 | CI's updater gate (v0.2.70 helper) on rc3 | passes |
+| Windows CI (`52744883655`, commit `92c09d70`, same source digest) | passes; 82 of 82, 0.125% discarded; package `78759f34…` played once, exit code 0 |
 | Windows event log during the work | 0 driver, display or crash entries |
 
 **What the sample-count fix changes here:** this NVIDIA driver does not offer `VK_AMD_mixed_attachment_samples`, so mixed color samples were

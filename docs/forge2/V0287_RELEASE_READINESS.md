@@ -8,7 +8,7 @@
 - [x] Owner played rc3 and accepted it (2026-12-30).
 - [x] Owner allowed the push to `ci/v0.2.87-linux-check`.
 - [x] Release notes written as "v0.2.87 — PROJECT FORGE" and checked against the reports.
-- [ ] CI passes on both platforms for the pushed commit (state at the top of [HANDOFF.md](../../HANDOFF.md)).
+- [x] CI passes on both platforms: Linux `52712433434`, Windows `52744883655` (details at the top of [HANDOFF.md](../../HANDOFF.md)).
 - [ ] Owner allows the merge and the `v0.2.87` tag.
 - [ ] Owner approves the `release` environment after checking the draft.
 
