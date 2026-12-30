@@ -1,16 +1,19 @@
 # Handoff
 
-## v0.2.87 NATIVE LINUX & AMD QUALIFICATION COMPLETE — PGO Profile Trained, OTH Benchmarked, 30-Min Soak Passed, STOP AT OWNER GATE (2026-12-29)
+## v0.2.87 NATIVE LINUX & AMD QUALIFICATION COMPLETE — ALL BLOCKERS RESOLVED (Clang 20.1.2, 0 VUIDs, 0.0% PGO discard, Real FSR 4 Verified), STOP AT OWNER GATE (2026-12-29)
 
-- **Host:** CachyOS Linux (`7.4.0-6-cachyos x86_64`), Ryzen 9 9900X (12C/24T), 30 GiB RAM, **AMD Radeon RX 9070 XT** (RADV GFX1201, Mesa `26.3.3-arch3.1`, Vulkan `1.4.363`). Built in CI-matching rootless Podman `ubuntu:24.04` with **Ubuntu Clang `18.1.3`**, ThinLTO, Vulkan-Headers `1.4.357.0`, SDL `3.2.30`.
-- **Commits (local only, NOT pushed):** base `aaac49fe` (`ci/v0.2.87-linux-check`), `0b195c5` (Clang `18.1.3` Linux PGO profile + `liverpool.cpp` `VERSION_LESS 19` pre-inlining workaround), `349970f` (`runtime_build_identity.py --detailed-summary` for LLVM 18).
-- **Linux PGO Profile:** `gpu/profiles/linux/order1886-clang-18.1.3.proftext` (`a4166026…`, 9,493 funcs, trained natively across `ch0` Escape Plan, `ch1` The Atrium, `ch3` A House of Ill Repute — strictly excluding OTH & street). 166/167 `ps4gpu` files have **0** warnings; 141/141 warnings (`7.703%`) are solely `liverpool.cpp` from `-mllvm -disable-preinline=true`.
-- **OTH Benchmarks (`BENCH-CH06-S01-OTH`, 1080p, upscaler off, VSync off, `FPS_LIMIT=240`, `A B B A A B` × 60 s, GPU 63–72%):**
-  - **LTO-only vs LTO+PGO (FORGE ON):** `83.95` → **`93.84 FPS`** (**−10.5% frame time, +11.8% FPS**; 1% low `63.86 → 79.11 FPS`).
-  - **FORGE OFF vs ON (same `bin-pgo-use` binary):** `82.50` → **`92.77 FPS`** (**−11.1% frame time, +12.4% FPS**; visually identical).
-- **Checks:** FORGE default wiring 8/8 OK; guest MSAA on RADV; **FSR 3.1.4** works natively (14,400 frames reconstructed, 93.51 FPS); **FSR 4** provider available (clean fallback without external asset bundle); DLSS skipped cleanly; **8-thread fallback** (`taskset -c 0-7`) passed (94.00 FPS, NTS off); **30-min OTH soak** passed (**168,304 frames**, 93.46 FPS, `p99 12.555 ms`, zero drift `94.22→93.24 FPS`).
-- **Findings / Open Items:** (1) **Vulkan validation (`VK_LAYER_KHRONOS_validation`, 60 s OTH):** 1 unique VUID (20×): `VUID-VkRenderingInfo-imageView-09429` (color attachment 1 `2-bit` vs 0 `1-bit` MSAA); (2) `oth_linux.py` omits `--timeout 0` (triggers Linux `probe.c` 10 s `SIGALRM` watchdog; launcher/order1886.py already pass `--timeout 0`); (3) `linux-volunteer-kit/VOLUNTEER_GUIDE.md` was absent from handoff; (4) Interactive F1/hotkey/controller/HDR/live-FSR-switch and Go launcher tarball build remain for owner/CI. Because `gpu/CMakeLists.txt` was touched (inert on Clang 23), owner should confirm Windows RC2 status.
-- **Report:** [2026-12-29-v0.2.87-linux.md](docs/verification/2026-12-29-v0.2.87-linux.md). **Final seal bundle:** `oth-work/order1886-linux-v0.2.87.bundle` + `SHA256SUMS.txt`.
+- **Host:** CachyOS Linux (`7.4.0-6-cachyos x86_64`), Ryzen 9 9900X (12C/24T), 30 GiB RAM, **AMD Radeon RX 9070 XT** (RADV GFX1201, Mesa `26.3.3-arch3.1`). Built in CI-matching rootless Podman `ubuntu:24.04` with **Ubuntu Clang `20.1.2`** (`noble-updates`), ThinLTO, Vulkan-Headers `1.4.357.0`, SDL `3.2.30`.
+- **Commits (local only, NOT pushed):** base `aaac49fe`, `349970f` (`runtime_build_identity.py --detailed-summary`), `ebdc3eb` (`VUID-VkRenderingInfo-imageView-09429` fix in `vk_instance.h` + `vk_pipeline_cache.cpp`), `bb9d856` (Linux CI Clang 20 upgrade, removed `liverpool.cpp` hack), `be1a2b9` (clean Clang `20.1.2` PGO profile).
+- **Linux PGO Profile:** `gpu/profiles/linux/order1886-clang-20.1.2.proftext` (`5227383d…`, 9,583 funcs, trained across `ch0`/`ch1`/`ch3`, strictly excluding OTH & street). `out/runtime-build.json`: **`source_dirty: false`**, **`pgo_mismatched_functions: 1`** (`ps4gpu_init`, 21 counts), **`pgo_discarded_percent: 0.0`**, strict `2.0%` gate untouched.
+- **Verification on Final Clang 20.1.2 Candidate (`a91ff2ab…`):**
+  - **Vulkan validation (`VK_LAYER_KHRONOS_validation`, 60 s OTH, FORGE ON, default flags):** **0 `VUID-` errors** (`688` frames, MSAA intact).
+  - **OTH (`BENCH-CH06-S01-OTH`, 1080p, upscaler off, VSync off, `FPS_LIMIT=240`):** FORGE OFF `83.00 FPS` (`12.048 ms`) → FORGE ON **`95.22 FPS` mean** (`96.17`/`94.27`, `10.503 ms`, **−12.8% frame time / +14.7% FPS**).
+  - **Real AMD FSR 4 v07 INT8/DOT4** (285 assets verified against `MANIFEST_linux_full.sha256`): **`14,400` frames reconstructed**, **94.52 FPS**, `log_bad: []`.
+  - **8-thread fallback (`taskset -c 0-7`):** **98.28 FPS**, `native thread sync off`, `0.0%` > 16.67 ms.
+  - **F1 overlay menu:** all 5 tabs rendered cleanly, `V-Sync: Off` persisted from `runtime.ini`.
+  - **Independent review:** **PASS** on all 4 commits.
+- **Windows Impact:** `ebdc3eb` (shared Vulkan renderer) and `349970f` (`runtime_build_identity.py`) touch shared code — confirm Windows CI green & rebuild/re-qualify Windows before publication. `bb9d856` and `be1a2b9` are Linux-only.
+- **Report:** [2026-12-29-v0.2.87-linux.md](docs/verification/2026-12-29-v0.2.87-linux.md). **Final seal:** `oth-work/final-seal-v2/` (`order1886-linux-v0.2.87-c20.bundle`, `oth_linux.py` with `--timeout 0`, profile, report, `SHA256SUMS.txt`).
 
 ## v0.2.87 FINAL RELEASE PREPARATION: Owner confirmed Windows RC2 smoothness, CI & Linux volunteer kit ready, STOP AT OWNER GATE (2026-12-29)
 
