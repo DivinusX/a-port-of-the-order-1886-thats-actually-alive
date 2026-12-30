@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -525,7 +526,14 @@ def runtime_process_environment(runtime, inherited=None):
 def input_catalog(runtime, inherited=None):
     if (runtime_identity(runtime).get('build') or {}).get('input_remapping') is not True:
         raise ValueError('Custom bindings require a matching native runtime declaring input remapping support.')
-    return inputs.read_catalog(runtime, runtime_process_environment(runtime, inherited))
+    env = runtime_process_environment(runtime, inherited)
+    if env.get('RECOMPLAUNCHER') != '1':
+        return inputs.read_catalog(runtime, env)
+    # The runtime makes its GPU user folders before main, also for this list, which uses none of them.
+    # Without a folder of their own they land in ~/.local/share/shadPS4 on Linux (path_util.cpp).
+    with tempfile.TemporaryDirectory(prefix='order1886-inputs-', ignore_cleanup_errors=True) as folder:
+        env['ORDER1886_GPU_USER_DIR'] = folder
+        return inputs.read_catalog(runtime, env)
 
 
 def validate_input_settings(runtime, settings, inherited=None):
