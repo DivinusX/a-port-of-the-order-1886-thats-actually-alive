@@ -1236,11 +1236,17 @@ bool PipelineCache::RefreshGraphicsKey(PipelineSelection& sel) {
         key.color_samples[mv] = 1;
     }
 
-    // Force all color samples to match depth samples to avoid unsupported MSAA configuration
+    // Force mismatched color sample counts to match (VUID-VkRenderingInfo-imageView-09429:
+    // VK_AMD_mixed_attachment_samples only allows depth/stencil to differ from color, not color
+    // attachments from each other), and force color to match depth when mixed depth is unavailable.
     if (color_samples != 0) {
         const bool depth_mismatch = db_enabled && color_samples != key.depth_samples;
-        if (!all_color_samples_same && !instance.IsMixedAnySamplesSupported() ||
-            all_color_samples_same && depth_mismatch && !instance.IsMixedDepthSamplesSupported()) {
+        if (!all_color_samples_same && !instance.IsMixedAnySamplesSupported()) {
+            const u8 target_samples = db_enabled ? key.depth_samples : key.num_samples;
+            key.color_samples.fill(target_samples);
+            key.num_samples = target_samples;
+        } else if (all_color_samples_same && depth_mismatch &&
+                   !instance.IsMixedDepthSamplesSupported()) {
             key.color_samples.fill(key.depth_samples);
             key.num_samples = key.depth_samples;
         }

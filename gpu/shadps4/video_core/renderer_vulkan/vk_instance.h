@@ -307,9 +307,11 @@ public:
         return nv_framebuffer_mixed_samples || amd_mixed_attachment_samples;
     }
 
-    /// Returns true if VK_AMD_mixed_attachment_samples is supported
+    /// VK_AMD_mixed_attachment_samples only permits depth/stencil to differ from color, not
+    /// color attachments to differ from each other (VUID-VkRenderingInfo-imageView-09429;
+    /// that requires VK_EXT_multisampled_render_to_single_sampled, which is not enabled).
     bool IsMixedAnySamplesSupported() const {
-        return amd_mixed_attachment_samples;
+        return false;
     }
 
     /// Returns true when geometry shaders are supported by the device
