@@ -1,5 +1,21 @@
 # Handoff
 
+## v0.2.87 FINAL RELEASE INTEGRATION — LINUX CI GREEN & PACKAGE QUALIFIED, WINDOWS PGO RE-TRAIN BLOCKER CAUGHT, STOP AT OWNER GATE (2026-12-30)
+
+- **Branch / Pushed HEAD (ONLY `ci/v0.2.87-linux-check`, NO merge/tag/publish):** `09f7b676e197b704db0a4a34212090f77a6f94d9` (private-data audit clean on `aaac49fe..65898fa`; `09f7b67` pinned Clang 20 to `libstdc++ 13` via `/usr/lib/llvm-20/bin/clang++.cfg` after GitHub's `ubuntu-24.04` runner auto-selected `libstdc++ 14` in `52683576093`).
+- **CI Runs:**
+  - **Linux Package (`52684993361` on `09f7b67`):** **PASS** (10m09s). Clang `20.1.2` + `libstdc++ 13`, ThinLTO (`167/167`), `PGO=use` (`pgo_mismatched_functions: 1`, `pgo_discarded_percent: 0.0`, `source_dirty: false`, `source_files_sha256: 05e4f0a0…`), `2.0%` gate untouched, Go Wails launcher, PyInstaller worker, portable smoke all green.
+  - **Go launcher preview checks (`52683576107` on `65898fa`):** **PASS** (Linux 29s, Windows 3m58s).
+  - **Windows Package (`52683576089` on `65898fa`):** **FAIL — BLOCKER BEFORE TAG.** **82/82** Windows native checks PASSED and `runtime_build_identity.py --detailed-summary` worked on LLVM `23.1.6-2`, but the unchanged `2.0%` PGO staleness gate rejected `gpu/profiles/windows/order1886-clang-23.1.6.proftext`: **`201` functions changed, `4.083%` discarded** (`vk_rasterizer.cpp` `2.87B`, `buffer_cache.cpp` `2.05B`, `texture_cache.cpp` `380M`, `vk_pipeline_cache.cpp` `360M` — all include `vk_instance.h` modified in `ebdc3eb`, plus `461f630` predates `ebdc3eb`). **Must re-train Windows PGO profile on native Windows before tagging `v0.2.87`.**
+- **Finalized Linux Package (`ci-linux-pkg-09f7b67`, 883 manifest entries / 884 files incl. 285 FSR 4 v07 assets from `v0.2.56` `FSR4_SOURCE`, 285/285 SHA-256 OK, `order1886-go-smoke.py` PASS):**
+  - Finalized tarball: `order1886-linux-x86_64-v0.2.87-ci.tar.gz` (`4db02720590ef39cfc07a667a620a3f320f1920320749f1255788fe432c4edad`, raw CI pre-FSR4 tarball `d79677d2158e714e8103dc933d5509f7d6ed08256371ba0f6995afc3557e519b`), `sha256sum -c` OK.
+  - Wrapper `runtime_sha256: 7d368b75…`, ELF `39cf0713…`, launcher `3f55dd15…` (10 s isolated-HOME GUI smoke stayed alive until timeout, `LAUNCHER_RC=124`). Host `ldd`: all resolved for runtime & launcher.
+  - **CI package OTH (60 s, FORGE ON, upscaler OFF, VSync OFF, `FPS_LIMIT=240`):** **`96.09 FPS`** (`10.407 ms`, `p50 8.396 ms`, `p99 12.551 ms`, `0.0%` > 16.67 ms, `log_bad: []`).
+  - **CI package FSR 4 auto-discovery (no `ORDER1886_FSR4_ASSETS`):** **`96.08 FPS`**, `14,400` frames reconstructed, `0.0%` > 16.67 ms, `log_bad: []`.
+  - **CI package Vulkan validation (30 s, FORGE ON, default flags):** **0 `VUID-` errors**, `log_bad: []`.
+- **MSAA visual correctness:** Verified active 1920×800 region + 2× nearest-neighbor truss/silhouette crops (`pre` vs `post` `ebdc3eb`) — identical smooth edge coverage, zero blur/stair-stepping (`luma_mean` `29.76` vs `30.00`/`30.15`, `edge_grad` `3.719` vs `3.662`/`3.770`).
+- **Final seal:** `oth-work/final-seal-v3/` (updated report, bundle, CI `runtime-build.json`, Windows/Linux CI summaries, `oth_linux.py`, `SHA256SUMS.txt`). Earlier seals preserved untouched.
+
 ## v0.2.87 NATIVE LINUX & AMD QUALIFICATION COMPLETE — ALL BLOCKERS RESOLVED (Clang 20.1.2, 0 VUIDs, 0.0% PGO discard, Real FSR 4 Verified), STOP AT OWNER GATE (2026-12-29)
 
 - **Host:** CachyOS Linux (`7.4.0-6-cachyos x86_64`), Ryzen 9 9900X (12C/24T), 30 GiB RAM, **AMD Radeon RX 9070 XT** (RADV GFX1201, Mesa `26.3.3-arch3.1`). Built in CI-matching rootless Podman `ubuntu:24.04` with **Ubuntu Clang `20.1.2`** (`noble-updates`), ThinLTO, Vulkan-Headers `1.4.357.0`, SDL `3.2.30`.
