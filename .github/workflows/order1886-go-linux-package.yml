@@ -73,11 +73,16 @@ jobs:
         # llvm supplies llvm-ar and llvm-ranlib. Without them CMake's LTO probe fails and
         # gpu/CMakeLists.txt only warns, so libps4gpu.so would silently build without LTO; the
         # runner image happens to ship them, but the build must not depend on that.
+        # Use Ubuntu 24.04 noble-updates Clang 20 (Ubuntu Clang 18.1.3 hits stack smashing
+        # inside PGOInstrumentationUse on liverpool.cpp). Prepending /usr/lib/llvm-20/bin
+        # exposes clang, clang++, llvm-ar, llvm-ranlib, llvm-profdata and ld.lld from LLVM 20.
         run: |
-          sudo apt-get install -y --no-install-recommends clang lld llvm
+          sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20
+          echo "/usr/lib/llvm-20/bin" >> "$GITHUB_PATH"
+          export PATH="/usr/lib/llvm-20/bin:$PATH"
           clang --version
-          for tool in llvm-ar llvm-ranlib; do
-            command -v "$tool" >/dev/null || { echo "::error::$tool not found after installing llvm"; exit 1; }
+          for tool in llvm-ar llvm-ranlib llvm-profdata; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool not found after installing llvm-20"; exit 1; }
             "$tool" --version
           done
           echo "CC=clang" >> "$GITHUB_ENV"

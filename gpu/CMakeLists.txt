@@ -32,12 +32,6 @@ if (ORDER1886_PGO STREQUAL "generate")
     add_compile_options(-fprofile-generate=${ORDER1886_PGO_DIR} -fprofile-update=atomic)
     add_link_options(-fprofile-generate=${ORDER1886_PGO_DIR})
     add_compile_definitions(PS4_PGO_GENERATE)
-    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
-        # Match the PGO=use flag below so liverpool.cpp CFG hashes stay identical across
-        # generate and use (avoids Clang 18.1.3 stack smashing in PGOInstrumentationUse).
-        set_source_files_properties(shadps4/video_core/amdgpu/liverpool.cpp PROPERTIES
-                                    COMPILE_OPTIONS "-mllvm;-disable-preinline=true")
-    endif()
 elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     # Named by compiler: libc++ puts its version in function names, so another clang misses them.
     set(ps4_pgo_text "${ORDER1886_PGO_DIR}/order1886-clang-${CMAKE_CXX_COMPILER_VERSION}.proftext")
@@ -62,12 +56,6 @@ elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                         # scripts/runtime_build_identity.py counts the mismatches, inline code included.
                         "SHELL:-mllvm -no-pgo-warn-mismatch-comdat-weak=false"
                         -Wno-error=backend-plugin)
-    if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
-        # Ubuntu Clang 18.1.3 hits stack smashing inside PGOInstrumentationUse during
-        # pre-inlining on liverpool.cpp with a merged multi-session profile.
-        set_source_files_properties(shadps4/video_core/amdgpu/liverpool.cpp PROPERTIES
-                                    COMPILE_OPTIONS "-mllvm;-disable-preinline=true")
-    endif()
 elseif (ORDER1886_PGO STREQUAL "use")
     # Partial training keeps unprofiled code optimized normally; counters from concurrent
     # threads can be slightly inconsistent (correction). Functions changed since the profile
