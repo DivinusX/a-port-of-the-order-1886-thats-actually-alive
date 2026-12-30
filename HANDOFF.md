@@ -1,5 +1,29 @@
 # Handoff
 
+## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-003`, Windows Qualification, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
+
+- **Worktree:** `C:\Projects\order1886-v0288-community` (branch `integration/v0.2.88-community`, based on `984e99c2`). Separate README branch `origin/docs/recomplauncher-badge` (`8efccf52`) verified intact (4-line dark/light badge). **No push, merge, tag, PR close, publish, renderer edit, or PGO retrain performed.**
+- **Existing GitHub Actions runs (NOT duplicated):** all three remained `queued` as of `2026-12-30T17:32Z`:
+  - `52792960368` — *The Order 1886 Go Linux package* (`queued`, `984e99c2`)
+  - `52792960471` — *Go launcher preview checks* (`queued`, `984e99c2`)
+  - `52794844459` — *The Order 1886 Go package* (`queued`, `984e99c2`)
+- **Real Windows test fix:** `tests/test_order1886_input.py` (`test_the_inventory_leaves_no_folders_behind_for_either_launcher`) patched `order1886.sys.platform` to `'linux'` for the Linux-expecting assertions — on Windows it previously failed because `order1886.input_catalog()` intentionally skips the temp override for the Windows official launcher without `RECOMPLAUNCHER=1`.
+- **Completed Windows checks:**
+  - Focused Python suite (after initializing `gpu/third_party/fsr-vulkan`): **102/102 OK** (`skipped=3`).
+  - Go launcher tests (`go1.25.14`, `C:\Projects\order1886-npo-evidence\cp027-pkg\toolchain\go\bin`): **PASS** across all packages, including `TestTransactionRejectsStageJunction`, `TestLockedWindowsLibraryAutomaticallyRestoresPreviousVersion`, `TestStageVerifiedPackageAtUnicodePath`, and `TestActualPythonBackendLockBlocksGoUntilRelease` (`TestGameDirIsTheFolderBehindALink` skipped due to Windows symlink privilege).
+  - Real NTFS junction check (`mklink /J`): `scripts.order1886_mods.safe_path()` rejected both the junction and child path (`ValueError: Links and reparse points are not supported`); normal files accepted.
+  - Windows worker JSON-RPC round-trip (`settings.set` + `state.get` across official launcher and `RECOMPLAUNCHER=1`): **PASS** (`hdr_peak=1400`, `vsync=False`, `presentation_filter` round-trip for `dlss`/`fsr3`/`fsr4`, `FORGE_RENDERER=1`, `PREP_WORKERS=0`, `NATIVE_FRAME_PACING=0`, `game_menu=True`, zero `shadPS4` leak into fake `APPDATA`/`LOCALAPPDATA`).
+  - Windows package build (`packaging\windows\order1886-go-build.ps1`, reusing qualified `v0.2.87-rc3` runtime `f7fcec7f…`, `source_dirty: false`, `pgo_discarded_percent: 0.001%`, 285 FSR 4 v07 assets, DLSS bridge, FSR 3.1, Wails v2.17.0, PyInstaller 6.20.0): **PASS** (`750` files zipped, portable smoke passed).
+    - Zip: `C:\Projects\order1886-v0288-community\out\order1886-go-package\20261230T172951Z\order1886-win-x86_64-v0.2.88-community-winqual.zip`
+    - SHA-256: `c298d483f587b2b64a015a207293d107a12a457c2e880f576252ea492ea173f9`
+  - Packaged launcher startup & graceful shutdown smoke (`The Order 1886.exe` on isolated copy): `alive_after_6s=True`, `worker_alive=True`, `CloseMainWindow` exited `0`, `worker_leftover=False`, `savedata` `691→691`, `trophies` `1→1`.
+- **Owner-test launcher (no arguments, isolated copies of saves/trophies/settings):** `C:\Projects\order1886-v0288-owner-test\PLAY-V0288-COMMUNITY.cmd`
+- **Remaining owner/release items:**
+  - Interactive owner verification via `PLAY-V0288-COMMUNITY.cmd` (F1 overlay persistence, Native Mouse/ADS/aim assist in-game, F7–F10 hotkeys, live DLSS/FSR 3.1/FSR 4 switching).
+  - RecompLauncher desktop app GUI verification (not installed on this Windows machine; permission required before installing).
+  - Queued GitHub Actions runs (`52792960368`, `52792960471`, `52794844459`) — plus pushing the Windows test fix in `tests/test_order1886_input.py` once owner approves.
+  - Owner gate approval for push, merge, tag, closing PRs #148/#149/#150 as incorporated, and publishing `v0.2.88`.
+
 ## ACTUALLY ALIVE — COMMUNITY INTEGRATION (`CI-CP-002`, `integration/v0.2.88-community`), STOP AT OWNER GATE (2026-12-30)
 
 - **Baseline:** Official tag `v0.2.87` (`00a6b63`) preserved immutable. Isolated worktree: `order1886-v0.2.88-community` (branch `integration/v0.2.88-community`). **No merge, push, tag, publish, renderer edit, or PGO retrain performed.**

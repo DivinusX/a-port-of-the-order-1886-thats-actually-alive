@@ -45,11 +45,13 @@ class InputMappingTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as existing_dir, \
              patch.object(order1886, 'runtime_identity', return_value={'build': {'input_remapping': True}}):
-            with patch.object(inputs.subprocess, 'run', side_effect=make_run(1)):
+            with patch.object(order1886.sys, 'platform', 'linux'), \
+                 patch.object(inputs.subprocess, 'run', side_effect=make_run(1)):
                 for environment in ({'RECOMPLAUNCHER': '1'}, {}):
                     with self.assertRaisesRegex(ValueError, 'valid input inventory'):
                         order1886.input_catalog(Path('fixture-runtime'), environment)
-            with patch.object(inputs.subprocess, 'run', side_effect=make_run(0, valid)):
+            with patch.object(order1886.sys, 'platform', 'linux'), \
+                 patch.object(inputs.subprocess, 'run', side_effect=make_run(0, valid)):
                 order1886.input_catalog(Path('fixture-runtime'), {'RECOMPLAUNCHER': '1'})
                 order1886.input_catalog(Path('fixture-runtime'), {})
                 order1886.input_catalog(Path('fixture-runtime'),
