@@ -3,7 +3,8 @@
 
 RecompLauncher edits settings.json with the values this file lists and starts a session with it,
 so a value the launcher refuses would stop Play. Values are decoded the way RecompLauncher's JSON
-settings file does it (profile.rs File::set): parsed as JSON, otherwise kept as a string.
+settings file does it (profile.rs File::set): parsed as JSON, otherwise kept as a string. The mouse
+settings go to runtime.ini, their one authority, as whole numbers.
 """
 import json
 import os
@@ -35,7 +36,18 @@ def slider_values(slider):
     return sorted({low, high, low + step, high - step})
 
 
+def in_mouse_file(setting):
+    return setting.get('in', 'main') == 'mouse'
+
+
 class RecompLauncherSettingsTests(unittest.TestCase):
+    def test_exactly_the_mouse_settings_go_to_runtime_ini(self):
+        keys = {True: set(), False: set()}
+        for setting in MANIFEST['settings']:
+            keys[in_mouse_file(setting)].update(setting['defaults'])
+        self.assertEqual(keys[True], set(order1886.mouse_controls.SCHEMA))
+        self.assertFalse(keys[False] & set(order1886.mouse_controls.SCHEMA))
+
     def test_every_choice_and_slider_value_is_accepted_at_play(self):
         for setting in MANIFEST['settings']:
             with self.subTest(setting=setting['id']):
@@ -46,8 +58,14 @@ class RecompLauncherSettingsTests(unittest.TestCase):
                 else:
                     patches = [{key: decoded(value) for key, value in choice['set'].items()}
                                for choice in setting['choices']]
-                for patch in patches:
-                    worker.validate_patch(patch)
+                for values in patches:
+                    if in_mouse_file(setting):
+                        for key, value in values.items():
+                            low, high, *_ = order1886.mouse_controls.SCHEMA[key]
+                            self.assertIs(type(value), int)
+                            self.assertTrue(low <= value <= high, (key, value))
+                    else:
+                        worker.validate_patch(values)
 
     def test_defaults_match_the_launchers_own(self):
         defaults = legacy.load_launch_settings(Path(tempfile.gettempdir()), {})
@@ -58,20 +76,23 @@ class RecompLauncherSettingsTests(unittest.TestCase):
 
     def test_a_settings_file_recomplauncher_wrote_starts_a_session(self):
         # Every setting on a non-default choice at once, as a player could leave them.
-        values = {}
+        values, mouse = {}, {}
         for setting in MANIFEST['settings']:
+            target = mouse if in_mouse_file(setting) else values
             if 'slider' in setting:
                 slider = setting['slider']
-                values[slider['key']] = decoded(slider['format'] % slider['max'])
+                target[slider['key']] = decoded(slider['format'] % slider['max'])
             else:
-                values.update({key: decoded(value) for key, value in setting['choices'][-1]['set'].items()})
+                target.update({key: decoded(value) for key, value in setting['choices'][-1]['set'].items()})
         with tempfile.TemporaryDirectory() as temp:
             state = Path(temp) / 'user'
             state.mkdir()
             (state / 'settings.json').write_text(json.dumps(values, indent=2) + '\n', encoding='utf-8')
+            (state / 'runtime.ini').write_text(''.join(f'{key}={value}\n' for key, value in mouse.items()),
+                                               encoding='utf-8')
             app = worker.Worker(state, worker.PROJECT_ROOT)
             loaded = app.settings()
-            for key, value in values.items():
+            for key, value in {**values, **mouse}.items():
                 self.assertEqual(loaded[key], value, key)
             worker.validate_patch({key: value for key, value in loaded.items()
                                    if key in worker.FIELD_BY_KEY and worker.FIELD_BY_KEY[key]['available']})
@@ -189,14 +210,20 @@ class RecompLauncherLayoutTests(unittest.TestCase):
         self.assertEqual(sorted(game['check']['ids']), sorted(order1886.editions.TITLE_IDS))
 
     def test_paths_are_the_packaged_state_folder(self):
-        (config,) = MANIFEST['config']
-        self.assertEqual([entry['path'] for entry in config['file']], [STATE + '/settings.json'])
-        self.assertEqual(MANIFEST['saves'], [STATE + '/savedata'])
+        files = {config['id']: (config['format'], [entry['path'] for entry in config['file']])
+                 for config in MANIFEST['config']}
+        self.assertEqual(files, {'main': ('json', [STATE + '/settings.json']),
+                                 'mouse': ('ini', [STATE + '/runtime.ini'])})
+        # Backups match entries by position: add new ones at the end.
+        self.assertEqual(MANIFEST['saves'], [STATE + '/savedata', STATE + '/trophies'])
         self.assertEqual(MANIFEST['folders']['saves'], [{'path': STATE + '/savedata'}])
         self.assertEqual(MANIFEST['folders']['logs'], [{'path': STATE + '/logs'}])
+        # The worker writes launcher-*.log, with the reason of a refused start, beside settings.json.
+        self.assertEqual(MANIFEST['folders']['launcher_logs'], [{'path': STATE}])
         # Nothing RecompLauncher writes on every start: settings.json changes only when the player
         # changes a setting, so the in-game menu's import (newest file wins) is never undercut.
-        self.assertFalse({'always', 'ensure', 'new', 'game_path'} & config.keys())
+        for config in MANIFEST['config']:
+            self.assertFalse({'always', 'ensure', 'new', 'game_path'} & config.keys())
 
 
 if __name__ == '__main__':
