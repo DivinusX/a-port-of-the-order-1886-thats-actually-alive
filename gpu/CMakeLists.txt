@@ -56,6 +56,12 @@ elseif (ORDER1886_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
                         # scripts/runtime_build_identity.py counts the mismatches, inline code included.
                         "SHELL:-mllvm -no-pgo-warn-mismatch-comdat-weak=false"
                         -Wno-error=backend-plugin)
+    if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
+        # Ubuntu Clang 18.1.3 hits stack smashing inside PGOInstrumentationUse during
+        # pre-inlining on liverpool.cpp with a merged multi-session profile.
+        set_source_files_properties(shadps4/video_core/amdgpu/liverpool.cpp PROPERTIES
+                                    COMPILE_OPTIONS "-mllvm;-disable-preinline=true")
+    endif()
 elseif (ORDER1886_PGO STREQUAL "use")
     # Partial training keeps unprofiled code optimized normally; counters from concurrent
     # threads can be slightly inconsistent (correction). Functions changed since the profile
